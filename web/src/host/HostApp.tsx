@@ -6,7 +6,7 @@ import { socket } from '../lib/socket';
 import { sfx } from '../lib/audio';
 import AvatarView from '../components/AvatarView';
 import TimerBar from '../components/TimerBar';
-import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
+import { LifePips, ShieldBadge } from '../components/StatusPips';
 import HexMap from './HexMap';
 import TileLegend from '../components/TileLegend';
 import CraftKey from '../components/CraftKey';
@@ -202,23 +202,17 @@ export default function HostApp() {
                 <div className="flex items-center gap-2">
                   <AvatarView avatar={p.avatar} size={28} />
                   <div className="min-w-0 flex-1">
-                    <div className="text-body truncate">{p.name}{p.ready && pub.phase === 'NEXT_ROUND_READY' ? ' · Ready' : ''}</div>
+                    <div className="text-body truncate">
+                      {p.name}
+                      {p.ready && pub.phase === 'NEXT_ROUND_READY' ? ' · Ready' : ''}
+                      {!p.isAlive ? ' · Out' : ''}
+                    </div>
                     <div className="mt-1 flex items-center gap-2">
                       <LifePips lives={p.lives} />
                       <ShieldBadge count={p.shields} />
                     </div>
                   </div>
                 </div>
-                {p.resources && pub.players.length <= 12 && (
-                  <div className="mt-1">
-                    <ResourceChips resources={p.resources} />
-                  </div>
-                )}
-                {p.resources && pub.players.length > 12 && (
-                  <div className="text-meta mt-1">
-                    {p.resources.wood}W · {p.resources.food}F · {p.resources.iron}I
-                  </div>
-                )}
               </div>
             ))}
           </aside>

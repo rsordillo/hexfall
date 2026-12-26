@@ -869,7 +869,6 @@ export class GameRoom {
         connected: p.connected,
         q: p.q,
         r: p.r,
-        resources: cloneResources(p.resources),
         isBot: p.isBot,
         ready: p.ready,
         ageBracket: p.ageBracket,
@@ -940,34 +939,10 @@ export class GameRoom {
   }
 
   syncFor(playerId: string | null, youAreHost: boolean, now = Date.now()): StateSyncPayload {
-    const full = this.toPublicState(now);
     return {
-      public: playerId && !youAreHost ? this.scopeForPlayer(full, playerId) : full,
+      public: this.toPublicState(now),
       private: playerId ? this.toPrivateState(playerId) : null,
       youAreHost,
-    };
-  }
-
-  scopeForPlayer(state: PublicRoomState, playerId: string): PublicRoomState {
-    const viewer = this.playerById(playerId);
-    if (!viewer) return state;
-    const origin = { q: viewer.q, r: viewer.r };
-    const inVision = (q: number | null, r: number | null) =>
-      q !== null && r !== null && hexDistance(origin, { q, r }) <= 2;
-    return {
-      ...state,
-      players: state.players.map((p) =>
-        p.id === playerId || inVision(p.q, p.r) ? p : { ...p, q: null, r: null },
-      ),
-      map: state.map.map((h) =>
-        inVision(h.q, h.r)
-          ? { ...h, revealed: true }
-          : { ...h, revealed: false, tile: null, danger: false, warning: h.cracking, cracking: h.cracking },
-      ),
-      encounters: state.encounters.filter((e) => inVision(e.hex.q, e.hex.r)),
-      miniGames: state.miniGames.map((g) =>
-        g.hex && inVision(g.hex.q, g.hex.r) ? g : { ...g, hex: null },
-      ),
     };
   }
 

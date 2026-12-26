@@ -31,7 +31,7 @@ It combines Jackbox-style QR phone lobbies, Catan-style 19-hex exploration, a Hu
 | :--- | :--- | :--- |
 | **Runtime & Server** | Node.js + TypeScript + Express + Socket.IO | Fast local setup, typed event contracts, automatic reconnects. |
 | **Frontend** | React + Vite + Tailwind CSS | Single codebase serving `/host` (landscape board) and `/join/:roomCode` (thumb-friendly mobile UI). |
-| **Map & Animations** | SVG + CSS | Crisp axial-coordinate 19-hex rendering, fog-of-war reveals, and smooth token movement. |
+| **Map & Animations** | SVG + CSS | Crisp axial-coordinate 19-hex rendering of the full board on Host and phone, with smooth token movement. |
 | **QR Generation** | `qrcode` / `qrcode.react` | Instant offline QR rendering with zero external API calls. |
 | **Audio (Optional)** | Web Audio API / local `.mp3` assets | Lobby join chimes, collapse sirens, duel countdowns with zero CDN dependencies. |
 
@@ -42,7 +42,7 @@ hexfall/
 │   │   ├── index.ts              # HTTP + Socket.io bootstrap, LAN IP & QR URL logic
 │   │   ├── game/
 │   │   │   ├── stateMachine.ts   # Phase transitions, authoritative timers, turn resolution
-│   │   │   ├── mapGen.ts         # 19-hex axial grid, rings, resources, fog-of-war, collapse
+│   │   │   ├── mapGen.ts         # 19-hex axial grid, rings, resources, collapse
 │   │   │   ├── encounters.ts     # 2-player Truce/Fight, 3+ player FFA, delayed Murderer poison
 │   │   │   ├── mysteryBox.ts     # 50/50 roll, solo challenges, Edge token rewards
 │   │   │   └── triviaBank.ts     # Bundled offline general knowledge question bank
@@ -190,9 +190,10 @@ For these timed games, a no-show ranks below a valid result, and equal scores ti
   - **Iron:** Pastel powder blue / periwinkle (`#BFDBFE` fill, `#1E3A8A` ink and ore/anvil icon).
   - **Danger / Collapse Warning:** Pastel coral / blush rose (`#FECACA` fill, `#991B1B` ink and pulsing warning border).
   - **Safe / Camp & Sanctuary:** Pastel buttercup / soft lavender (`#FEF08A` / `#E9D5FF` fill, `#713F12` / `#5B21B6` ink).
-- **Animations, bars & infographics:** Use crisp, purposeful motion and clean visual bars/infographics so everyone can follow the action without reading walls of text (animated countdown bars and phase progress rings, smooth token glides between hexes, visual life/shield/resource bars on Host and phone, and animated round-summary cards).
+- **Animations, bars & infographics:** Use crisp, purposeful motion and clean visual bars/infographics so everyone can follow the action without reading walls of text (animated countdown bars and phase progress rings, smooth token glides between hexes, visual life and shield bars on Host, private resource bars on each phone, and animated round-summary cards).
+- **Hidden Host resources:** The shared `/host` screen lists each player with avatar, name, lives, shield, alive/eliminated, and ready status. Do not show Wood, Food, or Iron counts on Host or in the public state payload, so the living-room TV cannot reveal who is close to crafting a power. Each player still sees their own resources on `/join`.
 - **Expandable corner Map button (Phone):** Include a compact map icon button in the corner of the mobile UI that expands an overlay of the 19-hex board anytime.
-- **2-Hex Vision Radius (Phone Map):** On a player's phone map, only hex details and other players within **2 hexes** (axial distance `<= 2`) of their current hex are visible; tiles and players further away stay fogged out, enforced server-side in player state payloads.
+- **Full Phone Map:** On a player's phone, the inline Move map and expandable Map overlay show every hex on the board, matching the Host screen: resource colours and icons, Danger rings, cracking warnings, collapsed tiles, and player positions. Movement stays tap-to-move and is still limited to adjacent hexes, or BFS distance `<= 2` when Double Move is armed.
 - **Mandatory simple onboarding (`/join`):** After choosing a name and avatar, players see four visual cards before entering the lobby: Move & Gather (collect Wood, Food, and Iron); Face Others; Unlock Powers (spend those resources on the phone for Shield, Extra Life, or Double Move); and Survive the Shrinking Map. Use one short sentence per card, `Back` and `Next` to move between cards, `Skip` to finish early, and `Join Lobby` on the last card. Save completion on the seat so reconnect and Play Again don't repeat the walkthrough; a labelled `?` button reopens it without changing lobby readiness.
 - **Accessible phone play:** Don't rely on colour, audio, or animation alone for warnings, prompts, or results. Show text or icons, support reduced motion, and keep the phase's main action reachable without opening the map.
 - **Crowded hexes:** On the host board, group player markers into a count if they would overlap, and keep the roster and encounter participants legible at 20 players.
@@ -201,7 +202,7 @@ For these timed games, a no-show ranks below a valid result, and equal scores ti
 
 ## 6. Security & Hardening Checklist
 - **Authorization:** Room codes locate a room, not a seat or a host. Use separate, unpredictable host and player credentials; the local startup console supplies the host credential for room creation and controls. Never put credentials in the QR URL, public state, or logs. Allow only the configured game origins and the local host origin, and require credentials even on a trusted origin.
-- **State separation:** Build host and individual player views server-side for both live updates and reconnects. Host gets public board information, not hidden tile contents, secret roles, pending poison, private choices, or answer keys. Phones get their own private role and inventory plus only the board details allowed by their vision radius. Keep public roster, phase, and round outcomes separate from private prompts.
+- **State separation:** Build host and individual player views server-side for both live updates and reconnects. Host and phones share the public board: tile contents, player positions, encounters, and collapse state. Secret roles, pending poison, private choices, answer keys, and player resource counts stay out of public payloads. Phones still get their own private role, inventory, resources, and prompt. Keep public roster, phase, and round outcomes separate from private prompts.
 - **Input limits:** Validate event shape, phase, actor, and target server-side; cap event size and display-name length, and rate-limit joins and rapid or invalid actions. Render names as text. Use the tunnel only with invited players and close it when the session is over.
 
 ---

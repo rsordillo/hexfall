@@ -102,9 +102,12 @@ describe('Hexfall state machine', () => {
     expect(pub.murdererReveal).toBeNull();
     expect((pub as { pendingPoisons?: unknown }).pendingPoisons).toBeUndefined();
     expect(room.players.some((p) => p.role === 'MURDERER')).toBe(true);
+    expect(pub.players.every((p) => !('resources' in p))).toBe(true);
+    expect(room.syncFor(room.players[0]!.id, false).public.players.every((p) => !('resources' in p))).toBe(true);
+    expect(room.syncFor(room.players[0]!.id, false).private?.resources).toEqual(room.players[0]!.resources);
   });
 
-  it('scopes phone state to a 2-hex vision radius', () => {
+  it('sends the full board to phones while still enforcing 1-step moves', () => {
     const room = makeRoom(6, 5);
     readyAll(room);
     const viewer = room.players[0]!;
@@ -117,22 +120,29 @@ describe('Hexfall state machine', () => {
     expect(hexDistance({ q: 2, r: -2 }, { q: -2, r: 2 })).toBeGreaterThan(2);
 
     const host = room.toPublicState();
-    expect(host.players.find((p) => p.id === far.id)?.q).toBe(-2);
-
     const phone = room.syncFor(viewer.id, false).public;
-    expect(phone.players.find((p) => p.id === near.id)?.q).toBe(2);
-    expect(phone.players.find((p) => p.id === far.id)?.q).toBeNull();
-    expect(phone.players.find((p) => p.id === far.id)?.r).toBeNull();
+    expect(phone.map).toEqual(host.map);
+    expect(phone.players.map((p) => ({ id: p.id, q: p.q, r: p.r }))).toEqual(
+      host.players.map((p) => ({ id: p.id, q: p.q, r: p.r })),
+    );
+    expect(phone.map).toHaveLength(19);
+    expect(phone.map.every((h) => h.tile !== null && h.revealed)).toBe(true);
+    expect(phone.players.find((p) => p.id === far.id)?.q).toBe(-2);
+    expect(phone.players.find((p) => p.id === far.id)?.r).toBe(2);
     const farHex = phone.map.find((h) => h.q === -2 && h.r === 2);
-    expect(farHex?.revealed).toBe(false);
-    expect(farHex?.tile).toBeNull();
-    const nearHex = phone.map.find((h) => h.q === 2 && h.r === -1);
-    expect(nearHex?.revealed).toBe(true);
-    expect(nearHex?.tile).toBeTruthy();
+    expect(farHex?.tile).toBeTruthy();
+    expect(farHex?.revealed).toBe(true);
+
+    const legal = room.syncFor(viewer.id, false).private?.prompt.legalMoves ?? [];
+    expect(legal.every((h) => hexDistance({ q: viewer.q, r: viewer.r }, h) <= 1)).toBe(true);
+    expect(legal.some((h) => h.q === -2 && h.r === 2)).toBe(false);
+    expect(() => room.submitMove(viewer.id, { q: -2, r: 2 })).toThrow(/Illegal move/);
+    room.submitMove(viewer.id, { q: 2, r: -1 });
+    expect(viewer.pendingMove).toEqual({ q: 2, r: -1 });
   });
 
-  it('shows host tile colours from round 1 and keeps phone fog beyond 2 hexes', () => {
-    const room = new GameRoom({ roomCode: 'FOG', seed: 21, timerScale: 1 });
+  it('shows every tile on phone maps from round 1, matching the host board', () => {
+    const room = new GameRoom({ roomCode: 'MAP', seed: 21, timerScale: 1 });
     room.addPlayer('Alex', { type: 'emoji', value: '🦊' }, '19-35');
     room.addPlayer('Blair', { type: 'emoji', value: '🐻' }, '19-35');
     room.addPlayer('Casey', { type: 'emoji', value: '🐼' }, '19-35');
@@ -153,11 +163,30 @@ describe('Hexfall state machine', () => {
     expect(host.map.find((h) => h.q === 0 && h.r === 0)?.tile).toBe('safe');
 
     const phone = room.syncFor(viewer.id, false).public;
-    const nearHex = phone.map.find((h) => h.q === 2 && h.r === -1);
+    expect(phone.map).toEqual(host.map);
     const farHex = phone.map.find((h) => h.q === -2 && h.r === 2);
-    expect(nearHex?.tile).toBeTruthy();
-    expect(farHex?.tile).toBeNull();
-    expect(farHex?.revealed).toBe(false);
+    expect(farHex?.tile).toBeTruthy();
+    expect(farHex?.revealed).toBe(true);
+    expect(phone.map.some((h) => h.danger)).toBe(host.map.some((h) => h.danger));
+    expect(phone.players.find((p) => p.id === room.players[2]!.id)?.q).toBe(-2);
+  });
+
+  it('still allows a 2-step lock only when Double Move is armed', () => {
+    const room = makeRoom(6, 5);
+    readyAll(room);
+    const player = room.players[0]!;
+    room.placePlayer(player.id, 2, -2);
+    player.resources = { wood: 1, food: 1, iron: 1 };
+    const twoStep = { q: 0, r: -2 };
+    expect(hexDistance({ q: 2, r: -2 }, twoStep)).toBe(2);
+    expect(() => room.submitMove(player.id, twoStep)).toThrow(/Illegal move/);
+
+    room.usePower(player.id, 'doubleMove');
+    const legal = room.syncFor(player.id, false).private?.prompt.legalMoves ?? [];
+    expect(legal.some((h) => h.q === twoStep.q && h.r === twoStep.r)).toBe(true);
+    expect(legal.every((h) => hexDistance({ q: player.q, r: player.r }, h) <= 2)).toBe(true);
+    room.submitMove(player.id, twoStep);
+    expect(player.pendingMove).toEqual(twoStep);
   });
 
   it('applies delayed poison at the end of the next round with vague wording', () => {
