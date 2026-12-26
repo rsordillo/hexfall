@@ -1,28 +1,43 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { gameSounds } from '../lib/gameSounds';
 
 export default function TimerBar({
   endsAt,
   startedAt,
   serverNow,
   compact = false,
+  tension = false,
 }: {
   endsAt: number | null;
   startedAt?: number | null;
   serverNow: number;
   compact?: boolean;
+  tension?: boolean;
 }) {
   const [now, setNow] = useState(Date.now());
   const skew = useMemo(() => Date.now() - serverNow, [serverNow]);
+  const lastTick = useRef<number | null>(null);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 120);
     return () => window.clearInterval(id);
   }, []);
-  if (!endsAt) return null;
   const localNow = now - skew;
-  const remain = Math.max(0, endsAt - localNow);
+  const remain = endsAt ? Math.max(0, endsAt - localNow) : 0;
+  const seconds = endsAt ? Math.ceil(remain / 1000) : 0;
+  useEffect(() => {
+    if (!tension || !endsAt) {
+      lastTick.current = null;
+      return;
+    }
+    if (seconds >= 1 && seconds <= 5 && lastTick.current !== seconds) {
+      lastTick.current = seconds;
+      gameSounds.countdownTick(seconds);
+    }
+    if (seconds > 5) lastTick.current = null;
+  }, [tension, endsAt, seconds]);
+  if (!endsAt) return null;
   const total = Math.max(1, endsAt - (startedAt ?? endsAt - 20000));
   const pct = Math.max(0, Math.min(1, remain / total));
-  const seconds = Math.ceil(remain / 1000);
   const r = 16;
   const c = 2 * Math.PI * r;
   return (

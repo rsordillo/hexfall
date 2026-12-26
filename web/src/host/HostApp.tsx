@@ -4,9 +4,10 @@ import type { PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
 import { FALLEN_PRESENTATION_MS, FALLEN_RECAP_MS } from '@shared/presentation';
 import { socket } from '../lib/socket';
-import { sfx } from '../lib/audio';
 import AvatarView from '../components/AvatarView';
+import MuteButton from '../components/MuteButton';
 import TimerBar from '../components/TimerBar';
+import { useHostGameAudio } from '../hooks/useGameAudio';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
 import HexMap from './HexMap';
 import FeedCard from '../components/FeedCard';
@@ -49,7 +50,6 @@ export default function HostApp() {
   const [recovery, setRecovery] = useState<'retry' | 'new' | null>(null);
   const [roomAttempt, setRoomAttempt] = useState(0);
   const [cinematic, setCinematic] = useState<CinematicState | null>(null);
-  const [muted, setMuted] = useState(() => cinematicAudio.isMuted());
   const sawLobby = useRef(false);
   const tributeRound = useRef<number | null>(null);
   const restoreCinematicFocus = useRef(false);
@@ -144,6 +144,7 @@ export default function HostApp() {
   }, [roomAttempt]);
 
   const pub = sync?.public;
+  const { muted, toggleMute } = useHostGameAudio(pub, Boolean(cinematic));
 
   const finishCinematic = useCallback(() => {
     cinematicAudio.stop();
@@ -156,27 +157,6 @@ export default function HostApp() {
     restoreCinematicFocus.current = false;
     (document.getElementById('host-continue') ?? document.getElementById('host-phase-heading'))?.focus();
   }, [cinematic]);
-
-  const toggleMute = useCallback(() => {
-    cinematicAudio.unlock();
-    setMuted(cinematicAudio.toggleMute());
-  }, []);
-
-  useEffect(() => {
-    const unlock = () => cinematicAudio.unlock();
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
-    return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (pub?.phase === 'ROLE_REVEAL') sfx.start();
-    if (pub?.outerWarning) sfx.warn();
-    if (pub?.phase === 'GAME_OVER') sfx.win();
-  }, [pub?.phase, pub?.outerWarning]);
 
   useEffect(() => {
     if (!pub || reconnecting) return;
@@ -254,7 +234,13 @@ export default function HostApp() {
             {pub.round > 0 ? ` · ${pub.round}` : ''}
             {(pub.phase === 'LOBBY' || pub.phase === 'NEXT_ROUND_READY') ? ` · ${pub.readyCount}/${pub.readyNeeded}` : ''}
           </h2>
-          <TimerBar endsAt={pub.phaseEndsAt} startedAt={pub.phaseStartedAt} serverNow={pub.serverNow} />
+          <TimerBar
+            endsAt={pub.phaseEndsAt}
+            startedAt={pub.phaseStartedAt}
+            serverNow={pub.serverNow}
+            tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
+          />
+          <MuteButton muted={muted} onToggle={toggleMute} />
         </div>
       </header>
       <p role="status" className="sr-only">
