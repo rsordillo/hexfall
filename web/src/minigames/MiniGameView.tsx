@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, PlayerPrompt } from '@shared/types';
 import { socket } from '../lib/socket';
+import HexTapGame from './HexTapGame';
 
 const FEEDBACK_MS = 1100;
 
@@ -118,7 +119,6 @@ const GAME_RULES = {
   connect_four: 'Drop a disc into a column and get four in a row.',
   rps: 'Throw rock, paper, or scissors at the same time. First to 2 wins.',
   reaction: 'Wait for green, then tap as fast as you can.',
-  hex_tap: 'Tap gold hexes for +1. Avoid red bombs, they cost 1. Highest score wins.',
   quick_draw: 'Wait for DRAW!, then tap as fast as you can. Tapping early is a foul.',
 } as const;
 
@@ -857,93 +857,6 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
       >
         {green ? 'Go' : 'Wait'}
       </button>
-    </section>
-  );
-}
-
-const HEX_LAYOUT = [
-  { hex: 0, x: 50, y: 18 },
-  { hex: 1, x: 22, y: 38 },
-  { hex: 2, x: 78, y: 38 },
-  { hex: 3, x: 50, y: 50 },
-  { hex: 4, x: 22, y: 70 },
-  { hex: 5, x: 78, y: 70 },
-  { hex: 6, x: 50, y: 86 },
-];
-
-function HexTapGame({
-  gameId,
-  state,
-  remainingMs,
-  durationMs,
-}: {
-  gameId: string;
-  state: NonNullable<PlayerPrompt['miniGame']>['hexTap'];
-  remainingMs: number;
-  durationMs: number;
-}) {
-  const game = state!;
-  const gate = useStarted(gameId);
-  const start = useRef(performance.now());
-  const [elapsed, setElapsed] = useState(Math.max(0, durationMs - remainingMs));
-  const [score, setScore] = useState(game.score);
-  const [done, setDone] = useState(false);
-  const tapped = useRef(new Set<number>());
-
-  useEffect(() => {
-    if (!gate.started) return;
-    start.current = performance.now();
-    const id = window.setInterval(() => setElapsed(performance.now() - start.current), 50);
-    const finish = window.setTimeout(() => {
-      setDone(true);
-      socket.emit('player:minigame', { gameId, hexTapDone: true });
-    }, 10_000);
-    return () => {
-      window.clearInterval(id);
-      window.clearTimeout(finish);
-    };
-  }, [gameId, gate.started]);
-
-  const tap = (hex: number) => {
-    if (!gate.started || done) return;
-    const now = performance.now() - start.current;
-    const beat = game.schedule.find((item) => item.hex === hex && now >= item.startMs && now <= item.endMs);
-    if (!beat || tapped.current.has(beat.id)) return;
-    tapped.current.add(beat.id);
-    setScore((value) => value + (beat.kind === 'gold' ? 1 : -1));
-    socket.emit('player:minigame', { gameId, hexTap: hex, elapsedMs: now });
-  };
-
-  if (!gate.started) {
-    return <StartGate title="Hex Tap" rule={GAME_RULES.hex_tap} onStart={gate.start} />;
-  }
-
-  return (
-    <section className="card space-y-4 p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-heading">Hex Tap</h2>
-        <span className="chip" style={{ background: '#fef3c7', color: '#92400e' }}>Score {score}</span>
-      </div>
-      <GameRule text={GAME_RULES.hex_tap} />
-      <div className="relative mx-auto h-72 w-full max-w-xs">
-        {HEX_LAYOUT.map(({ hex, x, y }) => {
-          const beat = game.schedule.find((item) => item.hex === hex && elapsed >= item.startMs && elapsed <= item.endMs);
-          const background = beat?.kind === 'gold' ? '#fde68a' : beat?.kind === 'bomb' ? '#fecaca' : '#f4f4f5';
-          const color = beat?.kind === 'gold' ? '#92400e' : beat?.kind === 'bomb' ? '#991b1b' : '#3f3f46';
-          return (
-            <button
-              key={hex}
-              type="button"
-              onClick={() => tap(hex)}
-              className="absolute flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[22px] text-heading"
-              style={{ left: `${x}%`, top: `${y}%`, background, color }}
-            >
-              {beat?.kind === 'gold' ? '●' : beat?.kind === 'bomb' ? '✖' : ''}
-            </button>
-          );
-        })}
-      </div>
-      {done && <p className="text-body">Locked · {score} points</p>}
     </section>
   );
 }

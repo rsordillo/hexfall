@@ -77,3 +77,14 @@ export function StarIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+export function BombIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <circle cx="11" cy="13.2" r="6.4" fill="currentColor" />
+      <path d="M14.6 7.4c.4-1.8 1.8-3 3.6-3.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M17.4 3.2 18.8 4.8 17.2 5.6Z" fill="currentColor" />
+      <circle cx="8.8" cy="11.4" r="1.1" fill="#fff" opacity="0.7" />
+    </svg>
+  );
+}
+
