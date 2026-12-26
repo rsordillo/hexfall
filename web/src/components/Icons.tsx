@@ -29,7 +29,7 @@ export function HeartIcon({ filled = true, size = 14 }: { filled?: boolean; size
       <path
         d="M12 20s-7-4.4-7-9.2C5 8 6.8 6.4 9 6.4c1.3 0 2.4.6 3 1.6.6-1 1.7-1.6 3-1.6 2.2 0 4 1.6 4 4.4C19 15.6 12 20 12 20Z"
         fill={filled ? '#e11d48' : 'none'}
-        stroke={filled ? '#e11d48' : '#d4d4d8'}
+        stroke={filled ? '#e11d48' : '#a1a1aa'}
         strokeWidth="1.8"
       />
     </svg>
