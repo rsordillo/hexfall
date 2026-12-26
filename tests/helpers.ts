@@ -5,14 +5,16 @@ const emoji = (value: string): Avatar => ({ type: 'emoji', value });
 
 export function makeRoom(playerCount = 3, seed = 42): GameRoom {
   const room = new GameRoom({ roomCode: 'TEST', seed, timerScale: 1 });
-  const names = ['Alex', 'Blair', 'Casey', 'Drew', 'Eden'];
-  const faces = ['🦊', '🐻', '🐼', '🦁', '🐸'];
+  const names = ['Alex', 'Blair', 'Casey', 'Drew', 'Eden', 'Fran', 'Gus', 'Hope', 'Ivan', 'Jade', 'Kira', 'Luke', 'Mira', 'Nate', 'Omar', 'Pia', 'Quin', 'Rae', 'Seth', 'Tess'];
+  const faces = ['🦊', '🐻', '🐼', '🦁', '🐸', '🐵', '🦄', '🐲', '🐺', '🐯', '🐨', '🐰', '🦉', '🐙', '🦋', '🐢', '🦈', '🐧', '🐝', '🦖'];
   for (let i = 0; i < playerCount; i++) {
-    room.addPlayer(names[i]!, emoji(faces[i]!), '19-35');
+    const player = room.addPlayer(names[i]!, emoji(faces[i]!), '19-35');
+    room.completeOnboarding(player.id);
   }
   room.startGame(1_000);
   for (const hex of room.map) {
     hex.tile = 'safe';
+    hex.danger = false;
     hex.revealed = true;
   }
   return room;
@@ -30,7 +32,7 @@ export function skipSolos(room: GameRoom, now = 4_000): void {
   if (room.phase !== 'REVEAL_AND_BOX') return;
   for (const p of room.living()) {
     const alone = room.living().filter((o) => o.q === p.q && o.r === p.r).length === 1;
-    if (alone && room.round < 7) room.submitMystery(p.id, 'skip', now);
+    if (alone && !room.isSuddenDeath() && !p.mysteryChoice) room.submitMystery(p.id, 'skip', now);
   }
   if (room.phase === 'REVEAL_AND_BOX') room.expirePhase(now + 20_000);
 }
@@ -40,7 +42,7 @@ export function resolveEncountersPeacefully(room: GameRoom, now = 5_000): void {
   if (room.phase !== 'ENCOUNTER_DECISION') return;
   for (const p of room.living()) {
     const group = room.living().filter((o) => o.q === p.q && o.r === p.r);
-    if (group.length === 2 && room.round < 7) room.submitEncounter(p.id, 'truce', now);
+    if (group.length === 2 && !room.isSuddenDeath()) room.submitEncounter(p.id, 'truce', now);
   }
   const murderer = room.players.find((p) => p.role === 'MURDERER' && p.isAlive);
   if (murderer && room.phase === 'ENCOUNTER_DECISION') {

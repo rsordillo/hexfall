@@ -12,11 +12,18 @@ export type Phase =
 export type Role = 'MURDERER' | 'SURVIVOR';
 export type TileKind = 'wood' | 'food' | 'iron' | 'safe' | 'trap';
 export type ResourceKind = 'wood' | 'food' | 'iron';
-export type MiniGameKind = 'precision' | 'trivia' | 'blind' | 'reaction';
+export type MiniGameKind = 'precision' | 'trivia' | 'blind' | 'reaction' | 'estimate';
 export type MiniGameMode = '1v1' | 'ffa' | 'solo';
 export type EncounterChoice = 'truce' | 'fight';
 export type MysteryChoice = 'open' | 'skip';
-export type CraftItem = 'shield' | 'medkit';
+export type CraftItem = 'shield' | 'medkit' | 'doubleMove';
+export type PowerItem = 'shield' | 'extraLife' | 'doubleMove';
+
+export interface Inventory {
+  shield: number;
+  extraLife: number;
+  doubleMove: number;
+}
 export type AgeBracket = 'under18' | '19-35' | '36-60' | '61+';
 export type TriviaTag = 'all' | AgeBracket;
 
@@ -49,6 +56,8 @@ export interface PublicHex {
   revealed: boolean;
   collapsed: boolean;
   warning: boolean;
+  cracking: boolean;
+  danger: boolean;
   tile: TileKind | null;
 }
 
@@ -66,6 +75,7 @@ export interface PublicPlayer {
   isBot?: boolean;
   ready?: boolean;
   ageBracket?: AgeBracket;
+  onboarded?: boolean;
 }
 
 export interface DamageEvent {
@@ -93,6 +103,24 @@ export interface TriviaPublic {
   id: string;
   prompt: string;
   options: string[];
+  questionNumber: number;
+  questionCount: number;
+}
+
+export interface EstimatePublic {
+  id: string;
+  prompt: string;
+  unit: string;
+  tolerance: number;
+  hint?: { low: number; high: number };
+}
+
+export interface EstimateReveal {
+  answer: number;
+  unit: string;
+  tolerance: number;
+  guess: number;
+  markers: { id: string; name: string; guess: number }[];
 }
 
 export interface PlayerPrompt {
@@ -113,6 +141,8 @@ export interface PlayerPrompt {
   canStay?: boolean;
   canCraftShield?: boolean;
   canCraftMedkit?: boolean;
+  canCraftDoubleMove?: boolean;
+  doubleMoveArmed?: boolean;
   canAccuse?: boolean;
   accusationTargets?: { id: string; name: string }[];
   poisonTargets?: { id: string; name: string }[];
@@ -123,9 +153,12 @@ export interface PlayerPrompt {
     kind: MiniGameKind;
     mode: MiniGameMode;
     trivia?: TriviaPublic;
+    estimate?: EstimatePublic;
+    estimateReveal?: EstimateReveal;
     reactionDelayMs?: number;
     edgeActive: boolean;
     durationMs: number;
+    remainingMs: number;
   };
 }
 
@@ -133,6 +166,9 @@ export interface PrivatePlayerState {
   playerId: string;
   role: Role | null;
   resources: Resources;
+  inventory: Inventory;
+  shieldArmed: boolean;
+  doubleMoveArmed: boolean;
   edge: number;
   accusationUsed: boolean;
   prompt: PlayerPrompt;

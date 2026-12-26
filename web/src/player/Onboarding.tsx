@@ -4,7 +4,7 @@ import { CampIcon, FoodIcon, HeartIcon, IronIcon, ShieldIcon, TrapIcon, WoodIcon
 const STEPS = [
   {
     title: 'Move & Gather',
-    sentence: 'Pick a nearby hex each round to collect resources.',
+    sentence: 'Move onto different hexes to collect Wood, Food, and Iron.',
     art: (
       <div className="flex items-center justify-center gap-3">
         <span className="chip" style={{ background: '#fed7aa', color: '#9a3412' }}><WoodIcon size={18} /></span>
@@ -25,21 +25,22 @@ const STEPS = [
     ),
   },
   {
-    title: 'Craft & Watch Out',
-    sentence: 'Craft a Shield or Medkit, and watch for the Murderer.',
+    title: 'Unlock Powers',
+    sentence: 'Spend resources on your phone for Shield, Extra Life, or Double Move.',
     art: (
-      <div className="flex items-center justify-center gap-3">
+      <div className="flex items-center justify-center gap-2">
         <span className="chip" style={{ background: '#bfdbfe', color: '#1e3a8a' }}><ShieldIcon size={18} /> Shield</span>
-        <span className="chip" style={{ background: '#fecaca', color: '#991b1b' }}><HeartIcon filled /> 4</span>
+        <span className="chip" style={{ background: '#fecaca', color: '#991b1b' }}><HeartIcon filled /> Extra Life</span>
+        <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>2-step</span>
       </div>
     ),
   },
   {
     title: 'Stay Inside',
-    sentence: 'The outer ring falls after Round 4. Last player wins.',
+    sentence: 'Tiles crack and fall each round. Stay on safe ground; last player standing wins.',
     art: (
       <div className="flex items-center justify-center gap-3">
-        <span className="chip" style={{ background: '#fecaca', color: '#991b1b' }}><TrapIcon size={18} /> Outer</span>
+        <span className="chip" style={{ background: '#fecaca', color: '#991b1b', outline: '2px solid #7f1d1d' }}><TrapIcon size={18} /> Crack</span>
         <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}><CampIcon size={18} /> Centre</span>
       </div>
     ),
@@ -53,7 +54,12 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10">
-      <p className="text-meta">How to play</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-meta">How to play</p>
+        <button className="btn btn-ghost px-3 py-2" onClick={onDone}>
+          Skip
+        </button>
+      </div>
       <section className="card mt-4 p-6">
         <h1 className="text-heading">{card.title}</h1>
         <div className="my-8">{card.art}</div>
@@ -67,12 +73,21 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
             />
           ))}
         </div>
-        <button
-          className="btn btn-primary mt-6 w-full"
-          onClick={() => (last ? onDone() : setStep((s) => s + 1))}
-        >
-          {last ? 'Join Lobby' : 'Next'}
-        </button>
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          <button
+            className="btn btn-ghost w-full disabled:opacity-35"
+            disabled={step === 0}
+            onClick={() => setStep((s) => Math.max(0, s - 1))}
+          >
+            Back
+          </button>
+          <button
+            className="btn btn-primary w-full"
+            onClick={() => (last ? onDone() : setStep((s) => s + 1))}
+          >
+            {last ? 'Join Lobby' : 'Next'}
+          </button>
+        </div>
       </section>
     </main>
   );

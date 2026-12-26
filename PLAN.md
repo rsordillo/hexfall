@@ -67,39 +67,52 @@ hexfall/
 - **Elimination (No Ghost Mode in v1):** Reaching `0 lives` eliminates the player (`isAlive: false`). Eliminated players see a clean spectator screen and watch the big screen until the match ends.
 - **Win condition:** Last living player standing wins, with a simultaneous-elimination tiebreak (section 3.7).
 
-### 3.2 Shrinking 19-Hex Catan Map
+### 3.2 Player-Count Map Scaling & Random Cracking Drops
 Axial coordinates `(q, r)` with radius `2`:
-- **Ring 0 (1 hex):** Centre Sanctuary (endgame arena).
+- **Ring 0 (1 hex):** Centre Sanctuary (endgame arena). Never cracks or drops.
 - **Ring 1 (6 hexes):** Inner Ring.
-- **Ring 2 (12 hexes):** Outer Ring (players spawn spread around this ring).
+- **Ring 2 (12 hexes):** Outer Ring.
 
-Shuffle the 18 non-centre tiles each match. Shuffle the player and outer-ring spawn orders; give the first 12 players distinct spawns, then reuse the spawn order for any extras. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects. The centre is always visible.
+The board size and drop rate are locked from the **initial player count at match start**:
+
+| Starting players | Starting board | Spawns | Cracking drops |
+| :--- | :--- | :--- | :--- |
+| 2–5 | 7-hex inner board. The 12 Outer Ring hexes start collapsed from Round 1. | Evenly around the 6 Inner Ring hexes. | 1 random perimeter tile per round, starting Round 2. |
+| 6–10 | Full 19-hex board. | Outer Ring first; extras reuse spawn order. | 3 random perimeter tiles per round, starting Round 2. |
+| 11–15 | Full 19-hex board. | Same as 6–10. | 2 random perimeter tiles per round, starting Round 2. |
+| 16–20 | Full 19-hex board. | Same as 6–10; 13–20 spread across non-centre hexes. | 2 random perimeter tiles per round from Round 3, then 3 per round once 10 or fewer living players remain. |
+
+Shuffle the non-centre tiles each match. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects. The centre is always visible.
 
 | Tile | Count | First reveal effect per arriving player |
 | :--- | ---: | :--- |
-| Wood Forest | 5 | `+2 Wood` |
-| Food Fields | 5 | `+2 Food` |
-| Iron Mountains | 4 | `+1 Iron` |
-| Safe Camp | 2 | Heal `1 life`, capped at 4 |
-| Trap / Danger | 2 | Queue `1` shieldable damage |
+| Wood Forest | 4+ | `+1 Wood` |
+| Food Fields | 4+ | `+1 Food` |
+| Iron Mountains | 3+ | `+1 Iron` |
+| Safe Camp | 3 | None beyond the camp mark |
+| Danger | 4 | Grants its underlying Wood, Food, or Iron, and queues `1` shieldable damage |
 | Centre Sanctuary | 1 | None |
 
-| Round Band | Active Hexes | Map State |
-| :--- | :--- | :--- |
-| Rounds 1-2 | All 19 | Full exploration; fog-of-war reveals tiles as players step onto them. |
-| Rounds 3-4 | 19 (Warning) | Warn on host and phones. Collapse the Outer Ring during the Round 4 summary. |
-| Rounds 5-6 | 7 (Warning) | Inner Ring + Centre only. Warn again and collapse the Inner Ring during the Round 6 summary. |
-| Round 7+ (Sudden Death) | 1 | Mandatory mini-game for all remaining players, including a final pair. Each contest eliminates the bottom half (rounded down), so 20 players finish within 5 contests. No movement, crafting, boxes, Truce, poison, or accusations. |
+Danger tiles keep a Wood, Food, or Iron resource on the hex face and a solid red outer ring. Collapsed tiles render muted grey.
 
-At each collapse, players on the collapsing ring take `1` shieldable damage. Surviving stranded players move to an adjacent active hex with the smallest `(q, r)` in lexicographic order. A forced move does not reveal the destination, pay out loot, or trigger an encounter that round. If a later voluntary arrival reveals that hex, only the arriving players get its effect.
+At the start of each eligible round, before Movement, the server marks up to `N` random **outermost active perimeter** tiles as `cracking` (1-round warning). Centre Sanctuary `(0,0)` is never selected. Selection uses the match RNG and a BFS connectivity guardrail: tiles are chosen one by one so that after every currently marked cracking tile falls, every remaining active tile is still reachable from `(0,0)`. Prefer outer-ring tiles before inner-ring tiles, then perimeter tiles with fewer active neighbours, while keeping the pick varied.
+
+Host and phone maps show cracking tiles with a pulsing dashed dark-red border and a crack badge over the tile's resource fill. Danger tiles keep their Wood / Food / Iron fill and icon, with a solid red outer ring. Collapsed tiles turn muted grey.
+
+At `ROUND_SUMMARY_AND_COLLAPSE`, every cracking tile collapses and becomes inactive. A living player still standing on a fallen tile takes `1` shieldable damage and is pushed to a valid adjacent active hex closest to `(0,0)`. A forced move does not reveal the destination, pay out loot, or trigger an encounter that round.
+
+**Sudden Death** starts once only Centre Sanctuary `(0,0)` remains active. All living players are pulled onto `(0,0)` for Free-For-All sudden death rounds. Mandatory mini-game for all remaining players, including a final pair. Each contest eliminates the bottom half (rounded down), so 20 players finish within 5 contests. No movement, crafting, boxes, Truce, poison, or accusations.
 
 ### 3.3 Resources & Crafting (v1)
 Players can choose one craft per Movement phase using resources they already hold. At lock, apply valid crafts before moving and before awarding tile or box loot. Don't charge for crafting at the life or shield cap.
 
+Players accumulate Wood, Food, and Iron across rounds. The phone Move screen shows a Powers bar with Shield, Extra Life, and Double Move. Each button is active only when the player can use it now. The host Craft Key sits under the tile Resource Key and lists all three recipes.
+
 | Item | Recipe | Effect |
 | :--- | :--- | :--- |
-| **Shield** | `2 Wood + 1 Iron` | Hold at most one. Automatically blocks the next shieldable damage in the summary's resolution order. |
-| **Medkit** | `2 Food + 1 Wood` | Use immediately on craft to restore `1 life` (max 4); cannot stockpile. |
+| **Shield** | `2 Wood + 1 Iron` | Spend immediately to activate Shield. Greyed out if already shielded or short on resources. Absorbs the next shieldable hit. |
+| **Extra Life** | `2 Food + 1 Wood` | Spend immediately to restore `1 life`. Greyed out at 4 lives or if short on resources. |
+| **Double Move** | `1 Wood + 1 Food + 1 Iron` | During Move, tap to highlight active hexes within 2 steps. Resources are spent only when a 2-step move locks in. Tap again to cancel without spending. |
 
 ### 3.4 Encounters & Mystery Boxes
 - **Solo arrival (Mystery Box):** A player who voluntarily moves and ends alone gets one `Open` or `Skip` choice, even on a revisit. Staying and forced movement never grant boxes. The first valid choice is final; the server rolls once on Open:
@@ -109,7 +122,7 @@ Players can choose one craft per Movement phase using resources they already hol
 - **3+ players on a hex:** Automatically start a free-for-all mini-game. In either normal-round format, only a sole lowest-ranked player takes `1` damage. See section 4 for scores and no-shows.
 
 ### 3.5 Secret Murderer: Delayed Poison & Accusations
-- **Delayed Poison:** After movement, the Murderer may privately choose one other living player on the same hex. A strike in round N locks out round N+1 and deals shieldable damage in the N+1 summary, even if the Murderer has since died or been kicked. Discard it if the target is no longer alive or the match has ended. Don't offer poison in Round 6 because no normal summary follows it. Delay obscures the source but doesn't guarantee secrecy when the TV showed who shared a hex.
+- **Delayed Poison:** After movement, the Murderer may privately choose one other living player on the same hex. A strike in round N locks out round N+1 and deals shieldable damage in the N+1 summary, even if the Murderer has since died or been kicked. Discard it if the target is no longer alive or the match has ended. Don't offer poison once Sudden Death has begun, because no normal summary follows it. Delay obscures the source but doesn't guarantee secrecy when the TV showed who shared a hex.
 - **One-Shot Accusation:** During Movement, a living Survivor may nominate another living player if the Murderer is still alive. Spend the charge when a valid choice locks, not when it is selected. Resolve in the summary: a correct guess heals the accuser `1 life` (max 4) and damages the Murderer `1 life`; a wrong guess damages the accuser `1 life`. Accusation damage bypasses shields. Give the accuser the result privately; public life changes may still give players a clue. If the Murderer is eliminated, continue without offering new accusations or poison.
 
 ### 3.6 Round State Machine
@@ -143,14 +156,17 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 
 ## 4. Mini-Games (Latency-Tolerant, Not Cheat-Proof)
 
-**First playable game: Quick-Fire Trivia (1v1, FFA, Solo).** Use a bundled all-ages bank with four clear choices per question, the same question for each contestant, and the answer key on the server. Correct beats wrong; wrong beats no answer. Rank correct answers by phone-reported elapsed time since question display, in 50ms buckets. Wrong answers tie with each other. Solo passes on a correct answer; Edge hides two wrong choices and is spent on a submitted answer. Avoid repeats within a match until the bank is exhausted.
+**Quick-Fire Trivia (1v1, FFA, Solo).** Use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Solo Mystery Box trivia passes only on 2/2. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
+
+**Close Enough / Estimate (1v1, FFA, Solo).** Use a bank of 35+ real-world numeric questions with a verified answer, unit, and ±tolerance. Solo passes if `|guess - answer| <= tolerance`; Edge widens solo tolerance by 50%. In 1v1/FFA, closest absolute error wins and the furthest loses 1 life; ties break by faster submission. Edge reduces competitive error by 20% and can show a bracket hint. The phone uses a numeric input, unit badge, and an animated reveal bar.
 
 **Shared rules:** The server validates participant, prompt, answer or score range, and deadline, and accepts only one result per player per prompt. Network arrival order never breaks ties. A reconnect can resume the same prompt within the grace window if its local timer is intact. If a reload or sleep discards or interrupts that timer, don't restart it; show a no-show for unanswered timed prompts and preserve any accepted result. Client timing reduces network bias but isn't proof of honest play; v1 assumes trusted friends.
 
-**Only add after the full loop is fun:**
+**Also in rotation:**
 - **Precision Stop (1v1, FFA, Solo):** Rank by distance from centre as a percentage of bar width; solo passes at 5% or less. Edge subtracts 5 percentage points from the error, flooring it at zero.
 - **Blind Clock (1v1, FFA):** Hide the timer after 1.5s. Rank by absolute error from 7s; Edge subtracts 250ms from that error, flooring it at zero.
 - **Reaction Duel (1v1):** After a random 2-5s wait, show `DRAW!` as well as a colour change. Rank valid taps by elapsed time from display. False starts and no-shows are equally last (both false-starting is a tie). Edge doesn't apply.
+- **Close Enough (1v1, FFA, Solo):** See Estimate rules above.
 
 For these timed games, a no-show ranks below a valid result, and equal scores tie. Use the same normal-round and Sudden Death tie rules as Trivia.
 
@@ -177,7 +193,7 @@ For these timed games, a no-show ranks below a valid result, and equal scores ti
 - **Animations, bars & infographics:** Use crisp, purposeful motion and clean visual bars/infographics so everyone can follow the action without reading walls of text (animated countdown bars and phase progress rings, smooth token glides between hexes, visual life/shield/resource bars on Host and phone, and animated round-summary cards).
 - **Expandable corner Map button (Phone):** Include a compact map icon button in the corner of the mobile UI that expands an overlay of the 19-hex board anytime.
 - **2-Hex Vision Radius (Phone Map):** On a player's phone map, only hex details and other players within **2 hexes** (axial distance `<= 2`) of their current hex are visible; tiles and players further away stay fogged out, enforced server-side in player state payloads.
-- **Mandatory simple onboarding (`/join`):** After choosing a name and avatar, players see four visual cards before entering the lobby: Move & Gather; Truce, Duel or FFA; Craft & Spot the Murderer; and Survive the Shrinking Map. Use one short sentence per card, `Next` to advance, and `Let's Play` to finish. Save completion on the seat so reconnect and Play Again don't repeat the walkthrough; a labelled `?` button reopens it without changing lobby readiness.
+- **Mandatory simple onboarding (`/join`):** After choosing a name and avatar, players see four visual cards before entering the lobby: Move & Gather (collect Wood, Food, and Iron); Face Others; Unlock Powers (spend those resources on the phone for Shield, Extra Life, or Double Move); and Survive the Shrinking Map. Use one short sentence per card, `Back` and `Next` to move between cards, `Skip` to finish early, and `Join Lobby` on the last card. Save completion on the seat so reconnect and Play Again don't repeat the walkthrough; a labelled `?` button reopens it without changing lobby readiness.
 - **Accessible phone play:** Don't rely on colour, audio, or animation alone for warnings, prompts, or results. Show text or icons, support reduced motion, and keep the phase's main action reachable without opening the map.
 - **Crowded hexes:** On the host board, group player markers into a count if they would overlap, and keep the roster and encounter participants legible at 20 players.
 

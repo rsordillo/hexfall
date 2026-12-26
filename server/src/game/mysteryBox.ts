@@ -19,6 +19,9 @@ export function grantRandomResources(resources: Resources, rng: Rng, count = 2):
   return gained;
 }
 
-export function pickSoloChallenge(rng: Rng): 'precision' | 'trivia' {
-  return rng.next() < 0.5 ? 'precision' : 'trivia';
+export function pickSoloChallenge(rng: Rng): 'precision' | 'trivia' | 'estimate' {
+  const roll = rng.next();
+  if (roll < 0.34) return 'precision';
+  if (roll < 0.67) return 'trivia';
+  return 'estimate';
 }

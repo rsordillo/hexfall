@@ -28,7 +28,7 @@ const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
   food: { fill: '#BBF7D0', ink: '#166534' },
   iron: { fill: '#BFDBFE', ink: '#1E3A8A' },
   safe: { fill: '#FEF08A', ink: '#713F12' },
-  trap: { fill: '#FECACA', ink: '#991B1B' },
+  trap: { fill: '#F4F4F5', ink: '#71717A' },
 };
 
 function TileGlyph({ tile, x, y, ink, sanctuary = false }: { tile: TileKind; x: number; y: number; ink: string; sanctuary?: boolean }) {
@@ -142,8 +142,8 @@ export default function HexMap({
         const cx = ox + x;
         const cy = oy + y;
         const style = hex.tile ? TILE_STYLE[hex.tile] : null;
-        const fill = hex.collapsed ? '#FECACA' : style ? style.fill : '#F4F4F5';
-        const ink = hex.collapsed ? '#991B1B' : style ? style.ink : '#A1A1AA';
+        const fill = hex.collapsed ? '#F4F4F5' : style ? style.fill : '#F4F4F5';
+        const ink = hex.collapsed ? '#A1A1AA' : style ? style.ink : '#A1A1AA';
         const sanctuary = hex.q === 0 && hex.r === 0 && Boolean(hex.tile) && !hex.collapsed;
         const isHere = sameHex(here, hex);
         const isLegal = legalKeys.has(`${hex.q},${hex.r}`);
@@ -151,14 +151,32 @@ export default function HexMap({
         const fogged = !hex.tile && !hex.collapsed;
         const muted = interactive && (!isLegal || hex.collapsed);
         const canTap = interactive && isLegal && !hex.collapsed;
-        const stroke = isSelected ? '#18181B' : isHere ? '#18181B' : isLegal && interactive ? '#3F3F46' : hex.warning ? '#991B1B' : suddenDeath && hex.ring === 0 ? '#5B21B6' : '#E4E4E7';
-        const strokeWidth = isSelected ? 3.4 : isHere ? 2.6 : isLegal && interactive ? 2.2 : hex.warning ? 3 : 1.5;
+        const cracking = Boolean(hex.cracking || hex.warning) && !hex.collapsed;
+        const danger = Boolean(hex.danger) && !hex.collapsed;
+        const stroke = cracking
+          ? '#7F1D1D'
+          : isSelected
+            ? '#18181B'
+            : isHere
+              ? '#18181B'
+              : danger
+                ? '#DC2626'
+                : hex.collapsed
+                  ? '#E4E4E7'
+                  : isLegal && interactive
+                    ? '#3F3F46'
+                    : suddenDeath && hex.ring === 0
+                      ? '#5B21B6'
+                      : '#E4E4E7';
+        const strokeWidth = cracking ? 3.2 : isSelected ? 3.4 : isHere ? 2.6 : danger ? 2.4 : isLegal && interactive ? 2.2 : 1.5;
         return (
           <g
             key={`${hex.q},${hex.r}`}
             data-hex={`${hex.q},${hex.r}`}
-            className={`${hex.warning ? 'ring-warn' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere ? 'hex-legal' : ''}`.trim()}
-            opacity={muted ? 0.42 : hex.collapsed ? 0.7 : fogged && interactive && !isLegal ? 0.55 : 1}
+            data-cracking={cracking ? 'true' : undefined}
+            data-danger={danger ? 'true' : undefined}
+            className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
+            opacity={muted ? 0.42 : hex.collapsed ? 0.55 : fogged && interactive && !isLegal ? 0.55 : 1}
             role={canTap ? 'button' : undefined}
             tabIndex={canTap ? 0 : undefined}
             aria-label={canTap ? (isHere ? 'Stay on your hex' : `Move to hex ${hex.q},${hex.r}`) : undefined}
@@ -188,9 +206,11 @@ export default function HexMap({
               fill={sanctuary ? '#E9D5FF' : fill}
               stroke={stroke}
               strokeWidth={strokeWidth}
+              strokeDasharray={cracking ? '7 4' : undefined}
+              strokeLinejoin="round"
             />
             {hex.collapsed ? (
-              <text x={cx} y={cy + 4} textAnchor="middle" fill="#991B1B" fontSize="12" fontFamily="Plus Jakarta Sans">
+              <text x={cx} y={cy + 4} textAnchor="middle" fill="#A1A1AA" fontSize="12" fontFamily="Plus Jakarta Sans">
                 ·
               </text>
             ) : hex.tile ? (
@@ -198,6 +218,12 @@ export default function HexMap({
             ) : (
               <g transform={`translate(${cx - 8}, ${cy - 8})`} color="#A1A1AA">
                 <FogIcon size={16} />
+              </g>
+            )}
+            {cracking && (
+              <g transform={`translate(${cx + 13}, ${cy - 15})`} pointerEvents="none" aria-hidden>
+                <circle r="8" fill="#FEF2F2" stroke="#7F1D1D" strokeWidth="1.4" />
+                <path d="M-2.6 -3.2 0.2 -0.4 -1.6 0.6 2.4 3.4" fill="none" stroke="#7F1D1D" strokeWidth="1.5" strokeLinecap="round" />
               </g>
             )}
             {isSelected && (

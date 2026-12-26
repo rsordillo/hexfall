@@ -99,6 +99,9 @@ describe('socket reconnect', () => {
     const alex = await joinPlayer('Alex', '🦊');
     const blair = await joinPlayer('Blair', '🐻');
 
+    alex.socket.emit('player:onboarded');
+    blair.socket.emit('player:onboarded');
+    await waitForSync(alex.socket, (p) => Boolean(p.public.players.find((pl) => pl.id === alex.playerId)?.onboarded), 'alex onboarded');
     const roleWait = waitForSync(alex.socket, (p) => p.public.phase === 'ROLE_REVEAL', 'role reveal');
     host.emit('host:start', { roomCode, hostToken });
     await roleWait;
@@ -179,5 +182,59 @@ describe('socket reconnect', () => {
     alexReady.emit('player:ready');
     const ready = await readySync;
     expect(ready.public.players.find((pl) => pl.id === alex.playerId)?.ready).toBe(true);
+  }, 20000);
+
+  it('rejects start until onboarding finishes and invalidates seats when the host ends the room', async () => {
+    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+
+    const host = await connect(port);
+    sockets.push(host);
+    const created = await emitAck<{ ok: boolean; roomCode?: string; hostToken?: string }>(host, 'host:create', {});
+    const roomCode = created.roomCode!;
+    const hostToken = created.hostToken!;
+
+    const alex = await connect(port);
+    sockets.push(alex);
+    const joinAck = await emitAck<{ ok: boolean; playerToken?: string; playerId?: string }>(alex, 'player:join', {
+      roomCode,
+      name: 'Alex',
+      avatar: { type: 'emoji', value: '🦊' },
+      ageBracket: '19-35',
+    });
+    expect(joinAck.ok).toBe(true);
+    const blair = await connect(port);
+    sockets.push(blair);
+    await emitAck(blair, 'player:join', {
+      roomCode,
+      name: 'Blair',
+      avatar: { type: 'emoji', value: '🐻' },
+      ageBracket: '19-35',
+    });
+
+    const blocked = waitForError(host);
+    host.emit('host:start', { roomCode, hostToken });
+    expect(await blocked).toMatch(/how-to-play|onboarding/i);
+
+    alex.emit('player:onboarded');
+    blair.emit('player:onboarded');
+    await waitForSync(alex, (p) => p.public.players.every((pl) => pl.onboarded), 'onboarded');
+
+    const playerHost = waitForError(alex);
+    alex.emit('host:start', { roomCode, hostToken });
+    expect(await playerHost).toMatch(/host/i);
+
+    const ended = new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timed out waiting for session:ended')), 4000);
+      alex.once('session:ended', (payload: { reason: string }) => {
+        clearTimeout(timer);
+        resolve(payload.reason);
+      });
+    });
+    host.emit('host:endRoom', { roomCode, hostToken });
+    expect(await ended).toBe('room-ended');
+    expect(server.rooms.has(roomCode)).toBe(false);
   }, 20000);
 });

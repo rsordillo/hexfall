@@ -32,7 +32,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
   app.use(express.json({ limit: '150kb' }));
 
   const rooms = new Map<string, GameRoom>();
-  const socketMeta = new Map<string, { roomCode: string; playerId?: string; hostToken?: string }>();
+  const socketMeta = new Map<string, { roomCode: string; playerId?: string; hostToken?: string; seat: 'host' | 'player' }>();
   const tapBuckets = new Map<string, { count: number; resetAt: number }>();
 
   if (persistEnabled) {
@@ -116,15 +116,34 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     });
   });
 
+  function replaceSeat(roomCode: string, seat: 'host' | 'player', exceptId: string, playerId?: string): void {
+    for (const [id, meta] of [...socketMeta.entries()]) {
+      if (id === exceptId) continue;
+      if (meta.roomCode !== roomCode || meta.seat !== seat) continue;
+      if (seat === 'player' && meta.playerId !== playerId) continue;
+      const other = io.sockets.sockets.get(id);
+      socketMeta.delete(id);
+      if (other) {
+        other.emit('session:ended', { reason: 'replaced' });
+        other.disconnect(true);
+      }
+    }
+  }
+
   io.on('connection', (socket) => {
     socket.on('host:create', (payload, ack) => {
       try {
+        if (socketMeta.get(socket.id)?.seat === 'player') {
+          ack?.({ ok: false, message: 'Host only' });
+          return;
+        }
         const existingToken = payload?.hostToken;
         if (existingToken) {
           const found = [...rooms.values()].find((r) => r.hostToken === existingToken && r.phase !== 'GAME_OVER');
           if (found) {
+            replaceSeat(found.roomCode, 'host', socket.id);
             socket.join(found.roomCode);
-            socketMeta.set(socket.id, { roomCode: found.roomCode, hostToken: found.hostToken });
+            socketMeta.set(socket.id, { roomCode: found.roomCode, hostToken: found.hostToken, seat: 'host' });
             refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
             emitRoom(found);
             ack?.({ ok: true, roomCode: found.roomCode, hostToken: found.hostToken });
@@ -135,7 +154,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
         const room = new GameRoom({ roomCode, timerScale: TIMER_SCALE });
         rooms.set(roomCode, room);
         socket.join(roomCode);
-        socketMeta.set(socket.id, { roomCode, hostToken: room.hostToken });
+        socketMeta.set(socket.id, { roomCode, hostToken: room.hostToken, seat: 'host' });
         refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
         persist();
         emitRoom(room);
@@ -151,8 +170,13 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
         ack?.({ ok: false, message: 'Host session not found' });
         return;
       }
+      if (socketMeta.get(socket.id)?.seat === 'player') {
+        ack?.({ ok: false, message: 'Host only' });
+        return;
+      }
+      replaceSeat(room.roomCode, 'host', socket.id);
       socket.join(room.roomCode);
-      socketMeta.set(socket.id, { roomCode: room.roomCode, hostToken: room.hostToken });
+      socketMeta.set(socket.id, { roomCode: room.roomCode, hostToken: room.hostToken, seat: 'host' });
       refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
       emitRoom(room);
       ack?.({ ok: true, roomCode: room.roomCode, hostToken: room.hostToken });
@@ -160,7 +184,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
 
     socket.on('host:start', (payload) => {
       const room = getRoom(payload.roomCode);
-      if (!room || room.hostToken !== payload.hostToken) {
+      const meta = socketMeta.get(socket.id);
+      if (!room || room.hostToken !== payload.hostToken || meta?.seat !== 'host') {
         socket.emit('room:error', { message: 'Only the host can start the match' });
         return;
       }
@@ -175,7 +200,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
 
     const withHost = (payload: { roomCode: string; hostToken: string }, fn: (room: GameRoom) => void) => {
       const room = getRoom(payload.roomCode);
-      if (!room || room.hostToken !== payload.hostToken) {
+      const meta = socketMeta.get(socket.id);
+      if (!room || room.hostToken !== payload.hostToken || meta?.seat !== 'host') {
         socket.emit('room:error', { message: 'Host only' });
         return;
       }
@@ -193,10 +219,27 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('host:kickAfk', (payload) => withHost(payload, (room) => room.kickAfk()));
     socket.on('host:skipTimer', (payload) => withHost(payload, (room) => room.skipTimer()));
     socket.on('host:playAgain', (payload) => withHost(payload, (room) => room.playAgain()));
+    socket.on('host:endRoom', (payload) => {
+      const room = getRoom(payload.roomCode);
+      const meta = socketMeta.get(socket.id);
+      if (!room || room.hostToken !== payload.hostToken || meta?.seat !== 'host') {
+        socket.emit('room:error', { message: 'Host only' });
+        return;
+      }
+      rooms.delete(room.roomCode);
+      persist();
+      for (const [id, otherMeta] of [...socketMeta.entries()]) {
+        if (otherMeta.roomCode !== room.roomCode) continue;
+        const other = io.sockets.sockets.get(id);
+        socketMeta.delete(id);
+        other?.emit('session:ended', { reason: 'room-ended' });
+      }
+    });
 
     socket.on('host:setJoinUrl', (payload) => {
       const room = getRoom(payload.roomCode);
-      if (!room || room.hostToken !== payload.hostToken) return;
+      const meta = socketMeta.get(socket.id);
+      if (!room || room.hostToken !== payload.hostToken || meta?.seat !== 'host') return;
       room.setJoinUrlOverride(payload.joinUrl);
       refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
       persist();
@@ -211,8 +254,9 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
           const existing = room.playerByToken(payload.playerToken);
           if (existing) {
             room.reconnect(payload.playerToken);
+            replaceSeat(room.roomCode, 'player', socket.id, existing.id);
             socket.join(room.roomCode);
-            socketMeta.set(socket.id, { roomCode: room.roomCode, playerId: existing.id });
+            socketMeta.set(socket.id, { roomCode: room.roomCode, playerId: existing.id, seat: 'player' });
             emitRoom(room);
             ack?.({ ok: true, playerToken: existing.token, playerId: existing.id, roomCode: room.roomCode });
             return;
@@ -222,7 +266,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
         if (!payload.ageBracket) throw new Error('Pick an age bracket');
         const player = room.addPlayer(payload.name, payload.avatar, payload.ageBracket);
         socket.join(room.roomCode);
-        socketMeta.set(socket.id, { roomCode: room.roomCode, playerId: player.id });
+        socketMeta.set(socket.id, { roomCode: room.roomCode, playerId: player.id, seat: 'player' });
         persist();
         emitRoom(room);
         ack?.({ ok: true, playerToken: player.token, playerId: player.id, roomCode: room.roomCode });
@@ -233,7 +277,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
 
     const withPlayer = (fn: (room: GameRoom, playerId: string) => void) => {
       const meta = socketMeta.get(socket.id);
-      if (!meta?.playerId) {
+      if (!meta?.playerId || meta.seat !== 'player') {
         socket.emit('room:error', { message: 'Join a room first' });
         return;
       }
@@ -251,9 +295,11 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       }
     };
 
+    socket.on('player:onboarded', () => withPlayer((room, id) => room.completeOnboarding(id)));
     socket.on('player:ready', () => withPlayer((room, id) => room.markReady(id)));
     socket.on('player:move', (payload) => withPlayer((room, id) => room.submitMove(id, payload)));
     socket.on('player:craft', (payload) => withPlayer((room, id) => room.craft(id, payload.item)));
+    socket.on('player:usePower', (payload) => withPlayer((room, id) => room.usePower(id, payload.item)));
     socket.on('player:accuse', (payload) => withPlayer((room, id) => room.accuse(id, payload.targetId)));
     socket.on('player:mystery', (payload) => withPlayer((room, id) => room.submitMystery(id, payload.choice)));
     socket.on('player:encounter', (payload) => withPlayer((room, id) => room.submitEncounter(id, payload.choice)));

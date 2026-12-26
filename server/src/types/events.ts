@@ -64,11 +64,13 @@ export interface MiniGameSubmitPayload {
   elapsedMs?: number;
   reactionMs?: number;
   falseStart?: boolean;
+  estimateGuess?: number;
 }
 
 export interface ServerToClientEvents {
   'state:sync': (payload: StateSyncPayload) => void;
   'room:error': (payload: { message: string }) => void;
+  'session:ended': (payload: { reason: 'room-ended' | 'replaced' | 'kicked' }) => void;
   toast: (payload: { message: string }) => void;
 }
 
@@ -82,10 +84,13 @@ export interface ClientToServerEvents {
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;
   'host:playAgain': (payload: HostStartPayload) => void;
+  'host:endRoom': (payload: HostStartPayload) => void;
   'player:join': (payload: PlayerJoinPayload, ack?: (res: PlayerAck) => void) => void;
+  'player:onboarded': () => void;
   'player:ready': () => void;
   'player:move': (payload: PlayerMovePayload) => void;
   'player:craft': (payload: PlayerCraftPayload) => void;
+  'player:usePower': (payload: { item: 'shield' | 'extraLife' | 'doubleMove' }) => void;
   'player:accuse': (payload: PlayerAccusePayload) => void;
   'player:mystery': (payload: PlayerMysteryPayload) => void;
   'player:encounter': (payload: PlayerEncounterPayload) => void;

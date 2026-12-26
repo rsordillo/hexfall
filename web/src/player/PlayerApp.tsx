@@ -30,6 +30,7 @@ export default function PlayerApp() {
   const [connected, setConnected] = useState(socket.connected);
   const [picked, setPicked] = useState<Axial | null>(null);
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
+  const [sessionEnded, setSessionEnded] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useWakeLock(joined);
@@ -64,6 +65,10 @@ export default function PlayerApp() {
       setJoined(true);
       setError(null);
       if (payload.private?.pendingMove) setPicked(payload.private.pendingMove);
+      const mine = payload.public.players.find((p) => p.id === payload.private?.playerId);
+      if (mine && mine.onboarded === false && localStorage.getItem(ONBOARD_KEY) === '1') {
+        socket.emit('player:onboarded');
+      }
     };
     const onError = (payload: { message: string }) => {
       if (isJoinFirstError(payload.message) && loadPlayerToken(code)) {
@@ -71,6 +76,13 @@ export default function PlayerApp() {
         return;
       }
       setError(payload.message);
+    };
+    const onSessionEnded = (payload: { reason: string }) => {
+      if (payload.reason === 'replaced') {
+        setSessionEnded('This seat opened in another tab.');
+        return;
+      }
+      setSessionEnded(payload.reason === 'kicked' ? 'You were removed from the room.' : 'Room ended. Ask the host for a new code.');
     };
     const onConnect = () => {
       setConnected(true);
@@ -85,6 +97,7 @@ export default function PlayerApp() {
 
     socket.on('state:sync', onSync);
     socket.on('room:error', onError);
+    socket.on('session:ended', onSessionEnded);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     document.addEventListener('visibilitychange', onVisible);
@@ -94,6 +107,7 @@ export default function PlayerApp() {
     return () => {
       socket.off('state:sync', onSync);
       socket.off('room:error', onError);
+      socket.off('session:ended', onSessionEnded);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       document.removeEventListener('visibilitychange', onVisible);
@@ -154,6 +168,15 @@ export default function PlayerApp() {
     <div className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>{error}</div>
   ) : null;
 
+  if (sessionEnded) {
+    return (
+      <main className="mx-auto min-h-screen max-w-md px-5 py-10">
+        <p className="text-meta">Hexfall</p>
+        <h1 className="text-heading mt-2">{sessionEnded}</h1>
+      </main>
+    );
+  }
+
   if (!joined || !pub || !priv) {
     return (
       <main className="mx-auto min-h-screen max-w-md px-5 py-10">
@@ -185,7 +208,8 @@ export default function PlayerApp() {
                   type="button"
                   key={emoji}
                   onClick={() => setAvatar({ type: 'emoji', value: emoji })}
-                  className={`rounded-xl py-2 ${avatar.type === 'emoji' && avatar.value === emoji ? 'bg-zinc-900 text-white' : 'bg-white border border-zinc-200'}`}
+                  aria-pressed={avatar.type === 'emoji' && avatar.value === emoji}
+                className={`rounded-xl py-2 ${avatar.type === 'emoji' && avatar.value === emoji ? 'bg-zinc-900 text-white' : 'bg-white border border-zinc-200'}`}
                   style={{ fontSize: 20 }}
                 >
                   {emoji}
@@ -228,11 +252,12 @@ export default function PlayerApp() {
 
   const prompt = priv.prompt;
 
-  if (showGuide) {
+  if (showGuide || (pub.phase === 'LOBBY' && me && me.onboarded === false)) {
     return (
       <Onboarding
         onDone={() => {
           localStorage.setItem(ONBOARD_KEY, '1');
+          socket.emit('player:onboarded');
           setShowGuide(false);
         }}
       />
@@ -284,6 +309,32 @@ export default function PlayerApp() {
         <ResourceChips resources={priv.resources} />
         {priv.edge > 0 && <span className="chip ml-2" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Edge</span>}
       </div>
+
+      {prompt.type === 'move' && (
+        <div className="mb-3 grid grid-cols-3 gap-1.5" aria-label="Powers">
+          <button
+            className="btn btn-ghost px-2 py-2 disabled:opacity-35"
+            disabled={!prompt.canCraftShield}
+            onClick={() => socket.emit('player:craft', { item: 'shield' })}
+          >
+            Shield
+          </button>
+          <button
+            className="btn btn-ghost px-2 py-2 disabled:opacity-35"
+            disabled={!prompt.canCraftMedkit}
+            onClick={() => socket.emit('player:craft', { item: 'medkit' })}
+          >
+            Extra Life
+          </button>
+          <button
+            className={`btn px-2 py-2 disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
+            disabled={!prompt.canCraftDoubleMove}
+            onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
+          >
+            {priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
+          </button>
+        </div>
+      )}
 
       {statusBanner}
 
@@ -352,9 +403,6 @@ export default function PlayerApp() {
               className="btn btn-ghost flex-1"
             >
               Stay
-            </button>
-            <button onClick={() => setDrawer(true)} className="btn btn-ghost flex-1">
-              Craft
             </button>
             {prompt.canAccuse && <AccuseButton targets={prompt.accusationTargets ?? []} />}
           </div>
@@ -440,8 +488,8 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && !priv.submittedMiniGame && <MiniGameView prompt={prompt} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && <Card title="Locked">Waiting</Card>}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal) && <MiniGameView prompt={prompt} />}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && <Card title="Locked">Waiting</Card>}
       {prompt.type === 'wait' && <Card title="Wait">{prompt.message}</Card>}
       {prompt.type === 'summary' && <Card title="Summary">Watch the board</Card>}
       {prompt.type === 'spectate' && <Card title="Out">Watch the board</Card>}
@@ -466,7 +514,14 @@ export default function PlayerApp() {
               onClick={() => socket.emit('player:craft', { item: 'medkit' })}
               className="btn btn-ghost mt-2 w-full disabled:opacity-40"
             >
-              Medkit
+              Extra Life
+            </button>
+            <button
+              disabled={!prompt.canCraftDoubleMove}
+              onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
+              className="btn btn-ghost mt-2 w-full disabled:opacity-40"
+            >
+              Double Move
             </button>
           </div>
         </div>
