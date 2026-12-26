@@ -43,7 +43,6 @@ export default function HostApp() {
   useEffect(() => {
     let active = true;
     let ended = false;
-    let joined = false;
     const onSync = (payload: StateSyncPayload) => {
       if (!payload.youAreHost) return;
       setSync(payload);
@@ -73,7 +72,6 @@ export default function HostApp() {
           setError(ack.message ?? 'Could not host');
           return;
         }
-        joined = true;
         const auth = { roomCode: ack.roomCode, hostToken: ack.hostToken };
         sessionStorage.setItem(HOST_KEY, JSON.stringify(auth));
         sessionStorage.removeItem(CREATE_KEY);
@@ -106,12 +104,8 @@ export default function HostApp() {
         return;
       }
       request('host:resume', stored, (ack) => {
-        if (ack.ok) saveHost(ack);
-        else if (!joined) createRoom();
-        else {
-          saveHost(ack);
-          setRecovery('new');
-        }
+        saveHost(ack);
+        if (!ack.ok) setRecovery('new');
       });
     };
     socket.on('state:sync', onSync);

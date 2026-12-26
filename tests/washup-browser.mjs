@@ -37,7 +37,7 @@ try {
   await joinForm.getByRole('textbox', { name: 'Room code' }).waitFor({ timeout: 5000 });
   await joinForm.close();
   const production = !process.argv.includes('--dev');
-  let dropNextAck = production;
+  let acksToDrop = production ? 1 : 0;
   if (production) {
     await host.addInitScript(() => {
       if (!sessionStorage.getItem('hexfall.host')) sessionStorage.setItem('hexfall.host', '{invalid');
@@ -45,8 +45,8 @@ try {
     await host.routeWebSocket(/\/socket\.io\//, (route) => {
       const peer = route.connectToServer();
       peer.onMessage((message) => {
-        if (dropNextAck && typeof message === 'string' && message.startsWith('43')) {
-          dropNextAck = false;
+        if (acksToDrop > 0 && typeof message === 'string' && message.startsWith('43')) {
+          acksToDrop--;
           return;
         }
         route.send(message);
@@ -59,7 +59,7 @@ try {
   assert.ok(await host.evaluate(() => JSON.parse(sessionStorage.getItem('hexfall.host')).hostToken));
   assert.equal(backend.rooms.size, 1);
   if (production) {
-    dropNextAck = true;
+    acksToDrop = 1;
     await host.reload();
     await host.getByRole('heading', { name: roomCode, exact: true }).waitFor({ timeout: 5000 });
     assert.equal(backend.rooms.size, 1);
@@ -216,9 +216,18 @@ try {
   phones.forEach(({ socket }) => socket.disconnect());
   for (let i = 0; i < 250 && backend.io.sockets.sockets.size > 1; i++) await delay(20);
   assert.equal(backend.io.sockets.sockets.size, 1);
-  backend.rooms.delete(roomCode);
+  if (production) acksToDrop = 2;
+  else backend.rooms.delete(roomCode);
   const [disconnectedHost] = backend.io.sockets.sockets.values();
   disconnectedHost.conn.close();
+  if (production) {
+    const retry = host.getByRole('button', { name: 'Retry', exact: true });
+    await retry.waitFor({ timeout: 10000 });
+    backend.rooms.delete(roomCode);
+    await retry.click();
+  }
+  await host.getByRole('button', { name: 'Create new room', exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(backend.rooms.size, 0, 'An expired session must not silently create a replacement');
   await host.getByRole('button', { name: 'Create new room', exact: true }).click({ timeout: 10000 });
   await host.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).waitFor({ timeout: 5000 });
   assert.equal(backend.rooms.size, 1);
