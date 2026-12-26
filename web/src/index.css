@@ -132,6 +132,30 @@ button, input {
   animation: hex-pulse 1.2s ease-in-out infinite;
 }
 
+@keyframes you-hex-pulse {
+  0%, 100% {
+    stroke-opacity: 0.55;
+    stroke-width: 3.1;
+  }
+  50% {
+    stroke-opacity: 1;
+    stroke-width: 4.4;
+  }
+}
+
+.hex-you-ring {
+  fill: none;
+  stroke: #16A34A;
+  stroke-linejoin: round;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px #22C55E);
+  animation: you-hex-pulse 1.15s ease-in-out infinite;
+}
+
+.hex-you-pill {
+  pointer-events: none;
+}
+
 .hex-tappable {
   outline: none;
 }
@@ -147,8 +171,14 @@ button, input {
   .ring-warn,
   .hex-legal .hex-face,
   .hex-cracking .hex-face,
+  .hex-you-ring,
   .event-card {
     animation: none;
+  }
+
+  .hex-you-ring {
+    stroke-opacity: 1;
+    stroke-width: 3.6;
   }
 }
 

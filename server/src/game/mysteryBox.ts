@@ -1,4 +1,5 @@
-import type { ResourceKind, Resources } from '../../../shared/types.ts';
+import type { MiniGameKind, ResourceKind, Resources } from '../../../shared/types.ts';
+import { pickRotatingKind, SOLO_MINI_GAME_KINDS } from './miniGameRotation.ts';
 import type { Rng } from './rng.ts';
 
 export type MysteryRoll = 'resources' | 'challenge';
@@ -19,9 +20,6 @@ export function grantRandomResources(resources: Resources, rng: Rng, count = 2):
   return gained;
 }
 
-export function pickSoloChallenge(rng: Rng): 'precision' | 'trivia' | 'estimate' {
-  const roll = rng.next();
-  if (roll < 0.34) return 'precision';
-  if (roll < 0.67) return 'trivia';
-  return 'estimate';
+export function pickSoloChallenge(rng: Rng, recent: MiniGameKind[] = []): MiniGameKind {
+  return pickRotatingKind(rng, SOLO_MINI_GAME_KINDS, recent);
 }

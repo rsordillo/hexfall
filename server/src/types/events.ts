@@ -65,6 +65,10 @@ export interface MiniGameSubmitPayload {
   reactionMs?: number;
   falseStart?: boolean;
   estimateGuess?: number;
+  memoryTap?: number;
+  mathIndex?: number;
+  higherLowerPick?: 'left' | 'right';
+  tttIndex?: number;
 }
 
 export interface ServerToClientEvents {

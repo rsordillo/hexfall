@@ -33,6 +33,14 @@ export function hexDistance(a: Axial, b: Axial): number {
   return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
 }
 
+export function hexBoardLabel(q: number, r: number): string {
+  const ordered = [...generateAxialGrid(2)].sort(
+    (a, b) => hexRing(a.q, a.r) - hexRing(b.q, b.r) || a.q - b.q || a.r - b.r,
+  );
+  const index = ordered.findIndex((h) => h.q === q && h.r === r);
+  return index >= 0 ? String(index + 1) : `${q},${r}`;
+}
+
 export function generateAxialGrid(radius = 2): Axial[] {
   const hexes: Axial[] = [];
   for (let q = -radius; q <= radius; q++) {

@@ -158,7 +158,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 
 **Quick-Fire Trivia (1v1, FFA, Solo).** Use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Solo Mystery Box trivia passes only on 2/2. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
 
-**Close Enough / Estimate (1v1, FFA, Solo).** Use a bank of 35+ real-world numeric questions with a verified answer, unit, and ±tolerance. Solo passes if `|guess - answer| <= tolerance`; Edge widens solo tolerance by 50%. In 1v1/FFA, closest absolute error wins and the furthest loses 1 life; ties break by faster submission. Edge reduces competitive error by 20% and can show a bracket hint. The phone uses a numeric input, unit badge, and an animated reveal bar.
+**Close Enough / Estimate (1v1, FFA, Solo).** Use a bank of 50+ real-world numeric questions with a verified answer, unit, and a generous ±tolerance of about 12–20% of the answer. Solo passes if `|guess - answer| <= tolerance`; Edge widens solo tolerance by 50%. In 1v1/FFA, closest absolute error wins and the furthest loses 1 life; ties break by faster submission. Edge reduces competitive error by 20% and can show a bracket hint. The phone uses a numeric input, unit badge, and an animated reveal bar.
 
 **Shared rules:** The server validates participant, prompt, answer or score range, and deadline, and accepts only one result per player per prompt. Network arrival order never breaks ties. A reconnect can resume the same prompt within the grace window if its local timer is intact. If a reload or sleep discards or interrupts that timer, don't restart it; show a no-show for unanswered timed prompts and preserve any accepted result. Client timing reduces network bias but isn't proof of honest play; v1 assumes trusted friends.
 
@@ -167,6 +167,16 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 - **Blind Clock (1v1, FFA):** Hide the timer after 1.5s. Rank by absolute error from 7s; Edge subtracts 250ms from that error, flooring it at zero.
 - **Reaction Duel (1v1):** After a random 2-5s wait, show `DRAW!` as well as a colour change. Rank valid taps by elapsed time from display. False starts and no-shows are equally last (both false-starting is a tie). Edge doesn't apply.
 - **Close Enough (1v1, FFA, Solo):** See Estimate rules above.
+- **Memory Flash (1v1, FFA, Solo):** A 3×3 grid flashes 4 tiles (5 in late rounds, 3 with Edge). Rank by correct taps in order, then local completion time.
+- **Quick Math Sprint (1v1, FFA, Solo):** Three multiple-choice arithmetic questions. Rank by correct count, then total local time. Edge removes one wrong option and adds 3s.
+- **Higher or Lower (1v1, FFA, Solo):** Four two-button comparison questions from a 40+ pair bank. Rank by correct count, then local time. Edge shows a hint.
+- **Tic-Tac-Toe (1v1 only):** Live 3×3 board. `X` goes first; Edge takes `X`. Each turn lasts 7s, then a random open square is auto-placed. Three in a row wins and the opponent loses 1 life. A full board with no winner is a draw and nobody loses a life.
+
+Rooms remember recent mini-game kinds so the same game does not repeat back-to-back. Solo Mystery Box challenges rotate across Trivia, Estimate, Memory Flash, Quick Math Sprint, Higher or Lower, Precision Stop, and Blind Clock, tracked per player.
+
+After each phone answer, the player immediately sees Correct/Wrong feedback, and Estimate shows the answer, their guess, and how far off they were.
+
+When delayed poison deals damage, the Host and phone summary feeds show a red murder alert naming the victim and the hex label.
 
 For these timed games, a no-show ranks below a valid result, and equal scores tie. Use the same normal-round and Sudden Death tie rules as Trivia.
 

@@ -1,10 +1,58 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PlayerPrompt } from '@shared/types';
+import type { AnswerFeedback, PlayerPrompt } from '@shared/types';
 import { socket } from '../lib/socket';
+
+const FEEDBACK_MS = 1100;
+
+function toneStyle(tone: AnswerFeedback['tone']) {
+  if (tone === 'good') return { background: '#dcfce7', color: '#166534' };
+  if (tone === 'close') return { background: '#fef3c7', color: '#92400e' };
+  return { background: '#fee2e2', color: '#991b1b' };
+}
+
+function AnswerFeedbackCard({ feedback }: { feedback: AnswerFeedback }) {
+  return (
+    <section className="card space-y-4 p-5">
+      <span className="chip" style={toneStyle(feedback.tone)}>{feedback.message}</span>
+      {feedback.prompt && <p className="text-body">{feedback.prompt}</p>}
+      {feedback.options && (
+        <div className="grid gap-2">
+          {feedback.options.map((opt, i) => {
+            const isCorrect = i === feedback.correctIndex;
+            const isPick = i === feedback.pickedIndex;
+            const background = isCorrect ? '#bbf7d0' : isPick ? '#fecaca' : '#f4f4f5';
+            const color = isCorrect ? '#166534' : isPick ? '#991b1b' : '#18181b';
+            return (
+              <div key={`${opt}-${i}`} className="btn text-left" style={{ background, color }}>
+                {opt}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
   const game = prompt.miniGame;
+  const feedback = game?.answerFeedback;
+  const [holdFeedback, setHoldFeedback] = useState(Boolean(feedback));
+  const seenSeq = useRef(0);
+
+  useEffect(() => {
+    if (!feedback || feedback.seq === seenSeq.current) return;
+    seenSeq.current = feedback.seq;
+    setHoldFeedback(true);
+    if (game?.kind === 'estimate') return;
+    const t = window.setTimeout(() => setHoldFeedback(false), FEEDBACK_MS);
+    return () => window.clearTimeout(t);
+  }, [feedback, game?.kind]);
+
   if (!game) return null;
+  if (feedback && game.kind !== 'estimate' && (holdFeedback || game.locked)) {
+    return <AnswerFeedbackCard feedback={feedback} />;
+  }
   if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   if (game.kind === 'trivia') {
     return (
@@ -20,7 +68,278 @@ export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
     return <EstimateGame gameId={game.id} game={game} />;
   }
   if (game.kind === 'blind') return <BlindClock gameId={game.id} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  if (game.kind === 'memory') {
+    return (
+      <MemoryFlash
+        gameId={game.id}
+        sequence={game.memory?.sequence ?? []}
+        flashMs={game.memory?.flashMs ?? 2500}
+        remainingMs={game.remainingMs}
+        durationMs={game.durationMs}
+        feedback={game.answerFeedback}
+      />
+    );
+  }
+  if (game.kind === 'math') {
+    return <MathSprint gameId={game.id} math={game.math!} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  }
+  if (game.kind === 'higher_lower') {
+    return <HigherLower gameId={game.id} question={game.higherLower!} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  }
+  if (game.kind === 'tic_tac_toe') {
+    return <TicTacToeGame gameId={game.id} board={game.ticTacToe!} serverNowHint={game.remainingMs} />;
+  }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+}
+
+function TicTacToeGame({
+  gameId,
+  board,
+}: {
+  gameId: string;
+  board: NonNullable<PlayerPrompt['miniGame']>['ticTacToe'];
+  serverNowHint: number;
+}) {
+  const ttt = board!;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(id);
+  }, []);
+  const seconds = ttt.turnEndsAt ? Math.max(0, Math.ceil((ttt.turnEndsAt - now) / 1000)) : 0;
+  const play = (index: number) => {
+    if (!ttt.yourTurn || ttt.board[index] || ttt.winner || ttt.draw) return;
+    socket.emit('player:minigame', { gameId, tttIndex: index });
+  };
+  return (
+    <section className="card space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Tic-Tac-Toe</h2>
+        <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
+          You are {ttt.you}
+        </span>
+      </div>
+      <p className="text-body">
+        {ttt.resultMessage ?? (ttt.yourTurn ? `Your turn · ${seconds}s` : `Opponent's turn · ${seconds}s`)}
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        {ttt.board.map((cell, index) => (
+          <button
+            key={index}
+            type="button"
+            disabled={!ttt.yourTurn || Boolean(cell) || Boolean(ttt.winner) || ttt.draw}
+            onClick={() => play(index)}
+            className="aspect-square rounded-2xl text-display"
+            style={{
+              background: cell === 'X' ? '#fecaca' : cell === 'O' ? '#bfdbfe' : '#f4f4f5',
+              color: cell === 'X' ? '#991b1b' : '#1e3a8a',
+            }}
+            aria-label={`Square ${index + 1}`}
+          >
+            {cell ?? ''}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const MEMORY_COLORS = ['#FED7AA', '#BBF7D0', '#BFDBFE', '#FEF08A', '#E9D5FF', '#FECACA', '#FDE68A', '#A7F3D0', '#C7D2FE'];
+
+function MemoryFlash({
+  gameId,
+  sequence,
+  flashMs,
+  remainingMs,
+  durationMs,
+  feedback,
+}: {
+  gameId: string;
+  sequence: number[];
+  flashMs: number;
+  remainingMs: number;
+  durationMs: number;
+  feedback?: AnswerFeedback;
+}) {
+  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
+  const [phase, setPhase] = useState<'flash' | 'input'>(alreadyElapsed >= flashMs ? 'input' : 'flash');
+  const [lit, setLit] = useState<number | null>(null);
+  const [step, setStep] = useState(0);
+  const started = useRef(performance.now());
+  const locked = useRef(false);
+
+  useEffect(() => {
+    if (phase !== 'flash' || sequence.length === 0) {
+      setPhase('input');
+      started.current = performance.now();
+      return;
+    }
+    const each = flashMs / sequence.length;
+    let i = 0;
+    setLit(sequence[0] ?? null);
+    const id = window.setInterval(() => {
+      i += 1;
+      if (i >= sequence.length) {
+        window.clearInterval(id);
+        setLit(null);
+        setPhase('input');
+        started.current = performance.now();
+        return;
+      }
+      setLit(sequence[i] ?? null);
+    }, each);
+    return () => window.clearInterval(id);
+  }, [flashMs, phase, sequence]);
+
+  const tap = (tile: number) => {
+    if (phase !== 'input' || locked.current) return;
+    const next = step + 1;
+    setStep(next);
+    socket.emit('player:minigame', {
+      gameId,
+      memoryTap: tile,
+      elapsedMs: alreadyElapsed + (performance.now() - started.current),
+    });
+    if (tile !== sequence[step] || next >= sequence.length) locked.current = true;
+  };
+
+  return (
+    <section className="card space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Memory</h2>
+        <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
+          {phase === 'flash' ? 'Watch' : `${Math.min(step + 1, sequence.length)} / ${sequence.length}`}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {MEMORY_COLORS.map((color, tile) => (
+          <button
+            key={tile}
+            type="button"
+            disabled={phase !== 'input' || locked.current}
+            onClick={() => tap(tile)}
+            className="aspect-square rounded-2xl border border-zinc-200"
+            style={{
+              background:
+                feedback?.memoryTap === tile
+                  ? feedback.correct
+                    ? '#86efac'
+                    : '#fca5a5'
+                  : lit === tile
+                    ? '#16A34A'
+                    : color,
+              opacity: phase === 'flash' && lit !== tile ? 0.55 : 1,
+            }}
+            aria-label={`Tile ${tile + 1}`}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function MathSprint({
+  gameId,
+  math,
+  remainingMs,
+  durationMs,
+}: {
+  gameId: string;
+  math: { id: string; prompt: string; options: string[]; questionNumber: number; questionCount: number };
+  remainingMs: number;
+  durationMs: number;
+}) {
+  const started = useRef(performance.now());
+  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    setPicked(null);
+    started.current = performance.now();
+  }, [math.id, math.questionNumber]);
+  const choose = (index: number) => {
+    if (picked !== null) return;
+    setPicked(index);
+    socket.emit('player:minigame', { gameId, mathIndex: index, elapsedMs: alreadyElapsed + (performance.now() - started.current) });
+  };
+  return (
+    <section className="card space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Math</h2>
+        <span className="chip" style={{ background: '#dbeafe', color: '#1e3a8a' }}>
+          Q{math.questionNumber} / {math.questionCount}
+        </span>
+      </div>
+      <p className="text-display text-center">{math.prompt}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {math.options.map((opt, i) => (
+          <button key={`${math.id}-${opt}`} onClick={() => choose(i)} className={`btn ${picked === i ? 'btn-primary' : 'btn-ghost'}`}>
+            {opt}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function HigherLower({
+  gameId,
+  question,
+  remainingMs,
+  durationMs,
+}: {
+  gameId: string;
+  question: { id: string; prompt: string; left: string; right: string; questionNumber: number; questionCount: number; hint?: string };
+  remainingMs: number;
+  durationMs: number;
+}) {
+  const started = useRef(performance.now());
+  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
+  const [picked, setPicked] = useState<'left' | 'right' | null>(null);
+  useEffect(() => {
+    setPicked(null);
+    started.current = performance.now();
+  }, [question.id, question.questionNumber]);
+  const choose = (pick: 'left' | 'right') => {
+    if (picked !== null) return;
+    setPicked(pick);
+    socket.emit('player:minigame', {
+      gameId,
+      higherLowerPick: pick,
+      elapsedMs: alreadyElapsed + (performance.now() - started.current),
+    });
+  };
+  return (
+    <section className="card space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Higher or Lower</h2>
+        <span className="chip" style={{ background: '#fef08a', color: '#713f12' }}>
+          Q{question.questionNumber} / {question.questionCount}
+        </span>
+      </div>
+      <p className="text-body">{question.prompt}</p>
+      {question.hint && (
+        <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
+          Hint: {question.hint}
+        </p>
+      )}
+      <div className="grid gap-2">
+        <button
+          onClick={() => choose('left')}
+          className={`btn py-5 ${picked === 'left' ? 'btn-primary' : 'btn-ghost'}`}
+          style={picked === 'left' ? undefined : { background: '#ffedd5', color: '#9a3412' }}
+        >
+          {question.left}
+        </button>
+        <button
+          onClick={() => choose('right')}
+          className={`btn py-5 ${picked === 'right' ? 'btn-primary' : 'btn-ghost'}`}
+          style={picked === 'right' ? undefined : { background: '#dbeafe', color: '#1e3a8a' }}
+        >
+          {question.right}
+        </button>
+      </div>
+    </section>
+  );
 }
 
 function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remainingMs: number; durationMs: number }) {
@@ -139,7 +458,7 @@ function EstimateGame({
     socket.emit('player:minigame', { gameId, estimateGuess: guess });
   };
   if (reveal) {
-    return <EstimateRevealBar reveal={reveal} />;
+    return <EstimateRevealBar reveal={reveal} feedback={game.answerFeedback} />;
   }
   return (
     <section className="card space-y-4 p-5">
@@ -177,20 +496,24 @@ function EstimateGame({
 
 function EstimateRevealBar({
   reveal,
+  feedback,
 }: {
   reveal: NonNullable<NonNullable<PlayerPrompt['miniGame']>['estimateReveal']>;
+  feedback?: AnswerFeedback;
 }) {
   const guesses = reveal.markers.map((m) => m.guess);
   const min = Math.min(reveal.answer - reveal.tolerance * 3, ...guesses, reveal.answer);
   const max = Math.max(reveal.answer + reveal.tolerance * 3, ...guesses, reveal.answer);
   const span = Math.max(0.001, max - min);
   const pct = (n: number) => `${((n - min) / span) * 100}%`;
+  const offBy = Math.abs(reveal.guess - reveal.answer);
+  const tone = feedback?.tone ?? (offBy <= reveal.tolerance ? 'good' : offBy <= reveal.tolerance * 2 ? 'close' : 'bad');
   return (
     <section className="card space-y-4 p-5">
       <h2 className="text-heading">Close Enough</h2>
-      <p className="text-body">
-        Answer: {reveal.answer} {reveal.unit}
-      </p>
+      <span className="chip" style={toneStyle(tone)}>
+        {feedback?.message ?? `Answer: ${reveal.answer} ${reveal.unit} — You guessed ${reveal.guess} ${reveal.unit} (off by ${offBy} ${reveal.unit})`}
+      </span>
       <div className="estimate-bar relative h-12 rounded-full bg-zinc-100">
         <div
           className="absolute top-2 h-8 rounded-full"

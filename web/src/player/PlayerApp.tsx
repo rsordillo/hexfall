@@ -13,6 +13,7 @@ import MiniGameView from '../minigames/MiniGameView';
 import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
+import FeedCard from '../components/FeedCard';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -488,10 +489,19 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal) && <MiniGameView prompt={prompt} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && <Card title="Locked">Waiting</Card>}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe) && <MiniGameView prompt={prompt} />}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && <Card title="Locked">Waiting</Card>}
       {prompt.type === 'wait' && <Card title="Wait">{prompt.message}</Card>}
-      {prompt.type === 'summary' && <Card title="Summary">Watch the board</Card>}
+      {prompt.type === 'summary' && (
+        <Card title="Summary">
+          <div className="space-y-2">
+            {(pub.lastSummary.length ? pub.lastSummary : pub.damageFeed).slice().reverse().map((event) => (
+              <FeedCard key={event.id} event={event} />
+            ))}
+            {pub.lastSummary.length === 0 && pub.damageFeed.length === 0 && <p className="text-body">Watch the board</p>}
+          </div>
+        </Card>
+      )}
       {prompt.type === 'spectate' && <Card title="Out">Watch the board</Card>}
       {pub.phase === 'GAME_OVER' && <Card title="Done">Match over</Card>}
 
@@ -536,7 +546,13 @@ export default function PlayerApp() {
             </button>
           </div>
           <div className="flex min-h-0 flex-1 items-center">
-            <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} fit />
+            <HexMap
+              map={pub.map}
+              players={pub.players}
+              suddenDeath={pub.suddenDeath}
+              fit
+              here={me && me.q !== null && me.r !== null ? { q: me.q, r: me.r } : null}
+            />
           </div>
           <div className="mt-3">
             <TileLegend compact />

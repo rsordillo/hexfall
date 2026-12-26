@@ -151,28 +151,28 @@ export default function HexMap({
         const canTap = interactive && isLegal && !hex.collapsed;
         const cracking = Boolean(hex.cracking || hex.warning) && !hex.collapsed;
         const danger = Boolean(hex.danger) && !hex.collapsed;
+        const showYou = Boolean(here) && isHere && !hex.collapsed;
         const stroke = cracking
           ? '#7F1D1D'
           : isSelected
             ? '#18181B'
-            : isHere
-              ? '#18181B'
-              : danger
-                ? '#DC2626'
-                : hex.collapsed
-                  ? '#E4E4E7'
-                  : isLegal && interactive
-                    ? '#3F3F46'
-                    : suddenDeath && hex.ring === 0
-                      ? '#5B21B6'
-                      : '#E4E4E7';
-        const strokeWidth = cracking ? 3.2 : isSelected ? 3.4 : isHere ? 2.6 : danger ? 2.4 : isLegal && interactive ? 2.2 : 1.5;
+            : danger
+              ? '#DC2626'
+              : hex.collapsed
+                ? '#E4E4E7'
+                : isLegal && interactive
+                  ? '#3F3F46'
+                  : suddenDeath && hex.ring === 0
+                    ? '#5B21B6'
+                    : '#E4E4E7';
+        const strokeWidth = cracking ? 3.2 : isSelected ? 3.4 : danger ? 2.4 : isLegal && interactive ? 2.2 : 1.5;
         return (
           <g
             key={`${hex.q},${hex.r}`}
             data-hex={`${hex.q},${hex.r}`}
             data-cracking={cracking ? 'true' : undefined}
             data-danger={danger ? 'true' : undefined}
+            data-here={showYou ? 'true' : undefined}
             className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
             opacity={hex.collapsed ? 0.55 : 1}
             role={canTap ? 'button' : undefined}
@@ -214,6 +214,18 @@ export default function HexMap({
             ) : hex.tile ? (
               <TileGlyph tile={hex.tile} x={cx} y={cy} ink={sanctuary ? '#5B21B6' : ink} sanctuary={sanctuary} />
             ) : null}
+            <text
+              x={cx}
+              y={cy + size - 16}
+              textAnchor="middle"
+              fill={hex.collapsed ? '#A1A1AA' : '#3F3F46'}
+              fontSize="9"
+              fontWeight="700"
+              fontFamily="Plus Jakarta Sans"
+              pointerEvents="none"
+            >
+              {hex.label}
+            </text>
             {cracking && (
               <g transform={`translate(${cx + 13}, ${cy - 15})`} pointerEvents="none" aria-hidden>
                 <circle r="8" fill="#FEF2F2" stroke="#7F1D1D" strokeWidth="1.4" />
@@ -225,6 +237,24 @@ export default function HexMap({
                 <circle r="8" fill="#18181B" />
                 <path d="M-3.2 0.2  -1 2.4  3.4 -2.4" fill="none" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
               </g>
+            )}
+            {showYou && (
+              <>
+                <polygon
+                  className="hex-you-ring"
+                  points={hexPoints(cx, cy, size + 1.5)}
+                  fill="none"
+                  stroke="#16A34A"
+                  strokeWidth="3.4"
+                  aria-hidden
+                />
+                <g className="hex-you-pill" transform={`translate(${cx}, ${cy - size + 11})`} aria-hidden>
+                  <rect x="-13" y="-7" width="26" height="14" rx="7" fill="#16A34A" />
+                  <text textAnchor="middle" y="3.4" fontSize="8" fontWeight="700" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
+                    YOU
+                  </text>
+                </g>
+              </>
             )}
           </g>
         );

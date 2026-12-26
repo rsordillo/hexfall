@@ -12,7 +12,7 @@ export type Phase =
 export type Role = 'MURDERER' | 'SURVIVOR';
 export type TileKind = 'wood' | 'food' | 'iron' | 'safe' | 'trap';
 export type ResourceKind = 'wood' | 'food' | 'iron';
-export type MiniGameKind = 'precision' | 'trivia' | 'blind' | 'reaction' | 'estimate';
+export type MiniGameKind = 'precision' | 'trivia' | 'blind' | 'reaction' | 'estimate' | 'memory' | 'math' | 'higher_lower' | 'tic_tac_toe';
 export type MiniGameMode = '1v1' | 'ffa' | 'solo';
 export type EncounterChoice = 'truce' | 'fight';
 export type MysteryChoice = 'open' | 'skip';
@@ -59,6 +59,7 @@ export interface PublicHex {
   cracking: boolean;
   danger: boolean;
   tile: TileKind | null;
+  label: string;
 }
 
 export interface PublicPlayer {
@@ -80,7 +81,8 @@ export interface PublicPlayer {
 export interface DamageEvent {
   id: string;
   text: string;
-  kind: 'duel' | 'ffa' | 'mystery' | 'accusation' | 'collapse' | 'poison' | 'trap' | 'shield' | 'heal' | 'elim' | 'info';
+  kind: 'duel' | 'ffa' | 'mystery' | 'accusation' | 'collapse' | 'poison' | 'murder' | 'trap' | 'shield' | 'heal' | 'elim' | 'info';
+  severity?: 'danger';
 }
 
 export interface PublicMiniGame {
@@ -90,6 +92,12 @@ export interface PublicMiniGame {
   playerIds: string[];
   hex: Axial | null;
   status: 'waiting' | 'running' | 'done';
+  ticTacToe?: {
+    board: Array<'X' | 'O' | null>;
+    turn: 'X' | 'O' | null;
+    winner: 'X' | 'O' | null;
+    draw: boolean;
+  };
 }
 
 export interface PublicEncounter {
@@ -120,6 +128,54 @@ export interface EstimateReveal {
   tolerance: number;
   guess: number;
   markers: { id: string; name: string; guess: number }[];
+}
+
+export interface MemoryPublic {
+  sequence: number[];
+  flashMs: number;
+  tileCount: number;
+}
+
+export interface MathPublic {
+  id: string;
+  prompt: string;
+  options: string[];
+  questionNumber: number;
+  questionCount: number;
+}
+
+export interface HigherLowerPublic {
+  id: string;
+  prompt: string;
+  left: string;
+  right: string;
+  questionNumber: number;
+  questionCount: number;
+  hint?: string;
+}
+
+export interface TicTacToePublic {
+  board: Array<'X' | 'O' | null>;
+  you: 'X' | 'O';
+  turn: 'X' | 'O' | null;
+  yourTurn: boolean;
+  turnEndsAt: number | null;
+  winner: 'X' | 'O' | null;
+  draw: boolean;
+  resultMessage?: string;
+}
+
+export interface AnswerFeedback {
+  seq: number;
+  correct: boolean;
+  tone: 'good' | 'close' | 'bad';
+  message: string;
+  prompt?: string;
+  options?: string[];
+  pickedIndex?: number;
+  correctIndex?: number;
+  memoryTap?: number;
+  expectedTap?: number;
 }
 
 export interface PlayerPrompt {
@@ -154,6 +210,12 @@ export interface PlayerPrompt {
     trivia?: TriviaPublic;
     estimate?: EstimatePublic;
     estimateReveal?: EstimateReveal;
+    memory?: MemoryPublic;
+    math?: MathPublic;
+    higherLower?: HigherLowerPublic;
+    ticTacToe?: TicTacToePublic;
+    answerFeedback?: AnswerFeedback;
+    locked?: boolean;
     reactionDelayMs?: number;
     edgeActive: boolean;
     durationMs: number;
