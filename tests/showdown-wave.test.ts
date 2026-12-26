@@ -195,7 +195,10 @@ describe('showdown and collapse floor', () => {
     expect(room.players.every((p) => p.lives === 6)).toBe(true);
     expect(room.toPublicState().showdown).toBe(true);
     expect(room.toPublicState().maxLives).toBe(6);
-    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.expirePhase(50_000);
+    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
+      if (room.phaseEndsAt == null) room.continueRound(room.round);
+      else room.expirePhase(50_000);
+    }
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     expect(room.miniGames[0]?.mode).toBe('1v1');
   });
@@ -220,7 +223,10 @@ describe('clues, feed, and duel cards', () => {
     }
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(30_000);
     // Poison lands next summary.
-    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.expirePhase(40_000);
+    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
+      if (room.phaseEndsAt == null) room.continueRound(room.round);
+      else room.expirePhase(40_000);
+    }
     if (room.phase === 'NEXT_ROUND_READY') {
       for (const p of room.living()) room.markReady(p.id);
     }

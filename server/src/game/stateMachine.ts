@@ -4,8 +4,10 @@ import type {
   Avatar,
   Axial,
   CraftItem,
+  ContestResult,
   DamageEvent,
   EncounterChoice,
+  EstimateReveal,
   AnswerFeedback,
   MiniGameKind,
   MiniGameMode,
@@ -17,6 +19,8 @@ import type {
   PrivatePlayerState,
   PublicRoomState,
   Resources,
+  RoundChange,
+  RoundWashup,
   Role,
   RpsThrow,
   SplitOrStealChoice,
@@ -89,6 +93,7 @@ import {
   type EstimateQuestion,
 } from './estimateBank.ts';
 import { createRng, type Rng } from './rng.ts';
+import { contestAnswers, contestScore } from './roundResults.ts';
 
 
 export const MIN_PLAYERS = 2;
@@ -232,6 +237,7 @@ export interface MiniGameSession {
   results: Record<string, number>;
   submitted: Record<string, boolean>;
   submittedAt: Record<string, number>;
+  noShows?: string[];
   answerFeedback: Record<string, AnswerFeedback>;
 }
 
@@ -253,6 +259,10 @@ export interface RoomSnapshot {
   miniGames: MiniGameSession[];
   damageFeed: DamageEvent[];
   lastSummary: DamageEvent[];
+  roundWashup?: RoundWashup | null;
+  estimateReveals?: Record<string, EstimateReveal>;
+  roundChanges?: Record<string, RoundChange>;
+  centreClash?: number;
   winnerId: string | null;
   usedTriviaIds: string[];
   usedEstimateIds: string[];
@@ -317,6 +327,10 @@ export class GameRoom {
   miniGames: MiniGameSession[] = [];
   damageFeed: DamageEvent[] = [];
   lastSummary: DamageEvent[] = [];
+  private roundWashup: RoundWashup | null = null;
+  private estimateReveals: Record<string, EstimateReveal> = {};
+  private roundChanges: Record<string, RoundChange> = {};
+  private centreClash = 0;
   winnerId: string | null = null;
   usedTriviaIds = new Set<string>();
   usedEstimateIds = new Set<string>();
@@ -387,6 +401,10 @@ export class GameRoom {
     }));
     room.damageFeed = snap.damageFeed;
     room.lastSummary = snap.lastSummary;
+    room.roundWashup = snap.roundWashup ?? null;
+    room.estimateReveals = snap.estimateReveals ?? {};
+    room.roundChanges = snap.roundChanges ?? {};
+    room.centreClash = snap.centreClash ?? 0;
     room.winnerId = snap.winnerId;
     room.usedTriviaIds = new Set(snap.usedTriviaIds);
     room.eventSeq = snap.eventSeq;
@@ -412,6 +430,10 @@ export class GameRoom {
       miniGames: this.miniGames,
       damageFeed: this.damageFeed,
       lastSummary: this.lastSummary,
+      roundWashup: this.roundWashup,
+      estimateReveals: this.estimateReveals,
+      roundChanges: this.roundChanges,
+      centreClash: this.centreClash,
       winnerId: this.winnerId,
       usedTriviaIds: [...this.usedTriviaIds],
       usedEstimateIds: [...this.usedEstimateIds],
@@ -539,7 +561,11 @@ export class GameRoom {
   }
 
   skipTimer(now = Date.now()): void {
-    this.expirePhase(now);
+    if (this.phase !== 'ROUND_SUMMARY_AND_COLLAPSE') this.expirePhase(now);
+  }
+
+  continueRound(round: number, now = Date.now()): void {
+    if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE' && this.round === round) this.advancePhase(now);
   }
 
   playAgain(): void {
@@ -565,6 +591,10 @@ export class GameRoom {
     this.miniGames = [];
     this.damageFeed = [];
     this.lastSummary = [];
+    this.roundWashup = null;
+    this.estimateReveals = {};
+    this.roundChanges = {};
+    this.centreClash = 0;
     this.winnerId = null;
     this.usedTriviaIds = new Set();
     this.usedEstimateIds = new Set();
@@ -713,7 +743,7 @@ export class GameRoom {
       if (player.resources.food < 2 || player.resources.wood < 1) throw new Error('Need 2 Food and 1 Wood');
       player.resources.food -= 2;
       player.resources.wood -= 1;
-      player.lives = Math.min(MAX_LIVES, player.lives + 1);
+      this.restoreLife(player);
       return;
     }
     if (item === 'doubleMove') {
@@ -863,6 +893,9 @@ export class GameRoom {
       return;
     }
     const score = this.scoreMinigame(game, player, payload);
+    if (game.kind === 'estimate' && (!Number.isFinite(payload.estimateGuess) || !Number.isFinite(score))) {
+      throw new Error('Enter a valid estimate');
+    }
     game.results[playerId] = score;
     game.submitted[playerId] = true;
     game.submittedAt[playerId] = now;
@@ -870,7 +903,6 @@ export class GameRoom {
     player.miniGameScore = score;
     if (game.kind === 'estimate' && typeof payload.estimateGuess === 'number') {
       game.estimateGuesses[playerId] = payload.estimateGuess;
-      this.setEstimateFeedback(game, player, payload.estimateGuess);
     }
     if (game.kind === 'blind') {
       this.setBlindFeedback(game, player, payload.elapsedMs ?? 0);
@@ -887,19 +919,24 @@ export class GameRoom {
     const progress = game.triviaProgress[player.id] ?? 0;
     const view = game.triviaViews[player.id]?.[progress];
     if (!view) throw new Error('No trivia question');
+    if (!Number.isInteger(payload.triviaIndex) || payload.triviaIndex! < 0 || payload.triviaIndex! >= view.options.length) {
+      throw new Error('Invalid quiz answer');
+    }
     const elapsed = clamp(payload.elapsedMs ?? 12000, 0, 20000);
     game.triviaElapsed[player.id] = (game.triviaElapsed[player.id] ?? 0) + elapsed;
     const correct = payload.triviaIndex === view.answer;
     if (correct) {
       game.triviaCorrect[player.id] = (game.triviaCorrect[player.id] ?? 0) + 1;
     }
-    this.setChoiceFeedback(game, player.id, {
-      correct,
-      prompt: view.prompt,
-      options: view.options,
-      pickedIndex: payload.triviaIndex,
-      correctIndex: view.answer,
-    });
+    if (game.mode === 'solo') {
+      this.setChoiceFeedback(game, player.id, {
+        correct,
+        prompt: view.prompt,
+        options: view.options,
+        pickedIndex: payload.triviaIndex,
+        correctIndex: view.answer,
+      });
+    }
     game.triviaProgress[player.id] = progress + 1;
     if ((game.triviaProgress[player.id] ?? 0) < 2) return;
     const totalCorrect = game.triviaCorrect[player.id] ?? 0;
@@ -965,19 +1002,6 @@ export class GameRoom {
     };
   }
 
-  private setEstimateFeedback(game: MiniGameSession, player: InternalPlayer, guess: number): void {
-    if (!game.estimate) return;
-    const error = Math.abs(guess - game.estimate.answer);
-    const tolerance = game.mode === 'solo' ? estimateSoloTolerance(game.estimate, player.usedEdgeThisGame) : game.estimate.tolerance;
-    const tone = error <= tolerance ? 'good' : error <= tolerance * 2 ? 'close' : 'bad';
-    const unit = game.estimate.unit;
-    game.answerFeedback[player.id] = {
-      seq: this.nextFeedbackSeq(game, player.id),
-      correct: error <= tolerance,
-      tone,
-      message: `Answer: ${game.estimate.answer} ${unit} — You guessed ${guess} ${unit} (off by ${Number(error.toFixed(2))} ${unit})`,
-    };
-  }
 
   private turnMs(): number {
     return Math.max(800, Math.round(TIC_TAC_TOE_TURN_MS * Math.max(this.timerScale, 0.35)));
@@ -1338,12 +1362,8 @@ export class GameRoom {
         if (!player.isAlive || player.connected || player.miniGameSubmitted) continue;
         if (player.disconnectedAt && now - player.disconnectedAt >= DISCONNECT_GRACE_MS) {
           const game = this.miniGames.find((g) => g.playerIds.includes(player.id) && !g.submitted[player.id]);
-          if (game) {
-            game.results[player.id] = -9999;
-            game.submitted[player.id] = true;
-            game.submittedAt[player.id] = now;
-            player.miniGameSubmitted = true;
-            player.miniGameScore = -9999;
+          if (game && game.kind !== 'tic_tac_toe') {
+            this.finalizeMissingScore(game, player.id, now);
             changed = true;
           }
         }
@@ -1571,6 +1591,7 @@ export class GameRoom {
       damageFeed: this.damageFeed.slice(-12),
       lastSummary: this.lastSummary,
       encounters: this.publicEncounters(),
+      roundWashup: this.phase === 'ROUND_SUMMARY_AND_COLLAPSE' ? this.roundWashup : null,
       miniGames: this.miniGames.map((g) => ({
         id: g.id,
         kind: g.kind,
@@ -1630,6 +1651,9 @@ export class GameRoom {
       showdown: this.showdown,
       maxLives: this.showdown ? SHOWDOWN_MAX_LIVES : MAX_LIVES,
       clues: this.clues.map((clue) => ({ ...clue })),
+      centreDamage: this.isSuddenDeath() && !this.showdown && this.phase !== 'GAME_OVER'
+        ? this.centreClash + (this.phase === 'NEXT_ROUND_READY' ? 1 : 0)
+        : undefined,
       readyCount: (this.phase === 'LOBBY' ? this.players : this.living()).filter((p) => p.ready).length,
       readyNeeded: this.phase === 'LOBBY' ? this.players.length : this.living().length,
       playerCount: this.players.length,
@@ -1661,8 +1685,9 @@ export class GameRoom {
   }
 
   syncFor(playerId: string | null, youAreHost: boolean, now = Date.now()): StateSyncPayload {
+    const state = this.toPublicState(now);
     return {
-      public: this.toPublicState(now),
+      public: youAreHost ? state : { ...state, roundWashup: null },
       private: playerId ? this.toPrivateState(playerId) : null,
       youAreHost,
     };
@@ -1696,7 +1721,7 @@ export class GameRoom {
     }
     if (phase === 'ENCOUNTER_DECISION') this.beginEncounters();
     if (phase === 'MINIGAMES_AND_BOXES') this.beginMinigames(now);
-    if (phase === 'ROUND_SUMMARY_AND_COLLAPSE') this.resolveSummary();
+    if (phase === 'ROUND_SUMMARY_AND_COLLAPSE') this.resolveSummary(now);
     if (phase === 'NEXT_ROUND_READY') {
       for (const p of this.players) p.ready = false;
     }
@@ -1731,6 +1756,9 @@ export class GameRoom {
       const longest = Math.max(...this.miniGames.map((g) => g.durationMs), this.timerMs(phase));
       this.phaseEndsAt = now + longest + Math.round(5000 * Math.max(this.timerScale, 0.35));
     }
+    if (phase === 'ROUND_SUMMARY_AND_COLLAPSE' && (this.roundWashup?.contests.length || this.winnerId)) {
+      this.phaseEndsAt = null;
+    }
   }
 
   private resetPhaseInputs(): void {
@@ -1744,7 +1772,7 @@ export class GameRoom {
       p.ready = this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY' || this.phase === 'LOBBY' ? p.ready : false;
       p.miniGameSubmitted = false;
       p.miniGameScore = null;
-      p.usedEdgeThisGame = false;
+      if (this.phase !== 'MINIGAMES_AND_BOXES') p.usedEdgeThisGame = false;
     }
     if (this.phase !== 'MINIGAMES_AND_BOXES') this.miniGames = [];
   }
@@ -1757,16 +1785,39 @@ export class GameRoom {
     return this.showdown ? SHOWDOWN_MAX_LIVES : MAX_LIVES;
   }
 
-  private beginMovement(): void {
-    if (this.isSuddenDeath() || this.showdown) {
+  private beginRound(now: number): void {
+    this.roundChanges = {};
+    this.estimateReveals = {};
+    if (onlyOneHexRemains(this.map) && this.living().length === 2) {
+      this.maybeStartShowdown([]);
       for (const p of this.living()) {
         p.q = 0;
         p.r = 0;
-        p.pendingMove = { q: 0, r: 0 };
+        p.mysteryOutcome = null;
+        p.doubleMoveArmed = false;
       }
-      for (const hex of this.map) hex.cracking = false;
+      this.enterPhase('MINIGAMES_AND_BOXES', now);
       return;
     }
+    if (!this.isSuddenDeath()) {
+      this.enterPhase('MOVEMENT', now);
+      return;
+    }
+
+    this.centreClash += 1;
+    this.pendingTraps = [];
+    this.pendingAccusations = [];
+    this.pendingPoisons = [];
+    for (const p of this.living()) {
+      p.q = 0;
+      p.r = 0;
+      p.mysteryOutcome = null;
+      p.doubleMoveArmed = false;
+    }
+    this.enterPhase('MINIGAMES_AND_BOXES', now);
+  }
+
+  private beginMovement(): void {
     this.markCrackingTiles();
   }
 
@@ -1879,10 +1930,12 @@ export class GameRoom {
     }
   }
 
-  private resolveSummary(): void {
+  private resolveSummary(now: number): void {
     const feed: DamageEvent[] = [];
     this.lastSummary = feed;
     const aliveBefore = this.living();
+    const clash = this.centreClash > 0 && this.isSuddenDeath() && !this.showdown ? this.centreClash : null;
+    const collapsed = this.map.filter((h) => h.cracking && !h.collapsed).map((h) => hexBoardLabel(h.q, h.r));
 
     for (const trapId of this.pendingTraps) {
       const trapped = this.playerById(trapId);
@@ -1892,107 +1945,28 @@ export class GameRoom {
     }
     this.pendingTraps = [];
 
-    for (const game of this.miniGames) {
-      this.finalizeMissingScores(game);
-      if (game.mode === 'solo') {
-        const pid = game.playerIds[0]!;
-        const player = this.playerById(pid);
-        if (!player?.isAlive) continue;
-        const passed = this.soloPassed(game, player);
-        if (passed) {
-          if (player.edge < 1) player.edge = 1;
-          feed.push(this.event('info', `${player.name} passed a solo challenge and earned an Edge token!`));
-        } else {
-          this.applyLifeLoss(player, 'mystery', `${player.name} failed a Mystery Box challenge. -1 life`, true, feed);
-        }
-      } else if (game.mode === '1v1') {
-        const [aId, bId] = game.playerIds;
-        const a = this.playerById(aId!);
-        const b = this.playerById(bId!);
-        if (!a || !b) continue;
-        if (game.kind === 'split_or_steal' && game.splitOrSteal?.bothLose) {
-          const shieldedA = a.shields > 0;
-          const shieldedB = b.shields > 0;
-          this.applyLifeLoss(a, 'duel', `${a.name} lost the duel. -1 life`, true, feed);
-          this.applyLifeLoss(b, 'duel', `${b.name} lost the duel. -1 life`, true, feed);
-          feed.push(this.duelEvent(game, a, b, {
-            draw: false,
-            winnerId: null,
-            loserIds: [a.id, b.id],
-            shielded: { [a.id]: shieldedA, [b.id]: shieldedB },
-          }));
-          continue;
-        }
-        const drawn =
-          (game.kind === 'tic_tac_toe' && game.ticTacToe?.draw) ||
-          (game.kind === 'connect_four' && game.connectFour?.draw) ||
-          (game.kind === 'split_or_steal' && game.splitOrSteal?.draw) ||
-          (game.kind === 'rps' && game.rps?.draw);
-        if (drawn) {
-          feed.push(this.duelEvent(game, a, b, { draw: true, winnerId: null, loserIds: [], shielded: {} }));
-          continue;
-        }
-        const sa = game.results[a.id] ?? -9999;
-        const sb = game.results[b.id] ?? -9999;
-        const winnerId =
-          game.kind === 'tic_tac_toe' ? game.ticTacToe?.winnerId ?? null
-            : game.kind === 'connect_four' ? game.connectFour?.winnerId ?? null
-              : game.kind === 'split_or_steal' ? game.splitOrSteal?.winnerId ?? null
-                : game.kind === 'rps' ? game.rps?.winnerId ?? null
-                  : this.breakScoreTie(game, a.id, b.id, sa, sb);
-        if (!winnerId) {
-          feed.push(this.duelEvent(game, a, b, { draw: true, winnerId: null, loserIds: [], shielded: {} }));
-        } else {
-          const winner = winnerId === a.id ? a : b;
-          const loser = winnerId === a.id ? b : a;
-          const shielded = loser.shields > 0;
-          this.applyLifeLoss(loser, 'duel', `${loser.name} lost the duel. -1 life`, true, feed);
-          feed.push(this.duelEvent(game, winner, loser, {
-            draw: false,
-            winnerId: winner.id,
-            loserIds: [loser.id],
-            shielded: { [loser.id]: shielded },
-          }));
-        }
-      } else if (game.mode === 'ffa') {
-        const scored = game.playerIds
-          .map((id) => ({ player: this.playerById(id)!, score: game.results[id] ?? -9999 }))
-          .filter((x) => x.player?.isAlive);
-        if (scored.length === 0) continue;
-        const lowest = Math.min(...scored.map((s) => s.score));
-        const tied = scored.filter((s) => s.score === lowest);
-        const losers =
-          tied.length === 1
-            ? tied
-            : (() => {
-                const slowest = Math.max(...tied.map((s) => game.submittedAt[s.player.id] ?? 0));
-                const late = tied.filter((s) => (game.submittedAt[s.player.id] ?? 0) === slowest);
-                return late.length === tied.length ? [] : late;
-              })();
-        feed.push(this.event('ffa', `Free-for-all on a crowded hex! Lowest score loses a life.`));
-        if (losers.length === 0) {
-          feed.push(this.event('info', 'The free-for-all ended in a dead tie.'));
-        }
-        for (const loser of losers) {
-          this.applyLifeLoss(loser.player, 'ffa', `${loser.player.name} finished last in the free-for-all. -1 life`, true, feed);
+    const contests = this.miniGames.map((game) => {
+      this.finalizeMissingScores(game, now);
+      if (game.estimate) {
+        for (const id of game.playerIds) {
+          const reveal = this.estimateRevealFor(game, id);
+          if (reveal) this.estimateReveals[id] = reveal;
         }
       }
-    }
+      return this.resolveContest(game, clash, feed);
+    });
 
     for (const accusation of this.pendingAccusations) {
       const accuser = this.playerById(accusation.accuserId);
       const target = this.playerById(accusation.targetId);
       if (!accuser || !target) continue;
       if (target.id === this.murdererId) {
-        if (accuser.isAlive) {
-          accuser.lives = Math.min(this.lifeCap(), accuser.lives + 1);
-          feed.push(this.event('heal', `${accuser.name} correctly accused the Murderer! +1 life`));
-        }
+        if (accuser.isAlive) this.restoreLife(accuser);
         if (target.isAlive) {
-          this.applyLifeLoss(target, 'accusation', `The accused Murderer, ${target.name}, loses 1 life!`, false, feed);
+          this.applyLifeLoss(target, 'accusation', null, false, feed);
         }
       } else if (accuser.isAlive) {
-        this.applyLifeLoss(accuser, 'accusation', `${accuser.name} accused the wrong player. -1 life`, false, feed);
+        this.applyLifeLoss(accuser, 'accusation', null, false, feed);
       }
     }
     this.pendingAccusations = [];
@@ -2010,6 +1984,7 @@ export class GameRoom {
     this.damageFeed.push(...feed);
     this.checkWinner(aliveBefore.filter((p) => !p.isAlive));
     this.maybeStartShowdown(feed);
+    this.roundWashup = { clash, contests, collapsed, changes: Object.values(this.roundChanges) };
   }
 
   private maybeStartShowdown(feed: DamageEvent[]): void {
@@ -2018,12 +1993,131 @@ export class GameRoom {
     this.showdown = true;
     this.showdownStarted = true;
     for (const player of this.living()) {
+      const before = player.lives;
       player.lives = Math.min(SHOWDOWN_MAX_LIVES, player.lives + SHOWDOWN_BONUS_LIVES);
+      this.changeFor(player.id).livesGained += player.lives - before;
     }
     const event = this.event('info', 'Showdown! Both finalists gain 2 lives.');
     feed.push(event);
     this.damageFeed.push(event);
     this.lastSummary = feed;
+  }
+
+  private resolveContest(game: MiniGameSession, clash: number | null, feed: DamageEvent[]): ContestResult {
+    const noShow = (id: string) => game.noShows?.includes(id) ?? false;
+    const invalidReaction = (id: string) => noShow(id) || game.results[id] === -1;
+    const compare = (a: string, b: string) => {
+      if (game.kind === 'reaction' && (invalidReaction(a) || invalidReaction(b))) {
+        return Number(invalidReaction(a)) - Number(invalidReaction(b));
+      }
+      const attendance = Number(noShow(a)) - Number(noShow(b));
+      if (attendance || noShow(a)) return attendance;
+      if (game.kind === 'trivia') {
+        const correctness = (game.triviaCorrect[b] ?? 0) - (game.triviaCorrect[a] ?? 0);
+        const complete = (id: string) => (game.triviaProgress[id] ?? 0) >= game.triviaQuestions.length;
+        const completion = Number(complete(b)) - Number(complete(a));
+        if (correctness || completion) return correctness || completion;
+      }
+      return (game.results[b] ?? 0) - (game.results[a] ?? 0);
+    };
+    const order = clash === null ? this.players.map((p) => p.id) :
+      createRng(this.rngSeed).shuffle(this.players.map((p) => p.id));
+    const ranked = game.playerIds.map((id) => this.playerById(id))
+      .filter((p): p is InternalPlayer => Boolean(p))
+      .sort((a, b) => Number(b.isAlive) - Number(a.isAlive) || compare(a.id, b.id) || order.indexOf(a.id) - order.indexOf(b.id));
+    const eligible = ranked.filter((p) => p.isAlive);
+    const first = eligible[0];
+    const last = eligible.at(-1);
+    const tied = !first || !last || compare(first.id, last.id) === 0;
+    const bottom = last ? eligible.filter((p) => compare(last.id, p.id) === 0) : [];
+    const drawn =
+      (game.kind === 'tic_tac_toe' && game.ticTacToe?.draw) ||
+      (game.kind === 'connect_four' && game.connectFour?.draw) ||
+      (game.kind === 'split_or_steal' && game.splitOrSteal?.draw) ||
+      (game.kind === 'rps' && game.rps?.draw);
+    const bothLose = game.kind === 'split_or_steal' && Boolean(game.splitOrSteal?.bothLose);
+    const duelWinnerId =
+      game.kind === 'tic_tac_toe' ? game.ticTacToe?.winnerId ?? null
+        : game.kind === 'connect_four' ? game.connectFour?.winnerId ?? null
+          : game.kind === 'split_or_steal' ? game.splitOrSteal?.winnerId ?? null
+            : game.kind === 'rps' ? game.rps?.winnerId ?? null
+              : null;
+    const showdownTieBreak = this.showdown && clash === null && game.mode === '1v1' && eligible.length === 2 && tied && !drawn && !bothLose && !duelWinnerId;
+    const losers = clash !== null
+      ? eligible.slice(Math.ceil(eligible.length / 2))
+      : bothLose ? eligible
+        : drawn ? []
+          : duelWinnerId ? eligible.filter((p) => p.id !== duelWinnerId)
+            : showdownTieBreak ? [eligible[1]!]
+              : game.mode === 'solo' || eligible.length < 2 || bottom.length !== 1 ? [] : bottom;
+    const solo = game.mode === 'solo' ? ranked[0] : undefined;
+    const passed = solo ? this.soloPassed(game, solo) : false;
+
+    if (solo?.isAlive) {
+      if (passed) {
+        solo.edge = 1;
+        feed.push(this.event('info', `${solo.name} passed a solo challenge and earned an Edge token!`));
+      } else {
+        this.applyLifeLoss(solo, 'mystery', `${solo.name} failed a Mystery Box challenge. -1 life`, true, feed);
+      }
+    } else if (game.mode !== 'solo') {
+      if (clash !== null) {
+        feed.push(this.event('ffa', `Centre clash ${clash}: the bottom half take ${clash} damage.`));
+      } else if (drawn) {
+        if (game.mode === '1v1' && eligible.length === 2) {
+          feed.push(this.duelEvent(game, eligible[0]!, eligible[1]!, { draw: true, winnerId: null, loserIds: [], shielded: {} }));
+        } else {
+          feed.push(this.event('info', 'Draw! Both survive'));
+        }
+      } else if (tied && !bothLose && !duelWinnerId && !showdownTieBreak) {
+        feed.push(this.event('info', 'The contest ended in a tie.'));
+      }
+      const shielded: Record<string, boolean> = {};
+      for (const player of losers) {
+        const kind = game.mode === '1v1' ? 'duel' : 'ffa';
+        const text = clash === null ? `${player.name} lost the ${kind === 'duel' ? 'duel' : 'free-for-all'}. -1 life`
+          : `${player.name} took damage in the Centre brawl.`;
+        shielded[player.id] = player.shields > 0;
+        this.applyLifeLoss(player, kind, text, true, feed, clash ?? 1);
+      }
+      if (clash === null && game.mode === '1v1' && eligible.length === 2 && !drawn) {
+        const winner = duelWinnerId ? eligible.find((p) => p.id === duelWinnerId) ?? first : first;
+        const loser = eligible.find((p) => p.id !== winner?.id) ?? last;
+        if (winner && loser) {
+          feed.push(this.duelEvent(game, winner, loser, {
+            draw: false,
+            winnerId: bothLose ? null : winner.id,
+            loserIds: bothLose ? eligible.map((p) => p.id) : [loser.id],
+            shielded,
+          }));
+        }
+      }
+    }
+
+    let rank = 0;
+    return {
+      id: game.id,
+      kind: game.kind,
+      mode: game.mode,
+      hex: game.hex ? hexBoardLabel(game.hex.q, game.hex.r) : null,
+      answers: contestAnswers(game),
+      players: ranked.map((player, index) => {
+        const { id, usedEdgeThisGame: edge } = player;
+        if (index === 0 || compare(id, ranked[index - 1]!.id) !== 0) rank = index + 1;
+        const missed = noShow(id);
+        const out = !eligible.includes(player);
+        return {
+          id,
+          rank: missed || out ? null : rank,
+          score: missed ? null : contestScore(game, id, edge),
+          noShow: missed,
+          edge,
+          outcome: out ? 'out' : solo ? (passed ? 'passed' : 'failed') :
+            losers.includes(player) ? 'loser' : clash === null && bottom.length > 1 && bottom.includes(player) ? 'tie' :
+              first && !missed && compare(first.id, id) === 0 ? 'winner' : 'safe',
+        };
+      }),
+    };
   }
 
   private collapseCrackingTiles(feed: DamageEvent[]): void {
@@ -2070,14 +2164,6 @@ export class GameRoom {
       });
       this.winnerId = ranked[0]!.id;
     }
-  }
-
-  private breakScoreTie(game: MiniGameSession, aId: string, bId: string, sa: number, sb: number): string | null {
-    if (sa !== sb) return sa > sb ? aId : bId;
-    const ta = game.submittedAt[aId];
-    const tb = game.submittedAt[bId];
-    if (ta !== undefined && tb !== undefined && ta !== tb) return ta < tb ? aId : bId;
-    return null;
   }
 
   private maybeAdvance(now: number): void {
@@ -2137,14 +2223,11 @@ export class GameRoom {
       const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
       if (murderer?.isAlive && !murderer.poisonDecided) murderer.poisonDecided = true;
     }
-    if (this.phase === 'MINIGAMES_AND_BOXES') {
-      for (const game of this.miniGames) this.finalizeMissingScores(game);
-    }
   }
 
   private advancePhase(now: number): void {
     if (this.phase === 'ROLE_REVEAL') {
-      this.enterPhase('MOVEMENT', now);
+      this.beginRound(now);
       return;
     }
     if (this.phase === 'MOVEMENT') {
@@ -2178,11 +2261,7 @@ export class GameRoom {
       return;
     }
     if (this.phase === 'NEXT_ROUND_READY') {
-      if (this.showdown && this.living().length === 2) {
-        this.enterPhase('MINIGAMES_AND_BOXES', now);
-        return;
-      }
-      this.enterPhase('MOVEMENT', now);
+      this.beginRound(now);
     }
   }
 
@@ -2270,6 +2349,9 @@ export class GameRoom {
   }
 
   private promptFor(player: InternalPlayer): PlayerPrompt {
+    if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE' && (player.isAlive || this.estimateReveals[player.id])) {
+      return { type: 'summary', message: 'Round over', estimateReveal: this.estimateReveals[player.id] };
+    }
     if (!player.isAlive && this.phase !== 'LOBBY' && this.phase !== 'GAME_OVER') {
       return { type: 'spectate', message: 'Eliminated' };
     }
@@ -2334,7 +2416,6 @@ export class GameRoom {
       const question = game.triviaQuestions[Math.min(progress, 1)];
       const estimate = game.estimate;
       const submitted = Boolean(game.submitted[player.id]);
-      const guess = game.estimateGuesses[player.id];
       return {
         type: 'minigame',
         miniGame: {
@@ -2359,22 +2440,7 @@ export class GameRoom {
                 hint: player.usedEdgeThisGame ? estimateHint(estimate) : undefined,
               }
             : undefined,
-          estimateReveal:
-            estimate && submitted && guess !== undefined
-              ? {
-                  answer: estimate.answer,
-                  unit: estimate.unit,
-                  tolerance: estimate.tolerance,
-                  guess,
-                  markers: game.playerIds
-                    .filter((id) => game.estimateGuesses[id] !== undefined)
-                    .map((id) => ({
-                      id,
-                      name: this.playerById(id)?.name ?? 'Player',
-                      guess: game.estimateGuesses[id]!,
-                    })),
-                }
-              : undefined,
+          estimateReveal: game.playerIds.every((id) => game.submitted[id]) ? this.estimateRevealFor(game, player.id) : undefined,
           memory: game.kind === 'memory'
             ? {
                 sequence: game.memorySequences[player.id] ?? game.memorySequence,
@@ -2504,9 +2570,6 @@ export class GameRoom {
         },
       };
     }
-    if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
-      return { type: 'summary', message: 'Round over' };
-    }
     return { type: 'wait', message: 'Match over' };
   }
 
@@ -2545,7 +2608,7 @@ export class GameRoom {
     let anyEdge = false;
     for (const id of playerIds) {
       const player = this.playerById(id)!;
-      const edgeActive = player.edge > 0;
+      const edgeActive = !this.isSuddenDeath() && player.edge > 0;
       if (edgeActive) {
         player.edge = 0;
         player.usedEdgeThisGame = true;
@@ -2810,17 +2873,18 @@ export class GameRoom {
     return score > 0;
   }
 
-  private finalizeMissingScores(game: MiniGameSession): void {
+  private finalizeMissingScores(game: MiniGameSession, now: number): void {
     if (game.kind === 'tic_tac_toe' && game.ticTacToe && !game.ticTacToe.winnerId && !game.ticTacToe.draw) {
       let guard = 0;
       while (game.ticTacToe.turnPlayerId && !game.ticTacToe.winnerId && !game.ticTacToe.draw && guard < 9) {
         guard += 1;
         const turnId = game.ticTacToe.turnPlayerId;
-        this.applyTicTacToeTurn(game, turnId, randomOpenCell(game.ticTacToe.board, this.rng), Date.now());
+        this.applyTicTacToeTurn(game, turnId, randomOpenCell(game.ticTacToe.board, this.rng), now);
       }
+
       if (!game.ticTacToe.winnerId && !game.ticTacToe.draw) {
         game.ticTacToe.draw = true;
-        this.finishTicTacToe(game, Date.now());
+        this.finishTicTacToe(game, now);
       }
     }
     if (game.kind === 'connect_four' && game.connectFour && !game.connectFour.winnerId && !game.connectFour.draw) {
@@ -2866,29 +2930,48 @@ export class GameRoom {
       }
     }
     for (const id of game.playerIds) {
-      if (game.submitted[id]) continue;
-      if (game.kind === 'trivia') {
-        const correct = game.triviaCorrect[id] ?? 0;
-        game.results[id] = correct * 1_000_000 - (game.triviaElapsed[id] ?? 20000);
-      } else if (game.kind === 'memory') {
-        const correct = game.memoryCorrect[id] ?? 0;
-        game.results[id] = correct > 0 ? correct * 1_000_000 - (game.memoryElapsed[id] ?? 12000) : game.mode === 'solo' ? -9999 : -5000;
-      } else if (game.kind === 'math') {
-        const correct = game.mathCorrect[id] ?? 0;
-        game.results[id] = correct * 1_000_000 - (game.mathElapsed[id] ?? 18000);
-      } else if (game.kind === 'higher_lower') {
-        const correct = game.higherLowerCorrect[id] ?? 0;
-        game.results[id] = correct * 1_000_000 - (game.higherLowerElapsed[id] ?? 16000);
-      } else {
-        game.results[id] = game.mode === 'solo' ? -9999 : -5000;
-      }
-      game.submitted[id] = true;
-      game.submittedAt[id] = Date.now();
-      const player = this.playerById(id);
-      if (player) {
-        player.miniGameSubmitted = true;
-        player.miniGameScore = game.results[id]!;
-      }
+      if (!game.submitted[id]) this.finalizeMissingScore(game, id, now);
+    }
+  }
+
+  private estimateRevealFor(game: MiniGameSession, id: string): EstimateReveal | undefined {
+    const { estimate, estimateGuesses } = game;
+    const guess = estimateGuesses[id];
+    if (!estimate || guess === undefined) return undefined;
+    return {
+      answer: estimate.answer,
+      unit: estimate.unit,
+      tolerance: game.mode === 'solo' ? estimateSoloTolerance(estimate, this.playerById(id)?.usedEdgeThisGame ?? false) : estimate.tolerance,
+      guess,
+      markers: game.playerIds.flatMap((id) => estimateGuesses[id] === undefined ? [] : [{
+        id,
+        name: this.playerById(id)?.name ?? 'Player',
+        guess: estimateGuesses[id]!,
+      }]),
+    };
+  }
+
+  private finalizeMissingScore(game: MiniGameSession, id: string, now: number): void {
+    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id];
+    if (!attempted) (game.noShows ??= []).push(id);
+    if (game.kind === 'trivia') {
+      game.results[id] = (game.triviaCorrect[id] ?? 0) * 1_000_000 - (game.triviaElapsed[id] ?? 20000);
+    } else if (game.kind === 'memory') {
+      const correct = game.memoryCorrect[id] ?? 0;
+      game.results[id] = correct > 0 ? correct * 1_000_000 - (game.memoryElapsed[id] ?? 12000) : game.mode === 'solo' ? -9999 : -5000;
+    } else if (game.kind === 'math') {
+      game.results[id] = (game.mathCorrect[id] ?? 0) * 1_000_000 - (game.mathElapsed[id] ?? 18000);
+    } else if (game.kind === 'higher_lower') {
+      game.results[id] = (game.higherLowerCorrect[id] ?? 0) * 1_000_000 - (game.higherLowerElapsed[id] ?? 16000);
+    } else {
+      game.results[id] = game.mode === 'solo' ? -9999 : -5000;
+    }
+    game.submitted[id] = true;
+    game.submittedAt[id] = now;
+    const player = this.playerById(id);
+    if (player) {
+      player.miniGameSubmitted = true;
+      player.miniGameScore = game.results[id]!;
     }
   }
 
@@ -2914,12 +2997,14 @@ export class GameRoom {
     });
     if (player.shields > 0) {
       player.shields -= 1;
+      this.changeFor(player.id).shieldsUsed += 1;
       player.shieldArmed = false;
       player.inventory.shield = player.shields;
       feed.push(this.event('shield', `A shield shattered! ${player.name} was protected on ${place}.`));
       return;
     }
     player.lives = Math.max(0, player.lives - 1);
+    this.changeFor(player.id).livesLost += 1;
     feed.push({
       ...this.event('murder', `${player.name} was murdered on ${place}`),
       severity: 'danger',
@@ -2933,24 +3018,40 @@ export class GameRoom {
   private applyLifeLoss(
     player: InternalPlayer,
     kind: DamageEvent['kind'],
-    text: string,
+    text: string | null,
     shieldable: boolean,
     feed: DamageEvent[] = this.damageFeed,
+    damage = 1,
   ): void {
     if (!player.isAlive) return;
     if (shieldable && player.shields > 0) {
       player.shields -= 1;
+      this.changeFor(player.id).shieldsUsed += 1;
       player.shieldArmed = false;
       player.inventory.shield = player.shields;
       feed.push(this.event('shield', `A shield shattered! ${player.name} was protected.`));
-      return;
+      damage -= 1;
     }
-    player.lives = Math.max(0, player.lives - 1);
-    feed.push(this.event(kind, text));
+    if (damage <= 0) return;
+    const loss = Math.min(damage, player.lives);
+    player.lives -= loss;
+    this.changeFor(player.id).livesLost += loss;
+    if (text !== null) feed.push(this.event(kind, text));
     if (player.lives <= 0) {
       player.isAlive = false;
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
+  }
+
+  private changeFor(id: string): RoundChange {
+    return this.roundChanges[id] ??= { id, livesLost: 0, livesGained: 0, shieldsUsed: 0 };
+  }
+
+  private restoreLife(player: InternalPlayer): boolean {
+    if (player.lives >= this.lifeCap()) return false;
+    player.lives += 1;
+    this.changeFor(player.id).livesGained += 1;
+    return true;
   }
 
   private event(kind: DamageEvent['kind'], text: string): DamageEvent {

@@ -123,6 +123,36 @@ export interface DamageEvent {
   duel?: DuelCard;
 }
 
+export interface ContestResult {
+  id: string;
+  kind: MiniGameKind;
+  mode: MiniGameMode;
+  hex: string | null;
+  answers: { prompt: string; answer: string }[];
+  players: {
+    id: string;
+    rank: number | null;
+    score: string | null;
+    outcome: 'winner' | 'loser' | 'tie' | 'safe' | 'passed' | 'failed' | 'out';
+    noShow: boolean;
+    edge: boolean;
+  }[];
+}
+
+export interface RoundChange {
+  id: string;
+  livesLost: number;
+  livesGained: number;
+  shieldsUsed: number;
+}
+
+export interface RoundWashup {
+  clash: number | null;
+  contests: ContestResult[];
+  changes: RoundChange[];
+  collapsed: string[];
+}
+
 export interface PublicMiniGame {
   id: string;
   kind: MiniGameKind;
@@ -290,6 +320,7 @@ export interface PlayerPrompt {
     | 'lobby'
     | 'ready';
   message?: string;
+  estimateReveal?: EstimateReveal;
   legalMoves?: Axial[];
   canStay?: boolean;
   canCraftShield?: boolean;
@@ -356,6 +387,7 @@ export interface PublicRoomState {
   lanCandidates: string[];
   damageFeed: DamageEvent[];
   lastSummary: DamageEvent[];
+  roundWashup: RoundWashup | null;
   encounters: PublicEncounter[];
   miniGames: PublicMiniGame[];
   winnerId: string | null;
@@ -367,6 +399,7 @@ export interface PublicRoomState {
   showdown: boolean;
   maxLives: number;
   clues: MurderClue[];
+  centreDamage?: number;
   readyCount: number;
   readyNeeded: number;
   playerCount: number;

@@ -9,6 +9,7 @@ import TimerBar from '../components/TimerBar';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
 import HexMap from './HexMap';
 import FeedCard from '../components/FeedCard';
+import RoundWashup from './RoundWashup';
 import TileLegend from '../components/TileLegend';
 import CraftKey from '../components/CraftKey';
 import FallenRow from '../components/FallenRow';
@@ -92,7 +93,8 @@ export default function HostApp() {
 
   const joinUrl = pub.joinUrl;
   const winner = pub.players.find((p) => p.id === pub.winnerId);
-  const feed = pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE' || pub.phase === 'GAME_OVER' ? pub.lastSummary : pub.damageFeed;
+  const feed = pub.phase === 'GAME_OVER' ? pub.lastSummary : pub.damageFeed;
+  const showingWashup = pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE';
 
   return (
     <div className="min-h-screen overflow-x-hidden px-3 py-3 lg:px-4">
@@ -110,11 +112,21 @@ export default function HostApp() {
           <TimerBar endsAt={pub.phaseEndsAt} startedAt={pub.phaseStartedAt} serverNow={pub.serverNow} />
         </div>
       </header>
+      <p role="status" className="sr-only">
+        {showingWashup ? `Round ${pub.round} wash-up. Results replace the map.` : ''}
+      </p>
 
       {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <button className="btn btn-ghost" onClick={() => hostAuth && socket.emit('host:skipTimer', hostAuth)}>
-            Skip
+          <button
+            className={`btn ${showingWashup ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => {
+              if (!hostAuth) return;
+              if (showingWashup) socket.emit('host:continueRound', { ...hostAuth, round: pub.round });
+              else socket.emit('host:skipTimer', hostAuth);
+            }}
+          >
+            {showingWashup ? 'Continue' : 'Skip'}
           </button>
           <button className="btn btn-ghost" onClick={() => hostAuth && socket.emit('host:kickAfk', hostAuth)}>
             Kick AFK
@@ -198,6 +210,8 @@ export default function HostApp() {
             </div>
           </section>
         </div>
+      ) : showingWashup ? (
+        <RoundWashup state={pub} />
       ) : (
         <div className="grid max-h-[calc(100vh-88px)] min-w-0 gap-3 lg:grid-cols-[minmax(160px,200px)_minmax(0,1fr)_minmax(200px,240px)]">
           <aside className={`grid min-w-0 content-start gap-2 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : ''}`}>
@@ -227,10 +241,19 @@ export default function HostApp() {
                 Tiles cracking this round
               </div>
             )}
-            {pub.showdown || pub.suddenDeath ? (
+            {pub.showdown ? (
               <ShowdownBoard pub={pub} />
             ) : (
               <>
+                {pub.suddenDeath && (
+                  <div className="mb-3 rounded-xl px-4 py-2 text-center text-body" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
+                    <strong>Centre Brawl · Last player standing</strong>
+                    {Boolean(pub.centreDamage) && <p>
+                      Bottom half: {pub.centreDamage} damage this clash. A shield absorbs one point.
+                      Damage increases each clash; ties at the cutoff are broken by the game.
+                    </p>}
+                  </div>
+                )}
                 <div className="h-[min(58vh,540px)]">
                   <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} />
                 </div>

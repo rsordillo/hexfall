@@ -79,7 +79,10 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
 }
 
 export function finishSummary(room: GameRoom, now = 7_000): void {
-  if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.expirePhase(now + 20_000);
+  if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
+    if (room.phaseEndsAt == null) room.continueRound(room.round, now);
+    else room.expirePhase(now + 20_000);
+  }
   if (room.phase === 'NEXT_ROUND_READY') {
     for (const p of room.living()) room.markReady(p.id, now);
     if (room.phase === 'NEXT_ROUND_READY') room.expirePhase(now + 40_000);

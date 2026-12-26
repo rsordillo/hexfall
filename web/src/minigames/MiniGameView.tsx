@@ -59,8 +59,6 @@ export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
       <TriviaGame
         gameId={game.id}
         trivia={game.trivia!}
-        remainingMs={game.remainingMs}
-        durationMs={game.durationMs}
       />
     );
   }
@@ -616,16 +614,11 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
 function TriviaGame({
   gameId,
   trivia,
-  remainingMs,
-  durationMs,
 }: {
   gameId: string;
   trivia: { id: string; prompt: string; options: string[]; questionNumber: number; questionCount: number };
-  remainingMs: number;
-  durationMs: number;
 }) {
   const started = useRef(performance.now());
-  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
   const [picked, setPicked] = useState<number | null>(null);
   useEffect(() => {
     setPicked(null);
@@ -634,7 +627,7 @@ function TriviaGame({
   const choose = (index: number) => {
     if (picked !== null) return;
     setPicked(index);
-    socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: alreadyElapsed + (performance.now() - started.current) });
+    socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: performance.now() - started.current });
   };
   return (
     <section className="card space-y-4 p-5">
@@ -714,7 +707,7 @@ function EstimateGame({
   );
 }
 
-function EstimateRevealBar({
+export function EstimateRevealBar({
   reveal,
   feedback,
 }: {
@@ -732,7 +725,7 @@ function EstimateRevealBar({
     <section className="card space-y-4 p-5">
       <h2 className="text-heading">Close Enough</h2>
       <span className="chip" style={toneStyle(tone)}>
-        {feedback?.message ?? `Answer: ${reveal.answer} ${reveal.unit} — You guessed ${reveal.guess} ${reveal.unit} (off by ${offBy} ${reveal.unit})`}
+        {feedback?.message ?? `Answer: ${reveal.answer} ${reveal.unit} — You guessed ${reveal.guess} ${reveal.unit} (off by ${Number(offBy.toFixed(3))} ${reveal.unit})`}
       </span>
       <div className="estimate-bar relative h-12 rounded-full bg-zinc-100">
         <div

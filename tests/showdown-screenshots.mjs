@@ -38,6 +38,7 @@ async function joinPhone(browser, roomCode, name) {
 
 async function actPhone(page) {
   if (await clickIf(page, 'Got it')) return;
+  if (await clickIf(page, 'Continue', true)) return;
   if (await clickIf(page, 'Ready for Next Round')) return;
   if (await clickIf(page, 'Ready', true)) return;
   if (await clickIf(page, 'Start', true)) return;
@@ -74,7 +75,9 @@ let capturedJoin = false;
 let capturedHost = false;
 for (let i = 0; i < 280; i++) {
   await actPhone(phone);
-  if (i % 6 === 5) await clickIf(host, 'Skip', true);
+  if (i % 6 === 5) {
+    if (!(await clickIf(host, 'Continue', true))) await clickIf(host, 'Skip', true);
+  }
   const fallen = await host.getByText(/fallen/i).count();
   const duel = await host.locator('[data-duel-card="true"]').count();
   const over = await host.getByRole('button', { name: 'Play again' }).count();
@@ -113,7 +116,9 @@ for (let i = 0; i < 320; i++) {
     capturedShowdown = true;
     break;
   }
-  if (!showdown && i % 5 === 4) await clickIf(hostB, 'Skip', true);
+  if (!showdown && i % 5 === 4) {
+    if (!(await clickIf(hostB, 'Continue', true))) await clickIf(hostB, 'Skip', true);
+  }
   await hostB.waitForTimeout(140);
 }
 

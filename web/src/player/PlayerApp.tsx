@@ -7,9 +7,10 @@ import { downscaleAvatar } from '../lib/avatar';
 import { isJoinFirstError, loadPlayerToken, savePlayerSession } from '../lib/session';
 import { useWakeLock } from '../lib/wakeLock';
 import AvatarView from '../components/AvatarView';
+import CraftKey from '../components/CraftKey';
 import TimerBar from '../components/TimerBar';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
-import MiniGameView from '../minigames/MiniGameView';
+import MiniGameView, { EstimateRevealBar } from '../minigames/MiniGameView';
 import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
@@ -308,9 +309,22 @@ export default function PlayerApp() {
         </div>
       </header>
 
-      <div className={moving ? 'mb-2' : 'mb-4'}>
-        <ResourceChips resources={priv.resources} />
-        {priv.edge > 0 && <span className="chip ml-2" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Edge</span>}
+      <div className={`flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`}>
+        <div>
+          <ResourceChips resources={priv.resources} />
+          {priv.edge > 0 && <span className="chip ml-2" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Edge</span>}
+        </div>
+        {prompt.type === 'move' && <>
+          <button type="button" className="btn btn-ghost px-2 py-1" popoverTarget="phone-craft-key">Craft key</button>
+          <div
+            id="phone-craft-key"
+            popover="auto"
+            className="card fixed inset-x-4 bottom-auto top-24 mx-auto my-0 max-w-sm p-2"
+          >
+            <CraftKey />
+            <button type="button" className="btn btn-ghost mt-2 w-full" popoverTarget="phone-craft-key" popoverTargetAction="hide">Close</button>
+          </div>
+        </>}
       </div>
 
       {pub.phase !== 'LOBBY' && (
@@ -361,7 +375,8 @@ export default function PlayerApp() {
       )}
 
       {prompt.type === 'ready' && (
-        <Card title="Next round">
+        <Card title={pub.suddenDeath ? 'Centre brawl' : 'Next round'}>
+          {pub.suddenDeath && <p>The bottom half take {pub.centreDamage ?? 1} damage. A shield absorbs one point.</p>}
           <p className="text-body">{pub.readyCount}/{pub.readyNeeded} ready</p>
           <button
             disabled={Boolean(pub.players.find((p) => p.id === priv.playerId)?.ready)}
@@ -504,13 +519,14 @@ export default function PlayerApp() {
       {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind') && <MiniGameView prompt={prompt} />}
       {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && <Card title="Locked">Waiting</Card>}
       {prompt.type === 'wait' && <Card title="Wait">{prompt.message}</Card>}
+      {prompt.type === 'summary' && prompt.estimateReveal && <EstimateRevealBar reveal={prompt.estimateReveal} />}
       {prompt.type === 'summary' && (
         <Card title="Summary">
           <div className="space-y-2">
-            {(pub.lastSummary.length ? pub.lastSummary : pub.damageFeed).slice().reverse().map((event) => (
+            {pub.lastSummary.slice().reverse().map((event) => (
               <FeedCard key={event.id} event={event} />
             ))}
-            {pub.lastSummary.length === 0 && pub.damageFeed.length === 0 && <p className="text-body">Watch the board</p>}
+            {pub.lastSummary.length === 0 && <p className="text-body">Watch the board</p>}
           </div>
         </Card>
       )}

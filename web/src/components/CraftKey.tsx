@@ -14,6 +14,7 @@ function CostPill({
   return (
     <span className="chip" style={{ background: fill, color: ink, padding: '2px 7px' }}>
       <Icon size={11} />
+      <span className="sr-only">{Icon === WoodIcon ? 'Wood' : Icon === FoodIcon ? 'Food' : 'Iron'} </span>
       {count}
     </span>
   );
