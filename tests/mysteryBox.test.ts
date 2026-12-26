@@ -76,6 +76,14 @@ describe('mystery box flip and skip', () => {
     expect(solo.edge).toBe(0);
     expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(false);
     expect(room.lastSummary.some((event) => event.text === `${solo.name} skipped the Mystery Box.`)).toBe(true);
+    solo.isAlive = false;
+    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.continueRound(room.round);
+    if (room.phase === 'NEXT_ROUND_READY') {
+      for (const player of room.living()) room.markReady(player.id);
+      if (room.phase === 'NEXT_ROUND_READY') room.expirePhase(60_000);
+    }
+    expect(solo.mysteryOutcome).toBeNull();
+    expect(room.players.every((player) => player.mysteryOutcome == null)).toBe(true);
   });
 
   it('keeps the first Flip or Skip choice and treats retries as harmless', () => {

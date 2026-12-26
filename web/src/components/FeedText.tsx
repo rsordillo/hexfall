@@ -32,11 +32,19 @@ export default function FeedText({
   players: PublicPlayer[];
   size?: number;
 }) {
-  const named = [...players].filter((player) => player.name).sort((a, b) => b.name.length - a.name.length);
+  const counts = new Map<string, number>();
+  for (const player of players) counts.set(player.name, (counts.get(player.name) ?? 0) + 1);
+  const named = [...players]
+    .filter((player) => player.name && counts.get(player.name) === 1)
+    .sort((a, b) => b.name.length - a.name.length);
   const parts: Array<string | PublicPlayer> = [];
   let index = 0;
   while (index < text.length) {
-    const match = named.find((player) => text.startsWith(player.name, index) && isNameBoundary(text, index, player.name.length));
+    const match = named.find((player) => {
+      if (!text.startsWith(player.name, index) || !isNameBoundary(text, index, player.name.length)) return false;
+      if (player.name === 'Box' && text.slice(Math.max(0, index - 8), index) === 'Mystery ') return false;
+      return true;
+    });
     if (match) {
       parts.push(match);
       index += match.name.length;

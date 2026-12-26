@@ -128,7 +128,7 @@ export default function HexTapGame({
         {HEX_LAYOUT.map(({ hex, x, y }) => {
           const beat = game.schedule.find((item) => item.hex === hex && elapsed >= item.startMs && elapsed <= item.endMs);
           const hit = feedback?.hex === hex ? feedback.kind : null;
-          const tone = hit ?? beat?.kind ?? 'idle';
+          const tone = beat?.kind ?? 'idle';
           return (
             <span key={hex} className="hex-tap-slot" style={{ left: `${x}%`, top: `${y}%` }}>
               <button

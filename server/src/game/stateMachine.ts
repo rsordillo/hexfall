@@ -1999,15 +1999,19 @@ export class GameRoom {
     return this.showdown ? SHOWDOWN_MAX_LIVES : MAX_LIVES;
   }
 
+  private clearMysteryOutcomes(): void {
+    for (const player of this.players) player.mysteryOutcome = null;
+  }
+
   private beginRound(now: number): void {
     this.roundChanges = {};
     this.estimateReveals = {};
+    this.clearMysteryOutcomes();
     if (onlyOneHexRemains(this.map) && this.living().length === 2) {
       this.maybeStartShowdown([]);
       for (const p of this.living()) {
         p.q = 0;
         p.r = 0;
-        p.mysteryOutcome = null;
         p.doubleMoveArmed = false;
       }
       this.enterPhase('MINIGAMES_AND_BOXES', now);
@@ -2025,7 +2029,6 @@ export class GameRoom {
     for (const p of this.living()) {
       p.q = 0;
       p.r = 0;
-      p.mysteryOutcome = null;
       p.doubleMoveArmed = false;
     }
     this.enterPhase('MINIGAMES_AND_BOXES', now);

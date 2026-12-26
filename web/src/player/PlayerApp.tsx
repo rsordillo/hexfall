@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
-import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
+import type { AgeBracket, Avatar, Axial, MurderClue, MysteryChoice, MysteryOutcome, StateSyncPayload } from '@shared/types';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
 import { socket } from '../lib/socket';
 import { downscaleAvatar } from '../lib/avatar';
@@ -36,10 +36,26 @@ export default function PlayerApp() {
   const [picked, setPicked] = useState<Axial | null>(null);
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
   const [sessionEnded, setSessionEnded] = useState<string | null>(null);
+  const [mysteryHold, setMysteryHold] = useState<{ choice: MysteryChoice | null; outcome: MysteryOutcome | null } | null>(null);
+  const [mysteryReset, setMysteryReset] = useState(0);
+  const [mysterySettled, setMysterySettled] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const ageOptions = useRef<HTMLDivElement>(null);
 
   useWakeLock(joined);
+
+  useEffect(() => {
+    const priv = sync?.private;
+    if (!priv) return;
+    if (priv.mysteryOutcome) {
+      setMysteryHold({ choice: priv.mysteryChoice, outcome: priv.mysteryOutcome });
+      return;
+    }
+    if (priv.prompt.type === 'mystery' && !priv.submittedMystery) {
+      setMysteryHold(null);
+      setMysterySettled(false);
+    }
+  }, [sync]);
 
   const rejoin = useCallback(() => {
     const token = loadPlayerToken(code);
@@ -82,6 +98,7 @@ export default function PlayerApp() {
         return;
       }
       setError(payload.message);
+      setMysteryReset((value) => value + 1);
     };
     const onSessionEnded = (payload: { reason: string }) => {
       if (payload.reason === 'replaced') {
@@ -450,14 +467,16 @@ export default function PlayerApp() {
         </>
       )}
 
-      {prompt.type === 'mystery' && (
+      {(prompt.type === 'mystery' || (mysteryHold?.outcome && !mysterySettled)) && (
         <Card title="Mystery Box">
           <MysteryCoin
-            submitted={priv.submittedMystery}
-            choice={priv.mysteryChoice}
-            outcome={priv.mysteryOutcome}
+            submitted={priv.submittedMystery || Boolean(mysteryHold?.outcome)}
+            choice={priv.mysteryChoice ?? mysteryHold?.choice ?? null}
+            outcome={priv.mysteryOutcome ?? mysteryHold?.outcome ?? null}
+            resetToken={mysteryReset}
             onFlip={() => socket.emit('player:mystery', { choice: 'flip' })}
             onSkip={() => socket.emit('player:mystery', { choice: 'skip' })}
+            onSettled={() => setMysterySettled(true)}
           />
         </Card>
       )}

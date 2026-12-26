@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MysteryChoice, MysteryOutcome } from '@shared/types';
 import { sfx } from '../lib/audio';
 
@@ -20,25 +20,40 @@ export default function MysteryCoin({
   submitted,
   choice,
   outcome,
+  resetToken = 0,
   onFlip,
   onSkip,
+  onSettled,
 }: {
   submitted: boolean;
   choice: MysteryChoice | null;
   outcome: MysteryOutcome | null;
+  resetToken?: number;
   onFlip: () => void;
   onSkip: () => void;
+  onSettled?: () => void;
 }) {
   const [pending, setPending] = useState(false);
   const [flipping, setFlipping] = useState(false);
   const [landed, setLanded] = useState(() => Boolean(submitted && outcome));
+  const settledRef = useRef(onSettled);
+  settledRef.current = onSettled;
   const reduced = prefersReducedMotion();
 
   useEffect(() => {
-    if (!submitted || !outcome || landed) return;
+    if (submitted || outcome) return;
+    setPending(false);
+    setFlipping(false);
+    setLanded(false);
+  }, [submitted, outcome, resetToken]);
+
+  useEffect(() => {
+    if (!outcome || landed) return;
+    if (!submitted && !pending && !flipping) return;
     if (reduced || outcome === 'skip') {
       setFlipping(false);
       setLanded(true);
+      settledRef.current?.();
       return;
     }
     setFlipping(true);
@@ -47,17 +62,18 @@ export default function MysteryCoin({
       setLanded(true);
       if (outcome === 'resources') sfx.win();
       else sfx.warn();
+      settledRef.current?.();
     }, FLIP_MS);
     return () => window.clearTimeout(timer);
-  }, [submitted, outcome, landed, reduced]);
+  }, [submitted, outcome, landed, reduced, pending, flipping]);
 
   const face = faceFor(landed ? outcome : null, flipping);
-  const locked = submitted || pending || flipping;
+  const locked = submitted || pending || flipping || landed;
   const status =
     flipping ? 'Flipping…'
       : outcome === 'resources' && landed ? 'Reward!'
         : outcome === 'challenge' && landed ? 'Challenge!'
-          : outcome === 'skip' || choice === 'skip' ? 'Skipped'
+          : landed && (outcome === 'skip' || choice === 'skip') ? 'Skipped'
             : 'Tap the coin or Flip';
 
   const startFlip = () => {
