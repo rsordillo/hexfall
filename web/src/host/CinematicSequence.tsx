@@ -1,11 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Avatar, PublicPlayer } from '@shared/types';
+import { CAST_PRESENTATION_MS, FALLEN_PRESENTATION_MS } from '@shared/presentation';
 import { cinematicAudio } from './cinematicAudio';
 
 export type CinematicKind = 'cast' | 'fallen';
 
-const CAST_MS = 2600;
-const FALLEN_MS = 3000;
 const EXIT_MS = 480;
 
 const CAST_ACCENTS = ['#fbbf24', '#38bdf8', '#fb7185', '#34d399', '#c084fc', '#fb923c', '#2dd4bf', '#f472b6'];
@@ -50,13 +49,12 @@ export default function CinematicSequence({
   onToggleMute: () => void;
   onDone: () => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [drained, setDrained] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const player = players[index];
-  const duration = kind === 'cast' ? CAST_MS : FALLEN_MS;
+  const duration = kind === 'cast' ? CAST_PRESENTATION_MS : FALLEN_PRESENTATION_MS;
   const skipLabel = kind === 'cast' ? 'Skip Intro' : 'Skip';
-  const accent = player ? accentFor(kind, index) : CAST_ACCENTS[0];
+  const leadId = players[0]?.id;
 
   useEffect(() => {
     cinematicAudio.unlock();
@@ -66,38 +64,36 @@ export default function CinematicSequence({
   }, [kind]);
 
   useEffect(() => {
-    if (!player) {
-      onDone();
-      return;
-    }
-    setDrained(false);
-    setLeaving(false);
-    if (kind === 'cast') cinematicAudio.playRevealHit(index, player.id);
+    const dialog = dialogRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  useEffect(() => {
+    if (kind === 'cast') cinematicAudio.playRevealHit(0, leadId);
     const drainAt = kind === 'fallen' ? window.setTimeout(() => {
       setDrained(true);
-      cinematicAudio.playCannon(index, player.id);
+      cinematicAudio.playCannon(0, leadId);
     }, duration * 0.48) : null;
-    const leaveAt = window.setTimeout(() => setLeaving(true), Math.max(0, duration - EXIT_MS));
-    const nextAt = window.setTimeout(() => {
-      if (index + 1 >= players.length) onDone();
-      else setIndex((value) => value + 1);
-    }, duration);
+    const leaveAt = window.setTimeout(() => setLeaving(true), duration - EXIT_MS);
+    const nextAt = window.setTimeout(onDone, duration);
     return () => {
       if (drainAt != null) window.clearTimeout(drainAt);
       window.clearTimeout(leaveAt);
       window.clearTimeout(nextAt);
     };
-  }, [player, index, players.length, kind, duration, onDone]);
-
-  if (!player) return null;
+  }, [kind, duration, leadId, onDone]);
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       className="cinematic-overlay"
-      role="dialog"
-      aria-modal="true"
       aria-label={kind === 'cast' ? 'Cast intro' : 'Fallen tribute'}
-      style={{ '--cinematic-accent': accent } as CSSProperties}
+      style={{ '--cinematic-accent': accentFor(kind, 0) } as CSSProperties}
+      onCancel={(event) => {
+        event.preventDefault();
+        onDone();
+      }}
     >
       <div className="cinematic-vignette" />
       <div className="cinematic-aura" />
@@ -109,15 +105,19 @@ export default function CinematicSequence({
           {skipLabel}
         </button>
       </div>
-      <div className={`cinematic-stage ${leaving ? 'is-leaving' : ''}`} key={`${kind}-${player.id}`}>
-        <p className="cinematic-eyebrow">
-          {kind === 'cast' ? `THE PLAYERS · ${index + 1} of ${players.length}` : `FALLEN · ROUND ${round}`}
-        </p>
-        <div className={`cinematic-frame ${drained ? 'is-drained' : ''}`}>
-          <CinematicAvatar avatar={player.avatar} drained={drained} />
-        </div>
-        <h2 className="cinematic-name">{player.name}</h2>
+      <div className={`cinematic-stage${leaving ? ' is-leaving' : ''}`}>
+        <h2 className="cinematic-eyebrow">{kind === 'cast' ? 'The players' : `Fallen · Round ${round}`}</h2>
+        <ul className={`cinematic-portraits${players.length === 1 ? ' cinematic-portraits-solo' : ''}`}>
+          {players.map((player, index) => (
+            <li key={player.id} style={{ '--cinematic-accent': accentFor(kind, index) } as CSSProperties}>
+              <div className={`cinematic-frame ${drained ? 'is-drained' : ''}`}>
+                <CinematicAvatar avatar={player.avatar} drained={drained} />
+              </div>
+              <p className="cinematic-name">{player.name}</p>
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
+    </dialog>
   );
 }

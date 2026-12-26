@@ -47,7 +47,7 @@ describe('two-question trivia and estimate scoring', () => {
   it('requires 2/2 trivia answers to pass a solo challenge', () => {
     const { room, solo, game } = forceSoloChallenge(200, 'trivia');
     const first = game.triviaViews[solo.id]![0]!;
-    room.submitMinigame(solo.id, { gameId: game.id, triviaIndex: first.answer, elapsedMs: 300 });
+    room.submitMinigame(solo.id, { gameId: game.id, triviaIndex: first.answer, elapsedMs: 300 }, game.startedAt + 300);
     expect(solo.miniGameSubmitted).toBe(false);
     expect(room.syncFor(solo.id, false).private?.prompt.miniGame?.trivia?.questionNumber).toBe(2);
     const second = game.triviaViews[solo.id]![1]!;
@@ -55,7 +55,7 @@ describe('two-question trivia and estimate scoring', () => {
       gameId: game.id,
       triviaIndex: (second.answer + 1) % second.options.length,
       elapsedMs: 300,
-    });
+    }, game.startedAt + 600);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
     expect(solo.edge).toBe(0);
     expect(solo.lives).toBe(2);
@@ -105,7 +105,7 @@ describe('two-question trivia and estimate scoring', () => {
     expect(estimateEffectiveError(900, 840, true)).toBeCloseTo(48);
     const { room, solo, game } = forceSoloChallenge(300, 'estimate');
     const answer = game.estimate!.answer;
-    room.submitMinigame(solo.id, { gameId: game.id, estimateGuess: answer + game.estimate!.tolerance });
+    room.submitMinigame(solo.id, { gameId: game.id, estimateGuess: answer + game.estimate!.tolerance }, game.startedAt + 300);
     expect(game.estimateGuesses[solo.id]).toBe(answer + game.estimate!.tolerance);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
     expect(solo.edge).toBe(1);

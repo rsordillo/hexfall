@@ -400,8 +400,12 @@ export default function PlayerApp() {
       {prompt.type === 'role' && (
         <Card title="Your role">
           <p className="text-display">{priv.role === 'MURDERER' ? 'Murderer' : 'Survivor'}</p>
-          <button onClick={() => socket.emit('player:ready')} className="btn btn-primary mt-5 w-full">
-            Got it
+          <button
+            disabled={me?.ready}
+            onClick={() => socket.emit('player:ready')}
+            className="btn btn-primary mt-5 w-full disabled:opacity-50"
+          >
+            {me?.ready ? 'Ready — watch the host screen' : 'Got it'}
           </button>
         </Card>
       )}
@@ -516,7 +520,7 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw') && <MiniGameView prompt={prompt} />}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} />}
       {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && <Card title="Locked">Waiting</Card>}
       {prompt.type === 'wait' && <Card title="Wait">{prompt.message}</Card>}
       {prompt.type === 'summary' && prompt.estimateReveal && <EstimateRevealBar reveal={prompt.estimateReveal} />}
