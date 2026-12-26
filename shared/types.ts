@@ -93,6 +93,8 @@ export interface PublicPlayer {
   connected: boolean;
   q: number | null;
   r: number | null;
+  prevQ?: number | null;
+  prevR?: number | null;
   isBot?: boolean;
   ready?: boolean;
   ageBracket?: AgeBracket;
@@ -479,6 +481,8 @@ export interface PrivatePlayerState {
   submittedMystery: boolean;
   mysteryChoice: MysteryChoice | null;
   mysteryOutcome: MysteryOutcome | null;
+  mysteryBoxesUsed: number;
+  mysteryBoxesMax: number;
   submittedEncounter: boolean;
   submittedPoison: boolean;
   submittedMiniGame: boolean;

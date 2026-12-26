@@ -27,7 +27,7 @@ function startDuel(kind: MiniGameKind, seedStart = 1200) {
     if (murderer && room.phase === 'ENCOUNTER_DECISION') {
       try { room.skipPoison(murderer.id); } catch { /* optional */ }
     }
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     if (room.miniGames[0]?.kind === kind) return room;
   }
   throw new Error(`Could not roll a ${kind} duel`);
@@ -190,7 +190,7 @@ describe('showdown and collapse floor', () => {
     }
     if (room.phase === 'MOVEMENT') stayAll(room);
     skipSolos(room);
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(12_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(40_000);
     expect(onlyOneHexRemains(room.map)).toBe(true);
     expect(room.showdown).toBe(true);
@@ -270,7 +270,7 @@ describe('mystery box pacing and contested hexes', () => {
     expect(room.syncFor(solo.id, false).private?.prompt.type).not.toBe('mystery');
   });
 
-  it('always offers a box on Sanctuary or Danger, and only sometimes on ordinary hexes', () => {
+  it('offers a box on an empty Sanctuary or already-looted hex, never on Danger', () => {
     const sanctuary = makeRoom(3, 13);
     readyAll(sanctuary);
     sanctuary.placePlayer(sanctuary.players[0]!.id, 0, 0);
@@ -279,21 +279,17 @@ describe('mystery box pacing and contested hexes', () => {
     stayAll(sanctuary);
     expect(sanctuary.players[0]!.mysteryOffered).toBe(true);
 
-    let offered = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      const room = makeRoom(3, seed);
-      readyAll(room);
-      const hex = room.map.find((h) => h.q === 1 && h.r === -1)!;
-      hex.tile = 'wood';
-      hex.danger = false;
-      room.placePlayer(room.players[0]!.id, 1, -1);
-      room.placePlayer(room.players[1]!.id, 0, 1);
-      room.placePlayer(room.players[2]!.id, -1, 0);
-      stayAll(room);
-      if (room.players[0]!.mysteryOffered) offered += 1;
-    }
-    expect(offered).toBeGreaterThan(4);
-    expect(offered).toBeLessThan(28);
+    const looted = makeRoom(3, 14);
+    readyAll(looted);
+    const hex = looted.map.find((h) => h.q === 1 && h.r === -1)!;
+    hex.tile = 'wood';
+    hex.danger = false;
+    hex.revealed = true;
+    looted.placePlayer(looted.players[0]!.id, 1, -1);
+    looted.placePlayer(looted.players[1]!.id, 0, 1);
+    looted.placePlayer(looted.players[2]!.id, -1, 0);
+    stayAll(looted);
+    expect(looted.players[0]!.mysteryOffered).toBe(true);
 
     const danger = makeRoom(3, 21);
     readyAll(danger);
@@ -303,7 +299,7 @@ describe('mystery box pacing and contested hexes', () => {
     danger.placePlayer(danger.players[1]!.id, 0, 1);
     danger.placePlayer(danger.players[2]!.id, -1, 0);
     stayAll(danger);
-    expect(danger.players[0]!.mysteryOffered).toBe(true);
+    expect(danger.players[0]!.mysteryOffered).toBe(false);
   });
 
   it('never sends a contested hex into Mystery Box', () => {
@@ -318,7 +314,9 @@ describe('mystery box pacing and contested hexes', () => {
     expect(room.syncFor(room.players[0]!.id, false).private?.prompt.type).not.toBe('mystery');
     skipSolos(room);
     expect(room.phase).toBe('ENCOUNTER_DECISION');
-    expect(room.syncFor(room.players[0]!.id, false).private?.prompt.type).toBe('encounter');
+    const prompt = room.syncFor(room.players[0]!.id, false).private?.prompt;
+    expect(prompt?.type === 'wait' || prompt?.type === 'poison').toBe(true);
+    expect(prompt?.encounterPartners?.length).toBe(1);
   });
 });
 
@@ -337,7 +335,7 @@ describe('blind clock feedback', () => {
       if (murderer && room.phase === 'ENCOUNTER_DECISION') {
         try { room.skipPoison(murderer.id); } catch { /* optional */ }
       }
-      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
       const game = room.miniGames[0];
       if (game?.kind !== 'blind') continue;
       room.submitMinigame(room.players[0]!.id, { gameId: game.id, elapsedMs: 6600 });

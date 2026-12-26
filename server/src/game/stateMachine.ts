@@ -49,8 +49,8 @@ import {
   spawnPositions,
   type MapHex,
 } from './mapGen.ts';
-import { classifyGroup, groupLivingByHex, pairFightTriggered } from './encounters.ts';
-import { grantRandomResources, isMysteryFlip, normalizeMysteryChoice, pickSoloChallenge, rollMysteryBox } from './mysteryBox.ts';
+import { classifyGroup, groupLivingByHex } from './encounters.ts';
+import { grantRandomResources, isMysteryFlip, MAX_MYSTERY_BOXES, normalizeMysteryChoice, pickSoloChallenge, rollMysteryBox } from './mysteryBox.ts';
 import { applyEdgeToTrivia, isAgeBracket, pickTrivia, type TriviaQuestion } from './triviaBank.ts';
 import { pickHigherLower, type HigherLowerQuestion } from './higherLowerBank.ts';
 import { applyEdgeToMath, generateMathSprint, type MathQuestion } from './mathSprint.ts';
@@ -65,7 +65,7 @@ import {
 import { CARD_HL_TURN_MS, cardLabel, compareGuess, shuffleDeck, type PlayingCard } from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
 import { SPEED_TAP_MS, speedTapScore } from './speedTap.ts';
-import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, MYSTERY_BOX_LIMIT, TAP_TO_START_MS } from '../../../shared/gameRules.ts';
+import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, TAP_TO_START_MS } from '../../../shared/gameRules.ts';
 import {
   applyTicTacToeMove,
   chooseTicTacToeMove,
@@ -131,7 +131,7 @@ export const DISCONNECT_GRACE_MS = 10_000;
 
 const BASE_TIMERS: Record<Phase, number> = {
   LOBBY: 30000,
-  ROLE_REVEAL: 7000,
+  ROLE_REVEAL: 10000,
   MOVEMENT: 20000,
   REVEAL_AND_BOX: 12000,
   ENCOUNTER_DECISION: 18000,
@@ -159,12 +159,14 @@ export interface InternalPlayer {
   disconnectedAt: number | null;
   q: number;
   r: number;
+  prevQ: number;
+  prevR: number;
   accusationUsed: boolean;
   pendingMove: Axial | null;
   mysteryChoice: MysteryChoice | null;
   mysteryOutcome: MysteryOutcome | null;
   mysteryOffered: boolean;
-  mysteryBoxesTaken: number;
+  mysteryBoxesUsed: number;
   encounterChoice: EncounterChoice | null;
   duelTargetId: string | null;
   duelSkipped: boolean;
@@ -422,6 +424,7 @@ export class GameRoom {
   recentMiniGameKinds: MiniGameKind[] = [];
   recentSoloKinds: Record<string, MiniGameKind[]> = {};
   pendingDuels: PendingDuel[] = [];
+  freshlyRevealedKeys = new Set<string>();
   rng: Rng;
   rngSeed: number;
   timerScale: number;
@@ -461,7 +464,9 @@ export class GameRoom {
       shieldArmed: p.shieldArmed ?? (p.shields ?? 0) > 0,
       doubleMoveArmed: Boolean(p.doubleMoveArmed),
       mysteryOffered: Boolean(p.mysteryOffered),
-      mysteryBoxesTaken: p.mysteryBoxesTaken ?? 0,
+      mysteryBoxesUsed: p.mysteryBoxesUsed ?? 0,
+      prevQ: p.prevQ ?? p.q,
+      prevR: p.prevR ?? p.r,
       duelTargetId: p.duelTargetId ?? null,
       duelSkipped: Boolean(p.duelSkipped),
       duelResponded: Boolean(p.duelResponded),
@@ -595,12 +600,14 @@ export class GameRoom {
       disconnectedAt: null,
       q: 0,
       r: 0,
+      prevQ: 0,
+      prevR: 0,
       accusationUsed: false,
       pendingMove: null,
       mysteryChoice: null,
       mysteryOutcome: null,
       mysteryOffered: false,
-      mysteryBoxesTaken: 0,
+      mysteryBoxesUsed: 0,
       encounterChoice: null,
       duelTargetId: null,
       duelSkipped: false,
@@ -727,12 +734,14 @@ export class GameRoom {
       disconnectedAt: null,
       q: 0,
       r: 0,
+      prevQ: 0,
+      prevR: 0,
       accusationUsed: false,
       pendingMove: null,
       mysteryChoice: null,
       mysteryOutcome: null,
       mysteryOffered: false,
-      mysteryBoxesTaken: 0,
+      mysteryBoxesUsed: 0,
       encounterChoice: null,
       duelTargetId: null,
       duelSkipped: false,
@@ -776,6 +785,8 @@ export class GameRoom {
       const spawn = spawns[i]!;
       p.q = spawn.q;
       p.r = spawn.r;
+      p.prevQ = spawn.q;
+      p.prevR = spawn.r;
       p.lives = START_LIVES;
       p.shields = 0;
       p.inventory = { shield: 0, extraLife: 0, doubleMove: 0 };
@@ -787,6 +798,10 @@ export class GameRoom {
       p.accusationUsed = false;
       p.role = 'SURVIVOR';
       p.ready = false;
+      p.mysteryBoxesUsed = 0;
+      p.mysteryOffered = false;
+      p.mysteryChoice = null;
+      p.mysteryOutcome = null;
     });
     const murderer = this.rng.pick(this.players);
     murderer.role = 'MURDERER';
@@ -913,8 +928,7 @@ export class GameRoom {
     }
     player.mysteryChoice = normalized;
     if (normalized === 'flip') {
-      player.mysteryBoxesTaken += 1;
-      player.mysteryOutcome = rollMysteryBox(this.rng);
+            player.mysteryOutcome = rollMysteryBox(this.rng);
     } else {
       player.mysteryOutcome = 'skip';
     }
@@ -925,7 +939,8 @@ export class GameRoom {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('No encounter decision right now');
     const player = this.requireLiving(playerId);
     if (!this.pairPartners(player)) throw new Error('Not in a 2-player encounter');
-    player.encounterChoice = choice;
+    player.encounterChoice = 'fight';
+    void choice;
     this.maybeAdvance(now);
   }
 
@@ -1921,10 +1936,6 @@ export class GameRoom {
           this.submitMystery(bot.id, this.rng.next() < 0.7 ? 'flip' : 'skip', now);
           acted = true;
         } else if (this.phase === 'ENCOUNTER_DECISION') {
-          if (this.pairPartners(bot) && !bot.encounterChoice) {
-            this.submitEncounter(bot.id, this.rng.next() < 0.55 ? 'fight' : 'truce', now);
-            acted = true;
-          }
           const incoming = this.incomingDuel(bot.id);
           if (incoming && !bot.duelResponded) {
             this.respondDuel(bot.id, this.rng.next() < 0.55, now);
@@ -2142,6 +2153,8 @@ export class GameRoom {
         connected: p.connected,
         q: p.q,
         r: p.r,
+        prevQ: p.prevQ,
+        prevR: p.prevR,
         isBot: p.isBot,
         ready: p.ready,
         ageBracket: p.ageBracket,
@@ -2289,6 +2302,8 @@ export class GameRoom {
       submittedMystery: Boolean(player.mysteryChoice),
       mysteryChoice: player.mysteryChoice,
       mysteryOutcome: player.mysteryOutcome,
+      mysteryBoxesUsed: player.mysteryBoxesUsed,
+      mysteryBoxesMax: MAX_MYSTERY_BOXES,
       submittedEncounter: Boolean(player.encounterChoice),
       submittedPoison: player.poisonDecided,
       submittedMiniGame: player.miniGameSubmitted,
@@ -2315,6 +2330,8 @@ export class GameRoom {
     if (!player) throw new Error('Unknown player');
     player.q = q;
     player.r = r;
+    player.prevQ = q;
+    player.prevR = r;
   }
 
   private requireLiving(playerId: string): InternalPlayer {
@@ -2415,6 +2432,8 @@ export class GameRoom {
     if (onlyOneHexRemains(this.map) && this.living().length === 2) {
       this.maybeStartShowdown([]);
       for (const p of this.living()) {
+        p.prevQ = p.q;
+        p.prevR = p.r;
         p.q = 0;
         p.r = 0;
         p.doubleMoveArmed = false;
@@ -2432,6 +2451,8 @@ export class GameRoom {
     this.pendingAccusations = [];
     this.pendingPoisons = [];
     for (const p of this.living()) {
+      p.prevQ = p.q;
+      p.prevR = p.r;
       p.q = 0;
       p.r = 0;
       p.doubleMoveArmed = false;
@@ -2440,6 +2461,10 @@ export class GameRoom {
   }
 
   private beginMovement(): void {
+    for (const p of this.players) {
+      p.prevQ = p.q;
+      p.prevR = p.r;
+    }
     this.markCrackingTiles();
   }
 
@@ -2452,6 +2477,9 @@ export class GameRoom {
   }
 
   private resolveMovementAndReveal(): void {
+    this.freshlyRevealedKeys = new Set(
+      this.map.filter((hex) => !hex.revealed).map((hex) => hexKey(hex.q, hex.r)),
+    );
     for (const p of this.living()) {
       const dest = p.pendingMove ?? { q: p.q, r: p.r };
       const legal = legalMovesFor({ q: p.q, r: p.r }, this.map, p.doubleMoveArmed ? 2 : 1);
@@ -2464,6 +2492,8 @@ export class GameRoom {
         }
       }
       p.doubleMoveArmed = false;
+      p.prevQ = p.q;
+      p.prevR = p.r;
       p.q = chosen.q;
       p.r = chosen.r;
     }
@@ -2529,13 +2559,8 @@ export class GameRoom {
         this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', group.playerIds, group.hex, now));
       } else if (kind === 'brawl' && group.playerIds.length >= 2) {
         this.miniGames.push(this.createMiniGame(this.pickBrawlKind(), 'brawl', group.playerIds, group.hex, now));
-      } else if (kind === 'pair') {
-        const [aId, bId] = group.playerIds;
-        const a = this.playerById(aId!)!;
-        const b = this.playerById(bId!)!;
-        if (pairFightTriggered(a.encounterChoice, b.encounterChoice)) {
-          this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', group.playerIds, group.hex, now));
-        }
+      } else if (kind === 'pair' && group.playerIds.length === 2) {
+        this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', group.playerIds, group.hex, now));
       }
     }
     const paired = new Set<string>();
@@ -2794,6 +2819,8 @@ export class GameRoom {
       this.applyLifeLoss(p, 'collapse', `${p.name} was stranded as a tile fell. -1 life`, true, feed);
       if (!p.isAlive) continue;
       const dest = inwardPushTarget({ q: p.q, r: p.r }, this.map);
+      p.prevQ = p.q;
+      p.prevR = p.r;
       p.q = dest.q;
       p.r = dest.r;
       feed.push(this.event('info', `${p.name} was pushed to safe ground.`));
@@ -2802,6 +2829,8 @@ export class GameRoom {
       const last = this.map.find((h) => !h.collapsed);
       if (last) {
         for (const p of this.living()) {
+          p.prevQ = p.q;
+          p.prevR = p.r;
           p.q = last.q;
           p.r = last.r;
         }
@@ -2874,7 +2903,8 @@ export class GameRoom {
     }
     if (this.phase === 'REVEAL_AND_BOX') return this.soloPlayers().every((p) => p.mysteryChoice);
     if (this.phase === 'ENCOUNTER_DECISION') {
-      const pairsReady = living.every((p) => !this.pairPartners(p) || p.encounterChoice);
+      // Shared hexes always wait out the encounter clock so timing cannot reveal the Murderer.
+      if (this.hasSharedHex()) return false;
       const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
       const poisonNeeded = Boolean(
         murderer?.isAlive &&
@@ -2889,7 +2919,7 @@ export class GameRoom {
         return Boolean(p.duelSkipped || p.duelTargetId);
       });
       const challengesReady = this.pendingDuels.every((duel) => duel.status !== 'pending');
-      return pairsReady && poisonReady && solosReady && challengesReady;
+      return poisonReady && solosReady && challengesReady;
     }
     if (this.phase === 'MINIGAMES_AND_BOXES') {
       return this.miniGames.every((g) => {
@@ -2923,7 +2953,7 @@ export class GameRoom {
     }
     if (this.phase === 'ENCOUNTER_DECISION') {
       for (const p of this.living()) {
-        if (this.pairPartners(p) && !p.encounterChoice) p.encounterChoice = 'truce';
+        if (this.pairPartners(p) && !p.encounterChoice) p.encounterChoice = 'fight';
         if (this.isSolo(p) && !p.duelSkipped && !p.duelTargetId && !this.incomingDuel(p.id) && !this.acceptedDuelFor(p.id)) {
           p.duelSkipped = true;
         }
@@ -2992,17 +3022,23 @@ export class GameRoom {
   private offerMysteryBoxes(): void {
     for (const player of this.living()) {
       player.mysteryOffered = this.shouldOfferMysteryBox(player);
+      if (player.mysteryOffered) player.mysteryBoxesUsed += 1;
     }
+  }
+
+  private isEmptyHex(player: InternalPlayer): boolean {
+    const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
+    if (!hex || hex.collapsed || hex.danger) return false;
+    const sanctuary = player.q === 0 && player.r === 0;
+    if (sanctuary || hex.tile === 'safe') return true;
+    return !this.freshlyRevealedKeys.has(hexKey(player.q, player.r));
   }
 
   private shouldOfferMysteryBox(player: InternalPlayer): boolean {
     if (!this.isSolo(player) || this.isSuddenDeath() || this.showdown) return false;
     if (player.edge > 0) return false;
-    if (player.mysteryBoxesTaken >= MYSTERY_BOX_LIMIT) return false;
-    const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
-    const sanctuary = player.q === 0 && player.r === 0;
-    if (sanctuary || hex?.danger) return true;
-    return this.rng.next() < 0.35;
+    if (player.mysteryBoxesUsed >= MAX_MYSTERY_BOXES) return false;
+    return this.isEmptyHex(player);
   }
 
   private chooseBotMove(bot: InternalPlayer, legal: Axial[]): Axial {
@@ -3048,9 +3084,13 @@ export class GameRoom {
     return this.living().filter((p) => p.id !== player.id && p.q === player.q && p.r === player.r);
   }
 
+  private hasSharedHex(): boolean {
+    return groupLivingByHex(this.living()).some((group) => group.playerIds.length >= 2);
+  }
+
   private needsEncounterInput(): boolean {
     const living = this.living();
-    if (living.some((p) => this.pairPartners(p))) return true;
+    if (this.hasSharedHex()) return true;
     if (!this.isSuddenDeath() && !this.showdown && living.some((p) => this.isSolo(p) && this.duelRequestTargets(p).length > 0)) return true;
     const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
     return Boolean(
@@ -3081,7 +3121,9 @@ export class GameRoom {
     if (this.phase === 'ROLE_REVEAL') {
       return {
         type: 'role',
-        message: player.role === 'MURDERER' ? 'Murderer' : 'Survivor',
+        message: player.role === 'MURDERER'
+          ? 'You are the Murderer. Share a hex, then poison in secret. Damage lands next round.'
+          : 'You are a Survivor. One player is the secret Murderer. Watch Clues and use Accuse.',
       };
     }
     if (this.phase === 'MOVEMENT') {
@@ -3102,7 +3144,10 @@ export class GameRoom {
     }
     if (this.phase === 'REVEAL_AND_BOX') {
       if (player.mysteryOffered && this.isSolo(player) && !this.isSuddenDeath()) {
-        return { type: 'mystery', message: 'Mystery Box' };
+        return {
+          type: 'mystery',
+          message: `Mystery Box ${player.mysteryBoxesUsed} of ${MAX_MYSTERY_BOXES}`,
+        };
       }
       return { type: 'wait', message: 'Revealing' };
     }
@@ -3114,7 +3159,8 @@ export class GameRoom {
         this.coLocatedOthers(player).length > 0;
       if (partners) {
         return {
-          type: 'encounter',
+          type: poisonReady ? 'poison' : 'wait',
+          message: poisonReady ? 'Poison, then the duel starts' : 'Duel starting',
           encounterPartners: partners.map((p) => ({ id: p.id, name: p.name })),
           poisonReady,
           poisonTargets: poisonReady ? this.coLocatedOthers(player).map((p) => ({ id: p.id, name: p.name })) : undefined,

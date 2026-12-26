@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MysteryChoice, MysteryOutcome } from '@shared/types';
-import { sfx } from '../lib/audio';
+import { gameSounds } from '../lib/gameSounds';
 
 const FLIP_MS = 1050;
 
@@ -53,6 +53,8 @@ export default function MysteryCoin({
     if (reduced || outcome === 'skip') {
       setFlipping(false);
       setLanded(true);
+      if (outcome === 'resources') gameSounds.mysteryReward();
+      else if (outcome === 'challenge') gameSounds.mysteryBust();
       settledRef.current?.();
       return;
     }
@@ -60,8 +62,8 @@ export default function MysteryCoin({
     const timer = window.setTimeout(() => {
       setFlipping(false);
       setLanded(true);
-      if (outcome === 'resources') sfx.win();
-      else sfx.warn();
+      if (outcome === 'resources') gameSounds.mysteryReward();
+      else gameSounds.mysteryBust();
       settledRef.current?.();
     }, FLIP_MS);
     return () => window.clearTimeout(timer);
@@ -81,7 +83,7 @@ export default function MysteryCoin({
     setPending(true);
     if (!reduced) {
       setFlipping(true);
-      sfx.flip();
+      gameSounds.coinFlip();
     }
     onFlip();
   };
@@ -93,7 +95,7 @@ export default function MysteryCoin({
   };
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="mystery-card flex flex-col items-center gap-2">
       <button
         type="button"
         className={`mystery-coin ${flipping ? 'is-flipping' : ''} ${landed ? `is-landed is-${face}` : ''}`}
@@ -137,10 +139,10 @@ export default function MysteryCoin({
       </button>
       <p className="text-body" aria-live="polite">{status}</p>
       <div className="grid w-full grid-cols-2 gap-2">
-        <button type="button" className="btn btn-primary disabled:opacity-35" disabled={locked} onClick={startFlip}>
+        <button type="button" className="btn btn-primary min-h-12 disabled:opacity-100" disabled={locked} onClick={startFlip}>
           Flip
         </button>
-        <button type="button" className="btn btn-ghost disabled:opacity-35" disabled={locked} onClick={startSkip}>
+        <button type="button" className="btn btn-ghost min-h-12 disabled:opacity-100" disabled={locked} onClick={startSkip}>
           Skip
         </button>
       </div>

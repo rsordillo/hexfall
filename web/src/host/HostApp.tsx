@@ -4,9 +4,10 @@ import type { PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
 import { FALLEN_PRESENTATION_MS, FALLEN_RECAP_MS } from '@shared/presentation';
 import { socket } from '../lib/socket';
-import { sfx } from '../lib/audio';
 import AvatarView from '../components/AvatarView';
+import MuteButton from '../components/MuteButton';
 import TimerBar from '../components/TimerBar';
+import { useHostGameAudio } from '../hooks/useGameAudio';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
 import HexMap from './HexMap';
 import FeedCard from '../components/FeedCard';
@@ -49,7 +50,6 @@ export default function HostApp() {
   const [recovery, setRecovery] = useState<'retry' | 'new' | null>(null);
   const [roomAttempt, setRoomAttempt] = useState(0);
   const [cinematic, setCinematic] = useState<CinematicState | null>(null);
-  const [muted, setMuted] = useState(() => cinematicAudio.isMuted());
   const sawLobby = useRef(false);
   const tributeRound = useRef<number | null>(null);
   const restoreCinematicFocus = useRef(false);
@@ -144,6 +144,7 @@ export default function HostApp() {
   }, [roomAttempt]);
 
   const pub = sync?.public;
+  const { muted, toggleMute } = useHostGameAudio(pub, Boolean(cinematic));
 
   const finishCinematic = useCallback(() => {
     cinematicAudio.stop();
@@ -156,27 +157,6 @@ export default function HostApp() {
     restoreCinematicFocus.current = false;
     (document.getElementById('host-continue') ?? document.getElementById('host-phase-heading'))?.focus();
   }, [cinematic]);
-
-  const toggleMute = useCallback(() => {
-    cinematicAudio.unlock();
-    setMuted(cinematicAudio.toggleMute());
-  }, []);
-
-  useEffect(() => {
-    const unlock = () => cinematicAudio.unlock();
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
-    return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (pub?.phase === 'ROLE_REVEAL') sfx.start();
-    if (pub?.outerWarning) sfx.warn();
-    if (pub?.phase === 'GAME_OVER') sfx.win();
-  }, [pub?.phase, pub?.outerWarning]);
 
   useEffect(() => {
     if (!pub || reconnecting) return;
@@ -242,11 +222,11 @@ export default function HostApp() {
   const showingWashup = pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE';
 
   return (
-    <div className="min-h-screen overflow-x-hidden px-3 py-3 lg:px-4">
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className={`overflow-x-hidden px-2 py-2 lg:px-3 ${pub.phase === 'LOBBY' || showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}>
+      <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
           <p className="text-meta">Hexfall</p>
-          <h1 className="text-display">{pub.roomCode}</h1>
+          <h1 className="text-heading tracking-[0.18em]">{pub.roomCode}</h1>
         </div>
         <div className="flex items-center gap-4">
           <h2 id="host-phase-heading" tabIndex={-1} className="card px-4 py-2 text-body">
@@ -254,7 +234,13 @@ export default function HostApp() {
             {pub.round > 0 ? ` · ${pub.round}` : ''}
             {(pub.phase === 'LOBBY' || pub.phase === 'NEXT_ROUND_READY') ? ` · ${pub.readyCount}/${pub.readyNeeded}` : ''}
           </h2>
-          <TimerBar endsAt={pub.phaseEndsAt} startedAt={pub.phaseStartedAt} serverNow={pub.serverNow} />
+          <TimerBar
+            endsAt={pub.phaseEndsAt}
+            startedAt={pub.phaseStartedAt}
+            serverNow={pub.serverNow}
+            tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
+          />
+          <MuteButton muted={muted} onToggle={toggleMute} />
         </div>
       </header>
       <p role="status" className="sr-only">
@@ -262,7 +248,7 @@ export default function HostApp() {
       </p>
 
       {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
           <button
             id={showingWashup ? 'host-continue' : undefined}
             className={`btn ${showingWashup ? 'btn-primary' : 'btn-ghost'}`}
@@ -362,12 +348,12 @@ export default function HostApp() {
       ) : showingWashup ? (
         <RoundWashup state={pub} />
       ) : (
-        <div className="grid max-h-[calc(100vh-88px)] min-w-0 gap-3 lg:grid-cols-[minmax(160px,200px)_minmax(0,1fr)_minmax(200px,240px)]">
-          <aside className={`grid min-w-0 content-start gap-2 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : ''}`}>
+        <div className="grid min-h-0 min-w-0 flex-1 gap-2 lg:grid-cols-[minmax(132px,156px)_minmax(0,1fr)_minmax(168px,200px)]">
+          <aside className={`grid min-h-0 min-w-0 content-start gap-1.5 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : ''}`}>
             {pub.players.map((p) => (
-              <div key={p.id} className={`card px-2 py-2 ${p.isAlive ? '' : 'opacity-45'}`}>
+              <div key={p.id} className={`card px-2 py-1.5 ${p.isAlive ? '' : 'opacity-45'}`}>
                 <div className="flex items-center gap-2">
-                  <AvatarView avatar={p.avatar} size={28} />
+                  <AvatarView avatar={p.avatar} size={24} />
                   <div className="min-w-0 flex-1">
                     <div className="text-body truncate">
                       {p.name}
@@ -384,18 +370,25 @@ export default function HostApp() {
             ))}
           </aside>
 
-          <section className="card min-w-0 p-4">
+          <section className="card flex min-h-0 min-w-0 flex-col overflow-y-auto p-2">
+            {pub.phase === 'ROLE_REVEAL' && (
+              <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
+                <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Damage lands next round. Survivors: watch Clues and Accuse.
+              </div>
+            )}
             {pub.outerWarning && !pub.showdown && !pub.suddenDeath && (
-              <div className="mb-3 rounded-xl px-4 py-2 text-center text-body ring-warn" style={{ background: '#fecaca', color: '#991b1b' }}>
+              <div className="mb-2 rounded-xl px-3 py-1.5 text-center text-body ring-warn" style={{ background: '#fecaca', color: '#991b1b' }}>
                 Tiles cracking this round
               </div>
             )}
             {pub.showdown ? (
-              <ShowdownBoard pub={pub} />
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <ShowdownBoard pub={pub} />
+              </div>
             ) : (
               <>
                 {pub.suddenDeath && (
-                  <div className="mb-3 rounded-xl px-4 py-2 text-center text-body" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
+                  <div className="mb-2 rounded-xl px-3 py-1.5 text-center text-body" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
                     <strong>Centre Brawl · Last player standing</strong>
                     {Boolean(pub.centreDamage) && <p>
                       Bottom half: {pub.centreDamage} damage this clash. A shield absorbs one point.
@@ -403,16 +396,15 @@ export default function HostApp() {
                     </p>}
                   </div>
                 )}
-                <div className="h-[min(58vh,540px)]">
-                  <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} />
+                <div className="flex min-h-[280px] flex-1 items-stretch justify-stretch">
+                  <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} fit fill />
                 </div>
-                <div className="mt-3 grid gap-2">
-                  <TileLegend />
-                  <CraftKey />
+                <div className="mt-1">
+                  <TileLegend compact />
                 </div>
               </>
             )}
-            <div className="mt-3 grid gap-2">
+            <div className="mt-1 grid gap-1">
               <FallenRow players={pub.players} />
               <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />
             </div>
@@ -540,8 +532,8 @@ export default function HostApp() {
             )}
           </section>
 
-          <aside className="card min-w-0 overflow-x-hidden overflow-y-auto p-3 lg:p-4">
-            <h2 className="text-heading mb-3">Feed</h2>
+          <aside className="card min-h-0 min-w-0 overflow-x-hidden overflow-y-auto p-2">
+            <h2 className="text-heading mb-2">Feed</h2>
             <div className="space-y-2">
               {feed.slice().reverse().map((e, i) => (
                 <FeedCard key={e.id} event={e} delayMs={i * 60} players={pub.players} />

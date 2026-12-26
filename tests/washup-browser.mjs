@@ -174,6 +174,7 @@ try {
     if (latePhone && phones[2].id === room.murdererId) await latePhone.getByRole('button', { name: 'Skip', exact: true }).click();
     else if (phones[0].id === room.murdererId) await phone.getByRole('button', { name: 'Skip', exact: true }).click();
     else phones.find(({ id }) => id === room.murdererId).socket.emit('player:skipPoison');
+    if (room.phase === 'ENCOUNTER_DECISION') await host.getByRole('button', { name: 'Skip', exact: true }).click();
     await waitForPhase(room, 'MINIGAMES_AND_BOXES');
     const [contest] = room.miniGames;
     assert.equal(contest.kind, kind);

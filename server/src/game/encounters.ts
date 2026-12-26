@@ -34,6 +34,6 @@ export function classifyGroup(size: number, suddenDeath: boolean): 'solo' | 'pai
   return 'solo';
 }
 
-export function pairFightTriggered(a: 'truce' | 'fight' | null, b: 'truce' | 'fight' | null): boolean {
-  return a === 'fight' || b === 'fight';
+export function pairFightTriggered(_a: 'truce' | 'fight' | null, _b: 'truce' | 'fight' | null): boolean {
+  return true;
 }

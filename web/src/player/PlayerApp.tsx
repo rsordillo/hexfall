@@ -18,6 +18,9 @@ import MysteryCoin from './MysteryCoin';
 import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
+import MuteButton from '../components/MuteButton';
+import { usePhoneGameAudio } from '../hooks/useGameAudio';
+import { gameSounds } from '../lib/gameSounds';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -41,19 +44,20 @@ export default function PlayerApp() {
   const [mysterySettled, setMysterySettled] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const ageOptions = useRef<HTMLDivElement>(null);
+  const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
 
   useWakeLock(joined);
 
   useEffect(() => {
     const priv = sync?.private;
     if (!priv) return;
-    if (priv.mysteryOutcome) {
-      setMysteryHold({ choice: priv.mysteryChoice, outcome: priv.mysteryOutcome });
-      return;
-    }
-    if (priv.prompt.type === 'mystery' && !priv.submittedMystery) {
+    if (priv.prompt.type === 'mystery' && !priv.submittedMystery && !priv.mysteryOutcome) {
       setMysteryHold(null);
       setMysterySettled(false);
+      return;
+    }
+    if (priv.mysteryOutcome) {
+      setMysteryHold({ choice: priv.mysteryChoice, outcome: priv.mysteryOutcome });
     }
   }, [sync]);
 
@@ -274,7 +278,7 @@ export default function PlayerApp() {
               <AvatarView avatar={avatar} size={56} />
             </div>
           )}
-          <button className="btn btn-primary w-full">Join</button>
+          <button className="btn btn-primary w-full" onClick={() => gameSounds.unlock()}>Join</button>
         </form>
       </main>
     );
@@ -296,11 +300,12 @@ export default function PlayerApp() {
 
   const submitMove = (hex: Axial) => {
     setPicked(hex);
+    gameSounds.moveThud();
     socket.emit('player:move', hex);
   };
 
   return (
-    <main className={`relative mx-auto flex max-w-md flex-col overflow-x-hidden px-4 ${moving ? 'h-[100dvh] overflow-hidden py-3' : 'min-h-screen py-4'}`}>
+    <main className={`player-shell relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-x-hidden overflow-y-auto px-4 ${moving ? 'py-3' : 'py-4'}`}>
       <header className={`flex items-center justify-between gap-2 ${moving ? 'mb-2' : 'mb-4'}`}>
         <div className="flex min-w-0 items-center gap-2">
           {me && <AvatarView avatar={me.avatar} size={36} />}
@@ -313,7 +318,14 @@ export default function PlayerApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <TimerBar compact endsAt={pub.phaseEndsAt} startedAt={pub.phaseStartedAt} serverNow={pub.serverNow} />
+          <TimerBar
+            compact
+            endsAt={pub.phaseEndsAt}
+            startedAt={pub.phaseStartedAt}
+            serverNow={pub.serverNow}
+            tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
+          />
+          <MuteButton compact muted={muted} onToggle={toggleMute} />
           <button
             aria-label="How to play"
             onClick={() => setShowGuide(true)}
@@ -353,7 +365,7 @@ export default function PlayerApp() {
         </>}
       </div>
 
-      {pub.phase !== 'LOBBY' && (
+      {pub.phase !== 'LOBBY' && prompt.type !== 'mystery' && prompt.type !== 'role' && prompt.type !== 'minigame' && (
         <div className="mb-3">
           <FallenRow players={pub.players} />
         </div>
@@ -417,6 +429,20 @@ export default function PlayerApp() {
       {prompt.type === 'role' && (
         <Card title="Your role">
           <p className="text-display">{priv.role === 'MURDERER' ? 'Murderer' : 'Survivor'}</p>
+          <p className="text-body mt-3">{prompt.message}</p>
+          {priv.role === 'MURDERER' ? (
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
+              <li>Share a hex with someone to poison them.</li>
+              <li>The hit lands next round, not now.</li>
+              <li>Stay quiet. Survivors can Accuse once.</li>
+            </ul>
+          ) : (
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
+              <li>One player is secretly the Murderer.</li>
+              <li>They poison people they share a hex with.</li>
+              <li>Watch the Clues log and use Accuse.</li>
+            </ul>
+          )}
           <button
             disabled={me?.ready}
             onClick={() => socket.emit('player:ready')}
@@ -467,10 +493,12 @@ export default function PlayerApp() {
         </>
       )}
 
-      {(prompt.type === 'mystery' || (mysteryHold?.outcome && !mysterySettled)) && (
-        <Card title="Mystery Box">
+      {(prompt.type === 'mystery' || Boolean(mysteryHold?.outcome && !mysterySettled)) && (
+        <section className="card mystery-panel p-4">
+          <h2 className="text-heading mb-1">Mystery Box</h2>
+          <p className="text-body mb-2">{prompt.type === 'mystery' ? prompt.message : 'Mystery Box'} · Flip 50/50 or Skip safe</p>
           <MysteryCoin
-            submitted={priv.submittedMystery || Boolean(mysteryHold?.outcome)}
+            submitted={prompt.type === 'mystery' ? priv.submittedMystery : true}
             choice={priv.mysteryChoice ?? mysteryHold?.choice ?? null}
             outcome={priv.mysteryOutcome ?? mysteryHold?.outcome ?? null}
             resetToken={mysteryReset}
@@ -478,7 +506,7 @@ export default function PlayerApp() {
             onSkip={() => socket.emit('player:mystery', { choice: 'skip' })}
             onSettled={() => setMysterySettled(true)}
           />
-        </Card>
+        </section>
       )}
 
       {prompt.type === 'duel_request' && (
@@ -515,8 +543,8 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {(prompt.type === 'encounter' || prompt.type === 'poison') && (
-        <Card title={prompt.type === 'encounter' ? 'Truce or Fight' : 'Poison'}>
+      {(prompt.type === 'encounter' || prompt.type === 'poison' || (prompt.type === 'wait' && prompt.encounterPartners?.length)) && (
+        <Card title={prompt.type === 'poison' ? 'Poison' : prompt.encounterPartners?.length ? 'Duel' : 'Wait'}>
           {prompt.encounterPartners && prompt.encounterPartners.length > 0 && (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               {prompt.encounterPartners.map((partner) => {
@@ -530,25 +558,7 @@ export default function PlayerApp() {
               })}
             </div>
           )}
-          {prompt.type === 'encounter' && (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                disabled={priv.submittedEncounter}
-                onClick={() => socket.emit('player:encounter', { choice: 'truce' })}
-                className="btn"
-                style={{ background: '#bbf7d0', color: '#166534' }}
-              >
-                Truce
-              </button>
-              <button
-                disabled={priv.submittedEncounter}
-                onClick={() => socket.emit('player:encounter', { choice: 'fight' })}
-                className="btn btn-danger"
-              >
-                Fight
-              </button>
-            </div>
-          )}
+          {prompt.type !== 'poison' && <p className="text-body">{prompt.message ?? 'Game starting'}</p>}
           {prompt.poisonTargets && prompt.poisonTargets.length > 0 && (
             <div className="mt-4 space-y-2">
               {prompt.poisonTargets.map((t) => (
@@ -574,8 +584,8 @@ export default function PlayerApp() {
       )}
 
       {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && <Card title="Locked">Waiting</Card>}
-      {prompt.type === 'wait' && <Card title="Wait">{prompt.message}</Card>}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && <Card title="Locked">Waiting</Card>}
+      {prompt.type === 'wait' && !prompt.encounterPartners?.length && <Card title="Wait">{prompt.message}</Card>}
       {prompt.type === 'summary' && prompt.estimateReveal && <EstimateRevealBar reveal={prompt.estimateReveal} />}
       {prompt.type === 'summary' && (
         <Card title="Summary">
@@ -651,8 +661,8 @@ export default function PlayerApp() {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="card p-5">
-      <h2 className="text-heading mb-4">{title}</h2>
+    <section className="card p-4">
+      <h2 className="text-heading mb-3">{title}</h2>
       {children}
     </section>
   );
@@ -677,6 +687,7 @@ function AccuseButton({ targets, clues, players }: { targets: { id: string; name
                 <button
                   key={t.id}
                   onClick={() => {
+                    gameSounds.accuseSuspense();
                     socket.emit('player:accuse', { targetId: t.id });
                     setOpen(false);
                   }}
