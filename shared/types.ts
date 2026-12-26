@@ -49,6 +49,7 @@ export interface PublicHex {
   revealed: boolean;
   collapsed: boolean;
   warning: boolean;
+  cracking: boolean;
   tile: TileKind | null;
 }
 
@@ -66,6 +67,7 @@ export interface PublicPlayer {
   isBot?: boolean;
   ready?: boolean;
   ageBracket?: AgeBracket;
+  onboarded?: boolean;
 }
 
 export interface DamageEvent {
@@ -126,6 +128,7 @@ export interface PlayerPrompt {
     reactionDelayMs?: number;
     edgeActive: boolean;
     durationMs: number;
+    remainingMs: number;
   };
 }
 

@@ -62,10 +62,13 @@ describe('map generation', () => {
     expect(counts.trap).toBe(4);
   });
 
-  it('randomizes outer-ring spawn positions', () => {
+  it('randomizes spawn positions for small and full boards', () => {
     const a = spawnPositions(4, createRng(3)).map((h) => `${h.q},${h.r}`).join('|');
     const b = spawnPositions(4, createRng(9)).map((h) => `${h.q},${h.r}`).join('|');
     expect(a).not.toBe(b);
+    for (const pos of spawnPositions(4, createRng(4))) {
+      expect(hexRing(pos.q, pos.r)).toBe(1);
+    }
     for (const pos of spawnPositions(6, createRng(4))) {
       expect(hexRing(pos.q, pos.r)).toBe(2);
     }
@@ -102,7 +105,7 @@ describe('Hexfall state machine', () => {
   });
 
   it('scopes phone state to a 2-hex vision radius', () => {
-    const room = makeRoom(3, 5);
+    const room = makeRoom(6, 5);
     readyAll(room);
     const viewer = room.players[0]!;
     const near = room.players[1]!;
@@ -133,6 +136,10 @@ describe('Hexfall state machine', () => {
     room.addPlayer('Alex', { type: 'emoji', value: '🦊' }, '19-35');
     room.addPlayer('Blair', { type: 'emoji', value: '🐻' }, '19-35');
     room.addPlayer('Casey', { type: 'emoji', value: '🐼' }, '19-35');
+    room.addPlayer('Drew', { type: 'emoji', value: '🦁' }, '19-35');
+    room.addPlayer('Eden', { type: 'emoji', value: '🐸' }, '19-35');
+    room.addPlayer('Fran', { type: 'emoji', value: '🐵' }, '19-35');
+    for (const p of room.players) room.completeOnboarding(p.id);
     room.startGame(1_000);
     readyAll(room);
     const viewer = room.players[0]!;
@@ -161,7 +168,7 @@ describe('Hexfall state machine', () => {
     const other = room.players.find((p) => p.id !== murderer.id && p.id !== victim.id)!;
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
-    room.placePlayer(other.id, 2, -2);
+    room.placePlayer(other.id, 1, 0);
 
     stayAll(room);
     skipSolos(room);
@@ -187,6 +194,7 @@ describe('Hexfall state machine', () => {
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     const accuser = room.players.find((p) => p.role === 'SURVIVOR')!;
     const other = room.players.find((p) => p.role === 'SURVIVOR' && p.id !== accuser.id)!;
+    for (const p of room.players) room.placePlayer(p.id, 0, 0);
     accuser.lives = 2;
     room.accuse(accuser.id, murderer.id);
     stayAll(room);
@@ -239,7 +247,7 @@ describe('Hexfall state machine', () => {
     victim.shields = 1;
     room.placePlayer(murderer.id, 1, -1);
     room.placePlayer(victim.id, 1, -1);
-    room.placePlayer(other.id, -2, 0);
+    room.placePlayer(other.id, -1, 0);
     stayAll(room);
     skipSolos(room);
     room.submitPoison(murderer.id, victim.id);
@@ -252,18 +260,25 @@ describe('Hexfall state machine', () => {
     expect(room.lastSummary.some((e) => e.kind === 'shield')).toBe(true);
   });
 
-  it('collapses the Outer Ring at the end of round 4 and pushes stranded players inward', () => {
+  it('warns cracking tiles for a round, then drops them and pushes stranded players inward', () => {
     const room = makeRoom(3, 23);
     readyAll(room);
-    for (let round = 1; round <= 4; round++) {
-      expect(room.round).toBe(round);
-      playPeacefulRound(room);
-    }
-    expect(room.round).toBe(5);
     expect(room.map.filter((h) => h.ring === 2).every((h) => h.collapsed)).toBe(true);
-    for (const p of room.living()) {
-      expect(hexRing(p.q, p.r)).toBeLessThanOrEqual(1);
-    }
+    playPeacefulRound(room);
+    expect(room.round).toBe(2);
+    expect(room.phase).toBe('MOVEMENT');
+    const cracking = room.map.filter((h) => h.cracking);
+    expect(cracking).toHaveLength(1);
+    expect(cracking[0]!.q === 0 && cracking[0]!.r === 0).toBe(false);
+    const tile = cracking[0]!;
+    const victim = room.players[0]!;
+    room.placePlayer(victim.id, tile.q, tile.r);
+    const livesBefore = victim.lives;
+    playPeacefulRound(room);
+    expect(room.map.find((h) => h.q === tile.q && h.r === tile.r)?.collapsed).toBe(true);
+    expect(victim.lives).toBe(livesBefore - 1);
+    expect(hexRing(victim.q, victim.r)).toBeLessThan(hexRing(tile.q, tile.r) || 1);
+    expect(room.map.find((h) => h.q === victim.q && h.r === victim.r)?.collapsed).toBe(false);
   });
 
   it('runs a 3+ player free-for-all where the lowest scorer loses 1 life', () => {
@@ -392,6 +407,7 @@ describe('Hexfall state machine', () => {
   it('fills bots, skips timers, and can play again in the same room', () => {
     const room = new GameRoom({ roomCode: 'TEST', seed: 53, timerScale: 1 });
     room.addPlayer('Alex', { type: 'emoji', value: '🦊' }, '19-35');
+    room.completeOnboarding(room.players[0]!.id);
     room.fillBots(6);
     expect(room.players.length).toBeGreaterThanOrEqual(5);
     expect(room.players.filter((p) => p.isBot).length).toBeGreaterThanOrEqual(4);
@@ -408,9 +424,9 @@ describe('Hexfall state machine', () => {
     const room = makeRoom(3, 31);
     readyAll(room);
     const solo = room.players[0]!;
-    room.placePlayer(room.players[1]!.id, 2, 0);
-    room.placePlayer(room.players[2]!.id, -2, 0);
-    room.placePlayer(solo.id, 0, 2);
+    room.placePlayer(room.players[1]!.id, 1, 0);
+    room.placePlayer(room.players[2]!.id, -1, 0);
+    room.placePlayer(solo.id, 0, 1);
     stayAll(room);
     expect(room.phase).toBe('REVEAL_AND_BOX');
     room.rng = sequenceRng([0.9, 0.1, 0.2, 0.3, 0.4]);

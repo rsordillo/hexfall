@@ -5,13 +5,13 @@ import { socket } from '../lib/socket';
 export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
   const game = prompt.miniGame;
   if (!game) return null;
-  if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} />;
-  if (game.kind === 'trivia') return <TriviaGame gameId={game.id} trivia={game.trivia!} />;
-  if (game.kind === 'blind') return <BlindClock gameId={game.id} />;
-  return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} />;
+  if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  if (game.kind === 'trivia') return <TriviaGame gameId={game.id} trivia={game.trivia!} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  if (game.kind === 'blind') return <BlindClock gameId={game.id} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }
 
-function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean }) {
+function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remainingMs: number; durationMs: number }) {
   const [pos, setPos] = useState(0);
   const [stopped, setStopped] = useState(false);
   const dir = useRef(1);
@@ -67,16 +67,21 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean }) {
 function TriviaGame({
   gameId,
   trivia,
+  remainingMs,
+  durationMs,
 }: {
   gameId: string;
   trivia: { prompt: string; options: string[] };
+  remainingMs: number;
+  durationMs: number;
 }) {
   const started = useRef(performance.now());
+  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
   const [picked, setPicked] = useState<number | null>(null);
   const choose = (index: number) => {
     if (picked !== null) return;
     setPicked(index);
-    socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: performance.now() - started.current });
+    socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: alreadyElapsed + (performance.now() - started.current) });
   };
   return (
     <section className="card space-y-4 p-5">
@@ -97,15 +102,16 @@ function TriviaGame({
   );
 }
 
-function BlindClock({ gameId }: { gameId: string }) {
+function BlindClock({ gameId, remainingMs, durationMs }: { gameId: string; remainingMs: number; durationMs: number }) {
   const start = useRef(performance.now());
-  const [visible, setVisible] = useState(true);
-  const [elapsed, setElapsed] = useState(0);
+  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
+  const [visible, setVisible] = useState(alreadyElapsed < 1500);
+  const [elapsed, setElapsed] = useState(alreadyElapsed);
   const [stopped, setStopped] = useState(false);
 
   useEffect(() => {
-    const hide = window.setTimeout(() => setVisible(false), 1500);
-    const id = window.setInterval(() => setElapsed(performance.now() - start.current), 50);
+    const hide = window.setTimeout(() => setVisible(false), Math.max(0, 1500 - alreadyElapsed));
+    const id = window.setInterval(() => setElapsed(alreadyElapsed + (performance.now() - start.current)), 50);
     return () => {
       window.clearTimeout(hide);
       window.clearInterval(id);
@@ -115,7 +121,7 @@ function BlindClock({ gameId }: { gameId: string }) {
   const stop = () => {
     if (stopped) return;
     setStopped(true);
-    socket.emit('player:minigame', { gameId, elapsedMs: performance.now() - start.current });
+    socket.emit('player:minigame', { gameId, elapsedMs: alreadyElapsed + (performance.now() - start.current) });
   };
 
   return (
@@ -131,18 +137,20 @@ function BlindClock({ gameId }: { gameId: string }) {
   );
 }
 
-function ReactionDuel({ gameId, delayMs }: { gameId: string; delayMs: number }) {
-  const [green, setGreen] = useState(false);
-  const greenAt = useRef<number | null>(null);
+function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: string; delayMs: number; remainingMs: number; durationMs: number }) {
+  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
+  const [green, setGreen] = useState(alreadyElapsed >= delayMs);
+  const greenAt = useRef<number | null>(alreadyElapsed >= delayMs ? performance.now() - (alreadyElapsed - delayMs) : null);
   const done = useRef(false);
 
   useEffect(() => {
+    const wait = Math.max(0, delayMs - alreadyElapsed);
     const t = window.setTimeout(() => {
       requestAnimationFrame(() => {
         greenAt.current = performance.now();
         setGreen(true);
       });
-    }, delayMs);
+    }, wait);
     return () => window.clearTimeout(t);
   }, [delayMs]);
 

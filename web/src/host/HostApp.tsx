@@ -9,6 +9,7 @@ import TimerBar from '../components/TimerBar';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
 import HexMap from './HexMap';
 import TileLegend from '../components/TileLegend';
+import CraftKey from '../components/CraftKey';
 
 const HOST_KEY = 'hexfall.host';
 
@@ -29,6 +30,14 @@ export default function HostApp() {
     const onError = (payload: { message: string }) => setError(payload.message);
     socket.on('state:sync', onSync);
     socket.on('room:error', onError);
+    const onSessionEnded = (payload: { reason: string }) => {
+      if (payload.reason === 'room-ended') {
+        sessionStorage.removeItem(HOST_KEY);
+        setError('Room ended. Ask the host for a new code.');
+        setSync(null);
+      }
+    };
+    socket.on('session:ended', onSessionEnded);
 
     if (parsed) {
       socket.emit('host:resume', parsed, (ack: { ok: boolean; roomCode?: string; hostToken?: string }) => {
@@ -57,6 +66,7 @@ export default function HostApp() {
     return () => {
       socket.off('state:sync', onSync);
       socket.off('room:error', onError);
+      socket.off('session:ended', onSessionEnded);
     };
   }, []);
 
@@ -69,7 +79,11 @@ export default function HostApp() {
   }, [pub?.phase, pub?.outerWarning]);
 
   if (!pub) {
-    return <div className="flex min-h-screen items-center justify-center text-body">Loading</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center px-6 text-center text-body">
+        {error ?? 'Loading'}
+      </div>
+    );
   }
 
   const joinUrl = pub.joinUrl;
@@ -106,6 +120,16 @@ export default function HostApp() {
               Play again
             </button>
           )}
+          <button
+            className="btn btn-ghost"
+            onClick={() => {
+              if (hostAuth && window.confirm('End this room? Players will need a new code.')) {
+                socket.emit('host:endRoom', hostAuth);
+              }
+            }}
+          >
+            End room
+          </button>
         </div>
       )}
 
@@ -202,7 +226,7 @@ export default function HostApp() {
           <section className="card p-4">
             {pub.outerWarning && (
               <div className="mb-3 rounded-xl px-4 py-2 text-center text-body ring-warn" style={{ background: '#fecaca', color: '#991b1b' }}>
-                Collapse in {pub.collapseCountdown}
+                Tiles cracking this round
               </div>
             )}
             {pub.suddenDeath && (
@@ -210,11 +234,12 @@ export default function HostApp() {
                 Sudden Death
               </div>
             )}
-            <div className="h-[min(68vh,620px)]">
+            <div className="h-[min(58vh,540px)]">
               <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} />
             </div>
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-start gap-2">
               <TileLegend />
+              <CraftKey />
             </div>
             {pub.miniGames.length > 0 && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">

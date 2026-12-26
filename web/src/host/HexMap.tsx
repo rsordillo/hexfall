@@ -151,13 +151,29 @@ export default function HexMap({
         const fogged = !hex.tile && !hex.collapsed;
         const muted = interactive && (!isLegal || hex.collapsed);
         const canTap = interactive && isLegal && !hex.collapsed;
-        const stroke = isSelected ? '#18181B' : isHere ? '#18181B' : isLegal && interactive ? '#3F3F46' : hex.warning ? '#991B1B' : suddenDeath && hex.ring === 0 ? '#5B21B6' : '#E4E4E7';
-        const strokeWidth = isSelected ? 3.4 : isHere ? 2.6 : isLegal && interactive ? 2.2 : hex.warning ? 3 : 1.5;
+        const cracking = Boolean(hex.cracking || hex.warning) && !hex.collapsed;
+        const danger = hex.tile === 'trap' && !hex.collapsed;
+        const stroke = cracking
+          ? '#7F1D1D'
+          : isSelected
+            ? '#18181B'
+            : isHere
+              ? '#18181B'
+              : danger
+                ? '#DC2626'
+                : isLegal && interactive
+                  ? '#3F3F46'
+                  : suddenDeath && hex.ring === 0
+                    ? '#5B21B6'
+                    : '#E4E4E7';
+        const strokeWidth = cracking ? 3.2 : isSelected ? 3.4 : isHere ? 2.6 : danger ? 2.4 : isLegal && interactive ? 2.2 : 1.5;
         return (
           <g
             key={`${hex.q},${hex.r}`}
             data-hex={`${hex.q},${hex.r}`}
-            className={`${hex.warning ? 'ring-warn' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere ? 'hex-legal' : ''}`.trim()}
+            data-cracking={cracking ? 'true' : undefined}
+            data-danger={danger ? 'true' : undefined}
+            className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
             opacity={muted ? 0.42 : hex.collapsed ? 0.7 : fogged && interactive && !isLegal ? 0.55 : 1}
             role={canTap ? 'button' : undefined}
             tabIndex={canTap ? 0 : undefined}
@@ -188,6 +204,8 @@ export default function HexMap({
               fill={sanctuary ? '#E9D5FF' : fill}
               stroke={stroke}
               strokeWidth={strokeWidth}
+              strokeDasharray={cracking ? '7 4' : undefined}
+              strokeLinejoin="round"
             />
             {hex.collapsed ? (
               <text x={cx} y={cy + 4} textAnchor="middle" fill="#991B1B" fontSize="12" fontFamily="Plus Jakarta Sans">
@@ -198,6 +216,12 @@ export default function HexMap({
             ) : (
               <g transform={`translate(${cx - 8}, ${cy - 8})`} color="#A1A1AA">
                 <FogIcon size={16} />
+              </g>
+            )}
+            {cracking && (
+              <g transform={`translate(${cx + 13}, ${cy - 15})`} pointerEvents="none" aria-hidden>
+                <circle r="8" fill="#FEF2F2" stroke="#7F1D1D" strokeWidth="1.4" />
+                <path d="M-2.6 -3.2 0.2 -0.4 -1.6 0.6 2.4 3.4" fill="none" stroke="#7F1D1D" strokeWidth="1.5" strokeLinecap="round" />
               </g>
             )}
             {isSelected && (

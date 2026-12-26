@@ -36,10 +36,10 @@ const STEPS = [
   },
   {
     title: 'Stay Inside',
-    sentence: 'The outer ring falls after Round 4. Last player wins.',
+    sentence: 'Tiles crack and fall each round. Stay on safe ground; last player standing wins.',
     art: (
       <div className="flex items-center justify-center gap-3">
-        <span className="chip" style={{ background: '#fecaca', color: '#991b1b' }}><TrapIcon size={18} /> Outer</span>
+        <span className="chip" style={{ background: '#fecaca', color: '#991b1b', outline: '2px solid #7f1d1d' }}><TrapIcon size={18} /> Crack</span>
         <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}><CampIcon size={18} /> Centre</span>
       </div>
     ),

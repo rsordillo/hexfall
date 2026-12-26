@@ -67,13 +67,22 @@ hexfall/
 - **Elimination (No Ghost Mode in v1):** Reaching `0 lives` eliminates the player (`isAlive: false`). Eliminated players see a clean spectator screen and watch the big screen until the match ends.
 - **Win condition:** Last living player standing wins, with a simultaneous-elimination tiebreak (section 3.7).
 
-### 3.2 Shrinking 19-Hex Catan Map
+### 3.2 Player-Count Map Scaling & Random Cracking Drops
 Axial coordinates `(q, r)` with radius `2`:
-- **Ring 0 (1 hex):** Centre Sanctuary (endgame arena).
+- **Ring 0 (1 hex):** Centre Sanctuary (endgame arena). Never cracks or drops.
 - **Ring 1 (6 hexes):** Inner Ring.
-- **Ring 2 (12 hexes):** Outer Ring (players spawn spread around this ring).
+- **Ring 2 (12 hexes):** Outer Ring.
 
-Shuffle the 18 non-centre tiles each match. Shuffle the player and outer-ring spawn orders; give the first 12 players distinct spawns, then reuse the spawn order for any extras. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects. The centre is always visible.
+The board size and drop rate are locked from the **initial player count at match start**:
+
+| Starting players | Starting board | Spawns | Cracking drops |
+| :--- | :--- | :--- | :--- |
+| 2–5 | 7-hex inner board. The 12 Outer Ring hexes start collapsed from Round 1. | Evenly around the 6 Inner Ring hexes. | 1 random perimeter tile per round, starting Round 2. |
+| 6–10 | Full 19-hex board. | Outer Ring first; extras reuse spawn order. | 3 random perimeter tiles per round, starting Round 2. |
+| 11–15 | Full 19-hex board. | Same as 6–10. | 2 random perimeter tiles per round, starting Round 2. |
+| 16–20 | Full 19-hex board. | Same as 6–10; 13–20 spread across non-centre hexes. | 2 random perimeter tiles per round from Round 3, then 3 per round once 10 or fewer living players remain. |
+
+Shuffle the non-centre tiles each match. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects. The centre is always visible.
 
 | Tile | Count | First reveal effect per arriving player |
 | :--- | ---: | :--- |
@@ -84,14 +93,13 @@ Shuffle the 18 non-centre tiles each match. Shuffle the player and outer-ring sp
 | Trap / Danger | 2 | Queue `1` shieldable damage |
 | Centre Sanctuary | 1 | None |
 
-| Round Band | Active Hexes | Map State |
-| :--- | :--- | :--- |
-| Rounds 1-2 | All 19 | Full exploration; fog-of-war reveals tiles as players step onto them. |
-| Rounds 3-4 | 19 (Warning) | Warn on host and phones. Collapse the Outer Ring during the Round 4 summary. |
-| Rounds 5-6 | 7 (Warning) | Inner Ring + Centre only. Warn again and collapse the Inner Ring during the Round 6 summary. |
-| Round 7+ (Sudden Death) | 1 | Mandatory mini-game for all remaining players, including a final pair. Each contest eliminates the bottom half (rounded down), so 20 players finish within 5 contests. No movement, crafting, boxes, Truce, poison, or accusations. |
+At the start of each eligible round, before Movement, the server marks up to `N` random **outermost active perimeter** tiles as `cracking` (1-round warning). Centre Sanctuary `(0,0)` is never selected. Selection uses the match RNG and a BFS connectivity guardrail: tiles are chosen one by one so that after every currently marked cracking tile falls, every remaining active tile is still reachable from `(0,0)`. Prefer outer-ring tiles before inner-ring tiles, then perimeter tiles with fewer active neighbours, while keeping the pick varied.
 
-At each collapse, players on the collapsing ring take `1` shieldable damage. Surviving stranded players move to an adjacent active hex with the smallest `(q, r)` in lexicographic order. A forced move does not reveal the destination, pay out loot, or trigger an encounter that round. If a later voluntary arrival reveals that hex, only the arriving players get its effect.
+Host and phone maps show cracking tiles with a pulsing dashed dark-red border and a crack badge. Danger / Trap tiles keep a solid red outline so they stay distinct from tiles that will fall this round.
+
+At `ROUND_SUMMARY_AND_COLLAPSE`, every cracking tile collapses and becomes inactive. A living player still standing on a fallen tile takes `1` shieldable damage and is pushed to a valid adjacent active hex closest to `(0,0)`. A forced move does not reveal the destination, pay out loot, or trigger an encounter that round.
+
+**Sudden Death** starts once only Centre Sanctuary `(0,0)` remains active. All living players are pulled onto `(0,0)` for Free-For-All sudden death rounds. Mandatory mini-game for all remaining players, including a final pair. Each contest eliminates the bottom half (rounded down), so 20 players finish within 5 contests. No movement, crafting, boxes, Truce, poison, or accusations.
 
 ### 3.3 Resources & Crafting (v1)
 Players can choose one craft per Movement phase using resources they already hold. At lock, apply valid crafts before moving and before awarding tile or box loot. Don't charge for crafting at the life or shield cap.
@@ -109,7 +117,7 @@ Players can choose one craft per Movement phase using resources they already hol
 - **3+ players on a hex:** Automatically start a free-for-all mini-game. In either normal-round format, only a sole lowest-ranked player takes `1` damage. See section 4 for scores and no-shows.
 
 ### 3.5 Secret Murderer: Delayed Poison & Accusations
-- **Delayed Poison:** After movement, the Murderer may privately choose one other living player on the same hex. A strike in round N locks out round N+1 and deals shieldable damage in the N+1 summary, even if the Murderer has since died or been kicked. Discard it if the target is no longer alive or the match has ended. Don't offer poison in Round 6 because no normal summary follows it. Delay obscures the source but doesn't guarantee secrecy when the TV showed who shared a hex.
+- **Delayed Poison:** After movement, the Murderer may privately choose one other living player on the same hex. A strike in round N locks out round N+1 and deals shieldable damage in the N+1 summary, even if the Murderer has since died or been kicked. Discard it if the target is no longer alive or the match has ended. Don't offer poison once Sudden Death has begun, because no normal summary follows it. Delay obscures the source but doesn't guarantee secrecy when the TV showed who shared a hex.
 - **One-Shot Accusation:** During Movement, a living Survivor may nominate another living player if the Murderer is still alive. Spend the charge when a valid choice locks, not when it is selected. Resolve in the summary: a correct guess heals the accuser `1 life` (max 4) and damages the Murderer `1 life`; a wrong guess damages the accuser `1 life`. Accusation damage bypasses shields. Give the accuser the result privately; public life changes may still give players a clue. If the Murderer is eliminated, continue without offering new accusations or poison.
 
 ### 3.6 Round State Machine
