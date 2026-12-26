@@ -131,7 +131,9 @@ describe('cracking collapse and connectivity', () => {
     playPeacefulRound(room);
     const cracking = room.map.find((h) => h.cracking)!;
     const victim = room.players[0]!;
+    victim.inventory.shield = 1;
     victim.shields = 1;
+    victim.shieldArmed = true;
     room.placePlayer(victim.id, cracking.q, cracking.r);
     playPeacefulRound(room);
     expect(victim.lives).toBe(3);

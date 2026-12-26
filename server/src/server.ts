@@ -299,6 +299,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('player:ready', () => withPlayer((room, id) => room.markReady(id)));
     socket.on('player:move', (payload) => withPlayer((room, id) => room.submitMove(id, payload)));
     socket.on('player:craft', (payload) => withPlayer((room, id) => room.craft(id, payload.item)));
+    socket.on('player:usePower', (payload) => withPlayer((room, id) => room.usePower(id, payload.item)));
     socket.on('player:accuse', (payload) => withPlayer((room, id) => room.accuse(id, payload.targetId)));
     socket.on('player:mystery', (payload) => withPlayer((room, id) => room.submitMystery(id, payload.choice)));
     socket.on('player:encounter', (payload) => withPlayer((room, id) => room.submitEncounter(id, payload.choice)));

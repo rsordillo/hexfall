@@ -6,7 +6,19 @@ export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
   const game = prompt.miniGame;
   if (!game) return null;
   if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
-  if (game.kind === 'trivia') return <TriviaGame gameId={game.id} trivia={game.trivia!} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  if (game.kind === 'trivia') {
+    return (
+      <TriviaGame
+        gameId={game.id}
+        trivia={game.trivia!}
+        remainingMs={game.remainingMs}
+        durationMs={game.durationMs}
+      />
+    );
+  }
+  if (game.kind === 'estimate') {
+    return <EstimateGame gameId={game.id} game={game} />;
+  }
   if (game.kind === 'blind') return <BlindClock gameId={game.id} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }
@@ -71,13 +83,17 @@ function TriviaGame({
   durationMs,
 }: {
   gameId: string;
-  trivia: { prompt: string; options: string[] };
+  trivia: { id: string; prompt: string; options: string[]; questionNumber: number; questionCount: number };
   remainingMs: number;
   durationMs: number;
 }) {
   const started = useRef(performance.now());
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
   const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    setPicked(null);
+    started.current = performance.now();
+  }, [trivia.id, trivia.questionNumber]);
   const choose = (index: number) => {
     if (picked !== null) return;
     setPicked(index);
@@ -85,12 +101,17 @@ function TriviaGame({
   };
   return (
     <section className="card space-y-4 p-5">
-      <h2 className="text-heading">Trivia</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Trivia</h2>
+        <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }} aria-label={`Question ${trivia.questionNumber} of ${trivia.questionCount}`}>
+          Q{trivia.questionNumber} / {trivia.questionCount}
+        </span>
+      </div>
       <p className="text-body">{trivia.prompt}</p>
       <div className="grid gap-2">
         {trivia.options.map((opt, i) => (
           <button
-            key={opt}
+            key={`${trivia.id}-${opt}`}
             onClick={() => choose(i)}
             className={`btn text-left ${picked === i ? 'btn-primary' : 'btn-ghost'}`}
           >
@@ -98,6 +119,102 @@ function TriviaGame({
           </button>
         ))}
       </div>
+    </section>
+  );
+}
+
+function EstimateGame({
+  gameId,
+  game,
+}: {
+  gameId: string;
+  game: NonNullable<PlayerPrompt['miniGame']>;
+}) {
+  const estimate = game.estimate!;
+  const reveal = game.estimateReveal;
+  const [value, setValue] = useState('');
+  const submit = () => {
+    const guess = Number(value);
+    if (!Number.isFinite(guess)) return;
+    socket.emit('player:minigame', { gameId, estimateGuess: guess });
+  };
+  if (reveal) {
+    return <EstimateRevealBar reveal={reveal} />;
+  }
+  return (
+    <section className="card space-y-4 p-5">
+      <h2 className="text-heading">Close Enough</h2>
+      <p className="text-body">{estimate.prompt}</p>
+      {game.mode === 'solo' && (
+        <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
+          Within ±{estimate.tolerance} {estimate.unit}
+        </p>
+      )}
+      {estimate.hint && (
+        <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
+          Hint: {estimate.hint.low.toFixed(1)}–{estimate.hint.high.toFixed(1)} {estimate.unit}
+        </p>
+      )}
+      <label className="block">
+        <span className="text-meta">Your guess</span>
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3"
+            aria-label="Estimate guess"
+          />
+          <span className="chip shrink-0" style={{ background: '#f4f4f5', color: '#18181b' }}>{estimate.unit}</span>
+        </div>
+      </label>
+      <button onClick={submit} className="btn btn-primary w-full">
+        Submit
+      </button>
+    </section>
+  );
+}
+
+function EstimateRevealBar({
+  reveal,
+}: {
+  reveal: NonNullable<NonNullable<PlayerPrompt['miniGame']>['estimateReveal']>;
+}) {
+  const guesses = reveal.markers.map((m) => m.guess);
+  const min = Math.min(reveal.answer - reveal.tolerance * 3, ...guesses, reveal.answer);
+  const max = Math.max(reveal.answer + reveal.tolerance * 3, ...guesses, reveal.answer);
+  const span = Math.max(0.001, max - min);
+  const pct = (n: number) => `${((n - min) / span) * 100}%`;
+  return (
+    <section className="card space-y-4 p-5">
+      <h2 className="text-heading">Close Enough</h2>
+      <p className="text-body">
+        Answer: {reveal.answer} {reveal.unit}
+      </p>
+      <div className="estimate-bar relative h-12 rounded-full bg-zinc-100">
+        <div
+          className="absolute top-2 h-8 rounded-full"
+          style={{
+            left: pct(reveal.answer - reveal.tolerance),
+            width: `${((reveal.tolerance * 2) / span) * 100}%`,
+            background: '#bbf7d0',
+          }}
+        />
+        <div className="absolute top-1 h-10 w-0.5 bg-zinc-900" style={{ left: pct(reveal.answer) }} />
+        {reveal.markers.map((marker) => (
+          <div
+            key={marker.id}
+            className="absolute top-0 -translate-x-1/2 text-meta"
+            style={{ left: pct(marker.guess), textTransform: 'none', letterSpacing: 0 }}
+            title={`${marker.name}: ${marker.guess}`}
+          >
+            ●
+          </div>
+        ))}
+      </div>
+      <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
+        You guessed {reveal.guess} {reveal.unit}
+      </p>
     </section>
   );
 }

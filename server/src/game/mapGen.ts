@@ -15,6 +15,7 @@ export interface MapHex {
   r: number;
   ring: 0 | 1 | 2;
   tile: TileKind;
+  danger: boolean;
   revealed: boolean;
   collapsed: boolean;
   cracking: boolean;
@@ -126,15 +127,21 @@ export function generateMap(rng: Rng, playerCount = 6): MapHex[] {
   const tiles = rng.shuffle(RING_TILE_BAG);
   const tileByKey = new Map(ringCoords.map((c, i) => [hexKey(c.q, c.r), tiles[i]!]));
   const smallBoard = usesSmallBoard(playerCount);
-  return coords.map((c) => ({
-    q: c.q,
-    r: c.r,
-    ring: hexRing(c.q, c.r) as 0 | 1 | 2,
-    tile: c.q === 0 && c.r === 0 ? 'safe' : tileByKey.get(hexKey(c.q, c.r))!,
-    revealed: false,
-    collapsed: smallBoard && hexRing(c.q, c.r) === 2,
-    cracking: false,
-  }));
+  const dangerResources: TileKind[] = ['wood', 'food', 'iron'];
+  return coords.map((c) => {
+    const raw = c.q === 0 && c.r === 0 ? 'safe' : tileByKey.get(hexKey(c.q, c.r))!;
+    const danger = raw === 'trap';
+    return {
+      q: c.q,
+      r: c.r,
+      ring: hexRing(c.q, c.r) as 0 | 1 | 2,
+      tile: danger ? rng.pick(dangerResources) : raw,
+      danger,
+      revealed: false,
+      collapsed: smallBoard && hexRing(c.q, c.r) === 2,
+      cracking: false,
+    };
+  });
 }
 
 export function isHexActive(hex: MapHex): boolean {
@@ -254,15 +261,26 @@ export function inwardPushTarget(from: Axial, map: MapHex[]): Axial {
   return { q: pool[0]!.q, r: pool[0]!.r };
 }
 
-export function legalMovesFor(from: Axial, map: MapHex[]): Axial[] {
+export function legalMovesFor(from: Axial, map: MapHex[], range = 1): Axial[] {
   const here = map.find((h) => sameHex(h, from));
-  const moves: Axial[] = [];
-  if (here && isHexActive(here)) {
-    moves.push({ q: from.q, r: from.r });
-  }
-  for (const n of neighbors(from.q, from.r)) {
-    const hex = map.find((h) => sameHex(h, n));
-    if (hex && isHexActive(hex)) moves.push({ q: n.q, r: n.r });
+  if (!here || !isHexActive(here)) return [];
+  const moves: Axial[] = [{ q: from.q, r: from.r }];
+  const seen = new Set<string>([hexKey(from.q, from.r)]);
+  let frontier: Axial[] = [{ q: from.q, r: from.r }];
+  for (let step = 0; step < range; step++) {
+    const next: Axial[] = [];
+    for (const current of frontier) {
+      for (const n of neighbors(current.q, current.r)) {
+        const key = hexKey(n.q, n.r);
+        if (seen.has(key)) continue;
+        const hex = map.find((h) => sameHex(h, n));
+        if (!hex || !isHexActive(hex)) continue;
+        seen.add(key);
+        moves.push({ q: n.q, r: n.r });
+        next.push({ q: n.q, r: n.r });
+      }
+    }
+    frontier = next;
   }
   return moves;
 }

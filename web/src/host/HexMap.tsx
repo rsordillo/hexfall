@@ -28,7 +28,7 @@ const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
   food: { fill: '#BBF7D0', ink: '#166534' },
   iron: { fill: '#BFDBFE', ink: '#1E3A8A' },
   safe: { fill: '#FEF08A', ink: '#713F12' },
-  trap: { fill: '#FECACA', ink: '#991B1B' },
+  trap: { fill: '#F4F4F5', ink: '#71717A' },
 };
 
 function TileGlyph({ tile, x, y, ink, sanctuary = false }: { tile: TileKind; x: number; y: number; ink: string; sanctuary?: boolean }) {
@@ -142,8 +142,8 @@ export default function HexMap({
         const cx = ox + x;
         const cy = oy + y;
         const style = hex.tile ? TILE_STYLE[hex.tile] : null;
-        const fill = hex.collapsed ? '#FECACA' : style ? style.fill : '#F4F4F5';
-        const ink = hex.collapsed ? '#991B1B' : style ? style.ink : '#A1A1AA';
+        const fill = hex.collapsed ? '#F4F4F5' : style ? style.fill : '#F4F4F5';
+        const ink = hex.collapsed ? '#A1A1AA' : style ? style.ink : '#A1A1AA';
         const sanctuary = hex.q === 0 && hex.r === 0 && Boolean(hex.tile) && !hex.collapsed;
         const isHere = sameHex(here, hex);
         const isLegal = legalKeys.has(`${hex.q},${hex.r}`);
@@ -152,7 +152,7 @@ export default function HexMap({
         const muted = interactive && (!isLegal || hex.collapsed);
         const canTap = interactive && isLegal && !hex.collapsed;
         const cracking = Boolean(hex.cracking || hex.warning) && !hex.collapsed;
-        const danger = hex.tile === 'trap' && !hex.collapsed;
+        const danger = Boolean(hex.danger) && !hex.collapsed;
         const stroke = cracking
           ? '#7F1D1D'
           : isSelected
@@ -161,11 +161,13 @@ export default function HexMap({
               ? '#18181B'
               : danger
                 ? '#DC2626'
-                : isLegal && interactive
-                  ? '#3F3F46'
-                  : suddenDeath && hex.ring === 0
-                    ? '#5B21B6'
-                    : '#E4E4E7';
+                : hex.collapsed
+                  ? '#E4E4E7'
+                  : isLegal && interactive
+                    ? '#3F3F46'
+                    : suddenDeath && hex.ring === 0
+                      ? '#5B21B6'
+                      : '#E4E4E7';
         const strokeWidth = cracking ? 3.2 : isSelected ? 3.4 : isHere ? 2.6 : danger ? 2.4 : isLegal && interactive ? 2.2 : 1.5;
         return (
           <g
@@ -174,7 +176,7 @@ export default function HexMap({
             data-cracking={cracking ? 'true' : undefined}
             data-danger={danger ? 'true' : undefined}
             className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
-            opacity={muted ? 0.42 : hex.collapsed ? 0.7 : fogged && interactive && !isLegal ? 0.55 : 1}
+            opacity={muted ? 0.42 : hex.collapsed ? 0.55 : fogged && interactive && !isLegal ? 0.55 : 1}
             role={canTap ? 'button' : undefined}
             tabIndex={canTap ? 0 : undefined}
             aria-label={canTap ? (isHere ? 'Stay on your hex' : `Move to hex ${hex.q},${hex.r}`) : undefined}
@@ -208,7 +210,7 @@ export default function HexMap({
               strokeLinejoin="round"
             />
             {hex.collapsed ? (
-              <text x={cx} y={cy + 4} textAnchor="middle" fill="#991B1B" fontSize="12" fontFamily="Plus Jakarta Sans">
+              <text x={cx} y={cy + 4} textAnchor="middle" fill="#A1A1AA" fontSize="12" fontFamily="Plus Jakarta Sans">
                 ·
               </text>
             ) : hex.tile ? (

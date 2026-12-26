@@ -14,6 +14,7 @@ export function makeRoom(playerCount = 3, seed = 42): GameRoom {
   room.startGame(1_000);
   for (const hex of room.map) {
     hex.tile = 'safe';
+    hex.danger = false;
     hex.revealed = true;
   }
   return room;
@@ -31,7 +32,7 @@ export function skipSolos(room: GameRoom, now = 4_000): void {
   if (room.phase !== 'REVEAL_AND_BOX') return;
   for (const p of room.living()) {
     const alone = room.living().filter((o) => o.q === p.q && o.r === p.r).length === 1;
-    if (alone && !room.isSuddenDeath()) room.submitMystery(p.id, 'skip', now);
+    if (alone && !room.isSuddenDeath() && !p.mysteryChoice) room.submitMystery(p.id, 'skip', now);
   }
   if (room.phase === 'REVEAL_AND_BOX') room.expirePhase(now + 20_000);
 }

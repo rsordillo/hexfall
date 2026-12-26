@@ -237,7 +237,7 @@ export default function HostApp() {
             <div className="h-[min(58vh,540px)]">
               <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} />
             </div>
-            <div className="mt-3 flex flex-wrap items-start gap-2">
+            <div className="mt-3 grid gap-2">
               <TileLegend />
               <CraftKey />
             </div>

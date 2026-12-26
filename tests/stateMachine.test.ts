@@ -50,16 +50,16 @@ describe('map generation', () => {
         .map((h) => `${h.q},${h.r}:${h.tile}`)
         .join('|');
     expect(key(a)).not.toBe(key(b));
+    const danger = a.filter((h) => h.danger);
+    expect(danger).toHaveLength(4);
+    expect(danger.every((h) => h.tile === 'wood' || h.tile === 'food' || h.tile === 'iron')).toBe(true);
+    expect(a.every((h) => h.tile !== 'trap')).toBe(true);
     const counts = a.reduce<Record<string, number>>((acc, h) => {
       if (h.q === 0 && h.r === 0) return acc;
       acc[h.tile] = (acc[h.tile] ?? 0) + 1;
       return acc;
     }, {});
-    expect(counts.wood).toBe(4);
-    expect(counts.food).toBe(4);
-    expect(counts.iron).toBe(3);
-    expect(counts.safe).toBe(3);
-    expect(counts.trap).toBe(4);
+    expect((counts.wood ?? 0) + (counts.food ?? 0) + (counts.iron ?? 0) + (counts.safe ?? 0)).toBe(18);
   });
 
   it('randomizes spawn positions for small and full boards', () => {
@@ -244,10 +244,12 @@ describe('Hexfall state machine', () => {
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     const victim = room.players.find((p) => p.id !== murderer.id)!;
     const other = room.players.find((p) => p.id !== murderer.id && p.id !== victim.id)!;
+    victim.inventory.shield = 1;
     victim.shields = 1;
-    room.placePlayer(murderer.id, 1, -1);
-    room.placePlayer(victim.id, 1, -1);
-    room.placePlayer(other.id, -1, 0);
+    victim.shieldArmed = true;
+    room.placePlayer(murderer.id, 0, 0);
+    room.placePlayer(victim.id, 0, 0);
+    room.placePlayer(other.id, 0, 0);
     stayAll(room);
     skipSolos(room);
     room.submitPoison(murderer.id, victim.id);
@@ -438,8 +440,12 @@ describe('Hexfall state machine', () => {
     const soloGame = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
     expect(soloGame).toBeTruthy();
     if (soloGame!.kind === 'trivia') {
-      const view = soloGame!.triviaView[solo.id]!;
-      room.submitMinigame(solo.id, { gameId: soloGame!.id, triviaIndex: view.answer, elapsedMs: 400 });
+      for (let i = 0; i < 2; i++) {
+        const view = soloGame!.triviaViews[solo.id]![i]!;
+        room.submitMinigame(solo.id, { gameId: soloGame!.id, triviaIndex: view.answer, elapsedMs: 400 });
+      }
+    } else if (soloGame!.kind === 'estimate') {
+      room.submitMinigame(solo.id, { gameId: soloGame!.id, estimateGuess: soloGame!.estimate!.answer });
     } else {
       room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 });
     }

@@ -310,6 +310,32 @@ export default function PlayerApp() {
         {priv.edge > 0 && <span className="chip ml-2" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Edge</span>}
       </div>
 
+      {prompt.type === 'move' && (
+        <div className="mb-3 grid grid-cols-3 gap-1.5" aria-label="Powers">
+          <button
+            className="btn btn-ghost px-2 py-2 disabled:opacity-35"
+            disabled={!prompt.canCraftShield}
+            onClick={() => socket.emit('player:craft', { item: 'shield' })}
+          >
+            Shield
+          </button>
+          <button
+            className="btn btn-ghost px-2 py-2 disabled:opacity-35"
+            disabled={!prompt.canCraftMedkit}
+            onClick={() => socket.emit('player:craft', { item: 'medkit' })}
+          >
+            Extra Life
+          </button>
+          <button
+            className={`btn px-2 py-2 disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
+            disabled={!prompt.canCraftDoubleMove}
+            onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
+          >
+            {priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
+          </button>
+        </div>
+      )}
+
       {statusBanner}
 
       {prompt.type === 'lobby' && (
@@ -377,9 +403,6 @@ export default function PlayerApp() {
               className="btn btn-ghost flex-1"
             >
               Stay
-            </button>
-            <button onClick={() => setDrawer(true)} className="btn btn-ghost flex-1">
-              Craft
             </button>
             {prompt.canAccuse && <AccuseButton targets={prompt.accusationTargets ?? []} />}
           </div>
@@ -465,8 +488,8 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && !priv.submittedMiniGame && <MiniGameView prompt={prompt} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && <Card title="Locked">Waiting</Card>}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal) && <MiniGameView prompt={prompt} />}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && <Card title="Locked">Waiting</Card>}
       {prompt.type === 'wait' && <Card title="Wait">{prompt.message}</Card>}
       {prompt.type === 'summary' && <Card title="Summary">Watch the board</Card>}
       {prompt.type === 'spectate' && <Card title="Out">Watch the board</Card>}
@@ -491,7 +514,14 @@ export default function PlayerApp() {
               onClick={() => socket.emit('player:craft', { item: 'medkit' })}
               className="btn btn-ghost mt-2 w-full disabled:opacity-40"
             >
-              Medkit
+              Extra Life
+            </button>
+            <button
+              disabled={!prompt.canCraftDoubleMove}
+              onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
+              className="btn btn-ghost mt-2 w-full disabled:opacity-40"
+            >
+              Double Move
             </button>
           </div>
         </div>

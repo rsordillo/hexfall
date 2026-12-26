@@ -64,6 +64,7 @@ export interface MiniGameSubmitPayload {
   elapsedMs?: number;
   reactionMs?: number;
   falseStart?: boolean;
+  estimateGuess?: number;
 }
 
 export interface ServerToClientEvents {
@@ -89,6 +90,7 @@ export interface ClientToServerEvents {
   'player:ready': () => void;
   'player:move': (payload: PlayerMovePayload) => void;
   'player:craft': (payload: PlayerCraftPayload) => void;
+  'player:usePower': (payload: { item: 'shield' | 'extraLife' | 'doubleMove' }) => void;
   'player:accuse': (payload: PlayerAccusePayload) => void;
   'player:mystery': (payload: PlayerMysteryPayload) => void;
   'player:encounter': (payload: PlayerEncounterPayload) => void;

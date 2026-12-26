@@ -160,3 +160,13 @@ button, input {
 .event-card {
   animation: card-in 0.35s ease-out both;
 }
+
+@keyframes estimate-in {
+  from { transform: scaleX(0.2); opacity: 0.4; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+.estimate-bar {
+  transform-origin: left center;
+  animation: estimate-in 0.45s ease-out both;
+}
