@@ -95,7 +95,7 @@ describe('expanded banks and new mini-games', () => {
     expect(before?.answerFeedback).toBeUndefined();
     expect(JSON.stringify(before)).not.toContain('"answer":');
     const first = game.triviaViews[solo.id]![0]!;
-    room.submitMinigame(solo.id, { gameId: game.id, triviaIndex: first.answer, elapsedMs: 250 });
+    room.submitMinigame(solo.id, { gameId: game.id, triviaIndex: first.answer, elapsedMs: 250 }, game.startedAt + 250);
     const after = room.syncFor(solo.id, false).private?.prompt.miniGame;
     expect(after?.answerFeedback?.correct).toBe(true);
     expect(after?.answerFeedback?.message).toBe('Correct!');

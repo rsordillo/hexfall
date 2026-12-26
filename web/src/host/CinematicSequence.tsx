@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Avatar, PublicPlayer } from '@shared/types';
+import { CAST_PRESENTATION_MS, FALLEN_PRESENTATION_MS } from '../../../shared/presentation';
 import { cinematicAudio } from './cinematicAudio';
 
 export type CinematicKind = 'cast' | 'fallen';
-
-const CAST_MS = 2000;
-const FALLEN_MS = 2400;
 
 function CinematicAvatar({ avatar, drained }: { avatar: Avatar; drained: boolean }) {
   const filter = drained ? 'grayscale(100%) contrast(1.08) brightness(0.8)' : 'none';
@@ -41,10 +39,9 @@ export default function CinematicSequence({
   onToggleMute: () => void;
   onDone: () => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [drained, setDrained] = useState(false);
-  const player = players[index];
-  const duration = kind === 'cast' ? CAST_MS : FALLEN_MS;
+  const duration = kind === 'cast' ? CAST_PRESENTATION_MS : FALLEN_PRESENTATION_MS;
   const skipLabel = kind === 'cast' ? 'Skip Intro' : 'Skip';
 
   useEffect(() => {
@@ -55,30 +52,34 @@ export default function CinematicSequence({
   }, [kind]);
 
   useEffect(() => {
-    if (!player) {
-      onDone();
-      return;
-    }
-    setDrained(false);
+    const dialog = dialogRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  useEffect(() => {
     if (kind === 'cast') cinematicAudio.playRevealHit();
     const drainAt = kind === 'fallen' ? window.setTimeout(() => {
       setDrained(true);
       cinematicAudio.playCannon();
     }, duration * 0.5) : null;
-    const nextAt = window.setTimeout(() => {
-      if (index + 1 >= players.length) onDone();
-      else setIndex((value) => value + 1);
-    }, duration);
+    const nextAt = window.setTimeout(onDone, duration);
     return () => {
       if (drainAt != null) window.clearTimeout(drainAt);
       window.clearTimeout(nextAt);
     };
-  }, [player, index, players.length, kind, duration, onDone]);
-
-  if (!player) return null;
+  }, [kind, duration, onDone]);
 
   return (
-    <div className="cinematic-overlay" role="dialog" aria-modal="true" aria-label={kind === 'cast' ? 'Cast intro' : 'Fallen tribute'}>
+    <dialog
+      ref={dialogRef}
+      className="cinematic-overlay"
+      aria-label={kind === 'cast' ? 'Cast intro' : 'Fallen tribute'}
+      onCancel={(event) => {
+        event.preventDefault();
+        onDone();
+      }}
+    >
       <div className="cinematic-vignette" />
       <div className="cinematic-controls">
         <button type="button" className="btn cinematic-btn" onClick={onToggleMute}>
@@ -88,15 +89,19 @@ export default function CinematicSequence({
           {skipLabel}
         </button>
       </div>
-      <div className="cinematic-stage" key={`${kind}-${player.id}`}>
-        <p className="cinematic-eyebrow">
-          {kind === 'cast' ? `THE PLAYERS · ${index + 1} of ${players.length}` : `FALLEN · ROUND ${round}`}
-        </p>
-        <div className={`cinematic-frame ${drained ? 'is-drained' : ''}`}>
-          <CinematicAvatar avatar={player.avatar} drained={drained} />
-        </div>
-        <h2 className="cinematic-name">{player.name}</h2>
+      <div className="cinematic-stage">
+        <h2 className="cinematic-eyebrow">{kind === 'cast' ? 'The players' : `Fallen · Round ${round}`}</h2>
+        <ul className={`cinematic-portraits${players.length === 1 ? ' cinematic-portraits-solo' : ''}`}>
+          {players.map((player) => (
+            <li key={player.id}>
+              <div className={`cinematic-frame ${drained ? 'is-drained' : ''}`}>
+                <CinematicAvatar avatar={player.avatar} drained={drained} />
+              </div>
+              <p className="cinematic-name">{player.name}</p>
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
+    </dialog>
   );
 }

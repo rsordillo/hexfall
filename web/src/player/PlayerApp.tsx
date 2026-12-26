@@ -399,8 +399,12 @@ export default function PlayerApp() {
       {prompt.type === 'role' && (
         <Card title="Your role">
           <p className="text-display">{priv.role === 'MURDERER' ? 'Murderer' : 'Survivor'}</p>
-          <button onClick={() => socket.emit('player:ready')} className="btn btn-primary mt-5 w-full">
-            Got it
+          <button
+            disabled={me?.ready}
+            onClick={() => socket.emit('player:ready')}
+            className="btn btn-primary mt-5 w-full disabled:opacity-50"
+          >
+            {me?.ready ? 'Ready — watch the host screen' : 'Got it'}
           </button>
         </Card>
       )}

@@ -132,8 +132,8 @@ describe('host round wash-up', () => {
     for (let i = 0; i < game.triviaQuestions.length; i++) {
       const a = game.triviaViews[first!.id]![i]!;
       const b = game.triviaViews[second!.id]![i]!;
-      room.submitMinigame(first!.id, { gameId: game.id, triviaIndex: a.answer, elapsedMs: 200 });
-      room.submitMinigame(second!.id, { gameId: game.id, triviaIndex: (b.answer + 1) % b.options.length, elapsedMs: 50 });
+      room.submitMinigame(first!.id, { gameId: game.id, triviaIndex: a.answer, elapsedMs: 200 }, game.startedAt + 200 * (i + 1));
+      room.submitMinigame(second!.id, { gameId: game.id, triviaIndex: (b.answer + 1) % b.options.length, elapsedMs: 50 }, game.startedAt + 200 * (i + 1));
     }
     expect(room.toPrivateState(second!.id)?.prompt.miniGame?.answerFeedback).toBeUndefined();
     expect(room.toPublicState().roundWashup).toBeNull();

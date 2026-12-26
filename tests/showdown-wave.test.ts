@@ -105,8 +105,10 @@ describe('connect 4 mini', () => {
     const game = room.miniGames[0]!;
     const first = game.connectFour!.turnPlayerId!;
     room.playerById(first)!.edge = 1;
-    // Recreate by checking current first player is set; timeout drops a disc.
-    room.tick((game.connectFour!.turnEndsAt ?? 0) + 1);
+    const late = game.connectFour!.turnEndsAt! + 1;
+    expect(() => room.submitMinigame(first, { gameId: game.id, connectFourCol: 0 }, late)).toThrow('Time is up');
+    expect(game.connectFour!.board.filter(Boolean)).toHaveLength(0);
+    room.tick(late);
     expect(game.connectFour!.board.filter(Boolean)).toHaveLength(1);
     expect(game.connectFour!.turnPlayerId).not.toBe(first);
   });

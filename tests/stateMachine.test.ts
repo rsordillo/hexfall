@@ -471,27 +471,28 @@ describe('Hexfall state machine', () => {
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     const soloGame = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
     expect(soloGame).toBeTruthy();
+    const now = soloGame!.startedAt + 400;
     if (soloGame!.kind === 'trivia') {
       for (let i = 0; i < 2; i++) {
         const view = soloGame!.triviaViews[solo.id]![i]!;
-        room.submitMinigame(solo.id, { gameId: soloGame!.id, triviaIndex: view.answer, elapsedMs: 400 });
+        room.submitMinigame(solo.id, { gameId: soloGame!.id, triviaIndex: view.answer, elapsedMs: 400 }, now);
       }
     } else if (soloGame!.kind === 'estimate') {
-      room.submitMinigame(solo.id, { gameId: soloGame!.id, estimateGuess: soloGame!.estimate!.answer });
+      room.submitMinigame(solo.id, { gameId: soloGame!.id, estimateGuess: soloGame!.estimate!.answer }, now);
     } else if (soloGame!.kind === 'memory') {
       for (const tap of soloGame!.memorySequences[solo.id] ?? soloGame!.memorySequence) {
-        room.submitMinigame(solo.id, { gameId: soloGame!.id, memoryTap: tap, elapsedMs: 400 });
+        room.submitMinigame(solo.id, { gameId: soloGame!.id, memoryTap: tap, elapsedMs: 400 }, now);
       }
     } else if (soloGame!.kind === 'math') {
       for (let i = 0; i < soloGame!.mathQuestions.length; i++) {
-        room.submitMinigame(solo.id, { gameId: soloGame!.id, mathIndex: soloGame!.mathViews[solo.id]![i]!.answer, elapsedMs: 300 });
+        room.submitMinigame(solo.id, { gameId: soloGame!.id, mathIndex: soloGame!.mathViews[solo.id]![i]!.answer, elapsedMs: 300 }, now);
       }
     } else if (soloGame!.kind === 'higher_lower') {
       for (const question of soloGame!.higherLowerQuestions) {
-        room.submitMinigame(solo.id, { gameId: soloGame!.id, higherLowerPick: question.answer, elapsedMs: 300 });
+        room.submitMinigame(solo.id, { gameId: soloGame!.id, higherLowerPick: question.answer, elapsedMs: 300 }, now);
       }
     } else {
-      room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 });
+      room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 }, now);
     }
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
     expect(solo.edge).toBe(1);

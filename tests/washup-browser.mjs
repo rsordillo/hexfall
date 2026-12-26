@@ -31,7 +31,7 @@ try {
     web = await preview({ configFile, preview: settings });
   }
   browser = await chromium.launch();
-  const host = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const host = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const joinForm = await browser.newPage({ viewport: { width: 375, height: 667 } });
   await joinForm.goto(web.resolvedUrls.local[0]);
   await joinForm.getByRole('textbox', { name: 'Room code' }).waitFor({ timeout: 5000 });
@@ -107,8 +107,19 @@ try {
   for (const kind of ['estimate', 'trivia']) {
     await phone.getByRole('button', { name: kind === 'estimate' ? 'Got it' : 'Ready for Next Round' }).click();
     for (const { socket } of phones.slice(1)) socket.emit('player:ready');
+    if (kind === 'estimate') {
+      const intro = host.getByRole('dialog', { name: 'Cast intro' });
+      await intro.waitFor({ timeout: 2000 });
+      for (const name of ['Alex', 'Blair', 'Casey']) await intro.getByText(name, { exact: true }).waitFor();
+      assert.equal(room.phase, 'ROLE_REVEAL');
+      await phone.getByRole('button', { name: 'Ready — watch the host screen' }).waitFor({ timeout: 2000 });
+      await intro.waitFor({ state: 'hidden', timeout: 6000 });
+      await host.locator('#host-phase-heading:focus').waitFor({ timeout: 1000 });
+    }
     await waitForPhase(room, 'MOVEMENT');
     if (kind === 'estimate') {
+      assert.equal(await host.getByRole('dialog', { name: 'Cast intro' }).count(), 0);
+      await host.emulateMedia({ reducedMotion: 'reduce' });
       const help = phone.getByRole('button', { name: 'Craft key', exact: true });
       await help.tap({ timeout: 2000 });
       const key = phone.getByLabel('Craft key', { exact: true }).filter({ hasText: 'Blocks 1 hit' });
@@ -150,7 +161,11 @@ try {
         }
       }
     }
-    await washup.waitFor({ timeout: 3000 });
+    if (kind === 'estimate') {
+      await phone.getByText(/Answer:.*You guessed.*off by/).waitFor({ timeout: 2000 });
+      assert.equal(room.phase, 'MINIGAMES_AND_BOXES', 'A quick Estimate lock needs a reveal beat before the wash-up');
+    }
+    await washup.waitFor({ timeout: 4000 });
     assert.equal(await board.count(), 0, 'Wash-up must replace the map rather than covering it');
     assert.deepEqual(await washup.getByRole('rowheader').allTextContents(), ['Alex', 'Blair', 'Casey']);
     await washup.getByText('Winner', { exact: true }).waitFor();
@@ -194,17 +209,39 @@ try {
   await skip.click();
   await waitForPhase(room, 'MINIGAMES_AND_BOXES');
   await host.getByText('Bottom half: 1 damage this clash.', { exact: false }).waitFor();
+  await host.emulateMedia({ reducedMotion: 'no-preference' });
   await skip.click();
+  const tribute = host.getByRole('dialog', { name: 'Fallen tribute' });
+  await tribute.waitFor({ timeout: 2000 });
+  const [fallen] = room.players.filter((player) => !player.isAlive);
+  assert.ok(fallen);
+  await tribute.getByText(fallen.name, { exact: true }).waitFor();
+  await host.keyboard.press('Escape');
+  await tribute.waitFor({ state: 'hidden' });
+  const continueButton = host.getByRole('button', { name: 'Continue', exact: true });
+  await host.locator('#host-continue:focus').waitFor({ timeout: 1000 });
   await washup.getByText('What changed', { exact: true }).waitFor();
   assert.equal(await board.count(), 0);
   assert.equal(room.phaseEndsAt, null);
-  await host.getByRole('button', { name: 'Continue', exact: true }).click();
+  room.phaseEndsAt = Date.now() + 5500;
+  await host.reload();
+  await washup.waitFor({ timeout: 5000 });
+  assert.equal(await tribute.count(), 0, 'Late reconnects should show the recap rather than a cut-short tribute');
+  room.phaseEndsAt = null;
+  await continueButton.press('Enter');
   await waitForPhase(room, 'MINIGAMES_AND_BOXES');
   assert.equal(room.showdown, true);
   assert.equal(room.living().length, 2);
   await host.getByText('SHOWDOWN', { exact: true }).waitFor({ timeout: 3000 });
   for (let i = 0; i < 16 && room.phase !== 'GAME_OVER'; i++) {
     if (room.phase === 'MINIGAMES_AND_BOXES') await skip.click();
+    if (i === 0 && !room.winnerId) {
+      await waitForPhase(room, 'ROUND_SUMMARY_AND_COLLAPSE');
+      await host.reload();
+      await washup.waitFor({ timeout: 5000 });
+      assert.equal(await tribute.count(), 0, 'Reconnecting must not replay a previous round’s tribute');
+    }
+    await host.emulateMedia({ reducedMotion: 'reduce' });
     await washup.getByText('What changed', { exact: true }).waitFor({ timeout: 4000 });
     await host.getByRole('button', { name: 'Continue', exact: true }).click();
     if (room.winnerId) await waitForPhase(room, 'GAME_OVER');
@@ -231,6 +268,46 @@ try {
   await host.getByRole('button', { name: 'Create new room', exact: true }).click({ timeout: 10000 });
   await host.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).waitFor({ timeout: 5000 });
   assert.equal(backend.rooms.size, 1);
+  const [timedRoom] = backend.rooms.values();
+  await host.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const name of ['Dana', 'Evan', 'Frankie', 'Gale']) {
+    const player = timedRoom.addPlayer(name, { type: 'emoji', value: '🦊' }, '19-35');
+    timedRoom.completeOnboarding(player.id);
+  }
+  timedRoom.startGame();
+  for (const disconnect of [false, true]) {
+    const now = Date.now();
+    timedRoom.expirePhase(now);
+    assert.equal(timedRoom.phase, 'MOVEMENT');
+    for (const tile of timedRoom.map) {
+      tile.tile = 'safe';
+      tile.danger = false;
+      tile.cracking = false;
+    }
+    timedRoom.living().forEach((player, index) => timedRoom.placePlayer(player.id, index - 1, 0));
+    for (let i = 0; i < 3 && timedRoom.phase !== 'MINIGAMES_AND_BOXES'; i++) timedRoom.expirePhase(now);
+    assert.equal(timedRoom.phase, 'MINIGAMES_AND_BOXES');
+    assert.equal(timedRoom.miniGames.length, 0);
+    const [victim] = timedRoom.living();
+    victim.lives = 1;
+    timedRoom.pendingTraps = [victim.id];
+    await tribute.waitFor({ timeout: 3000 });
+    if (disconnect) {
+      const [hostPeer] = backend.io.sockets.sockets.values();
+      hostPeer.conn.close();
+      await host.getByText('Host disconnected. Reconnecting…', { exact: true }).waitFor({ timeout: 3000 });
+      await host.locator('#host-phase-heading').waitFor({ timeout: 5000 });
+      assert.equal(await tribute.count(), 0, 'Reconnecting in the same tab cannot restart a tribute');
+      await washup.waitFor({ timeout: 1000 });
+    } else {
+      await tribute.waitFor({ state: 'hidden', timeout: 6000 });
+      await washup.waitFor({ timeout: 1000 });
+      const recapAt = performance.now();
+      await board.waitFor({ timeout: 6000 });
+      assert.ok(performance.now() - recapAt >= 3800, 'The map must leave time to read the recap after the tribute');
+      assert.equal(timedRoom.phase, 'NEXT_ROUND_READY');
+    }
+  }
   console.log('Chromium: mobile Craft Key and safe Estimate reveal; ranked Quiz and Estimate; empty recap, Centre Brawl, and Showdown wash-up.');
 } finally {
   phones.forEach(({ socket }) => socket.disconnect());
