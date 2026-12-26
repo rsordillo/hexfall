@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyHexTapScore, generateHexTapSchedule, HEX_TAP_COUNT, HEX_TAP_MS } from '../server/src/game/hexTap.ts';
 import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { createRng } from '../server/src/game/rng.ts';
-import { quickDrawMatchWinner, quickDrawRoundWinner } from '../server/src/game/quickDraw.ts';
+import { QUICK_DRAW_TAP_WINDOW_MS, quickDrawMatchWinner, quickDrawRoundWinner } from '../server/src/game/quickDraw.ts';
 import { makeRoom, readyAll, skipSolos, stayAll } from './helpers.ts';
 import type { MiniGameKind } from '../shared/types.ts';
 
@@ -89,5 +89,43 @@ describe('hex tap and quick draw', () => {
     duel.room.submitMinigame(b!.id, { gameId: game.id, quickDrawTap: true, reactionMs: 190 }, game.quickDraw!.drawAt + 190);
     expect(game.quickDraw!.fouls[a!.id]).toBe(true);
     expect(game.quickDraw!.scores[b!.id]).toBe(1);
+  });
+
+  it('rejects a Quick Draw tap after its window even before the room tick', () => {
+    const { room, game } = forceKind('quick_draw', 'ffa');
+    const [id] = game.playerIds;
+    const late = game.quickDraw!.drawAt + QUICK_DRAW_TAP_WINDOW_MS;
+    expect(() => room.submitMinigame(id!, { gameId: game.id, quickDrawTap: true, reactionMs: 200 }, late)).toThrow('Time is up');
+    expect(game.quickDraw!.taps[id!]).toBeNull();
+  });
+
+  it('finishes a bot-only Quick Draw without a presentation wait', () => {
+    const { room, game } = forceKind('quick_draw', 'ffa');
+    for (const [index, player] of room.players.entries()) {
+      player.isBot = true;
+      room.submitMinigame(player.id, { gameId: game.id, quickDrawTap: true, reactionMs: 200 + index }, game.quickDraw!.drawAt + 201);
+    }
+    expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
+  });
+
+  it('does not award Quick Draw points or a reaction time to a missing player', () => {
+    const duel = forceKind('quick_draw', '1v1');
+    const [early, missing] = duel.game.playerIds;
+    const state = duel.game.quickDraw!;
+    duel.room.submitMinigame(early!, { gameId: duel.game.id, quickDrawTap: true }, state.drawAt - 1);
+    duel.room.tick(state.drawAt + QUICK_DRAW_TAP_WINDOW_MS);
+    expect(state.taps[missing!]).toBeNull();
+    expect(state.scores[missing!]).toBe(0);
+
+    const ffa = forceKind('quick_draw', 'ffa');
+    const [real, absent] = ffa.game.playerIds;
+    const drawAt = ffa.game.quickDraw!.drawAt;
+    ffa.room.submitMinigame(real!, { gameId: ffa.game.id, quickDrawTap: true, reactionMs: 1200 }, drawAt + 1200);
+    ffa.room.expirePhase(drawAt + 1201);
+    expect(ffa.game.quickDraw!.winnerId).toBe(real);
+    expect(ffa.room.toPublicState().roundWashup?.contests[0]?.players.find((row) => row.id === absent)).toMatchObject({
+      noShow: true,
+      score: null,
+    });
   });
 });

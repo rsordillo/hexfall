@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
+import { FALLEN_PRESENTATION_MS, FALLEN_RECAP_MS } from '@shared/presentation';
 import { socket } from '../lib/socket';
 import { sfx } from '../lib/audio';
 import AvatarView from '../components/AvatarView';
@@ -50,7 +51,8 @@ export default function HostApp() {
   const [cinematic, setCinematic] = useState<CinematicState | null>(null);
   const [muted, setMuted] = useState(() => cinematicAudio.isMuted());
   const sawLobby = useRef(false);
-  const honouredFallen = useRef(new Set<string>());
+  const tributeRound = useRef<number | null>(null);
+  const restoreCinematicFocus = useRef(false);
   const introRoom = useRef<string | null>(null);
 
   useEffect(() => {
@@ -71,6 +73,7 @@ export default function HostApp() {
       setError(payload.reason === 'replaced' ? 'This host room is open in another tab.' : 'Room ended.');
     };
     const onDisconnect = () => {
+      setCinematic(null);
       if (!ended) setReconnecting(true);
     };
     const connectHost = () => {
@@ -144,8 +147,15 @@ export default function HostApp() {
 
   const finishCinematic = useCallback(() => {
     cinematicAudio.stop();
+    restoreCinematicFocus.current = true;
     setCinematic(null);
   }, []);
+
+  useEffect(() => {
+    if (cinematic || !restoreCinematicFocus.current) return;
+    restoreCinematicFocus.current = false;
+    (document.getElementById('host-continue') ?? document.getElementById('host-phase-heading'))?.focus();
+  }, [cinematic]);
 
   const toggleMute = useCallback(() => {
     cinematicAudio.unlock();
@@ -169,21 +179,27 @@ export default function HostApp() {
   }, [pub?.phase, pub?.outerWarning]);
 
   useEffect(() => {
-    if (!pub) return;
+    if (!pub || reconnecting) return;
 
     if (pub.phase === 'LOBBY') {
       sawLobby.current = true;
-      honouredFallen.current = new Set();
+      tributeRound.current = null;
       introRoom.current = null;
       setCinematic(null);
       cinematicAudio.stop();
       return;
     }
 
+    if ((cinematic?.kind === 'cast' && pub.phase !== 'ROLE_REVEAL') ||
+      (cinematic?.kind === 'fallen' && pub.phase !== 'ROUND_SUMMARY_AND_COLLAPSE')) {
+      finishCinematic();
+      return;
+    }
+
     if (sawLobby.current && introRoom.current !== pub.roomCode) {
       sawLobby.current = false;
       introRoom.current = pub.roomCode;
-      if (!prefersReducedMotion() && pub.players.length > 0) {
+      if (pub.phase === 'ROLE_REVEAL' && !prefersReducedMotion() && pub.players.some((player) => !player.isBot)) {
         setCinematic({ kind: 'cast', players: pub.players, round: pub.round });
         return;
       }
@@ -191,15 +207,18 @@ export default function HostApp() {
 
     if (cinematic) return;
 
-    if (pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE' || pub.phase === 'GAME_OVER') {
-      const newlyFallen = pub.players.filter((player) => !player.isAlive && !honouredFallen.current.has(player.id));
-      if (newlyFallen.length === 0) return;
-      for (const player of newlyFallen) honouredFallen.current.add(player.id);
-      if (!prefersReducedMotion()) {
+    if (pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE' && tributeRound.current !== pub.round) {
+      tributeRound.current = pub.round;
+      const newlyFallen = pub.players.filter((player) => !player.isAlive &&
+        pub.roundWashup?.changes.some((change) => change.id === player.id && change.livesLost > 0));
+      const humanInRound = pub.players.some((player) => !player.isBot && (player.isAlive || newlyFallen.includes(player)));
+      const timeToWatch = pub.phaseEndsAt === null ||
+        pub.phaseEndsAt - pub.serverNow >= FALLEN_PRESENTATION_MS + FALLEN_RECAP_MS;
+      if (newlyFallen.length && humanInRound && timeToWatch && !prefersReducedMotion()) {
         setCinematic({ kind: 'fallen', players: newlyFallen, round: pub.round });
       }
     }
-  }, [pub, cinematic]);
+  }, [pub, cinematic, finishCinematic, reconnecting]);
 
   if (!pub || !hostAuth || reconnecting) {
     return (
@@ -230,11 +249,11 @@ export default function HostApp() {
           <h1 className="text-display">{pub.roomCode}</h1>
         </div>
         <div className="flex items-center gap-4">
-          <div className="card px-4 py-2 text-body">
+          <h2 id="host-phase-heading" tabIndex={-1} className="card px-4 py-2 text-body">
             {PHASE_LABELS[pub.phase]}
             {pub.round > 0 ? ` · ${pub.round}` : ''}
             {(pub.phase === 'LOBBY' || pub.phase === 'NEXT_ROUND_READY') ? ` · ${pub.readyCount}/${pub.readyNeeded}` : ''}
-          </div>
+          </h2>
           <TimerBar endsAt={pub.phaseEndsAt} startedAt={pub.phaseStartedAt} serverNow={pub.serverNow} />
         </div>
       </header>
@@ -245,6 +264,7 @@ export default function HostApp() {
       {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <button
+            id={showingWashup ? 'host-continue' : undefined}
             className={`btn ${showingWashup ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => {
               if (!hostAuth) return;

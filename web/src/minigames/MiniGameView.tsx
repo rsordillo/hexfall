@@ -34,7 +34,7 @@ function AnswerFeedbackCard({ feedback }: { feedback: AnswerFeedback }) {
   );
 }
 
-export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
+export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerPrompt; serverNow: number }) {
   const game = prompt.miniGame;
   const feedback = game?.answerFeedback;
   const [holdFeedback, setHoldFeedback] = useState(Boolean(feedback));
@@ -100,7 +100,7 @@ export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
     return <HexTapGame gameId={game.id} state={game.hexTap!} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   }
   if (game.kind === 'quick_draw') {
-    return <QuickDrawGame gameId={game.id} state={game.quickDraw!} />;
+    return <QuickDrawGame gameId={game.id} state={game.quickDraw!} serverNow={serverNow} />;
   }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }
@@ -951,43 +951,45 @@ function HexTapGame({
 function QuickDrawGame({
   gameId,
   state,
+  serverNow,
 }: {
   gameId: string;
   state: NonNullable<PlayerPrompt['miniGame']>['quickDraw'];
+  serverNow: number;
 }) {
   const game = state!;
   const gate = useStarted(gameId);
-  const [now, setNow] = useState(Date.now());
-  const drawAt = useRef<number | null>(null);
+  const [now, setNow] = useState(() => performance.now());
+  const [clock, setClock] = useState(() => ({ gameId, drawAt: game.drawAt, offset: performance.now() - serverNow }));
+  if (clock.gameId !== gameId || clock.drawAt !== game.drawAt) {
+    setClock({ gameId, drawAt: game.drawAt, offset: performance.now() - serverNow });
+  }
   const tapped = useRef(false);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 40);
+    const id = window.setInterval(() => setNow(performance.now()), 40);
     return () => window.clearInterval(id);
   }, []);
 
   useEffect(() => {
     tapped.current = game.youTapped;
-    drawAt.current = null;
   }, [game.round, game.youTapped]);
 
   if (!gate.started) {
     return <StartGate title="Quick Draw" rule={GAME_RULES.quick_draw} onStart={gate.start} />;
   }
 
-  const draw = now >= game.drawAt;
+  const draw = now - clock.offset >= game.drawAt;
+  const roundOver = game.phase === 'reveal' || game.phase === 'done' || now - clock.offset >= game.tapEndsAt;
   const tap = () => {
-    if (tapped.current || game.youTapped || game.phase === 'done') return;
+    const serverTime = performance.now() - clock.offset;
+    if (tapped.current || game.youTapped || roundOver || serverTime >= game.tapEndsAt) return;
     tapped.current = true;
-    if (!draw) {
-      socket.emit('player:minigame', { gameId, quickDrawTap: true, falseStart: true, reactionMs: 0 });
-      return;
-    }
     socket.emit('player:minigame', {
       gameId,
       quickDrawTap: true,
-      falseStart: false,
-      reactionMs: Math.max(0, Date.now() - game.drawAt),
+      falseStart: !draw,
+      reactionMs: Math.max(0, serverTime - game.drawAt),
     });
   };
 
@@ -1005,6 +1007,7 @@ function QuickDrawGame({
       </div>
       <button
         type="button"
+        disabled={game.youTapped || roundOver}
         onClick={tap}
         className="flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
         style={{
@@ -1012,7 +1015,7 @@ function QuickDrawGame({
           color: draw ? '#166534' : '#991b1b',
         }}
       >
-        {game.youTapped ? 'Locked' : draw ? 'DRAW!' : 'Wait'}
+        {game.youTapped ? 'Locked' : roundOver ? 'Round over' : draw ? 'DRAW!' : 'Wait'}
       </button>
     </section>
   );

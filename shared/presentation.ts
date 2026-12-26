@@ -1,0 +1,3 @@
+export const CAST_PRESENTATION_MS = 4000;
+export const FALLEN_PRESENTATION_MS = 4000;
+export const FALLEN_RECAP_MS = 4000;

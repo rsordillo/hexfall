@@ -329,6 +329,7 @@ export interface QuickDrawPublic {
   scores: Record<string, number>;
   youScore: number;
   drawAt: number;
+  tapEndsAt: number;
   startedAt: number;
   phase: 'wait' | 'draw' | 'reveal' | 'done';
   youTapped: boolean;

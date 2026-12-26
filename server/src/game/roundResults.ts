@@ -41,8 +41,11 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     case 'blind':
       return `${seconds(10000 - score)} off target`;
     case 'reaction':
-    case 'quick_draw':
       return score === -1 ? 'False start' : `${10000 - score} ms`;
+    case 'quick_draw': {
+      const tap = game.quickDraw?.taps[id];
+      return tap == null ? 'No tap' : tap < 0 ? 'False start' : `${tap} ms`;
+    }
     case 'hex_tap':
       return `${score} taps`;
     case 'tic_tac_toe':

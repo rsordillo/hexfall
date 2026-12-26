@@ -4,7 +4,7 @@ import type { Avatar } from '../shared/types.ts';
 const emoji = (value: string): Avatar => ({ type: 'emoji', value });
 
 export function makeRoom(playerCount = 3, seed = 42): GameRoom {
-  const room = new GameRoom({ roomCode: 'TEST', seed, timerScale: 1 });
+  const room = new GameRoom({ roomCode: 'TEST', seed, timerScale: 1, presentationPacing: false });
   const names = ['Alex', 'Blair', 'Casey', 'Drew', 'Eden', 'Fran', 'Gus', 'Hope', 'Ivan', 'Jade', 'Kira', 'Luke', 'Mira', 'Nate', 'Omar', 'Pia', 'Quin', 'Rae', 'Seth', 'Tess'];
   const faces = ['🦊', '🐻', '🐼', '🦁', '🐸', '🐵', '🦄', '🐲', '🐺', '🐯', '🐨', '🐰', '🦉', '🐙', '🦋', '🐢', '🦈', '🐧', '🐝', '🦖'];
   for (let i = 0; i < playerCount; i++) {
