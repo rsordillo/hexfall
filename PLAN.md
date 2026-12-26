@@ -116,6 +116,7 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 5. `ENCOUNTER_DECISION`: 2-player hexes choose Truce/Fight; 3+ player hexes queue FFA; Murderer may queue a delayed Poison on a co-located player.
 6. `MINIGAMES_AND_BOXES`: Active 1v1 duels, FFA games, and accepted Mystery Box challenges run concurrently on phones while the Host spotlights matches.
 7. `ROUND_SUMMARY_AND_COLLAPSE`: Batched delayed damage feed (duels, FFA losses, Mystery Box fails, accusations, collapse damage, and delayed Murderer poison from the prior round), Shield checks, eliminations, win check, and map shrink update.
+8. `NEXT_ROUND_READY` (30s Ready-Up Timer): Between rounds (after `ROUND_SUMMARY_AND_COLLAPSE`, and when starting/restarting from Lobby once players are ready), a server-owned **30-second countdown timer** forces players to ready up for the next round. Players tap "Ready" on their phones (bots auto-ready); as soon as all living players tap Ready **or** the 30s timer hits `0`, the next round starts automatically. Display a clean animated 30s countdown bar and ready count on both `/host` and `/join` (Host "Skip Timer" can also advance immediately).
 
 ---
 
