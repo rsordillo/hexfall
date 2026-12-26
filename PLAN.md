@@ -119,6 +119,13 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 
 ---
 
+### 3.7 Edge-Case Defaults, Host Controls & Bot Fill
+- **Timeout defaults (never hang a round):** If a player fails to submit before a phase timer expires, default to Stay on current hex (Movement), Skip (Mystery Box), and Truce (2-player Encounter).
+- **Deterministic tie-breakers:** Mini-game ties break by faster submission time; exact dead ties deal no life loss. If the final living players all hit `0 lives` in the same round, break ties by total resources held (then random seed).
+- **Early Murderer elimination:** If the Murderer reaches `0 lives`, the match continues cleanly as a straight survival battle until 1 player remains.
+- **Host living-room controls (`/host`):** Include compact Host controls to **Kick AFK** players, **Skip Timer / Advance Phase**, and **Play Again** (keeps the same lobby and room code, resets lives/inventory, and generates a fresh shuffled map without rescanning the QR code).
+- **Fill with Bots (Lobby):** A lobby button to add 1 to 5 simple server-side bots (auto-moving, crafting, and playing mini-games with realistic variance) so the host can playtest a full 6-player match solo in 2 minutes.
+
 ## 4. Mini-Game Catalog (v1, Jitter-Proof)
 
 1. **Precision Stop (1v1, FFA, Solo):** Oscillating marker sweeping across a bar; closest tap to centre wins. Edge token widens the target/tolerance.
