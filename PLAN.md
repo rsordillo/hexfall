@@ -148,6 +148,9 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
   - **Iron:** Pastel powder blue / periwinkle (`#BFDBFE` fill, `#1E3A8A` ink and ore/anvil icon).
   - **Danger / Collapse Warning:** Pastel coral / blush rose (`#FECACA` fill, `#991B1B` ink and pulsing warning border).
   - **Safe / Camp & Sanctuary:** Pastel buttercup / soft lavender (`#FEF08A` / `#E9D5FF` fill, `#713F12` / `#5B21B6` ink).
+- **Animations, bars & infographics:** Use crisp, purposeful motion and clean visual bars/infographics so everyone can follow the action without reading walls of text (animated countdown bars and phase progress rings, smooth token glides between hexes, visual life/shield/resource bars on Host and phone, and animated round-summary cards).
+- **Expandable corner Map button (Phone):** Include a compact map icon button in the corner of the mobile UI that expands an overlay of the 19-hex board anytime.
+- **2-Hex Vision Radius (Phone Map):** On a player's phone map, only hex details and other players within **2 hexes** (axial distance `<= 2`) of their current hex are visible; tiles and players further away stay fogged out, enforced server-side in player state payloads.
 
 ---
 
