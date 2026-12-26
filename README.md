@@ -37,7 +37,7 @@ Open the printed `https://….trycloudflare.com/host` URL on the TV or laptop. T
 
 1. Open `/host` on the big screen.
 2. Players scan the QR code or visit `/?room=ABCD`.
-3. Start with 2 players for a quick test, or 3–10 for a full match. Use **Fill bots** in the lobby to solo-playtest.
+3. Start with 2 players for a quick test, or 3–20 for a full match. Use **Fill bots** in the lobby to solo-playtest.
 4. Each round: move, craft, optionally accuse, resolve Mystery Boxes and encounters, ready up, then watch the delayed damage feed.
 
 See [PLAN.md](./PLAN.md) for the locked v1 rules.

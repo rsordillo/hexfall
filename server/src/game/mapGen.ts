@@ -85,21 +85,15 @@ export function outerRingOrdered(): Axial[] {
 }
 
 export function spawnPositions(count: number, rng: Rng): Axial[] {
-  const ring = outerRingOrdered();
-  const offset = rng.int(ring.length);
-  const rotated = ring.map((_, i) => ring[(i + offset) % ring.length]!);
-  const used = new Set<string>();
+  const pool =
+    count <= 12
+      ? outerRingOrdered()
+      : generateAxialGrid(2).filter((h) => !(h.q === 0 && h.r === 0));
+  const offset = rng.int(pool.length);
+  const rotated = pool.map((_, i) => pool[(i + offset) % pool.length]!);
   const positions: Axial[] = [];
   for (let i = 0; i < count; i++) {
-    let idx = Math.round((i * rotated.length) / count) % rotated.length;
-    let guard = 0;
-    while (used.has(hexKey(rotated[idx]!.q, rotated[idx]!.r)) && guard < rotated.length) {
-      idx = (idx + 1) % rotated.length;
-      guard += 1;
-    }
-    const hex = rotated[idx]!;
-    used.add(hexKey(hex.q, hex.r));
-    positions.push(hex);
+    positions.push(rotated[i % rotated.length]!);
   }
   return positions;
 }

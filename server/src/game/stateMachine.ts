@@ -37,7 +37,7 @@ import { createRng, type Rng } from './rng.ts';
 
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 10;
+export const MAX_PLAYERS = 20;
 export const MAX_LIVES = 3;
 export const AVATAR_MAX_BYTES = 100 * 1024;
 export const DISCONNECT_GRACE_MS = 10_000;

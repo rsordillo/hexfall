@@ -66,7 +66,7 @@ hexfall/
 ## 3. Gameplay Rules (Locked v1 Scope)
 
 ### 3.1 Players, Lives & Roles
-- **Player count:** 3 to 10 players (allow starting with 2 for quick testing).
+- **Player count:** 3 to 20 players (allow starting with 2 for quick testing).
 - **Starting state:** `3 lives` (max 3), `0 shields`, `1 Wood`, `1 Food`, `0 Edge tokens`.
 - **Roles:** 1 secret `MURDERER`, all others `SURVIVOR` (private role modal on each phone at match start).
 - **Elimination (No Ghost Mode in v1):** Reaching `0 lives` eliminates the player (`isAlive: false`). Eliminated players see a clean spectator screen and watch the big screen until the match ends.

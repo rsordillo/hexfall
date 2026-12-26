@@ -150,16 +150,16 @@ export default function HostApp() {
           </section>
           <section className="card p-6">
             <h2 className="text-heading mb-4">Players</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid max-h-[70vh] gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {pub.players.map((p) => (
-                <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-zinc-200 px-3 py-3">
-                  <AvatarView avatar={p.avatar} />
-                  <div>
-                    <div className="text-body">{p.name}</div>
+                <div key={p.id} className="flex items-center gap-2 rounded-2xl border border-zinc-200 px-2 py-2">
+                  <AvatarView avatar={p.avatar} size={32} />
+                  <div className="min-w-0">
+                    <div className="text-body truncate">{p.name}</div>
                     <div className="text-meta">{p.ready ? 'Ready' : p.isBot ? 'Bot' : p.connected ? 'Joined' : 'Away'}</div>
                   </div>
                   <button
-                    className="btn btn-ghost ml-auto"
+                    className="btn btn-ghost ml-auto px-2 py-1"
                     onClick={() => hostAuth && socket.emit('host:kick', { ...hostAuth, playerId: p.id })}
                   >
                     Kick
@@ -170,12 +170,12 @@ export default function HostApp() {
           </section>
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[280px_1fr_300px]">
-          <aside className="space-y-3">
+        <div className="grid max-h-[calc(100vh-88px)] gap-3 xl:grid-cols-[minmax(240px,320px)_1fr_260px]">
+          <aside className={`grid content-start gap-2 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2' : ''}`}>
             {pub.players.map((p) => (
-              <div key={p.id} className={`card px-3 py-3 ${p.isAlive ? '' : 'opacity-45'}`}>
-                <div className="flex items-center gap-3">
-                  <AvatarView avatar={p.avatar} />
+              <div key={p.id} className={`card px-2 py-2 ${p.isAlive ? '' : 'opacity-45'}`}>
+                <div className="flex items-center gap-2">
+                  <AvatarView avatar={p.avatar} size={28} />
                   <div className="min-w-0 flex-1">
                     <div className="text-body truncate">{p.name}{p.ready && pub.phase === 'NEXT_ROUND_READY' ? ' · Ready' : ''}</div>
                     <div className="mt-1 flex items-center gap-2">
@@ -184,9 +184,14 @@ export default function HostApp() {
                     </div>
                   </div>
                 </div>
-                {p.resources && (
-                  <div className="mt-2">
+                {p.resources && pub.players.length <= 12 && (
+                  <div className="mt-1">
                     <ResourceChips resources={p.resources} />
+                  </div>
+                )}
+                {p.resources && pub.players.length > 12 && (
+                  <div className="text-meta mt-1">
+                    {p.resources.wood}W · {p.resources.food}F · {p.resources.iron}I
                   </div>
                 )}
               </div>

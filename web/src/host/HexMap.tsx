@@ -111,25 +111,47 @@ export default function HexMap({
           </g>
         );
       })}
-      {players
-        .filter((p) => p.isAlive && p.q !== null && p.r !== null)
-        .map((p) => {
-          const pos = tokens[p.id] ?? (() => {
-            const pix = axialToPixel(p.q!, p.r!);
-            return { x: ox + pix.x, y: oy + pix.y };
-          })();
-          const same = players.filter((o) => o.isAlive && o.q === p.q && o.r === p.r);
-          const idx = same.findIndex((o) => o.id === p.id);
-          const oxOff = (idx - (same.length - 1) / 2) * 14;
-          return (
-            <g key={p.id} transform={`translate(${pos.x + oxOff}, ${pos.y + 10})`}>
-              <circle r="12" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
-              <text textAnchor="middle" y="4" fontSize="12">
-                {p.avatar.type === 'emoji' ? p.avatar.value : '🙂'}
-              </text>
-            </g>
-          );
-        })}
+      {Object.values(
+        players
+          .filter((p) => p.isAlive && p.q !== null && p.r !== null)
+          .reduce<Record<string, PublicPlayer[]>>((acc, p) => {
+            const key = `${p.q},${p.r}`;
+            acc[key] = acc[key] ?? [];
+            acc[key]!.push(p);
+            return acc;
+          }, {}),
+      ).map((group) => {
+        const lead = group[0]!;
+        const pos = tokens[lead.id] ?? (() => {
+          const pix = axialToPixel(lead.q!, lead.r!);
+          return { x: ox + pix.x, y: oy + pix.y };
+        })();
+        const visible = group.slice(0, 3);
+        const extra = group.length - visible.length;
+        return (
+          <g key={`${lead.q},${lead.r}`}>
+            {visible.map((p, idx) => {
+              const oxOff = (idx - (visible.length - 1) / 2) * 13;
+              return (
+                <g key={p.id} transform={`translate(${pos.x + oxOff}, ${pos.y + 10})`}>
+                  <circle r="11" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
+                  <text textAnchor="middle" y="4" fontSize="11">
+                    {p.avatar.type === 'emoji' ? p.avatar.value : '🙂'}
+                  </text>
+                </g>
+              );
+            })}
+            {extra > 0 && (
+              <g transform={`translate(${pos.x + 16}, ${pos.y + 22})`}>
+                <rect x="-12" y="-8" width="24" height="16" rx="8" fill="#18181B" />
+                <text textAnchor="middle" y="4" fontSize="10" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
+                  +{extra}
+                </text>
+              </g>
+            )}
+          </g>
+        );
+      })}
     </svg>
   );
 }

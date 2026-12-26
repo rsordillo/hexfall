@@ -70,6 +70,21 @@ describe('map generation', () => {
       expect(hexRing(pos.q, pos.r)).toBe(2);
     }
   });
+
+  it('spreads 13 to 20 players across non-sanctuary hexes', () => {
+    for (const count of [13, 16, 20]) {
+      const spots = spawnPositions(count, createRng(count + 3));
+      expect(spots).toHaveLength(count);
+      expect(spots.every((h) => !(h.q === 0 && h.r === 0))).toBe(true);
+      const occupancy = spots.reduce<Record<string, number>>((acc, h) => {
+        const key = `${h.q},${h.r}`;
+        acc[key] = (acc[key] ?? 0) + 1;
+        return acc;
+      }, {});
+      expect(Math.max(...Object.values(occupancy))).toBeLessThanOrEqual(2);
+      expect(Object.keys(occupancy).length).toBeGreaterThanOrEqual(12);
+    }
+  });
 });
 
 describe('Hexfall state machine', () => {
