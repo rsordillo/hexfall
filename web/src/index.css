@@ -200,3 +200,127 @@ button, input {
   transform-origin: left center;
   animation: estimate-in 0.45s ease-out both;
 }
+
+.cinematic-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(63, 63, 70, 0.35), transparent 42%),
+    linear-gradient(180deg, #09090b 0%, #18181b 55%, #09090b 100%);
+  color: #fafafa;
+}
+
+.cinematic-vignette {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, transparent 28%, rgba(0, 0, 0, 0.72) 100%);
+}
+
+.cinematic-controls {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+
+.cinematic-btn {
+  background: rgba(250, 250, 250, 0.1);
+  color: #fafafa;
+  border: 1px solid rgba(250, 250, 250, 0.18);
+}
+
+.cinematic-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 24px;
+  text-align: center;
+}
+
+.cinematic-eyebrow {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d4d4d8;
+}
+
+.cinematic-frame {
+  width: min(58vh, 520px);
+  height: min(58vh, 520px);
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #27272a;
+  box-shadow:
+    0 0 0 3px rgba(250, 250, 250, 0.88),
+    0 0 28px rgba(250, 250, 250, 0.28),
+    0 24px 80px rgba(0, 0, 0, 0.55);
+  animation: cinematic-zoom 1.15s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cinematic-frame.is-drained {
+  box-shadow:
+    0 0 0 3px rgba(161, 161, 170, 0.7),
+    0 0 18px rgba(161, 161, 170, 0.18),
+    0 24px 80px rgba(0, 0, 0, 0.6);
+}
+
+.cinematic-avatar-media,
+.cinematic-avatar-emoji {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: filter 0.7s ease;
+}
+
+.cinematic-avatar-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: min(28vh, 240px);
+  line-height: 1;
+  background: #3f3f46;
+}
+
+.cinematic-name {
+  margin: 0;
+  max-width: min(90vw, 720px);
+  font-size: clamp(32px, 5vw, 56px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  color: #fafafa;
+  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+
+@keyframes cinematic-zoom {
+  from {
+    opacity: 0.2;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-frame {
+    animation: none;
+  }
+}

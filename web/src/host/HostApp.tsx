@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { StateSyncPayload } from '@shared/types';
+import type { PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
 import { socket } from '../lib/socket';
 import { sfx } from '../lib/audio';
@@ -15,6 +15,14 @@ import CraftKey from '../components/CraftKey';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
 import ShowdownBoard from './ShowdownBoard';
+import CinematicSequence, { type CinematicKind } from './CinematicSequence';
+import { cinematicAudio, prefersReducedMotion } from './cinematicAudio';
+
+type CinematicState = {
+  kind: CinematicKind;
+  players: PublicPlayer[];
+  round: number;
+};
 
 const HOST_KEY = 'hexfall.host';
 
@@ -23,7 +31,12 @@ export default function HostApp() {
   const [error, setError] = useState<string | null>(null);
   const [override, setOverride] = useState('');
   const [hostAuth, setHostAuth] = useState<{ roomCode: string; hostToken: string } | null>(null);
+  const [cinematic, setCinematic] = useState<CinematicState | null>(null);
+  const [muted, setMuted] = useState(() => cinematicAudio.isMuted());
   const started = useRef(false);
+  const sawLobby = useRef(false);
+  const honouredFallen = useRef(new Set<string>());
+  const introRoom = useRef<string | null>(null);
 
   useEffect(() => {
     if (started.current) return;
@@ -77,11 +90,64 @@ export default function HostApp() {
 
   const pub = sync?.public;
 
+  const finishCinematic = useCallback(() => {
+    cinematicAudio.stop();
+    setCinematic(null);
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    cinematicAudio.unlock();
+    setMuted(cinematicAudio.toggleMute());
+  }, []);
+
+  useEffect(() => {
+    const unlock = () => cinematicAudio.unlock();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
   useEffect(() => {
     if (pub?.phase === 'ROLE_REVEAL') sfx.start();
     if (pub?.outerWarning) sfx.warn();
     if (pub?.phase === 'GAME_OVER') sfx.win();
   }, [pub?.phase, pub?.outerWarning]);
+
+  useEffect(() => {
+    if (!pub) return;
+
+    if (pub.phase === 'LOBBY') {
+      sawLobby.current = true;
+      honouredFallen.current = new Set();
+      introRoom.current = null;
+      setCinematic(null);
+      cinematicAudio.stop();
+      return;
+    }
+
+    if (sawLobby.current && introRoom.current !== pub.roomCode) {
+      sawLobby.current = false;
+      introRoom.current = pub.roomCode;
+      if (!prefersReducedMotion() && pub.players.length > 0) {
+        setCinematic({ kind: 'cast', players: pub.players, round: pub.round });
+        return;
+      }
+    }
+
+    if (cinematic) return;
+
+    if (pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE' || pub.phase === 'GAME_OVER') {
+      const newlyFallen = pub.players.filter((player) => !player.isAlive && !honouredFallen.current.has(player.id));
+      if (newlyFallen.length === 0) return;
+      for (const player of newlyFallen) honouredFallen.current.add(player.id);
+      if (!prefersReducedMotion()) {
+        setCinematic({ kind: 'fallen', players: newlyFallen, round: pub.round });
+      }
+    }
+  }, [pub, cinematic]);
 
   if (!pub) {
     return (
@@ -176,7 +242,10 @@ export default function HostApp() {
             </div>
             <button
               disabled={pub.playerCount < pub.minPlayers}
-              onClick={() => hostAuth && socket.emit('host:start', hostAuth)}
+              onClick={() => {
+                cinematicAudio.unlock();
+                if (hostAuth) socket.emit('host:start', hostAuth);
+              }}
               className="btn btn-primary mt-5 w-full disabled:opacity-40"
             >
               Start
@@ -349,6 +418,16 @@ export default function HostApp() {
             )}
           </aside>
         </div>
+      )}
+      {cinematic && (
+        <CinematicSequence
+          kind={cinematic.kind}
+          players={cinematic.players}
+          round={cinematic.round}
+          muted={muted}
+          onToggleMute={toggleMute}
+          onDone={finishCinematic}
+        />
       )}
     </div>
   );
