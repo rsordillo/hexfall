@@ -25,7 +25,7 @@ describe('map generation', () => {
   });
 
   it('bundles at least 50 offline trivia questions', () => {
-    expect(TRIVIA_BANK.length).toBeGreaterThanOrEqual(60);
+    expect(TRIVIA_BANK.length).toBeGreaterThanOrEqual(80);
   });
 
   it('picks solo trivia from a player bracket and mixed duels from all-ages', () => {
@@ -212,7 +212,7 @@ describe('Hexfall state machine', () => {
     finishSummary(room);
     playPeacefulRound(room);
     expect(victim.lives).toBe(2);
-    expect(room.lastSummary.some((e) => e.kind === 'poison' && e.text.includes('shadow caught up'))).toBe(true);
+    expect(room.lastSummary.some((e) => e.kind === 'murder' && e.severity === 'danger' && e.text.includes(victim.name) && e.text.includes('was murdered on'))).toBe(true);
     expect(JSON.stringify(room.toPublicState())).not.toContain('murdererId');
     expect(JSON.stringify(room.toPublicState())).not.toContain('pendingPoison');
   });
@@ -475,6 +475,18 @@ describe('Hexfall state machine', () => {
       }
     } else if (soloGame!.kind === 'estimate') {
       room.submitMinigame(solo.id, { gameId: soloGame!.id, estimateGuess: soloGame!.estimate!.answer });
+    } else if (soloGame!.kind === 'memory') {
+      for (const tap of soloGame!.memorySequences[solo.id] ?? soloGame!.memorySequence) {
+        room.submitMinigame(solo.id, { gameId: soloGame!.id, memoryTap: tap, elapsedMs: 400 });
+      }
+    } else if (soloGame!.kind === 'math') {
+      for (let i = 0; i < soloGame!.mathQuestions.length; i++) {
+        room.submitMinigame(solo.id, { gameId: soloGame!.id, mathIndex: soloGame!.mathViews[solo.id]![i]!.answer, elapsedMs: 300 });
+      }
+    } else if (soloGame!.kind === 'higher_lower') {
+      for (const question of soloGame!.higherLowerQuestions) {
+        room.submitMinigame(solo.id, { gameId: soloGame!.id, higherLowerPick: question.answer, elapsedMs: 300 });
+      }
     } else {
       room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 });
     }

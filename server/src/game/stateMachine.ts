@@ -6,6 +6,7 @@ import type {
   CraftItem,
   DamageEvent,
   EncounterChoice,
+  AnswerFeedback,
   MiniGameKind,
   MiniGameMode,
   MysteryChoice,
@@ -19,13 +20,14 @@ import type {
   StateSyncPayload,
   Inventory,
 } from '../../../shared/types.ts';
-import { PRESET_AVATARS } from '../../../shared/types.ts';
+import { PRESET_AVATARS, TILE_LABELS } from '../../../shared/types.ts';
 import {
   crackingDropCount,
   currentActiveRing,
   generateMap,
   hexDistance,
   hexKey,
+  hexBoardLabel,
   hexRing,
   inwardPushTarget,
   isHexActive,
@@ -39,6 +41,27 @@ import {
 import { classifyGroup, groupLivingByHex, pairFightTriggered } from './encounters.ts';
 import { grantRandomResources, pickSoloChallenge, rollMysteryBox } from './mysteryBox.ts';
 import { applyEdgeToTrivia, isAgeBracket, pickTrivia, type TriviaQuestion } from './triviaBank.ts';
+import { pickHigherLower, type HigherLowerQuestion } from './higherLowerBank.ts';
+import { applyEdgeToMath, generateMathSprint, type MathQuestion } from './mathSprint.ts';
+import { generateMemorySequence, MEMORY_FLASH_MS, MEMORY_TILE_COUNT, memoryPrefixScore, memorySequenceLength } from './memoryFlash.ts';
+import {
+  DUEL_MINI_GAME_KINDS,
+  FFA_MINI_GAME_KINDS,
+  pickRotatingKind,
+  rememberMiniGameKind,
+  SOLO_MINI_GAME_KINDS,
+} from './miniGameRotation.ts';
+import {
+  applyTicTacToeMove,
+  chooseTicTacToeMove,
+  emptyTicTacToeBoard,
+  randomOpenCell,
+  TIC_TAC_TOE_TURN_MS,
+  ticTacToeDraw,
+  ticTacToeWinner,
+  type TicTacToeCell,
+  type TicTacToeMark,
+} from './ticTacToe.ts';
 import {
   estimateEffectiveError,
   estimateHint,
@@ -106,6 +129,8 @@ export interface PendingPoison {
   murdererId: string;
   targetId: string;
   triggerRound: number;
+  q: number;
+  r: number;
 }
 
 export interface PendingAccusation {
@@ -129,12 +154,35 @@ export interface MiniGameSession {
   estimate: EstimateQuestion | null;
   estimateGuesses: Record<string, number>;
   usedEstimateIds?: string[];
+  memorySequence: number[];
+  memorySequences: Record<string, number[]>;
+  memoryTaps: Record<string, number[]>;
+  memoryCorrect: Record<string, number>;
+  memoryElapsed: Record<string, number>;
+  mathQuestions: MathQuestion[];
+  mathViews: Record<string, { prompt: string; options: string[]; answer: number }[]>;
+  mathProgress: Record<string, number>;
+  mathCorrect: Record<string, number>;
+  mathElapsed: Record<string, number>;
+  higherLowerQuestions: HigherLowerQuestion[];
+  higherLowerProgress: Record<string, number>;
+  higherLowerCorrect: Record<string, number>;
+  higherLowerElapsed: Record<string, number>;
+  ticTacToe: {
+    board: TicTacToeCell[];
+    marks: Record<string, TicTacToeMark>;
+    turnPlayerId: string | null;
+    turnEndsAt: number | null;
+    winnerId: string | null;
+    draw: boolean;
+  } | null;
   reactionDelayMs: number;
   startedAt: number;
   durationMs: number;
   results: Record<string, number>;
   submitted: Record<string, boolean>;
   submittedAt: Record<string, number>;
+  answerFeedback: Record<string, AnswerFeedback>;
 }
 
 export interface RoomSnapshot {
@@ -158,6 +206,9 @@ export interface RoomSnapshot {
   winnerId: string | null;
   usedTriviaIds: string[];
   usedEstimateIds: string[];
+  usedHigherLowerIds: string[];
+  recentMiniGameKinds: MiniGameKind[];
+  recentSoloKinds: Record<string, MiniGameKind[]>;
   rngSeed: number;
   eventSeq: number;
   startingPlayerCount: number;
@@ -216,6 +267,9 @@ export class GameRoom {
   winnerId: string | null = null;
   usedTriviaIds = new Set<string>();
   usedEstimateIds = new Set<string>();
+  usedHigherLowerIds = new Set<string>();
+  recentMiniGameKinds: MiniGameKind[] = [];
+  recentSoloKinds: Record<string, MiniGameKind[]> = {};
   rng: Rng;
   rngSeed: number;
   timerScale: number;
@@ -252,6 +306,9 @@ export class GameRoom {
       doubleMoveArmed: Boolean(p.doubleMoveArmed),
     }));
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
+    room.usedHigherLowerIds = new Set(snap.usedHigherLowerIds ?? []);
+    room.recentMiniGameKinds = [...(snap.recentMiniGameKinds ?? [])];
+    room.recentSoloKinds = { ...(snap.recentSoloKinds ?? {}) };
     room.map = (snap.map ?? []).map((h) => ({
       ...h,
       cracking: Boolean(h.cracking),
@@ -264,7 +321,10 @@ export class GameRoom {
     room.poisonCooldownUntilRound = snap.poisonCooldownUntilRound;
     room.pendingAccusations = snap.pendingAccusations;
     room.pendingTraps = snap.pendingTraps ?? [];
-    room.miniGames = snap.miniGames;
+    room.miniGames = (snap.miniGames ?? []).map((game) => ({
+      ...game,
+      answerFeedback: game.answerFeedback ?? {},
+    }));
     room.damageFeed = snap.damageFeed;
     room.lastSummary = snap.lastSummary;
     room.winnerId = snap.winnerId;
@@ -295,6 +355,9 @@ export class GameRoom {
       winnerId: this.winnerId,
       usedTriviaIds: [...this.usedTriviaIds],
       usedEstimateIds: [...this.usedEstimateIds],
+      usedHigherLowerIds: [...this.usedHigherLowerIds],
+      recentMiniGameKinds: [...this.recentMiniGameKinds],
+      recentSoloKinds: { ...this.recentSoloKinds },
       rngSeed: this.rngSeed,
       eventSeq: this.eventSeq,
       startingPlayerCount: this.startingPlayerCount,
@@ -441,6 +504,9 @@ export class GameRoom {
     this.winnerId = null;
     this.usedTriviaIds = new Set();
     this.usedEstimateIds = new Set();
+    this.usedHigherLowerIds = new Set();
+    this.recentMiniGameKinds = [];
+    this.recentSoloKinds = {};
     this.startingPlayerCount = 0;
     this.rngSeed = Math.floor(Math.random() * 1_000_000_000);
     this.rng = createRng(this.rngSeed);
@@ -670,6 +736,10 @@ export class GameRoom {
       reactionMs?: number;
       falseStart?: boolean;
       estimateGuess?: number;
+      memoryTap?: number;
+      mathIndex?: number;
+      higherLowerPick?: 'left' | 'right';
+      tttIndex?: number;
     },
     now = Date.now(),
   ): void {
@@ -683,6 +753,26 @@ export class GameRoom {
       this.maybeAdvance(now);
       return;
     }
+    if (game.kind === 'memory') {
+      this.submitMemoryTap(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'math') {
+      this.submitMathAnswer(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'higher_lower') {
+      this.submitHigherLowerAnswer(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'tic_tac_toe') {
+      this.submitTicTacToeMove(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
     const score = this.scoreMinigame(game, player, payload);
     game.results[playerId] = score;
     game.submitted[playerId] = true;
@@ -691,6 +781,7 @@ export class GameRoom {
     player.miniGameScore = score;
     if (game.kind === 'estimate' && typeof payload.estimateGuess === 'number') {
       game.estimateGuesses[playerId] = payload.estimateGuess;
+      this.setEstimateFeedback(game, player, payload.estimateGuess);
     }
     this.maybeAdvance(now);
   }
@@ -706,14 +797,22 @@ export class GameRoom {
     if (!view) throw new Error('No trivia question');
     const elapsed = clamp(payload.elapsedMs ?? 12000, 0, 20000);
     game.triviaElapsed[player.id] = (game.triviaElapsed[player.id] ?? 0) + elapsed;
-    if (payload.triviaIndex === view.answer) {
+    const correct = payload.triviaIndex === view.answer;
+    if (correct) {
       game.triviaCorrect[player.id] = (game.triviaCorrect[player.id] ?? 0) + 1;
     }
+    this.setChoiceFeedback(game, player.id, {
+      correct,
+      prompt: view.prompt,
+      options: view.options,
+      pickedIndex: payload.triviaIndex,
+      correctIndex: view.answer,
+    });
     game.triviaProgress[player.id] = progress + 1;
     if ((game.triviaProgress[player.id] ?? 0) < 2) return;
-    const correct = game.triviaCorrect[player.id] ?? 0;
+    const totalCorrect = game.triviaCorrect[player.id] ?? 0;
     const totalElapsed = game.triviaElapsed[player.id] ?? 0;
-    const score = correct * 1_000_000 - totalElapsed;
+    const score = totalCorrect * 1_000_000 - totalElapsed;
     game.results[player.id] = score;
     game.submitted[player.id] = true;
     game.submittedAt[player.id] = now;
@@ -721,9 +820,232 @@ export class GameRoom {
     player.miniGameScore = score;
   }
 
+  private nextFeedbackSeq(game: MiniGameSession, playerId: string): number {
+    return (game.answerFeedback[playerId]?.seq ?? 0) + 1;
+  }
+
+  private setChoiceFeedback(
+    game: MiniGameSession,
+    playerId: string,
+    input: { correct: boolean; prompt: string; options: string[]; pickedIndex?: number; correctIndex: number },
+  ): void {
+    const answer = input.options[input.correctIndex] ?? '';
+    game.answerFeedback[playerId] = {
+      seq: this.nextFeedbackSeq(game, playerId),
+      correct: input.correct,
+      tone: input.correct ? 'good' : 'bad',
+      message: input.correct ? 'Correct!' : `Wrong — Answer: ${answer}`,
+      prompt: input.prompt,
+      options: input.options,
+      pickedIndex: input.pickedIndex,
+      correctIndex: input.correctIndex,
+    };
+  }
+
+  private setMemoryFeedback(
+    game: MiniGameSession,
+    playerId: string,
+    tap: number,
+    expected: number,
+    correct: boolean,
+    finished: boolean,
+  ): void {
+    game.answerFeedback[playerId] = {
+      seq: this.nextFeedbackSeq(game, playerId),
+      correct,
+      tone: correct ? 'good' : 'bad',
+      message: correct ? (finished ? 'Correct!' : 'Good') : `Wrong — Answer: tile ${expected + 1}`,
+      memoryTap: tap,
+      expectedTap: expected,
+    };
+  }
+
+  private setEstimateFeedback(game: MiniGameSession, player: InternalPlayer, guess: number): void {
+    if (!game.estimate) return;
+    const error = Math.abs(guess - game.estimate.answer);
+    const tolerance = game.mode === 'solo' ? estimateSoloTolerance(game.estimate, player.usedEdgeThisGame) : game.estimate.tolerance;
+    const tone = error <= tolerance ? 'good' : error <= tolerance * 2 ? 'close' : 'bad';
+    const unit = game.estimate.unit;
+    game.answerFeedback[player.id] = {
+      seq: this.nextFeedbackSeq(game, player.id),
+      correct: error <= tolerance,
+      tone,
+      message: `Answer: ${game.estimate.answer} ${unit} — You guessed ${guess} ${unit} (off by ${Number(error.toFixed(2))} ${unit})`,
+    };
+  }
+
+  private turnMs(): number {
+    return Math.max(800, Math.round(TIC_TAC_TOE_TURN_MS * Math.max(this.timerScale, 0.35)));
+  }
+
+  private submitTicTacToeMove(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { tttIndex?: number },
+    now: number,
+  ): void {
+    const ttt = game.ticTacToe;
+    if (!ttt || ttt.winnerId || ttt.draw) throw new Error('Tic-Tac-Toe is over');
+    if (ttt.turnPlayerId !== player.id) throw new Error('Not your turn');
+    if (typeof payload.tttIndex !== 'number') throw new Error('Invalid square');
+    this.applyTicTacToeTurn(game, player.id, payload.tttIndex, now);
+  }
+
+  private applyTicTacToeTurn(game: MiniGameSession, playerId: string, index: number, now: number): void {
+    const ttt = game.ticTacToe;
+    if (!ttt || ttt.winnerId || ttt.draw) return;
+    const mark = ttt.marks[playerId];
+    if (!mark) throw new Error('Unknown Tic-Tac-Toe player');
+    ttt.board = applyTicTacToeMove(ttt.board, index, mark);
+    const winnerMark = ticTacToeWinner(ttt.board);
+    if (winnerMark) {
+      ttt.winnerId = playerId;
+      ttt.turnPlayerId = null;
+      ttt.turnEndsAt = null;
+      this.finishTicTacToe(game, now);
+      return;
+    }
+    if (ticTacToeDraw(ttt.board)) {
+      ttt.draw = true;
+      ttt.turnPlayerId = null;
+      ttt.turnEndsAt = null;
+      this.finishTicTacToe(game, now);
+      return;
+    }
+    const nextId = game.playerIds.find((id) => id !== playerId) ?? null;
+    ttt.turnPlayerId = nextId;
+    ttt.turnEndsAt = now + this.turnMs();
+  }
+
+  private finishTicTacToe(game: MiniGameSession, now: number): void {
+    const ttt = game.ticTacToe;
+    if (!ttt) return;
+    for (const id of game.playerIds) {
+      const score = ttt.draw ? 0 : ttt.winnerId === id ? 1 : -1;
+      game.results[id] = score;
+      game.submitted[id] = true;
+      game.submittedAt[id] = now;
+      const player = this.playerById(id);
+      if (player) {
+        player.miniGameSubmitted = true;
+        player.miniGameScore = score;
+      }
+    }
+  }
+
+  private advanceTicTacToeTimeouts(now: number): boolean {
+    let changed = false;
+    for (const game of this.miniGames) {
+      const ttt = game.ticTacToe;
+      if (game.kind !== 'tic_tac_toe' || !ttt || ttt.winnerId || ttt.draw || !ttt.turnPlayerId || !ttt.turnEndsAt) continue;
+      if (now < ttt.turnEndsAt) continue;
+      const index = randomOpenCell(ttt.board, this.rng);
+      this.applyTicTacToeTurn(game, ttt.turnPlayerId, index, now);
+      changed = true;
+    }
+    return changed;
+  }
+
+  private lockMiniGame(game: MiniGameSession, player: InternalPlayer, score: number, now: number): void {
+    game.results[player.id] = score;
+    game.submitted[player.id] = true;
+    game.submittedAt[player.id] = now;
+    player.miniGameSubmitted = true;
+    player.miniGameScore = score;
+  }
+
+  private submitMemoryTap(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { memoryTap?: number; elapsedMs?: number },
+    now: number,
+  ): void {
+    const tap = payload.memoryTap;
+    if (typeof tap !== 'number' || !Number.isInteger(tap) || tap < 0 || tap >= MEMORY_TILE_COUNT) {
+      throw new Error('Invalid memory tap');
+    }
+    const taps = game.memoryTaps[player.id] ?? [];
+    taps.push(tap);
+    game.memoryTaps[player.id] = taps;
+    const elapsed = clamp(payload.elapsedMs ?? 12000, 0, 20000);
+    game.memoryElapsed[player.id] = elapsed;
+    const sequence = game.memorySequences[player.id] ?? game.memorySequence;
+    const correct = memoryPrefixScore(taps, sequence);
+    game.memoryCorrect[player.id] = correct;
+    const failed = taps[taps.length - 1] !== sequence[taps.length - 1];
+    this.setMemoryFeedback(game, player.id, tap, sequence[taps.length - 1] ?? tap, !failed, !failed && taps.length >= sequence.length);
+    if (!failed && taps.length < sequence.length) return;
+    this.lockMiniGame(game, player, correct * 1_000_000 - elapsed, now);
+  }
+
+  private submitMathAnswer(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { mathIndex?: number; elapsedMs?: number },
+    now: number,
+  ): void {
+    const progress = game.mathProgress[player.id] ?? 0;
+    const view = game.mathViews[player.id]?.[progress];
+    if (!view) throw new Error('No math question');
+    if (typeof payload.mathIndex !== 'number' || payload.mathIndex < 0 || payload.mathIndex >= view.options.length) {
+      throw new Error('Invalid math answer');
+    }
+    const elapsed = clamp(payload.elapsedMs ?? 18000, 0, 24000);
+    game.mathElapsed[player.id] = (game.mathElapsed[player.id] ?? 0) + elapsed;
+    const correct = payload.mathIndex === view.answer;
+    if (correct) {
+      game.mathCorrect[player.id] = (game.mathCorrect[player.id] ?? 0) + 1;
+    }
+    this.setChoiceFeedback(game, player.id, {
+      correct,
+      prompt: view.prompt,
+      options: view.options,
+      pickedIndex: payload.mathIndex,
+      correctIndex: view.answer,
+    });
+    game.mathProgress[player.id] = progress + 1;
+    if ((game.mathProgress[player.id] ?? 0) < game.mathQuestions.length) return;
+    const totalCorrect = game.mathCorrect[player.id] ?? 0;
+    this.lockMiniGame(game, player, totalCorrect * 1_000_000 - (game.mathElapsed[player.id] ?? 0), now);
+  }
+
+  private submitHigherLowerAnswer(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { higherLowerPick?: 'left' | 'right'; elapsedMs?: number },
+    now: number,
+  ): void {
+    const progress = game.higherLowerProgress[player.id] ?? 0;
+    const question = game.higherLowerQuestions[progress];
+    if (!question) throw new Error('No comparison question');
+    if (payload.higherLowerPick !== 'left' && payload.higherLowerPick !== 'right') {
+      throw new Error('Invalid comparison answer');
+    }
+    const elapsed = clamp(payload.elapsedMs ?? 16000, 0, 22000);
+    game.higherLowerElapsed[player.id] = (game.higherLowerElapsed[player.id] ?? 0) + elapsed;
+    const pickedIndex = payload.higherLowerPick === 'left' ? 0 : 1;
+    const correctIndex = question.answer === 'left' ? 0 : 1;
+    const correct = payload.higherLowerPick === question.answer;
+    if (correct) {
+      game.higherLowerCorrect[player.id] = (game.higherLowerCorrect[player.id] ?? 0) + 1;
+    }
+    this.setChoiceFeedback(game, player.id, {
+      correct,
+      prompt: question.prompt,
+      options: [question.left, question.right],
+      pickedIndex,
+      correctIndex,
+    });
+    game.higherLowerProgress[player.id] = progress + 1;
+    if ((game.higherLowerProgress[player.id] ?? 0) < game.higherLowerQuestions.length) return;
+    const totalCorrect = game.higherLowerCorrect[player.id] ?? 0;
+    this.lockMiniGame(game, player, totalCorrect * 1_000_000 - (game.higherLowerElapsed[player.id] ?? 0), now);
+  }
+
   tick(now = Date.now()): boolean {
     let changed = false;
     if (this.phase === 'MINIGAMES_AND_BOXES') {
+      if (this.advanceTicTacToeTimeouts(now)) changed = true;
       for (const player of this.players) {
         if (!player.isAlive || player.connected || player.miniGameSubmitted) continue;
         if (player.disconnectedAt && now - player.disconnectedAt >= DISCONNECT_GRACE_MS) {
@@ -791,7 +1113,12 @@ export class GameRoom {
           }
         } else if (this.phase === 'MINIGAMES_AND_BOXES' && !bot.miniGameSubmitted) {
           const game = this.miniGames.find((g) => g.playerIds.includes(bot.id));
-          if (game) {
+          if (game?.kind === 'tic_tac_toe') {
+            if (game.ticTacToe?.turnPlayerId === bot.id) {
+              this.submitBotMinigame(bot, game, now);
+              acted = true;
+            }
+          } else if (game) {
             this.submitBotMinigame(bot, game, now);
             acted = true;
           }
@@ -821,6 +1148,40 @@ export class GameRoom {
     if (game.kind === 'estimate' && game.estimate) {
       const wobble = (this.rng.next() - 0.5) * game.estimate.tolerance * 2.4;
       this.submitMinigame(bot.id, { gameId: game.id, estimateGuess: game.estimate.answer + wobble, elapsedMs: 900 + this.rng.int(2200) }, now);
+      return;
+    }
+    if (game.kind === 'memory') {
+      const taps = game.memoryTaps[bot.id] ?? [];
+      const sequence = game.memorySequences[bot.id] ?? game.memorySequence;
+      const expected = sequence[taps.length];
+      if (expected === undefined) return;
+      const correct = this.rng.next() < 0.78;
+      const memoryTap = correct ? expected : (expected + 1) % MEMORY_TILE_COUNT;
+      this.submitMinigame(bot.id, { gameId: game.id, memoryTap, elapsedMs: 1800 + this.rng.int(2400) }, now);
+      return;
+    }
+    if (game.kind === 'math') {
+      const progress = game.mathProgress[bot.id] ?? 0;
+      const view = game.mathViews[bot.id]?.[progress];
+      if (!view) return;
+      const correct = this.rng.next() < 0.7;
+      const mathIndex = correct ? view.answer : (view.answer + 1) % view.options.length;
+      this.submitMinigame(bot.id, { gameId: game.id, mathIndex, elapsedMs: 700 + this.rng.int(1800) }, now);
+      return;
+    }
+    if (game.kind === 'higher_lower') {
+      const progress = game.higherLowerProgress[bot.id] ?? 0;
+      const question = game.higherLowerQuestions[progress];
+      if (!question) return;
+      const correct = this.rng.next() < 0.72;
+      const higherLowerPick = correct ? question.answer : question.answer === 'left' ? 'right' : 'left';
+      this.submitMinigame(bot.id, { gameId: game.id, higherLowerPick, elapsedMs: 600 + this.rng.int(1600) }, now);
+      return;
+    }
+    if (game.kind === 'tic_tac_toe' && game.ticTacToe?.turnPlayerId === bot.id) {
+      const mark = game.ticTacToe.marks[bot.id]!;
+      const tttIndex = chooseTicTacToeMove(game.ticTacToe.board, mark, this.rng);
+      this.submitMinigame(bot.id, { gameId: game.id, tttIndex }, now);
       return;
     }
     if (game.kind === 'blind') {
@@ -884,6 +1245,7 @@ export class GameRoom {
         cracking: Boolean(h.cracking && !h.collapsed),
         danger: Boolean(h.danger && !h.collapsed),
         tile: h.tile,
+        label: hexBoardLabel(h.q, h.r),
       })),
       joinUrl: this.resolvedJoinUrl(),
       joinUrlOverride: this.joinUrlOverride,
@@ -898,6 +1260,14 @@ export class GameRoom {
         playerIds: g.playerIds,
         hex: g.hex,
         status: g.playerIds.every((id) => g.submitted[id]) ? 'done' : 'running',
+        ticTacToe: g.ticTacToe
+          ? {
+              board: g.ticTacToe.board,
+              turn: g.ticTacToe.turnPlayerId ? g.ticTacToe.marks[g.ticTacToe.turnPlayerId] ?? null : null,
+              winner: g.ticTacToe.winnerId ? g.ticTacToe.marks[g.ticTacToe.winnerId] ?? null : null,
+              draw: g.ticTacToe.draw,
+            }
+          : undefined,
       })),
       winnerId: this.winnerId,
       murdererReveal:
@@ -992,6 +1362,9 @@ export class GameRoom {
     }
     if (phase === 'MOVEMENT' && this.isSuddenDeath()) {
       this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(2500 * this.timerScale) || 400);
+    }
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'tic_tac_toe')) {
+      this.phaseEndsAt = now + Math.max(this.timerMs(phase), Math.round(70000 * Math.max(this.timerScale, 0.35)));
     }
   }
 
@@ -1108,7 +1481,9 @@ export class GameRoom {
     }
     for (const p of this.living()) {
       if (p.mysteryOutcome === 'challenge') {
-        const soloKind = pickSoloChallenge(this.rng);
+        const recent = this.recentSoloKinds[p.id] ?? [];
+        const soloKind = pickSoloChallenge(this.rng, recent);
+        this.recentSoloKinds[p.id] = rememberMiniGameKind(recent, soloKind, SOLO_MINI_GAME_KINDS.length);
         this.miniGames.push(this.createMiniGame(soloKind, 'solo', [p.id], { q: p.q, r: p.r }, now));
       }
     }
@@ -1118,6 +1493,8 @@ export class GameRoom {
         murdererId: murderer.id,
         targetId: murderer.poisonTargetId,
         triggerRound: this.round + 1,
+        q: murderer.q,
+        r: murderer.r,
       });
       this.poisonCooldownUntilRound = this.round + 2;
     }
@@ -1154,9 +1531,13 @@ export class GameRoom {
         const a = this.playerById(aId!);
         const b = this.playerById(bId!);
         if (!a || !b) continue;
+        if (game.kind === 'tic_tac_toe' && game.ticTacToe?.draw) {
+          feed.push(this.event('info', 'Draw! Both survive'));
+          continue;
+        }
         const sa = game.results[a.id] ?? -9999;
         const sb = game.results[b.id] ?? -9999;
-        const winnerId = this.breakScoreTie(game, a.id, b.id, sa, sb);
+        const winnerId = game.kind === 'tic_tac_toe' ? game.ticTacToe?.winnerId ?? null : this.breakScoreTie(game, a.id, b.id, sa, sb);
         if (!winnerId) {
           feed.push(this.event('info', `${a.name} and ${b.name} tied their duel.`));
         } else {
@@ -1215,7 +1596,7 @@ export class GameRoom {
     for (const poison of triggering) {
       const target = this.playerById(poison.targetId);
       if (!target?.isAlive) continue;
-      this.applyLifeLoss(target, 'poison', `A shadow caught up with ${target.name}... -1 life!`, true, feed);
+      this.applyMurder(target, poison.q, poison.r, feed);
     }
 
     this.damageFeed.push(...feed);
@@ -1517,6 +1898,62 @@ export class GameRoom {
                     })),
                 }
               : undefined,
+          memory: game.kind === 'memory'
+            ? {
+                sequence: game.memorySequences[player.id] ?? game.memorySequence,
+                flashMs: MEMORY_FLASH_MS,
+                tileCount: MEMORY_TILE_COUNT,
+              }
+            : undefined,
+          math: (() => {
+            if (game.kind !== 'math') return undefined;
+            const mathProgress = game.mathProgress[player.id] ?? 0;
+            const view = game.mathViews[player.id]?.[Math.min(mathProgress, game.mathQuestions.length - 1)];
+            const question = game.mathQuestions[Math.min(mathProgress, game.mathQuestions.length - 1)];
+            if (!view || !question) return undefined;
+            return {
+              id: question.id,
+              prompt: view.prompt,
+              options: view.options,
+              questionNumber: Math.min(mathProgress + 1, game.mathQuestions.length),
+              questionCount: game.mathQuestions.length,
+            };
+          })(),
+          answerFeedback: game.answerFeedback?.[player.id],
+          locked: submitted,
+          ticTacToe: game.ticTacToe
+            ? {
+                board: game.ticTacToe.board,
+                you: game.ticTacToe.marks[player.id] ?? 'X',
+                turn: game.ticTacToe.turnPlayerId ? game.ticTacToe.marks[game.ticTacToe.turnPlayerId] ?? null : null,
+                yourTurn: game.ticTacToe.turnPlayerId === player.id,
+                turnEndsAt: game.ticTacToe.turnEndsAt,
+                winner: game.ticTacToe.winnerId ? game.ticTacToe.marks[game.ticTacToe.winnerId] ?? null : null,
+                draw: game.ticTacToe.draw,
+                resultMessage: game.ticTacToe.draw
+                  ? 'Draw! Both survive'
+                  : game.ticTacToe.winnerId
+                    ? game.ticTacToe.winnerId === player.id
+                      ? 'You win!'
+                      : 'You lose'
+                    : undefined,
+              }
+            : undefined,
+          higherLower: (() => {
+            if (game.kind !== 'higher_lower') return undefined;
+            const hlProgress = game.higherLowerProgress[player.id] ?? 0;
+            const question = game.higherLowerQuestions[Math.min(hlProgress, game.higherLowerQuestions.length - 1)];
+            if (!question) return undefined;
+            return {
+              id: question.id,
+              prompt: question.prompt,
+              left: question.left,
+              right: question.right,
+              questionNumber: Math.min(hlProgress + 1, game.higherLowerQuestions.length),
+              questionCount: game.higherLowerQuestions.length,
+              hint: player.usedEdgeThisGame ? question.hint : undefined,
+            };
+          })(),
           reactionDelayMs: game.kind === 'reaction' ? game.reactionDelayMs : undefined,
           edgeActive: player.usedEdgeThisGame,
           durationMs: game.durationMs,
@@ -1548,14 +1985,28 @@ export class GameRoom {
     }
     const estimate = kind === 'estimate' ? pickEstimate(this.rng, this.usedEstimateIds) : null;
     if (estimate) this.usedEstimateIds.add(estimate.id);
+    const mathQuestions = kind === 'math' ? generateMathSprint(this.rng, 3) : [];
+    const higherLowerQuestions: HigherLowerQuestion[] = [];
+    if (kind === 'higher_lower') {
+      for (let i = 0; i < 4; i++) {
+        const question = pickHigherLower(this.rng, this.usedHigherLowerIds);
+        this.usedHigherLowerIds.add(question.id);
+        higherLowerQuestions.push(question);
+      }
+    }
+    const memorySequence = kind === 'memory' ? generateMemorySequence(this.rng, 5) : [];
     const triviaView: MiniGameSession['triviaView'] = {};
     const triviaViews: MiniGameSession['triviaViews'] = {};
+    const mathViews: MiniGameSession['mathViews'] = {};
+    const memorySequences: MiniGameSession['memorySequences'] = {};
+    let anyEdge = false;
     for (const id of playerIds) {
       const player = this.playerById(id)!;
       const edgeActive = player.edge > 0;
       if (edgeActive) {
         player.edge = 0;
         player.usedEdgeThisGame = true;
+        anyEdge = true;
       }
       triviaViews[id] = triviaQuestions.map((question) =>
         edgeActive
@@ -1563,9 +2014,35 @@ export class GameRoom {
           : { prompt: question.prompt, options: [...question.options], answer: question.answer },
       );
       if (triviaViews[id][0]) triviaView[id] = triviaViews[id][0]!;
+      mathViews[id] = mathQuestions.map((question) =>
+        edgeActive
+          ? applyEdgeToMath(question, this.rng)
+          : { prompt: question.prompt, options: [...question.options], answer: question.answer },
+      );
+      if (kind === 'memory') {
+        const length = memorySequenceLength({
+          edgeActive,
+          round: this.round,
+          suddenDeath: this.isSuddenDeath(),
+        });
+        memorySequences[id] = memorySequence.slice(0, length);
+      }
     }
+    this.recentMiniGameKinds = rememberMiniGameKind(
+      this.recentMiniGameKinds,
+      kind,
+      mode === 'solo' ? SOLO_MINI_GAME_KINDS.length : mode === 'ffa' ? FFA_MINI_GAME_KINDS.length : DUEL_MINI_GAME_KINDS.length,
+    );
     const durationMs =
-      kind === 'precision' ? 8000 : kind === 'trivia' ? 20000 : kind === 'estimate' ? 15000 : kind === 'blind' ? 12000 : 9000;
+      kind === 'precision' ? 8000
+        : kind === 'trivia' ? 20000
+          : kind === 'estimate' ? 15000
+            : kind === 'blind' ? 12000
+              : kind === 'memory' ? 12000
+                : kind === 'math' ? (anyEdge ? 21000 : 18000)
+                  : kind === 'higher_lower' ? 16000
+                    : kind === 'tic_tac_toe' ? 70000
+                      : 9000;
     return {
       id: randomUUID(),
       kind,
@@ -1581,21 +2058,51 @@ export class GameRoom {
       triviaElapsed: {},
       estimate,
       estimateGuesses: {},
+      memorySequence,
+      memorySequences,
+      memoryTaps: {},
+      memoryCorrect: {},
+      memoryElapsed: {},
+      mathQuestions,
+      mathViews,
+      mathProgress: {},
+      mathCorrect: {},
+      mathElapsed: {},
+      higherLowerQuestions,
+      higherLowerProgress: {},
+      higherLowerCorrect: {},
+      higherLowerElapsed: {},
+      ticTacToe: kind === 'tic_tac_toe' ? this.createTicTacToeState(playerIds, now) : null,
       reactionDelayMs: 2000 + this.rng.int(3000),
       startedAt: now,
       durationMs: Math.max(1500, Math.round(durationMs * Math.max(this.timerScale, 0.35))),
       results: {},
       submitted: {},
       submittedAt: {},
+      answerFeedback: {},
+    };
+  }
+
+  private createTicTacToeState(playerIds: string[], now: number): NonNullable<MiniGameSession['ticTacToe']> {
+    const edged = playerIds.filter((id) => this.playerById(id)?.usedEdgeThisGame);
+    const firstId = edged.length === 1 ? edged[0]! : this.rng.pick(playerIds);
+    const secondId = playerIds.find((id) => id !== firstId)!;
+    return {
+      board: emptyTicTacToeBoard(),
+      marks: { [firstId]: 'X', [secondId]: 'O' },
+      turnPlayerId: firstId,
+      turnEndsAt: now + this.turnMs(),
+      winnerId: null,
+      draw: false,
     };
   }
 
   private pickDuelKind(): MiniGameKind {
-    return this.rng.pick(['precision', 'trivia', 'blind', 'reaction', 'estimate'] as MiniGameKind[]);
+    return pickRotatingKind(this.rng, DUEL_MINI_GAME_KINDS, this.recentMiniGameKinds);
   }
 
   private pickFfaKind(): MiniGameKind {
-    return this.rng.pick(['precision', 'trivia', 'blind', 'estimate'] as MiniGameKind[]);
+    return pickRotatingKind(this.rng, FFA_MINI_GAME_KINDS, this.recentMiniGameKinds);
   }
 
   private scoreMinigame(
@@ -1640,6 +2147,12 @@ export class GameRoom {
   private soloPassed(game: MiniGameSession, player: InternalPlayer): boolean {
     const score = game.results[player.id] ?? -9999;
     if (game.kind === 'trivia') return (game.triviaCorrect[player.id] ?? 0) >= 2;
+    if (game.kind === 'memory') {
+      const sequence = game.memorySequences[player.id] ?? game.memorySequence;
+      return (game.memoryCorrect[player.id] ?? 0) >= sequence.length && sequence.length > 0;
+    }
+    if (game.kind === 'math') return (game.mathCorrect[player.id] ?? 0) >= 2;
+    if (game.kind === 'higher_lower') return (game.higherLowerCorrect[player.id] ?? 0) >= 3;
     if (game.kind === 'estimate') {
       if (!game.estimate) return false;
       const guess = game.estimateGuesses[player.id];
@@ -1654,11 +2167,32 @@ export class GameRoom {
   }
 
   private finalizeMissingScores(game: MiniGameSession): void {
+    if (game.kind === 'tic_tac_toe' && game.ticTacToe && !game.ticTacToe.winnerId && !game.ticTacToe.draw) {
+      let guard = 0;
+      while (game.ticTacToe.turnPlayerId && !game.ticTacToe.winnerId && !game.ticTacToe.draw && guard < 9) {
+        guard += 1;
+        const turnId = game.ticTacToe.turnPlayerId;
+        this.applyTicTacToeTurn(game, turnId, randomOpenCell(game.ticTacToe.board, this.rng), Date.now());
+      }
+      if (!game.ticTacToe.winnerId && !game.ticTacToe.draw) {
+        game.ticTacToe.draw = true;
+        this.finishTicTacToe(game, Date.now());
+      }
+    }
     for (const id of game.playerIds) {
       if (game.submitted[id]) continue;
       if (game.kind === 'trivia') {
         const correct = game.triviaCorrect[id] ?? 0;
         game.results[id] = correct * 1_000_000 - (game.triviaElapsed[id] ?? 20000);
+      } else if (game.kind === 'memory') {
+        const correct = game.memoryCorrect[id] ?? 0;
+        game.results[id] = correct > 0 ? correct * 1_000_000 - (game.memoryElapsed[id] ?? 12000) : game.mode === 'solo' ? -9999 : -5000;
+      } else if (game.kind === 'math') {
+        const correct = game.mathCorrect[id] ?? 0;
+        game.results[id] = correct * 1_000_000 - (game.mathElapsed[id] ?? 18000);
+      } else if (game.kind === 'higher_lower') {
+        const correct = game.higherLowerCorrect[id] ?? 0;
+        game.results[id] = correct * 1_000_000 - (game.higherLowerElapsed[id] ?? 16000);
       } else {
         game.results[id] = game.mode === 'solo' ? -9999 : -5000;
       }
@@ -1669,6 +2203,36 @@ export class GameRoom {
         player.miniGameSubmitted = true;
         player.miniGameScore = game.results[id]!;
       }
+    }
+  }
+
+  private hexPlaceName(q: number, r: number): string {
+    const hex = this.map.find((h) => h.q === q && h.r === r);
+    const label = hexBoardLabel(q, r);
+    if (q === 0 && r === 0) return `Centre hex (${label})`;
+    const resource = hex?.tile ? TILE_LABELS[hex.tile].replace(' Forest', '').replace(' Fields', '').replace(' Mountains', '').replace(' Camp', '') : 'Unknown';
+    const short = resource === 'Trap / Danger' ? 'Danger' : resource === 'Safe' ? 'Safe' : resource;
+    return `${short} hex (${label})`;
+  }
+
+  private applyMurder(player: InternalPlayer, q: number, r: number, feed: DamageEvent[]): void {
+    if (!player.isAlive) return;
+    const place = this.hexPlaceName(q, r);
+    if (player.shields > 0) {
+      player.shields -= 1;
+      player.shieldArmed = false;
+      player.inventory.shield = player.shields;
+      feed.push(this.event('shield', `A shield shattered! ${player.name} was protected on ${place}.`));
+      return;
+    }
+    player.lives = Math.max(0, player.lives - 1);
+    feed.push({
+      ...this.event('murder', `${player.name} was murdered on ${place}`),
+      severity: 'danger',
+    });
+    if (player.lives <= 0) {
+      player.isAlive = false;
+      feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
   }
 

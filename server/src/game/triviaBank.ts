@@ -85,6 +85,43 @@ export const TRIVIA_BANK: TriviaQuestion[] = [
   { id: 'q70', prompt: 'What is the capital of Italy?', options: ['Milan', 'Venice', 'Rome', 'Naples'], answer: 2, tags: ['61+', 'all'] },
   { id: 'q71', prompt: 'Which US president resigned after Watergate?', options: ['Ford', 'Nixon', 'Carter', 'Reagan'], answer: 1, tags: ['61+', '36-60'] },
   { id: 'q72', prompt: 'The Berlin Wall fell in which year?', options: ['1985', '1989', '1991', '1993'], answer: 1, tags: ['61+', 'all'] },
+
+  { id: 'q73', prompt: 'Which country has the most UNESCO World Heritage Sites?', options: ['China', 'Italy', 'Spain', 'France'], answer: 1, tags: ['all'] },
+  { id: 'q74', prompt: 'Who discovered penicillin?', options: ['Louis Pasteur', 'Alexander Fleming', 'Joseph Lister', 'Marie Curie'], answer: 1, tags: ['all'] },
+  { id: 'q75', prompt: 'What is the smallest country in the world by area?', options: ['Monaco', 'San Marino', 'Vatican City', 'Liechtenstein'], answer: 2, tags: ['all'] },
+  { id: 'q76', prompt: 'Which planet is the hottest in the Solar System?', options: ['Mercury', 'Venus', 'Mars', 'Jupiter'], answer: 1, tags: ['all'] },
+  { id: 'q77', prompt: 'The ancient city of Petra is in which country?', options: ['Egypt', 'Jordan', 'Syria', 'Lebanon'], answer: 1, tags: ['all'] },
+  { id: 'q78', prompt: 'Which blood cells help the body fight infection?', options: ['Red blood cells', 'White blood cells', 'Platelets', 'Plasma cells'], answer: 1, tags: ['all'] },
+  { id: 'q79', prompt: 'Who wrote the novel 1984?', options: ['Aldous Huxley', 'George Orwell', 'Ray Bradbury', 'H. G. Wells'], answer: 1, tags: ['all'] },
+  { id: 'q80', prompt: 'Which strait separates Asia from North America?', options: ['Bering Strait', 'Strait of Hormuz', 'Davis Strait', 'Cook Strait'], answer: 0, tags: ['all'] },
+  { id: 'q81', prompt: 'What is the capital of New Zealand?', options: ['Auckland', 'Christchurch', 'Wellington', 'Hamilton'], answer: 2, tags: ['all'] },
+  { id: 'q82', prompt: 'Which element has the atomic number 1?', options: ['Helium', 'Hydrogen', 'Oxygen', 'Carbon'], answer: 1, tags: ['all'] },
+  { id: 'q83', prompt: 'The Amazon rainforest is mostly in which country?', options: ['Peru', 'Colombia', 'Brazil', 'Venezuela'], answer: 2, tags: ['all'] },
+  { id: 'q84', prompt: 'Which composer wrote The Four Seasons?', options: ['Bach', 'Vivaldi', 'Mozart', 'Handel'], answer: 1, tags: ['all'] },
+  { id: 'q85', prompt: 'What is the largest internal organ in the human body?', options: ['Brain', 'Liver', 'Lung', 'Kidney'], answer: 1, tags: ['all'] },
+  { id: 'q86', prompt: 'Which ocean is the smallest?', options: ['Indian', 'Atlantic', 'Arctic', 'Southern'], answer: 2, tags: ['all'] },
+  { id: 'q87', prompt: 'In which year did humans first land on the Moon?', options: ['1965', '1969', '1972', '1975'], answer: 1, tags: ['all'] },
+  { id: 'q88', prompt: 'Which country is both in Europe and Asia?', options: ['Egypt', 'Turkey', 'Morocco', 'Kazakhstan only'], answer: 1, tags: ['all'] },
+
+  { id: 'q89', prompt: 'Which planet has a day longer than its year?', options: ['Mars', 'Venus', 'Mercury', 'Neptune'], answer: 1, tags: ['under18', 'all'] },
+  { id: 'q90', prompt: 'What is the fastest bird in a hunting dive?', options: ['Eagle', 'Peregrine falcon', 'Swift', 'Albatross'], answer: 1, tags: ['under18'] },
+  { id: 'q91', prompt: 'How many players are on a volleyball team on court?', options: ['5', '6', '7', '8'], answer: 1, tags: ['under18'] },
+  { id: 'q92', prompt: 'Which gas makes up most of the air we breathe?', options: ['Oxygen', 'Carbon dioxide', 'Nitrogen', 'Hydrogen'], answer: 2, tags: ['under18'] },
+
+  { id: 'q93', prompt: 'Which company created the Android operating system before Google bought it?', options: ['Nokia', 'Android Inc.', 'Motorola', 'Palm'], answer: 1, tags: ['19-35'] },
+  { id: 'q94', prompt: 'What does CPU stand for?', options: ['Central Processing Unit', 'Computer Power Utility', 'Core Program Upload', 'Central Pixel Unit'], answer: 0, tags: ['19-35', 'all'] },
+  { id: 'q95', prompt: 'Which country hosted the 2020 Summer Olympics, held in 2021?', options: ['China', 'Brazil', 'Japan', 'UK'], answer: 2, tags: ['19-35', '36-60'] },
+  { id: 'q96', prompt: 'Which social platform is known for 280-character posts after starting at 140?', options: ['Instagram', 'X / Twitter', 'Reddit', 'Tumblr'], answer: 1, tags: ['19-35'] },
+
+  { id: 'q97', prompt: 'Which treaty ended World War I?', options: ['Treaty of Paris', 'Treaty of Versailles', 'Treaty of Ghent', 'Treaty of Utrecht'], answer: 1, tags: ['36-60', '61+', 'all'] },
+  { id: 'q98', prompt: 'Who was the first woman to win a Nobel Prize?', options: ['Rosalind Franklin', 'Marie Curie', 'Dorothy Hodgkin', 'Ada Lovelace'], answer: 1, tags: ['36-60', 'all'] },
+  { id: 'q99', prompt: 'Which mountain range forms much of the border between France and Spain?', options: ['Alps', 'Pyrenees', 'Apennines', 'Carpathians'], answer: 1, tags: ['36-60'] },
+  { id: 'q100', prompt: 'The Suez Canal connects the Mediterranean to which sea?', options: ['Red Sea', 'Black Sea', 'Arabian Sea', 'Caspian Sea'], answer: 0, tags: ['36-60', 'all'] },
+
+  { id: 'q101', prompt: 'Who was the first person to walk on the Moon?', options: ['Buzz Aldrin', 'Neil Armstrong', 'Yuri Gagarin', 'John Glenn'], answer: 1, tags: ['61+', 'all'] },
+  { id: 'q102', prompt: 'Which British prime minister led the UK for most of World War II?', options: ['Neville Chamberlain', 'Winston Churchill', 'Clement Attlee', 'Anthony Eden'], answer: 1, tags: ['61+', '36-60'] },
+  { id: 'q103', prompt: 'The ancient Olympic Games were held in which country?', options: ['Italy', 'Greece', 'Egypt', 'Turkey'], answer: 1, tags: ['61+', 'all'] },
+  { id: 'q104', prompt: 'Which ocean liner sank on its maiden voyage in 1912?', options: ['Lusitania', 'Titanic', 'Britannic', 'Queen Mary'], answer: 1, tags: ['61+'] },
 ];
 
 export function questionsForMatch(brackets: AgeBracket[], solo: boolean): TriviaQuestion[] {

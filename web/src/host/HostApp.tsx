@@ -8,6 +8,7 @@ import AvatarView from '../components/AvatarView';
 import TimerBar from '../components/TimerBar';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
 import HexMap from './HexMap';
+import FeedCard from '../components/FeedCard';
 import TileLegend from '../components/TileLegend';
 import CraftKey from '../components/CraftKey';
 
@@ -238,17 +239,37 @@ export default function HostApp() {
             {pub.miniGames.length > 0 && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {pub.miniGames.map((g) => (
-                  <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 text-body">
-                    {g.playerIds.map((id) => {
-                      const player = pub.players.find((p) => p.id === id);
-                      if (!player) return null;
-                      return (
-                        <span key={id} className="inline-flex items-center gap-1.5">
-                          <AvatarView avatar={player.avatar} size={22} />
-                          {player.name}
-                        </span>
-                      );
-                    })}
+                  <div key={g.id} className="rounded-xl border border-zinc-200 px-3 py-2 text-body">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {g.playerIds.map((id) => {
+                        const player = pub.players.find((p) => p.id === id);
+                        if (!player) return null;
+                        return (
+                          <span key={id} className="inline-flex items-center gap-1.5">
+                            <AvatarView avatar={player.avatar} size={22} />
+                            {player.name}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    {g.ticTacToe && (
+                      <div className="mt-2 grid w-28 grid-cols-3 gap-1">
+                        {g.ticTacToe.board.map((cell, index) => (
+                          <div
+                            key={index}
+                            className="flex aspect-square items-center justify-center rounded-md text-meta"
+                            style={{
+                              background: cell === 'X' ? '#fecaca' : cell === 'O' ? '#bfdbfe' : '#f4f4f5',
+                              color: cell === 'X' ? '#991b1b' : '#1e3a8a',
+                              textTransform: 'none',
+                            }}
+                          >
+                            {cell ?? ''}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {g.ticTacToe?.draw && <p className="mt-2 text-body">Draw! Both survive</p>}
                   </div>
                 ))}
               </div>
@@ -259,9 +280,7 @@ export default function HostApp() {
             <h2 className="text-heading mb-3">Feed</h2>
             <div className="space-y-2">
               {feed.slice().reverse().map((e, i) => (
-                <div key={e.id} className="event-card rounded-xl border border-zinc-200 px-3 py-2 text-body" style={{ animationDelay: `${i * 60}ms` }}>
-                  {e.text}
-                </div>
+                <FeedCard key={e.id} event={e} delayMs={i * 60} />
               ))}
             </div>
             {pub.phase === 'GAME_OVER' && (

@@ -24,7 +24,7 @@ function forceSoloChallenge(seedStart: number, kind: 'trivia' | 'estimate') {
 
 describe('trivia and estimate banks', () => {
   it('keeps a harder trivia bank without trivially easy prompts', () => {
-    expect(TRIVIA_BANK.length).toBeGreaterThanOrEqual(60);
+    expect(TRIVIA_BANK.length).toBeGreaterThanOrEqual(80);
     const prompts = TRIVIA_BANK.map((q) => q.prompt.toLowerCase()).join('\n');
     expect(prompts).not.toContain('how many hours are in a day');
     expect(prompts).not.toContain('what is h2o');
@@ -33,10 +33,10 @@ describe('trivia and estimate banks', () => {
   });
 
   it('bundles 35+ estimate questions including the 737 cruise example', () => {
-    expect(ESTIMATE_BANK.length).toBeGreaterThanOrEqual(35);
+    expect(ESTIMATE_BANK.length).toBeGreaterThanOrEqual(50);
     const jet = ESTIMATE_BANK.find((q) => q.id === 'e01')!;
     expect(jet.answer).toBe(840);
-    expect(jet.tolerance).toBe(50);
+    expect(jet.tolerance).toBe(120);
     expect(jet.unit).toBe('km/h');
   });
 });
@@ -97,8 +97,8 @@ describe('two-question trivia and estimate scoring', () => {
 
   it('passes solo estimate inside tolerance and widens it with Edge', () => {
     const question = ESTIMATE_BANK[0]!;
-    expect(estimateSoloTolerance(question, false)).toBe(50);
-    expect(estimateSoloTolerance(question, true)).toBe(75);
+    expect(estimateSoloTolerance(question, false)).toBe(120);
+    expect(estimateSoloTolerance(question, true)).toBe(180);
     expect(estimateEffectiveError(900, 840, true)).toBeCloseTo(48);
     const { room, solo, game } = forceSoloChallenge(300, 'estimate');
     const answer = game.estimate!.answer;
