@@ -41,7 +41,10 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     case 'blind':
       return `${seconds(10000 - score)} off target`;
     case 'reaction':
+    case 'quick_draw':
       return score === -1 ? 'False start' : `${10000 - score} ms`;
+    case 'hex_tap':
+      return `${score} taps`;
     case 'tic_tac_toe':
       return game.ticTacToe?.draw ? 'Draw' : score > 0 ? 'Three in a row' : null;
     case 'connect_four':

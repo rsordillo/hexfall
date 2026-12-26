@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { PublicMiniGame, PublicPlayer, PublicRoomState } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
@@ -15,6 +16,8 @@ const GAME_LABEL: Record<string, string> = {
   split_or_steal: 'Split or Steal',
   connect_four: 'Connect 4 Mini',
   rps: 'Rock Paper Scissors',
+  hex_tap: 'Hex Tap',
+  quick_draw: 'Quick Draw',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -25,6 +28,36 @@ function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number
       <div className="flex items-center gap-2">
         <LifePips lives={player.lives} max={maxLives} />
         <ShieldBadge count={player.shields} />
+      </div>
+    </div>
+  );
+}
+
+function QuickDrawStage({ game, players }: { game: PublicMiniGame; players: PublicPlayer[] }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 50);
+    return () => window.clearInterval(id);
+  }, []);
+  const draw = Boolean(game.quickDraw && now >= game.quickDraw.drawAt && game.quickDraw.phase !== 'reveal');
+  return (
+    <div className="space-y-4">
+      <div
+        className="rounded-[28px] px-6 py-10 text-center text-display"
+        style={{ background: draw ? '#bbf7d0' : '#fecaca', color: draw ? '#166534' : '#991b1b' }}
+      >
+        {game.quickDraw?.phase === 'done' ? 'Quick Draw over' : draw ? 'DRAW!' : 'Wait'}
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {game.playerIds.map((id) => {
+          const player = players.find((p) => p.id === id);
+          return (
+            <div key={id} className="rounded-3xl border border-zinc-200 px-4 py-4 text-center">
+              <div className="text-heading">{player?.name}</div>
+              <div className="text-meta mt-2">Score {game.quickDraw!.scores[id] ?? 0}</div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -79,6 +112,25 @@ function LiveGame({ game, players }: { game: PublicMiniGame; players: PublicPlay
               <div className="text-heading">{player?.name}</div>
               <div className="text-display mt-3 capitalize">{thrown ?? '…'}</div>
               <div className="text-meta mt-2">Score {game.rps!.scores[id] ?? 0}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  if (game.quickDraw) {
+    return <QuickDrawStage game={game} players={players} />;
+  }
+  if (game.hexTap) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2">
+        {game.playerIds.map((id) => {
+          const player = players.find((p) => p.id === id);
+          return (
+            <div key={id} className="rounded-3xl border border-zinc-200 px-4 py-6 text-center">
+              <div className="text-heading">{player?.name}</div>
+              <div className="text-display mt-3">{game.hexTap!.scores[id] ?? 0}</div>
+              <div className="text-meta mt-2">Hex Tap score</div>
             </div>
           );
         })}

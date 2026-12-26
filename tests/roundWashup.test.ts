@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
-import { DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 
 function openGroupContest(kind: 'trivia' | 'estimate') {
@@ -9,6 +9,7 @@ function openGroupContest(kind: 'trivia' | 'estimate') {
     readyAll(room);
     for (const player of room.players) room.placePlayer(player.id, 0, 0);
     stayAll(room);
+    room.recentMiniGameKinds = FFA_MINI_GAME_KINDS.filter((item) => item !== kind);
     skipSolos(room);
     resolveEncountersPeacefully(room);
     const game = room.miniGames.find((contest) => contest.kind === kind);
