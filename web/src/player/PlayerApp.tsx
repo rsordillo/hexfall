@@ -36,6 +36,7 @@ export default function PlayerApp() {
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
   const [sessionEnded, setSessionEnded] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const ageOptions = useRef<HTMLDivElement>(null);
 
   useWakeLock(joined);
 
@@ -122,6 +123,7 @@ export default function PlayerApp() {
     e.preventDefault();
     if (!ageBracket) {
       setError('Pick an age');
+      ageOptions.current?.querySelector('button')?.focus();
       return;
     }
     socket.emit(
@@ -169,7 +171,7 @@ export default function PlayerApp() {
       </button>
     </div>
   ) : error ? (
-    <div className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>{error}</div>
+    <div role="alert" className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>{error}</div>
   ) : null;
 
   if (sessionEnded) {
@@ -188,7 +190,9 @@ export default function PlayerApp() {
         <h1 className="text-display mt-1">{code}</h1>
         {statusBanner}
         <form onSubmit={join} className="mt-8 space-y-4">
+          <label htmlFor="player-name" className="sr-only">Your name</label>
           <input
+            id="player-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Your name"
@@ -221,12 +225,16 @@ export default function PlayerApp() {
               ))}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <div ref={ageOptions} role="group" aria-label="Age bracket" className="grid grid-cols-2 gap-2">
             {AGE_BRACKETS.map((b) => (
               <button
                 type="button"
                 key={b.id}
-                onClick={() => setAgeBracket(b.id)}
+                onClick={() => {
+                  setAgeBracket(b.id);
+                  if (error === 'Pick an age') setError(null);
+                }}
+                aria-pressed={ageBracket === b.id}
                 className={`btn ${ageBracket === b.id ? 'btn-primary' : 'btn-ghost'}`}
               >
                 {b.label}

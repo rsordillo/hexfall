@@ -32,6 +32,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
   app.use(express.json({ limit: '150kb' }));
 
   const rooms = new Map<string, GameRoom>();
+  const creationRequests = new WeakMap<GameRoom, string>();
   const socketMeta = new Map<string, { roomCode: string; playerId?: string; hostToken?: string; seat: 'host' | 'player' }>();
   const tapBuckets = new Map<string, { count: number; resetAt: number }>();
 
@@ -46,13 +47,10 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     saveSnapshots([...rooms.values()]);
   }
 
-  function refreshJoinUrls(reqHostBase?: string): void {
-    const lan = listLanCandidates().map((c) => c.address);
-    for (const room of rooms.values()) {
-      room.lanCandidates = lan;
-      const base = room.joinUrlOverride || reqHostBase || resolveJoinBaseUrl(null, PORT);
-      room.joinUrl = joinUrlForRoom(base, room.roomCode);
-    }
+  function refreshJoinUrl(room: GameRoom, reqHostBase?: string): void {
+    room.lanCandidates = listLanCandidates().map((c) => c.address);
+    const base = room.joinUrlOverride || reqHostBase || resolveJoinBaseUrl(null, PORT);
+    room.joinUrl = joinUrlForRoom(base, room.roomCode);
   }
 
   function rateLimit(socketId: string): boolean {
@@ -138,13 +136,17 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
           return;
         }
         const existingToken = payload?.hostToken;
-        if (existingToken) {
-          const found = [...rooms.values()].find((r) => r.hostToken === existingToken && r.phase !== 'GAME_OVER');
+        const requestId = typeof payload?.requestId === 'string' && /^[a-f0-9]{64}$/.test(payload.requestId)
+          ? payload.requestId : undefined;
+        if (existingToken || requestId) {
+          const found = [...rooms.values()].find((r) =>
+            (existingToken && r.hostToken === existingToken && r.phase !== 'GAME_OVER') ||
+            (requestId && creationRequests.get(r) === requestId));
           if (found) {
             replaceSeat(found.roomCode, 'host', socket.id);
             socket.join(found.roomCode);
             socketMeta.set(socket.id, { roomCode: found.roomCode, hostToken: found.hostToken, seat: 'host' });
-            refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
+            refreshJoinUrl(found, resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
             emitRoom(found);
             ack?.({ ok: true, roomCode: found.roomCode, hostToken: found.hostToken });
             return;
@@ -152,10 +154,11 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
         }
         const roomCode = generateRoomCode(new Set(rooms.keys()));
         const room = new GameRoom({ roomCode, timerScale: TIMER_SCALE });
+        if (requestId) creationRequests.set(room, requestId);
         rooms.set(roomCode, room);
         socket.join(roomCode);
         socketMeta.set(socket.id, { roomCode, hostToken: room.hostToken, seat: 'host' });
-        refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
+        refreshJoinUrl(room, resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
         persist();
         emitRoom(room);
         ack?.({ ok: true, roomCode, hostToken: room.hostToken });
@@ -177,7 +180,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       replaceSeat(room.roomCode, 'host', socket.id);
       socket.join(room.roomCode);
       socketMeta.set(socket.id, { roomCode: room.roomCode, hostToken: room.hostToken, seat: 'host' });
-      refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
+      refreshJoinUrl(room, resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
       emitRoom(room);
       ack?.({ ok: true, roomCode: room.roomCode, hostToken: room.hostToken });
     });
@@ -242,7 +245,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       const meta = socketMeta.get(socket.id);
       if (!room || room.hostToken !== payload.hostToken || meta?.seat !== 'host') return;
       room.setJoinUrlOverride(payload.joinUrl);
-      refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
+      refreshJoinUrl(room, resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
       persist();
       emitRoom(room);
     });
@@ -343,7 +346,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     }
   }, 200);
 
-  refreshJoinUrls();
+  for (const room of rooms.values()) refreshJoinUrl(room);
 
   async function close(): Promise<void> {
     clearInterval(tickTimer);

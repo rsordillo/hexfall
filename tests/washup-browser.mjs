@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
-import { preview } from 'vite';
+import { createServer, preview } from 'vite';
 import { FFA_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { createHexfallServer } from '../server/src/server.ts';
 
@@ -22,15 +22,48 @@ async function waitForPhase(room, phase) {
 try {
   await new Promise((resolve) => backend.httpServer.listen(0, '127.0.0.1', resolve));
   const target = `http://127.0.0.1:${backend.httpServer.address().port}`;
-  web = await preview({
-    configFile: 'web/vite.config.ts',
-    preview: { host: '127.0.0.1', port: 0, proxy: { '/socket.io': { target, ws: true } } },
-  });
+  const configFile = 'web/vite.config.ts';
+  const settings = { host: '127.0.0.1', port: 0, proxy: { '/socket.io': { target, ws: true } } };
+  if (process.argv.includes('--dev')) {
+    web = await createServer({ configFile, server: settings });
+    await web.listen();
+  } else {
+    web = await preview({ configFile, preview: settings });
+  }
   browser = await chromium.launch();
   const host = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const joinForm = await browser.newPage({ viewport: { width: 375, height: 667 } });
+  await joinForm.goto(web.resolvedUrls.local[0]);
+  await joinForm.getByRole('textbox', { name: 'Room code' }).waitFor({ timeout: 5000 });
+  await joinForm.close();
+  const production = !process.argv.includes('--dev');
+  let acksToDrop = production ? 1 : 0;
+  if (production) {
+    await host.addInitScript(() => {
+      if (!sessionStorage.getItem('hexfall.host')) sessionStorage.setItem('hexfall.host', '{invalid');
+    });
+    await host.routeWebSocket(/\/socket\.io\//, (route) => {
+      const peer = route.connectToServer();
+      peer.onMessage((message) => {
+        if (acksToDrop > 0 && typeof message === 'string' && message.startsWith('43')) {
+          acksToDrop--;
+          return;
+        }
+        route.send(message);
+      });
+    });
+  }
   await host.goto(`${web.resolvedUrls.local[0]}host`);
   const roomCode = await host.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).innerText({ timeout: 5000 });
   const room = backend.rooms.get(roomCode);
+  assert.ok(await host.evaluate(() => JSON.parse(sessionStorage.getItem('hexfall.host')).hostToken));
+  assert.equal(backend.rooms.size, 1);
+  if (production) {
+    acksToDrop = 1;
+    await host.reload();
+    await host.getByRole('heading', { name: roomCode, exact: true }).waitFor({ timeout: 5000 });
+    assert.equal(backend.rooms.size, 1);
+  }
   let token;
   for (const name of ['Alex', 'Blair', 'Casey']) {
     const socket = io(target);
@@ -44,7 +77,23 @@ try {
     socket.emit('player:onboarded');
     if (name === 'Alex') token = joined.playerToken;
   }
+  const [oldHost] = backend.io.sockets.sockets.values();
+  assert.ok(oldHost);
+  oldHost.conn.close();
+  await host.getByText('Host disconnected. Reconnecting…', { exact: true }).waitFor({ timeout: 5000 });
+  await host.getByText('Host disconnected. Reconnecting…', { exact: true }).waitFor({ state: 'hidden', timeout: 10000 });
+  assert.equal(backend.rooms.size, 1, 'Host recovery must not create another room');
   const phone = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true });
+  await phone.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
+  await phone.getByRole('textbox', { name: 'Your name' }).waitFor({ timeout: 5000 });
+  const ageChoice = phone.getByRole('group', { name: 'Age bracket' }).getByRole('button').first();
+  await phone.getByRole('textbox', { name: 'Your name' }).fill('Test name');
+  await phone.getByRole('button', { name: 'Join', exact: true }).press('Enter');
+  await phone.getByRole('alert').getByText('Pick an age').waitFor({ timeout: 5000 });
+  assert.ok(await ageChoice.evaluate((button) => button === document.activeElement));
+  await phone.keyboard.press('Space');
+  assert.equal(await ageChoice.getAttribute('aria-pressed'), 'true');
+  await phone.getByRole('alert').waitFor({ state: 'hidden', timeout: 5000 });
   await phone.addInitScript(({ roomCode, token }) => {
     localStorage.setItem('hexfall.roomCode', roomCode);
     localStorage.setItem('hexfall.playerToken', token);
@@ -163,6 +212,25 @@ try {
   }
   await waitForPhase(room, 'GAME_OVER');
   await host.getByRole('button', { name: 'Play again', exact: true }).waitFor();
+  await phone.close();
+  phones.forEach(({ socket }) => socket.disconnect());
+  for (let i = 0; i < 250 && backend.io.sockets.sockets.size > 1; i++) await delay(20);
+  assert.equal(backend.io.sockets.sockets.size, 1);
+  if (production) acksToDrop = 2;
+  else backend.rooms.delete(roomCode);
+  const [disconnectedHost] = backend.io.sockets.sockets.values();
+  disconnectedHost.conn.close();
+  if (production) {
+    const retry = host.getByRole('button', { name: 'Retry', exact: true });
+    await retry.waitFor({ timeout: 10000 });
+    backend.rooms.delete(roomCode);
+    await retry.click();
+  }
+  await host.getByRole('button', { name: 'Create new room', exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(backend.rooms.size, 0, 'An expired session must not silently create a replacement');
+  await host.getByRole('button', { name: 'Create new room', exact: true }).click({ timeout: 10000 });
+  await host.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).waitFor({ timeout: 5000 });
+  assert.equal(backend.rooms.size, 1);
   console.log('Chromium: mobile Craft Key and safe Estimate reveal; ranked Quiz and Estimate; empty recap, Centre Brawl, and Showdown wash-up.');
 } finally {
   phones.forEach(({ socket }) => socket.disconnect());
