@@ -155,6 +155,8 @@ export interface InternalPlayer {
   disconnectedAt: number | null;
   q: number;
   r: number;
+  prevQ: number;
+  prevR: number;
   accusationUsed: boolean;
   pendingMove: Axial | null;
   mysteryChoice: MysteryChoice | null;
@@ -420,6 +422,8 @@ export class GameRoom {
       doubleMoveArmed: Boolean(p.doubleMoveArmed),
       mysteryOffered: Boolean(p.mysteryOffered),
       mysteryBoxesUsed: p.mysteryBoxesUsed ?? 0,
+      prevQ: p.prevQ ?? p.q,
+      prevR: p.prevR ?? p.r,
     }));
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
     room.usedHigherLowerIds = new Set(snap.usedHigherLowerIds ?? []);
@@ -541,6 +545,8 @@ export class GameRoom {
       disconnectedAt: null,
       q: 0,
       r: 0,
+      prevQ: 0,
+      prevR: 0,
       accusationUsed: false,
       pendingMove: null,
       mysteryChoice: null,
@@ -669,6 +675,8 @@ export class GameRoom {
       disconnectedAt: null,
       q: 0,
       r: 0,
+      prevQ: 0,
+      prevR: 0,
       accusationUsed: false,
       pendingMove: null,
       mysteryChoice: null,
@@ -714,6 +722,8 @@ export class GameRoom {
       const spawn = spawns[i]!;
       p.q = spawn.q;
       p.r = spawn.r;
+      p.prevQ = spawn.q;
+      p.prevR = spawn.r;
       p.lives = START_LIVES;
       p.shields = 0;
       p.inventory = { shield: 0, extraLife: 0, doubleMove: 0 };
@@ -1766,6 +1776,8 @@ export class GameRoom {
         connected: p.connected,
         q: p.q,
         r: p.r,
+        prevQ: p.prevQ,
+        prevR: p.prevR,
         isBot: p.isBot,
         ready: p.ready,
         ageBracket: p.ageBracket,
@@ -1925,6 +1937,8 @@ export class GameRoom {
     if (!player) throw new Error('Unknown player');
     player.q = q;
     player.r = r;
+    player.prevQ = q;
+    player.prevR = r;
   }
 
   private requireLiving(playerId: string): InternalPlayer {
@@ -2018,6 +2032,8 @@ export class GameRoom {
     if (onlyOneHexRemains(this.map) && this.living().length === 2) {
       this.maybeStartShowdown([]);
       for (const p of this.living()) {
+        p.prevQ = p.q;
+        p.prevR = p.r;
         p.q = 0;
         p.r = 0;
         p.doubleMoveArmed = false;
@@ -2035,6 +2051,8 @@ export class GameRoom {
     this.pendingAccusations = [];
     this.pendingPoisons = [];
     for (const p of this.living()) {
+      p.prevQ = p.q;
+      p.prevR = p.r;
       p.q = 0;
       p.r = 0;
       p.doubleMoveArmed = false;
@@ -2043,6 +2061,10 @@ export class GameRoom {
   }
 
   private beginMovement(): void {
+    for (const p of this.players) {
+      p.prevQ = p.q;
+      p.prevR = p.r;
+    }
     this.markCrackingTiles();
   }
 
@@ -2070,6 +2092,8 @@ export class GameRoom {
         }
       }
       p.doubleMoveArmed = false;
+      p.prevQ = p.q;
+      p.prevR = p.r;
       p.q = chosen.q;
       p.r = chosen.r;
     }
@@ -2369,6 +2393,8 @@ export class GameRoom {
       this.applyLifeLoss(p, 'collapse', `${p.name} was stranded as a tile fell. -1 life`, true, feed);
       if (!p.isAlive) continue;
       const dest = inwardPushTarget({ q: p.q, r: p.r }, this.map);
+      p.prevQ = p.q;
+      p.prevR = p.r;
       p.q = dest.q;
       p.r = dest.r;
       feed.push(this.event('info', `${p.name} was pushed to safe ground.`));
@@ -2377,6 +2403,8 @@ export class GameRoom {
       const last = this.map.find((h) => !h.collapsed);
       if (last) {
         for (const p of this.living()) {
+          p.prevQ = p.q;
+          p.prevR = p.r;
           p.q = last.q;
           p.r = last.r;
         }

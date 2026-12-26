@@ -114,6 +114,28 @@ describe('playtest fixes', () => {
     expect(['resources', 'challenge']).toContain(room.syncFor(solo.id, false).private?.mysteryOutcome);
   });
 
+  it('records each player previous hex after movement resolves', () => {
+    const room = makeRoom(3, 84);
+    readyAll(room);
+    const mover = room.players[0]!;
+    room.placePlayer(mover.id, 0, 0);
+    room.placePlayer(room.players[1]!.id, 1, 0);
+    room.placePlayer(room.players[2]!.id, -1, 0);
+    const start = { q: 0, r: 0 };
+    const dest = room.syncFor(mover.id, false).private?.prompt.legalMoves?.find((hex) => hex.q !== start.q || hex.r !== start.r);
+    expect(dest).toBeTruthy();
+    room.submitMove(mover.id, dest!);
+    room.submitMove(room.players[1]!.id, { q: 1, r: 0 });
+    room.submitMove(room.players[2]!.id, { q: -1, r: 0 });
+    expect(room.phase).toBe('REVEAL_AND_BOX');
+    const pub = room.toPublicState().players.find((player) => player.id === mover.id);
+    expect(pub?.prevQ).toBe(start.q);
+    expect(pub?.prevR).toBe(start.r);
+    expect(pub?.q).toBe(dest!.q);
+    expect(pub?.r).toBe(dest!.r);
+    expect(room.toPublicState().players.find((player) => player.id === room.players[1]!.id)?.prevQ).toBe(1);
+  });
+
   it('explains the Murderer on the role reveal prompt', () => {
     const room = makeRoom(3, 83);
     const murderer = room.players.find((player) => player.role === 'MURDERER')!;

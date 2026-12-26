@@ -90,6 +90,8 @@ export interface PublicPlayer {
   connected: boolean;
   q: number | null;
   r: number | null;
+  prevQ?: number | null;
+  prevR?: number | null;
   isBot?: boolean;
   ready?: boolean;
   ageBracket?: AgeBracket;

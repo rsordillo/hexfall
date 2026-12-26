@@ -3,6 +3,21 @@ import type { Axial, PublicHex, PublicPlayer, TileKind } from '@shared/types';
 import { CampIcon, FoodIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from '../components/Icons';
 
 const SIZE = 46;
+const MOVE_MS = 1000;
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function hexPixel(q: number, r: number, ox: number, oy: number, size: number) {
+  const { x, y } = axialToPixel(q, r, size);
+  return { x: ox + x, y: oy + y };
+}
+
+function moved(player: PublicPlayer): boolean {
+  return player.prevQ != null && player.prevR != null && player.q != null && player.r != null
+    && (player.prevQ !== player.q || player.prevR !== player.r);
+}
 
 export function axialToPixel(q: number, r: number, size = SIZE) {
   const x = size * (1.5 * q);
@@ -103,22 +118,33 @@ export default function HexMap({
   const [tokens, setTokens] = useState<Record<string, { x: number; y: number }>>({});
   const frame = useRef<number>(0);
   const legalKeys = new Set(legalMoves.map((h) => `${h.q},${h.r}`));
+  const moveKey = players
+    .map((p) => `${p.id}:${p.isAlive ? 1 : 0}:${p.prevQ ?? ''},${p.prevR ?? ''}->${p.q ?? ''},${p.r ?? ''}`)
+    .join('|');
 
   useEffect(() => {
+    const reduced = prefersReducedMotion();
+    const starts: Record<string, { x: number; y: number }> = {};
     const targets: Record<string, { x: number; y: number }> = {};
     for (const p of players) {
       if (!p.isAlive || p.q === null || p.r === null) continue;
-      const { x, y } = axialToPixel(p.q, p.r, size);
-      targets[p.id] = { x: ox + x, y: oy + y };
+      targets[p.id] = hexPixel(p.q, p.r, ox, oy, size);
+      starts[p.id] = moved(p) && p.prevQ != null && p.prevR != null
+        ? hexPixel(p.prevQ, p.prevR, ox, oy, size)
+        : targets[p.id]!;
     }
+    if (reduced) {
+      setTokens(targets);
+      return;
+    }
+    setTokens(starts);
     const start = performance.now();
-    const from = { ...tokens };
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 420);
+      const t = Math.min(1, (now - start) / MOVE_MS);
       const eased = 1 - (1 - t) ** 3;
       const next: Record<string, { x: number; y: number }> = {};
       for (const [id, dest] of Object.entries(targets)) {
-        const src = from[id] ?? dest;
+        const src = starts[id] ?? dest;
         next[id] = { x: src.x + (dest.x - src.x) * eased, y: src.y + (dest.y - src.y) * eased };
       }
       setTokens(next);
@@ -126,9 +152,7 @@ export default function HexMap({
     };
     frame.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame.current);
-    // tokens intentionally omitted so animation starts from last drawn positions
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [players, ox, oy, size]);
+  }, [moveKey, ox, oy, size]);
 
   const herePix = here ? axialToPixel(here.q, here.r, size) : null;
   const selectedPix = selected ? axialToPixel(selected.q, selected.r, size) : null;
@@ -278,6 +302,21 @@ export default function HexMap({
           />
         </g>
       )}
+      {players.filter((p) => p.isAlive && moved(p)).map((p) => {
+        const from = hexPixel(p.prevQ!, p.prevR!, ox, oy, size);
+        const to = hexPixel(p.q!, p.r!, ox, oy, size);
+        return (
+          <g key={`trail-${p.id}`} pointerEvents="none" data-move-trail={`${p.prevQ},${p.prevR}->${p.q},${p.r}`}>
+            <line
+              className="hex-move-trail"
+              x1={from.x}
+              y1={from.y + 10}
+              x2={to.x}
+              y2={to.y + 10}
+            />
+          </g>
+        );
+      })}
       {Object.values(
         players
           .filter((p) => p.isAlive && p.q !== null && p.r !== null)
@@ -289,12 +328,9 @@ export default function HexMap({
           }, {}),
       ).map((group) => {
         const lead = group[0]!;
-        const pos = tokens[lead.id] ?? (() => {
-          const pix = axialToPixel(lead.q!, lead.r!, size);
-          return { x: ox + pix.x, y: oy + pix.y };
-        })();
         const visible = group.slice(0, 3);
         const extra = group.length - visible.length;
+        const dest = hexPixel(lead.q!, lead.r!, ox, oy, size);
         return (
           <g key={`${lead.q},${lead.r}`} pointerEvents="none">
             {visible.map((p, idx) => {
@@ -303,10 +339,12 @@ export default function HexMap({
               const radius = 11 * scale;
               const oxOff = (idx - (visible.length - 1) / 2) * (13 * (youId ? 1.15 : 1));
               const clipId = `av-${reactId}-${p.id}`;
+              const pos = tokens[p.id] ?? dest;
               return (
                 <g
                   key={p.id}
                   data-you-avatar={isYou ? 'true' : undefined}
+                  data-player-token={p.id}
                   transform={`translate(${pos.x + oxOff}, ${pos.y + 10})`}
                   style={isYou ? { filter: 'drop-shadow(0 3px 5px rgba(22,163,74,0.45))' } : undefined}
                 >
@@ -340,7 +378,7 @@ export default function HexMap({
               );
             })}
             {extra > 0 && (
-              <g transform={`translate(${pos.x + 16}, ${pos.y + 22})`}>
+              <g transform={`translate(${dest.x + 16}, ${dest.y + 22})`}>
                 <rect x="-12" y="-8" width="24" height="16" rx="8" fill="#18181B" />
                 <text textAnchor="middle" y="4" fontSize="10" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
                   +{extra}

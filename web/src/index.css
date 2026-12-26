@@ -162,6 +162,16 @@ button, input {
   pointer-events: none;
 }
 
+.hex-move-trail {
+  fill: none;
+  stroke: #18181b;
+  stroke-width: 2.4;
+  stroke-dasharray: 7 5;
+  stroke-linecap: round;
+  opacity: 0.72;
+  filter: drop-shadow(0 0 4px rgba(24, 24, 27, 0.45));
+}
+
 .hex-tappable {
   outline: none;
 }
@@ -178,7 +188,8 @@ button, input {
   .hex-legal .hex-face,
   .hex-cracking .hex-face,
   .hex-you-ring,
-  .event-card {
+  .event-card,
+  .hex-move-trail {
     animation: none;
   }
 
