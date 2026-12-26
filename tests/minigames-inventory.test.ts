@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ESTIMATE_BANK, estimateEffectiveError, estimateSoloTolerance } from '../server/src/game/estimateBank.ts';
 import { TRIVIA_BANK } from '../server/src/game/triviaBank.ts';
 import { hexDistance, legalMovesFor } from '../server/src/game/mapGen.ts';
+import { DUEL_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 
 function forceSoloChallenge(seedStart: number, kind: 'trivia' | 'estimate') {
@@ -13,6 +14,7 @@ function forceSoloChallenge(seedStart: number, kind: 'trivia' | 'estimate') {
     room.placePlayer(room.players[1]!.id, 1, 0);
     room.placePlayer(room.players[2]!.id, -1, 0);
     stayAll(room);
+    room.recentSoloKinds[solo.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== kind);
     room.submitMystery(solo.id, 'open');
     skipSolos(room);
     resolveEncountersPeacefully(room);
@@ -68,6 +70,7 @@ describe('two-question trivia and estimate scoring', () => {
       room.placePlayer(room.players[0]!.id, 0, 0);
       room.placePlayer(room.players[1]!.id, 0, 0);
       stayAll(room);
+      room.recentMiniGameKinds = DUEL_MINI_GAME_KINDS.filter((item) => item !== 'trivia');
       skipSolos(room);
       room.submitEncounter(room.players[0]!.id, 'fight');
       room.submitEncounter(room.players[1]!.id, 'fight');

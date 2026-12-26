@@ -14,6 +14,8 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   split_or_steal: 'Split or Steal',
   connect_four: 'Connect 4',
   rps: 'RPS',
+  hex_tap: 'Hex Tap',
+  quick_draw: 'Quick Draw',
 };
 
 export default function FeedCard({ event, delayMs = 0 }: { event: DamageEvent; delayMs?: number }) {

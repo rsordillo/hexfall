@@ -476,6 +476,16 @@ export default function HostApp() {
                         R{g.rps.round} · {g.playerIds.map((id) => `${pub.players.find((p) => p.id === id)?.name} ${g.rps!.scores[id] ?? 0}`).join(' · ')}
                       </p>
                     )}
+                    {g.hexTap && (
+                      <p className="mt-2 text-body">
+                        {g.playerIds.map((id) => `${pub.players.find((p) => p.id === id)?.name} ${g.hexTap!.scores[id] ?? 0}`).join(' · ')}
+                      </p>
+                    )}
+                    {g.quickDraw && (
+                      <p className="mt-2 text-body">
+                        {g.quickDraw.phase === 'draw' ? 'DRAW!' : g.quickDraw.phase === 'wait' ? 'Wait' : 'Quick Draw'} · R{g.quickDraw.round}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

@@ -3,7 +3,7 @@ import { generateAxialGrid, generateMap, hexDistance, hexRing, RING_TILE_BAG, sp
 import { createRng } from '../server/src/game/rng.ts';
 import { questionsForMatch, TRIVIA_BANK } from '../server/src/game/triviaBank.ts';
 import { sequenceRng } from '../server/src/game/rng.ts';
-import { GameRoom } from '../server/src/game/stateMachine.ts';
+import { AVATAR_MAX_BYTES, GameRoom, isValidAvatar } from '../server/src/game/stateMachine.ts';
 import {
   finishMinigamesWithScores,
   finishSummary,
@@ -436,6 +436,18 @@ describe('Hexfall state machine', () => {
     const player = room.addPlayer('Alex', { type: 'photo', dataUrl }, '19-35');
     expect(player.avatar.type).toBe('photo');
     expect(room.toPublicState().players[0]?.avatar).toEqual({ type: 'photo', dataUrl });
+  });
+
+  it('accepts a high-resolution photo avatar and rejects payloads over the cap', () => {
+    expect(AVATAR_MAX_BYTES).toBeGreaterThanOrEqual(120 * 1024);
+    const room = new GameRoom({ roomCode: 'HID', seed: 11, timerScale: 1 });
+    const highRes = `data:image/jpeg;base64,${'A'.repeat(Math.ceil((110 * 1024 * 4) / 3))}`;
+    expect(isValidAvatar({ type: 'photo', dataUrl: highRes })).toBe(true);
+    const player = room.addPlayer('Alex', { type: 'photo', dataUrl: highRes }, '19-35');
+    expect(player.avatar).toEqual({ type: 'photo', dataUrl: highRes });
+    const tooBig = `data:image/jpeg;base64,${'A'.repeat(Math.ceil(((AVATAR_MAX_BYTES + 2048) * 4) / 3))}`;
+    expect(isValidAvatar({ type: 'photo', dataUrl: tooBig })).toBe(false);
+    expect(() => room.addPlayer('Blair', { type: 'photo', dataUrl: tooBig }, '19-35')).toThrow(/Invalid avatar/);
   });
 
   it('fills bots, skips timers, and can play again in the same room', () => {

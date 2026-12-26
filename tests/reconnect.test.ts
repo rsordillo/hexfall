@@ -209,6 +209,52 @@ describe('socket reconnect', () => {
     expect(ready.public.players.find((pl) => pl.id === alex.playerId)?.ready).toBe(true);
   }, 20000);
 
+  it('keeps a high-resolution photo avatar across join, broadcast, and reconnect', async () => {
+    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+    const dataUrl = `data:image/jpeg;base64,${'A'.repeat(Math.ceil((110 * 1024 * 4) / 3))}`;
+
+    const host = await connect(port);
+    sockets.push(host);
+    const created = await emitAck<{ ok: boolean; roomCode?: string }>(host, 'host:create', {});
+    const roomCode = created.roomCode!;
+    const hostLobby = waitForSync(host, (p) => p.public.players.some((pl) => pl.avatar.type === 'photo'), 'host photo roster');
+
+    const alex = await connect(port);
+    sockets.push(alex);
+    const joinAck = await emitAck<{ ok: boolean; playerToken?: string; playerId?: string; message?: string }>(alex, 'player:join', {
+      roomCode,
+      name: 'Alex',
+      avatar: { type: 'photo', dataUrl },
+      ageBracket: '19-35',
+    });
+    expect(joinAck.ok).toBe(true);
+    const hosted = await hostLobby;
+    expect(hosted.public.players[0]?.avatar).toEqual({ type: 'photo', dataUrl });
+
+    alex.close();
+    await new Promise((r) => setTimeout(r, 80));
+    const alexAgain = await connect(port);
+    sockets.push(alexAgain);
+    const reboundWait = waitForSync(
+      alexAgain,
+      (p) => p.private?.playerId === joinAck.playerId && p.public.players[0]?.avatar.type === 'photo',
+      'photo after reconnect',
+    );
+    const rebound = await emitAck<{ ok: boolean }>(alexAgain, 'player:join', {
+      roomCode,
+      name: 'Player',
+      avatar: { type: 'emoji', value: '🦊' },
+      ageBracket: '19-35',
+      playerToken: joinAck.playerToken,
+    });
+    expect(rebound.ok).toBe(true);
+    const reboundState = await reboundWait;
+    expect(reboundState.public.players[0]?.avatar).toEqual({ type: 'photo', dataUrl });
+  }, 20000);
+
   it('rejects start until onboarding finishes and invalidates seats when the host ends the room', async () => {
     const server = createHexfallServer({ persist: false, timerScale: 1 });
     closeServer = server.close;

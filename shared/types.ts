@@ -24,7 +24,9 @@ export type MiniGameKind =
   | 'tic_tac_toe'
   | 'split_or_steal'
   | 'connect_four'
-  | 'rps';
+  | 'rps'
+  | 'hex_tap'
+  | 'quick_draw';
 export type SplitOrStealChoice = 'split' | 'steal';
 export type RpsThrow = 'rock' | 'paper' | 'scissors';
 export type ConnectFourDisc = 'R' | 'Y';
@@ -187,6 +189,19 @@ export interface PublicMiniGame {
     draw: boolean;
     bothLose: boolean;
   };
+  hexTap?: {
+    scores: Record<string, number>;
+  };
+  quickDraw?: {
+    round: number;
+    maxRounds: number;
+    scores: Record<string, number>;
+    drawAt: number;
+    startedAt: number;
+    phase: 'wait' | 'draw' | 'reveal' | 'done';
+    winnerId: string | null;
+    draw: boolean;
+  };
   prompt?: string;
   progress?: string;
 }
@@ -293,6 +308,36 @@ export interface RpsPublic {
   resultMessage?: string;
 }
 
+export interface HexTapBeatPublic {
+  id: number;
+  hex: number;
+  kind: 'gold' | 'bomb';
+  startMs: number;
+  endMs: number;
+}
+
+export interface HexTapPublic {
+  schedule: HexTapBeatPublic[];
+  score: number;
+  durationMs: number;
+  startedAt: number;
+}
+
+export interface QuickDrawPublic {
+  round: number;
+  maxRounds: number;
+  scores: Record<string, number>;
+  youScore: number;
+  drawAt: number;
+  tapEndsAt: number;
+  startedAt: number;
+  phase: 'wait' | 'draw' | 'reveal' | 'done';
+  youTapped: boolean;
+  winnerId: string | null;
+  draw: boolean;
+  resultMessage?: string;
+}
+
 export interface AnswerFeedback {
   seq: number;
   correct: boolean;
@@ -346,6 +391,8 @@ export interface PlayerPrompt {
     splitOrSteal?: SplitOrStealPublic;
     connectFour?: ConnectFourPublic;
     rps?: RpsPublic;
+    hexTap?: HexTapPublic;
+    quickDraw?: QuickDrawPublic;
     answerFeedback?: AnswerFeedback;
     locked?: boolean;
     reactionDelayMs?: number;

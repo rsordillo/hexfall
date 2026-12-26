@@ -19,6 +19,21 @@ async function waitForPhase(room, phase) {
   assert.fail(`Expected ${phase}, got ${room.phase}`);
 }
 
+async function bufferStateSync(page) {
+  const buffer = { hold: false, deliver: null };
+  await page.routeWebSocket(/\/socket\.io\//, (route) => {
+    const peer = route.connectToServer();
+    peer.onMessage((message) => {
+      if (buffer.hold && typeof message === 'string' && message.startsWith('42["state:sync",')) {
+        buffer.deliver = () => route.send(message);
+      } else {
+        route.send(message);
+      }
+    });
+  });
+  return buffer;
+}
+
 try {
   await new Promise((resolve) => backend.httpServer.listen(0, '127.0.0.1', resolve));
   const target = `http://127.0.0.1:${backend.httpServer.address().port}`;
@@ -74,6 +89,7 @@ try {
     });
     assert.equal(joined.ok, true, joined.message);
     phone.id = joined.playerId;
+    phone.token = joined.playerToken;
     socket.emit('player:onboarded');
     if (name === 'Alex') token = joined.playerToken;
   }
@@ -84,6 +100,7 @@ try {
   await host.getByText('Host disconnected. Reconnecting…', { exact: true }).waitFor({ state: 'hidden', timeout: 10000 });
   assert.equal(backend.rooms.size, 1, 'Host recovery must not create another room');
   const phone = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true });
+  const phoneSync = await bufferStateSync(phone);
   await phone.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
   await phone.getByRole('textbox', { name: 'Your name' }).waitFor({ timeout: 5000 });
   const ageChoice = phone.getByRole('group', { name: 'Age bracket' }).getByRole('button').first();
@@ -104,7 +121,8 @@ try {
   await waitForPhase(room, 'ROLE_REVEAL');
   const board = host.getByLabel('Hex map', { exact: true });
   const washup = host.getByRole('region', { name: /Round \d+ wash-up/i });
-  for (const kind of ['estimate', 'trivia']) {
+  for (const kind of ['estimate', 'trivia', 'quick_draw']) {
+    let latePhone, lateSync;
     await phone.getByRole('button', { name: kind === 'estimate' ? 'Got it' : 'Ready for Next Round' }).click();
     for (const { socket } of phones.slice(1)) socket.emit('player:ready');
     if (kind === 'estimate') {
@@ -130,13 +148,31 @@ try {
       await key.waitFor({ state: 'hidden' });
     }
     room.recentMiniGameKinds = FFA_MINI_GAME_KINDS.filter((item) => item !== kind);
+    if (kind === 'quick_draw') {
+      room.timerScale = 1;
+      for (const player of room.living()) player.lives = 4;
+      await phone.evaluate(() => {
+        window.realDateNow = Date.now;
+        Date.now = () => window.realDateNow() + 10_000;
+      });
+      latePhone = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true });
+      lateSync = await bufferStateSync(latePhone);
+      await latePhone.addInitScript(({ roomCode, token }) => {
+        localStorage.setItem('hexfall.roomCode', roomCode);
+        localStorage.setItem('hexfall.playerToken', token);
+        localStorage.setItem('hexfall.onboarded', '1');
+      }, { roomCode, token: phones[2].token });
+      await latePhone.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
+    }
     for (const { id } of phones) room.placePlayer(id, 0, 0);
     for (const { socket } of phones.slice(1)) {
-      socket.emit('player:move', { q: 0, r: 0 });
+      if (latePhone && socket === phones[2].socket) room.submitMove(phones[2].id, { q: 0, r: 0 });
+      else socket.emit('player:move', { q: 0, r: 0 });
     }
     room.submitMove(phones[0].id, { q: 0, r: 0 });
     await waitForPhase(room, 'ENCOUNTER_DECISION');
-    if (phones[0].id === room.murdererId) await phone.getByRole('button', { name: 'Skip', exact: true }).click();
+    if (latePhone && phones[2].id === room.murdererId) await latePhone.getByRole('button', { name: 'Skip', exact: true }).click();
+    else if (phones[0].id === room.murdererId) await phone.getByRole('button', { name: 'Skip', exact: true }).click();
     else phones.find(({ id }) => id === room.murdererId).socket.emit('player:skipPoison');
     await waitForPhase(room, 'MINIGAMES_AND_BOXES');
     const [contest] = room.miniGames;
@@ -151,7 +187,7 @@ try {
           await phone.getByRole('heading', { name: 'Locked' }).waitFor({ timeout: 2000 });
           assert.equal(await phone.getByText(/Answer:.*You guessed/).count(), 0);
         } else socket.emit('player:minigame', { gameId: contest.id, estimateGuess: contest.estimate.answer + index * 10 });
-      } else {
+      } else if (kind === 'trivia') {
         for (const question of contest.triviaViews[id]) {
           const triviaIndex = index === 0 ? question.answer : (question.answer + 1) % question.options.length;
           if (index === 0) {
@@ -161,16 +197,44 @@ try {
         }
       }
     }
+    if (kind === 'quick_draw') {
+      await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'Start', exact: true }).click()));
+      await phone.getByRole('button', { name: 'Wait', exact: true }).waitFor({ timeout: 1000 });
+      assert.ok(Date.now() < contest.quickDraw.drawAt, 'A skewed phone must still show Wait before the cue');
+      await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'DRAW!', exact: true }).waitFor({ timeout: 6000 })));
+      phoneSync.hold = true;
+      lateSync.hold = true;
+      phones[1].socket.emit('player:minigame', { gameId: contest.id, quickDrawTap: true, reactionMs: 350 });
+      await delay(550);
+      assert.ok(phoneSync.deliver, 'Received a state update to deliver after a delay');
+      phoneSync.hold = false;
+      phoneSync.deliver();
+      await phone.getByRole('button', { name: 'DRAW!', exact: true }).click({ timeout: 1000 });
+      await phone.getByRole('button', { name: 'Locked', exact: true }).waitFor({ timeout: 1000 });
+      assert.notEqual(contest.quickDraw.fouls[phones[0].id], true);
+      const lateButton = latePhone.getByRole('button', { name: 'Round over', exact: true });
+      await lateButton.waitFor({ timeout: 2500 });
+      assert.ok(await lateButton.isDisabled(), 'The local deadline disables input without a reveal update');
+      assert.ok(contest.quickDraw.taps[phones[0].id] >= 450, 'A delayed state sync must not shorten the scored reaction');
+      await latePhone.close();
+      await phone.evaluate(() => {
+        Date.now = window.realDateNow;
+        delete window.realDateNow;
+      });
+      room.timerScale = 0.25;
+    }
     if (kind === 'estimate') {
       await phone.getByText(/Answer:.*You guessed.*off by/).waitFor({ timeout: 2000 });
       assert.equal(room.phase, 'MINIGAMES_AND_BOXES', 'A quick Estimate lock needs a reveal beat before the wash-up');
     }
     await washup.waitFor({ timeout: 4000 });
     assert.equal(await board.count(), 0, 'Wash-up must replace the map rather than covering it');
-    assert.deepEqual(await washup.getByRole('rowheader').allTextContents(), ['Alex', 'Blair', 'Casey']);
-    await washup.getByText('Winner', { exact: true }).waitFor();
-    await washup.getByText('Loser', { exact: true }).waitFor();
-    await washup.getByText(kind === 'estimate' ? 'Correct answer' : 'Answer key', { exact: true }).waitFor();
+    if (kind !== 'quick_draw') {
+      assert.deepEqual(await washup.getByRole('rowheader').allTextContents(), ['Alex', 'Blair', 'Casey']);
+      await washup.getByText('Winner', { exact: true }).waitFor();
+      await washup.getByText('Loser', { exact: true }).waitFor();
+      await washup.getByText(kind === 'estimate' ? 'Correct answer' : 'Answer key', { exact: true }).waitFor();
+    }
     await washup.getByText('What changed', { exact: true }).waitFor();
     if (kind === 'estimate') await phone.getByText(/Answer:.*You guessed.*off by/).waitFor({ timeout: 2000 });
     await host.getByRole('button', { name: 'Continue', exact: true }).click({ timeout: 2500 });
@@ -301,6 +365,7 @@ try {
       await washup.waitFor({ timeout: 1000 });
     } else {
       await tribute.waitFor({ state: 'hidden', timeout: 6000 });
+      await host.locator('#host-continue:focus').waitFor({ timeout: 1000 });
       await washup.waitFor({ timeout: 1000 });
       const recapAt = performance.now();
       await board.waitFor({ timeout: 6000 });
@@ -308,6 +373,22 @@ try {
       assert.equal(timedRoom.phase, 'NEXT_ROUND_READY');
     }
   }
+  const narrowHost = await browser.newPage({ viewport: { width: 375, height: 667 } });
+  await narrowHost.goto(`${web.resolvedUrls.local[0]}host`);
+  const narrowCode = await narrowHost.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).textContent();
+  const narrowRoom = backend.rooms.get(narrowCode);
+  assert.ok(narrowRoom);
+  for (let i = 1; i <= 20; i++) {
+    const player = narrowRoom.addPlayer(`Contestant ${i}`, { type: 'emoji', value: '🦊' }, '19-35');
+    narrowRoom.completeOnboarding(player.id);
+  }
+  await narrowHost.reload();
+  await narrowHost.getByRole('button', { name: 'Start', exact: true }).click();
+  const lastPortrait = narrowHost.getByRole('dialog', { name: 'Cast intro' })
+    .getByText('Contestant 20', { exact: true });
+  await lastPortrait.waitFor({ timeout: 2000 });
+  const lastPortraitBox = await lastPortrait.boundingBox();
+  assert.ok(lastPortraitBox.y + lastPortraitBox.height <= 667, 'The full cast fits a narrow host screen without scrolling');
   console.log('Chromium: mobile Craft Key and safe Estimate reveal; ranked Quiz and Estimate; empty recap, Centre Brawl, and Showdown wash-up.');
 } finally {
   phones.forEach(({ socket }) => socket.disconnect());

@@ -26,6 +26,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
   const httpServer = createServer(app);
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
     cors: { origin: true },
+    maxHttpBufferSize: 4e6,
   });
 
   app.set('trust proxy', true);
@@ -266,7 +267,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
             return;
           }
         }
-        if (!isValidAvatar(payload.avatar as Avatar)) throw new Error('Avatar must be an emoji or a photo under 100 KB');
+        if (!isValidAvatar(payload.avatar as Avatar)) throw new Error('Avatar must be an emoji or a photo under 160 KB');
         if (!payload.ageBracket) throw new Error('Pick an age bracket');
         const player = room.addPlayer(payload.name, payload.avatar, payload.ageBracket);
         socket.join(room.roomCode);
