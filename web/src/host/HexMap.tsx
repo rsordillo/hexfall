@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Axial, PublicHex, PublicPlayer, TileKind } from '@shared/types';
-import { CampIcon, FogIcon, FoodIcon, IronIcon, TrapIcon, WoodIcon } from '../components/Icons';
+import { CampIcon, FogIcon, FoodIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from '../components/Icons';
 
 const SIZE = 46;
 
@@ -31,8 +31,8 @@ const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
   trap: { fill: '#FECACA', ink: '#991B1B' },
 };
 
-function TileGlyph({ tile, x, y, ink }: { tile: TileKind; x: number; y: number; ink: string }) {
-  const Icon = tile === 'wood' ? WoodIcon : tile === 'food' ? FoodIcon : tile === 'iron' ? IronIcon : tile === 'trap' ? TrapIcon : CampIcon;
+function TileGlyph({ tile, x, y, ink, sanctuary = false }: { tile: TileKind; x: number; y: number; ink: string; sanctuary?: boolean }) {
+  const Icon = sanctuary ? StarIcon : tile === 'wood' ? WoodIcon : tile === 'food' ? FoodIcon : tile === 'iron' ? IronIcon : tile === 'trap' ? TrapIcon : CampIcon;
   return (
     <g transform={`translate(${x - 8}, ${y - 18})`} color={ink}>
       <Icon size={16} />
@@ -141,14 +141,14 @@ export default function HexMap({
         const { x, y } = axialToPixel(hex.q, hex.r, size);
         const cx = ox + x;
         const cy = oy + y;
-        const style = hex.revealed && hex.tile ? TILE_STYLE[hex.tile] : null;
+        const style = hex.tile ? TILE_STYLE[hex.tile] : null;
         const fill = hex.collapsed ? '#FECACA' : style ? style.fill : '#F4F4F5';
         const ink = hex.collapsed ? '#991B1B' : style ? style.ink : '#A1A1AA';
-        const sanctuary = hex.q === 0 && hex.r === 0 && hex.revealed && !hex.collapsed;
+        const sanctuary = hex.q === 0 && hex.r === 0 && Boolean(hex.tile) && !hex.collapsed;
         const isHere = sameHex(here, hex);
         const isLegal = legalKeys.has(`${hex.q},${hex.r}`);
         const isSelected = sameHex(selected, hex);
-        const fogged = !hex.revealed && !hex.collapsed;
+        const fogged = !hex.tile && !hex.collapsed;
         const muted = interactive && (!isLegal || hex.collapsed);
         const canTap = interactive && isLegal && !hex.collapsed;
         const stroke = isSelected ? '#18181B' : isHere ? '#18181B' : isLegal && interactive ? '#3F3F46' : hex.warning ? '#991B1B' : suddenDeath && hex.ring === 0 ? '#5B21B6' : '#E4E4E7';
@@ -193,8 +193,8 @@ export default function HexMap({
               <text x={cx} y={cy + 4} textAnchor="middle" fill="#991B1B" fontSize="12" fontFamily="Plus Jakarta Sans">
                 ·
               </text>
-            ) : hex.revealed && hex.tile ? (
-              <TileGlyph tile={hex.tile} x={cx} y={cy} ink={sanctuary ? '#5B21B6' : ink} />
+            ) : hex.tile ? (
+              <TileGlyph tile={hex.tile} x={cx} y={cy} ink={sanctuary ? '#5B21B6' : ink} sanctuary={sanctuary} />
             ) : (
               <g transform={`translate(${cx - 8}, ${cy - 8})`} color="#A1A1AA">
                 <FogIcon size={16} />

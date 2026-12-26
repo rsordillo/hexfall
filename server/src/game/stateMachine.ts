@@ -728,10 +728,10 @@ export class GameRoom {
         q: h.q,
         r: h.r,
         ring: h.ring,
-        revealed: h.revealed,
+        revealed: true,
         collapsed: h.collapsed || h.ring > activeRing,
         warning: outerWarning && h.ring === 2 && !h.collapsed,
-        tile: h.revealed ? h.tile : null,
+        tile: h.tile,
       })),
       joinUrl: this.resolvedJoinUrl(),
       joinUrlOverride: this.joinUrlOverride,
@@ -804,7 +804,7 @@ export class GameRoom {
         p.id === playerId || inVision(p.q, p.r) ? p : { ...p, q: null, r: null },
       ),
       map: state.map.map((h) =>
-        inVision(h.q, h.r) ? h : { ...h, revealed: false, tile: null, warning: false },
+        inVision(h.q, h.r) ? { ...h, revealed: true } : { ...h, revealed: false, tile: null, warning: false },
       ),
       encounters: state.encounters.filter((e) => inVision(e.hex.q, e.hex.r)),
       miniGames: state.miniGames.map((g) =>

@@ -11,6 +11,7 @@ import TimerBar from '../components/TimerBar';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
 import MiniGameView from '../minigames/MiniGameView';
 import HexMap from '../host/HexMap';
+import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
@@ -341,6 +342,9 @@ export default function PlayerApp() {
               selected={picked ?? priv.pendingMove}
               onHexTap={submitMove}
             />
+            <div className="mt-2">
+              <TileLegend compact />
+            </div>
           </section>
           <div className="mt-auto flex gap-2 pt-3 pb-[env(safe-area-inset-bottom)]">
             <button
@@ -478,6 +482,9 @@ export default function PlayerApp() {
           </div>
           <div className="flex min-h-0 flex-1 items-center">
             <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} fit />
+          </div>
+          <div className="mt-3">
+            <TileLegend compact />
           </div>
         </div>
       )}

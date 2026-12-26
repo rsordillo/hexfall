@@ -125,6 +125,32 @@ describe('Hexfall state machine', () => {
     expect(farHex?.tile).toBeNull();
     const nearHex = phone.map.find((h) => h.q === 2 && h.r === -1);
     expect(nearHex?.revealed).toBe(true);
+    expect(nearHex?.tile).toBeTruthy();
+  });
+
+  it('shows host tile colours from round 1 and keeps phone fog beyond 2 hexes', () => {
+    const room = new GameRoom({ roomCode: 'FOG', seed: 21, timerScale: 1 });
+    room.addPlayer('Alex', { type: 'emoji', value: '🦊' }, '19-35');
+    room.addPlayer('Blair', { type: 'emoji', value: '🐻' }, '19-35');
+    room.addPlayer('Casey', { type: 'emoji', value: '🐼' }, '19-35');
+    room.startGame(1_000);
+    readyAll(room);
+    const viewer = room.players[0]!;
+    room.placePlayer(viewer.id, 2, -2);
+    room.placePlayer(room.players[1]!.id, 2, -1);
+    room.placePlayer(room.players[2]!.id, -2, 2);
+    expect(room.map.every((h) => h.revealed === false)).toBe(true);
+
+    const host = room.toPublicState();
+    expect(host.map.every((h) => h.tile !== null)).toBe(true);
+    expect(host.map.find((h) => h.q === 0 && h.r === 0)?.tile).toBe('safe');
+
+    const phone = room.syncFor(viewer.id, false).public;
+    const nearHex = phone.map.find((h) => h.q === 2 && h.r === -1);
+    const farHex = phone.map.find((h) => h.q === -2 && h.r === 2);
+    expect(nearHex?.tile).toBeTruthy();
+    expect(farHex?.tile).toBeNull();
+    expect(farHex?.revealed).toBe(false);
   });
 
   it('applies delayed poison at the end of the next round with vague wording', () => {
