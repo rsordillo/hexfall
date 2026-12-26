@@ -1,5 +1,6 @@
-import type { ContestResult, MiniGameKind, PublicRoomState } from '@shared/types';
+import type { ContestResult, MiniGameKind, PublicPlayer, PublicRoomState } from '@shared/types';
 import FeedCard from '../components/FeedCard';
+import { NamedPlayer } from '../components/FeedText';
 
 const GAME_NAMES: Record<MiniGameKind, string> = {
   precision: 'Precision Stop',
@@ -34,7 +35,7 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
       <section aria-labelledby="washup-heading" className="card space-y-3 p-5">
         <h2 id="washup-heading" className="text-heading">Round {round} wash-up</h2>
         <p>Detailed results are unavailable for this round.</p>
-        {lastSummary.map((event) => <FeedCard key={event.id} event={event} />)}
+        {lastSummary.map((event) => <FeedCard key={event.id} event={event} players={players} />)}
       </section>
     );
   }
@@ -61,20 +62,21 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
                 shieldsUsed > 0 ? `Used ${shieldsUsed} ${shieldsUsed === 1 ? 'shield' : 'shields'}` : null,
                 dead ? 'Died' : null,
               ].filter(Boolean);
+              const player = players.find((entry) => entry.id === id);
               return <li key={id} className="rounded-xl border border-zinc-200 p-3">
-                <strong className="break-words">{name(id)}</strong> · {details.join(' · ')}
+                {player ? <NamedPlayer player={player} /> : <strong className="break-words">{name(id)}</strong>} · {details.join(' · ')}
               </li>;
             })}
           </ul>
         )}
         {lastSummary.length > 0 && (
           <div className="mt-3 space-y-2">
-            {lastSummary.filter((event) => event.kind === 'murder').map((event) => <FeedCard key={event.id} event={event} />)}
+            {lastSummary.filter((event) => event.kind === 'murder').map((event) => <FeedCard key={event.id} event={event} players={players} />)}
             {lastSummary.some((event) => event.kind !== 'murder') && (
               <details>
                 <summary className="cursor-pointer">Round feed</summary>
                 <div className="mt-2 space-y-2">
-                  {lastSummary.filter((event) => event.kind !== 'murder').map((event) => <FeedCard key={event.id} event={event} />)}
+                  {lastSummary.filter((event) => event.kind !== 'murder').map((event) => <FeedCard key={event.id} event={event} players={players} />)}
                 </div>
               </details>
             )}
@@ -83,13 +85,13 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
       </section>
       {contests.length === 0 && <p>No contests this round.</p>}
       <div className={`grid items-start gap-3 ${contests.length > 1 ? 'lg:grid-cols-2' : ''}`}>
-        {contests.map((contest) => <ContestCard key={contest.id} contest={contest} name={name} />)}
+        {contests.map((contest) => <ContestCard key={contest.id} contest={contest} name={name} players={players} />)}
       </div>
     </section>
   );
 }
 
-function ContestCard({ contest, name }: { contest: ContestResult; name: (id: string) => string }) {
+function ContestCard({ contest, name, players }: { contest: ContestResult; name: (id: string) => string; players: PublicPlayer[] }) {
   const title = `${GAME_NAMES[contest.kind]}${contest.hex ? ` · ${contest.hex}` : ''}`;
   return (
     <article className="min-w-0 rounded-2xl border border-zinc-200 p-4">
@@ -110,7 +112,12 @@ function ContestCard({ contest, name }: { contest: ContestResult; name: (id: str
           {contest.players.map((row) => (
             <tr key={row.id} className="border-b border-zinc-100 last:border-0">
               <td className="py-1 pr-2">{row.rank ?? '—'}</td>
-              <th scope="row" className="py-1 pr-2">{name(row.id)}</th>
+              <th scope="row" className="py-1 pr-2">
+                {(() => {
+                  const player = players.find((entry) => entry.id === row.id);
+                  return player ? <NamedPlayer player={player} /> : name(row.id);
+                })()}
+              </th>
               <td className="py-1 pr-2">{row.score ?? (row.noShow ? 'No-show' : '—')}{row.edge && row.score && ' · Edge'}</td>
               <td className="py-1">{OUTCOMES[row.outcome]}</td>
             </tr>

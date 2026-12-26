@@ -439,9 +439,9 @@ export default function PlayerApp() {
               >
                 Stay
               </button>
-              {prompt.canAccuse && <AccuseButton targets={prompt.accusationTargets ?? []} clues={pub.clues ?? []} />}
+              {prompt.canAccuse && <AccuseButton targets={prompt.accusationTargets ?? []} clues={pub.clues ?? []} players={pub.players} />}
             </div>
-            {prompt.canAccuse && <CluesPanel clues={pub.clues ?? []} />}
+            {prompt.canAccuse && <CluesPanel clues={pub.clues ?? []} players={pub.players} />}
           </div>
         </>
       )}
@@ -524,7 +524,7 @@ export default function PlayerApp() {
         <Card title="Summary">
           <div className="space-y-2">
             {pub.lastSummary.slice().reverse().map((event) => (
-              <FeedCard key={event.id} event={event} />
+              <FeedCard key={event.id} event={event} players={pub.players} />
             ))}
             {pub.lastSummary.length === 0 && <p className="text-body">Watch the board</p>}
           </div>
@@ -601,7 +601,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function AccuseButton({ targets, clues }: { targets: { id: string; name: string }[]; clues: MurderClue[] }) {
+function AccuseButton({ targets, clues, players }: { targets: { id: string; name: string }[]; clues: MurderClue[]; players: StateSyncPayload['public']['players'] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -613,7 +613,7 @@ function AccuseButton({ targets, clues }: { targets: { id: string; name: string 
           <div className="card mx-auto mt-16 max-w-md p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-heading">Accuse</h3>
             <div className="mt-3">
-              <CluesPanel clues={clues} />
+              <CluesPanel clues={clues} players={players} />
             </div>
             <div className="mt-3 space-y-2">
               {targets.map((t) => (

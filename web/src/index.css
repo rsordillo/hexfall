@@ -191,6 +191,14 @@ button, input {
   animation: card-in 0.35s ease-out both;
 }
 
+.feed-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+  margin: 0 1px;
+}
+
 @keyframes estimate-in {
   from { transform: scaleX(0.2); opacity: 0.4; }
   to { transform: scaleX(1); opacity: 1; }

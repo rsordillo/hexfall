@@ -1,5 +1,6 @@
-import type { DamageEvent, MiniGameKind } from '@shared/types';
+import type { DamageEvent, MiniGameKind, PublicPlayer } from '@shared/types';
 import AvatarView from './AvatarView';
+import FeedText from './FeedText';
 
 const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   precision: 'Stop',
@@ -18,7 +19,15 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   quick_draw: 'Quick Draw',
 };
 
-export default function FeedCard({ event, delayMs = 0 }: { event: DamageEvent; delayMs?: number }) {
+export default function FeedCard({
+  event,
+  delayMs = 0,
+  players = [],
+}: {
+  event: DamageEvent;
+  delayMs?: number;
+  players?: PublicPlayer[];
+}) {
   const murder = event.kind === 'murder' || event.severity === 'danger';
   if (event.duel) {
     const duel = event.duel;
@@ -72,7 +81,7 @@ export default function FeedCard({ event, delayMs = 0 }: { event: DamageEvent; d
         fontWeight: murder ? 650 : undefined,
       }}
     >
-      {event.text}
+      <FeedText text={event.text} players={players} />
     </div>
   );
 }
