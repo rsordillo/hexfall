@@ -132,22 +132,22 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 
 ## 5. Design Brief & Visual Direction
 
-- **Simple, modern GUI:** Super clean interface with generous whitespace, minimal chrome, and zero visual clutter. Both the TV/laptop Host screen and phone controllers should be legible at a glance.
-- **One typeface throughout:** Use a single clean geometric or neo-grotesque sans-serif font (e.g. `Inter` or `Plus Jakarta Sans`) across the entire app, loaded locally or bundled cleanly.
+- **Simple, modern GUI:** Super clean, airy interface with generous whitespace, minimal chrome, and zero visual clutter. Both the TV/laptop Host screen and phone controllers should be legible at a glance.
+- **One typeface throughout:** Use a single clean geometric or neo-grotesque sans-serif font (e.g. `Plus Jakarta Sans` or `Inter`) across the entire app.
 - **Strict type scale (limit font sizes):** Stick to 4 clear sizes with strong hierarchy:
-  - Display / Room Code & Phase Heading
+  - Display (Room Code, Phase Heading)
   - Section / Card Heading
   - Body / Action Button
   - Meta / Badge Label
-- **Show, do not tell:** Use visual design in place of text wherever possible (hex icons, heart pips for lives, shield badges, progress rings, subtle motion and colour states instead of wordy instructions).
+- **Show, do not tell:** Use visual design in place of text wherever possible (hex icons, heart pips for lives, shield badges, progress rings, colour states, and subtle motion instead of wordy instructions).
 - **Plain, human copy (not AI-y):** Keep all in-game explanations ultra-short and natural (3 to 8 words where possible). Avoid dramatic flavour text, buzzwords, or verbose tooltips.
-- **Clear colour coding for resources and map states:**
-  - **Wood:** Warm amber / cedar brown (`#B45309` / `#D97706`) with a simple tree/log icon.
-  - **Food:** Fresh emerald / leaf green (`#15803D` / `#22C55E`) with a wheat/apple icon.
-  - **Iron:** Crisp slate / steel blue (`#334155` / `#64748B`) with an anvil/ore icon.
-  - **Danger / Collapse Warning:** High-contrast coral red (`#DC2626`) with clear pulsing edge/icon cues.
-  - **Safe / Camp & Sanctuary:** Calm teal / soft gold (`#0D9488` / `#EAB308`).
-  - Keep neutral surfaces (clean dark slate or crisp off-white cards) restrained so resource and status colours pop unmistakably.
+- **Modern pastel colour palette (clearly demarcating resources and states):**
+  - **Canvas & Surfaces:** Clean warm off-white background (`#FAF9F6`) with crisp white cards (`#FFFFFF`), subtle borders (`#E4E4E7`), and dark ink text (`#18181B`) so pastel tiles pop cleanly.
+  - **Wood:** Pastel peach / warm apricot (`#FED7AA` fill, `#9A3412` ink and tree/log icon).
+  - **Food:** Pastel mint / sage green (`#BBF7D0` fill, `#166534` ink and leaf/wheat icon).
+  - **Iron:** Pastel powder blue / periwinkle (`#BFDBFE` fill, `#1E3A8A` ink and ore/anvil icon).
+  - **Danger / Collapse Warning:** Pastel coral / blush rose (`#FECACA` fill, `#991B1B` ink and pulsing warning border).
+  - **Safe / Camp & Sanctuary:** Pastel buttercup / soft lavender (`#FEF08A` / `#E9D5FF` fill, `#713F12` / `#5B21B6` ink).
 
 ---
 
