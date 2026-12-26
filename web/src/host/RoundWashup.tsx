@@ -1,0 +1,125 @@
+import type { ContestResult, MiniGameKind, PublicRoomState } from '@shared/types';
+import FeedCard from '../components/FeedCard';
+
+const GAME_NAMES: Record<MiniGameKind, string> = {
+  precision: 'Precision Stop',
+  trivia: 'Quiz',
+  blind: 'Blind Clock',
+  reaction: 'Reaction Duel',
+  estimate: 'Estimate',
+  memory: 'Memory Flash',
+  math: 'Math Sprint',
+  higher_lower: 'Higher or Lower',
+  tic_tac_toe: 'Tic-Tac-Toe',
+};
+
+const OUTCOMES: Record<ContestResult['players'][number]['outcome'], string> = {
+  winner: 'Winner', loser: 'Loser', tie: 'Tie', safe: 'Safe', passed: 'Passed', failed: 'Failed', out: 'Out before scoring',
+};
+
+export default function RoundWashup({ state }: { state: PublicRoomState }) {
+  const { round, players, roundWashup, lastSummary } = state;
+  const contests = roundWashup?.contests ?? [];
+  const changes = roundWashup?.changes ?? [];
+  const collapsed = roundWashup?.collapsed ?? [];
+  const name = (id: string) => players.find((player) => player.id === id)?.name ?? 'Unknown player';
+
+  if (!roundWashup) {
+    return (
+      <section aria-labelledby="washup-heading" className="card space-y-3 p-5">
+        <h2 id="washup-heading" className="text-heading">Round {round} wash-up</h2>
+        <p>Detailed results are unavailable for this round.</p>
+        {lastSummary.map((event) => <FeedCard key={event.id} event={event} />)}
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="washup-heading" className="card space-y-4 p-5">
+      <header>
+        <h2 id="washup-heading" className="text-heading">Round {round} wash-up</h2>
+        {roundWashup.clash && <p className="text-body">
+          Centre clash {roundWashup.clash} · {roundWashup.clash} damage to the bottom half. The game breaks ties at the damage cutoff.
+        </p>}
+      </header>
+      <section aria-labelledby="changes-heading">
+        <h3 id="changes-heading" className="text-heading">What changed</h3>
+        {collapsed.length > 0 && <p className="mt-1 text-body">Collapsed tiles: {collapsed.join(', ')}</p>}
+        {changes.length === 0 && <p className="mt-1">No lives or shields changed.</p>}
+        {changes.length > 0 && (
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {changes.map(({ id, livesLost, livesGained, shieldsUsed }) => {
+              const dead = players.find((player) => player.id === id)?.isAlive === false;
+              const details = [
+                livesLost > 0 ? `Lost ${livesLost} ${livesLost === 1 ? 'life' : 'lives'}` : null,
+                livesGained > 0 ? `Gained ${livesGained} ${livesGained === 1 ? 'life' : 'lives'}` : null,
+                shieldsUsed > 0 ? `Used ${shieldsUsed} ${shieldsUsed === 1 ? 'shield' : 'shields'}` : null,
+                dead ? 'Died' : null,
+              ].filter(Boolean);
+              return <li key={id} className="rounded-xl border border-zinc-200 p-3">
+                <strong className="break-words">{name(id)}</strong> · {details.join(' · ')}
+              </li>;
+            })}
+          </ul>
+        )}
+        {lastSummary.length > 0 && (
+          <div className="mt-3 space-y-2">
+            {lastSummary.filter((event) => event.kind === 'murder').map((event) => <FeedCard key={event.id} event={event} />)}
+            {lastSummary.some((event) => event.kind !== 'murder') && (
+              <details>
+                <summary className="cursor-pointer">Round feed</summary>
+                <div className="mt-2 space-y-2">
+                  {lastSummary.filter((event) => event.kind !== 'murder').map((event) => <FeedCard key={event.id} event={event} />)}
+                </div>
+              </details>
+            )}
+          </div>
+        )}
+      </section>
+      {contests.length === 0 && <p>No contests this round.</p>}
+      <div className={`grid items-start gap-3 ${contests.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+        {contests.map((contest) => <ContestCard key={contest.id} contest={contest} name={name} />)}
+      </div>
+    </section>
+  );
+}
+
+function ContestCard({ contest, name }: { contest: ContestResult; name: (id: string) => string }) {
+  const title = `${GAME_NAMES[contest.kind]}${contest.hex ? ` · ${contest.hex}` : ''}`;
+  return (
+    <article className="min-w-0 rounded-2xl border border-zinc-200 p-4">
+      <h3 className="text-heading">{title}</h3>
+      {contest.kind === 'estimate' && contest.answers[0] && (
+        <p className="mt-1">{contest.answers[0].prompt} <strong>Correct answer</strong>: {contest.answers[0].answer}</p>
+      )}
+      <table aria-label={`${title} results`} className="mt-2 w-full text-left text-body [overflow-wrap:anywhere]">
+        <thead>
+          <tr className="border-b border-zinc-200">
+            <th scope="col" className="py-1 pr-2">Rank</th>
+            <th scope="col" className="py-1 pr-2">Player</th>
+            <th scope="col" className="py-1 pr-2">Score</th>
+            <th scope="col" className="py-1">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {contest.players.map((row) => (
+            <tr key={row.id} className="border-b border-zinc-100 last:border-0">
+              <td className="py-1 pr-2">{row.rank ?? '—'}</td>
+              <th scope="row" className="py-1 pr-2">{name(row.id)}</th>
+              <td className="py-1 pr-2">{row.score ?? (row.noShow ? 'No-show' : '—')}{row.edge && row.score && ' · Edge'}</td>
+              <td className="py-1">{OUTCOMES[row.outcome]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {contest.kind === 'trivia' && contest.answers.length > 0 && (
+        <div className="mt-3">
+          <h4 className="font-semibold">Answer key</h4>
+          <ol className="list-decimal space-y-1 pl-5">
+            {contest.answers.map(({ prompt, answer }, index) => <li key={index}>{prompt} <strong>{answer}</strong></li>)}
+          </ol>
+        </div>
+      )}
+    </article>
+  );
+}

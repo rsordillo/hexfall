@@ -329,7 +329,7 @@ describe('Hexfall state machine', () => {
     expect(room.players.filter((p) => p.id !== c!.id).every((p) => p.lives === 3)).toBe(true);
   });
 
-  it('breaks mini-game ties by faster submission and ignores exact dead ties', () => {
+  it('draws equal mini-game scores regardless of network arrival order', () => {
     const room = makeRoom(2, 41);
     readyAll(room);
     room.placePlayer(room.players[0]!.id, 0, 0);
@@ -354,7 +354,9 @@ describe('Hexfall state machine', () => {
     room.players[1]!.miniGameSubmitted = true;
     room.expirePhase(12_000);
     expect(room.players[0]!.lives).toBe(3);
-    expect(room.players[1]!.lives).toBe(2);
+    expect(room.players[1]!.lives).toBe(3);
+    expect(room.toPublicState().roundWashup?.contests[0]?.players.map(({ rank, outcome }) => [rank, outcome]))
+      .toEqual([[1, 'tie'], [1, 'tie']]);
   });
 
   it('continues after the Murderer is eliminated', () => {

@@ -218,6 +218,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('host:kick', (payload) => withHost(payload, (room) => room.kickPlayer(payload.playerId)));
     socket.on('host:kickAfk', (payload) => withHost(payload, (room) => room.kickAfk()));
     socket.on('host:skipTimer', (payload) => withHost(payload, (room) => room.skipTimer()));
+    socket.on('host:continueRound', (payload) => withHost(payload, (room) => room.continueRound(payload.round)));
     socket.on('host:playAgain', (payload) => withHost(payload, (room) => room.playAgain()));
     socket.on('host:endRoom', (payload) => {
       const room = getRoom(payload.roomCode);
