@@ -71,7 +71,6 @@ export interface PublicPlayer {
   connected: boolean;
   q: number | null;
   r: number | null;
-  resources?: Resources;
   isBot?: boolean;
   ready?: boolean;
   ageBracket?: AgeBracket;

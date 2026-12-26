@@ -68,10 +68,3 @@ export function StarIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-export function FogIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M7 16h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.6A3.5 3.5 0 0 0 7 16Z" fill="currentColor" />
-    </svg>
-  );
-}

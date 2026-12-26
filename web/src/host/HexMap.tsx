@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Axial, PublicHex, PublicPlayer, TileKind } from '@shared/types';
-import { CampIcon, FogIcon, FoodIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from '../components/Icons';
+import { CampIcon, FoodIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from '../components/Icons';
 
 const SIZE = 46;
 
@@ -148,8 +148,6 @@ export default function HexMap({
         const isHere = sameHex(here, hex);
         const isLegal = legalKeys.has(`${hex.q},${hex.r}`);
         const isSelected = sameHex(selected, hex);
-        const fogged = !hex.tile && !hex.collapsed;
-        const muted = interactive && (!isLegal || hex.collapsed);
         const canTap = interactive && isLegal && !hex.collapsed;
         const cracking = Boolean(hex.cracking || hex.warning) && !hex.collapsed;
         const danger = Boolean(hex.danger) && !hex.collapsed;
@@ -176,7 +174,7 @@ export default function HexMap({
             data-cracking={cracking ? 'true' : undefined}
             data-danger={danger ? 'true' : undefined}
             className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
-            opacity={muted ? 0.42 : hex.collapsed ? 0.55 : fogged && interactive && !isLegal ? 0.55 : 1}
+            opacity={hex.collapsed ? 0.55 : 1}
             role={canTap ? 'button' : undefined}
             tabIndex={canTap ? 0 : undefined}
             aria-label={canTap ? (isHere ? 'Stay on your hex' : `Move to hex ${hex.q},${hex.r}`) : undefined}
@@ -215,11 +213,7 @@ export default function HexMap({
               </text>
             ) : hex.tile ? (
               <TileGlyph tile={hex.tile} x={cx} y={cy} ink={sanctuary ? '#5B21B6' : ink} sanctuary={sanctuary} />
-            ) : (
-              <g transform={`translate(${cx - 8}, ${cy - 8})`} color="#A1A1AA">
-                <FogIcon size={16} />
-              </g>
-            )}
+            ) : null}
             {cracking && (
               <g transform={`translate(${cx + 13}, ${cy - 15})`} pointerEvents="none" aria-hidden>
                 <circle r="8" fill="#FEF2F2" stroke="#7F1D1D" strokeWidth="1.4" />
