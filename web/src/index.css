@@ -114,6 +114,34 @@ button, input {
   animation: pulse-warn 1.1s ease-in-out infinite;
 }
 
+@keyframes hex-pulse {
+  0%, 100% { stroke-opacity: 0.45; }
+  50% { stroke-opacity: 1; }
+}
+
+.hex-legal .hex-face {
+  animation: hex-pulse 1.2s ease-in-out infinite;
+}
+
+.hex-tappable {
+  outline: none;
+}
+
+.hex-tappable:hover .hex-face,
+.hex-tappable:active .hex-face,
+.hex-tappable:focus-visible .hex-face {
+  stroke: #18181b;
+  filter: brightness(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-warn,
+  .hex-legal .hex-face,
+  .event-card {
+    animation: none;
+  }
+}
+
 @keyframes card-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }

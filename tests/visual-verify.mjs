@@ -48,7 +48,7 @@ if (await mapBtn.count()) {
 
 // Advance a few phases so the board and phone controls are visible.
 for (let i = 0; i < 8; i++) {
-  const stay = phone.getByRole('button', { name: 'Stay' });
+  const stay = phone.getByRole('button', { name: 'Stay', exact: true });
   if (await stay.count()) await stay.click().catch(() => {});
   const skip = host.getByRole('button', { name: 'Skip' });
   if (await skip.count()) await skip.click().catch(() => {});
@@ -60,10 +60,18 @@ await phone.screenshot({ path: path.join(OUT, 'phone_midmatch_390.png'), fullPag
 const hostBox = await host.locator('svg[viewBox="0 0 640 560"]').boundingBox();
 assert(hostBox && hostBox.width > 400 && hostBox.height > 300, `Host map is cramped: ${JSON.stringify(hostBox)}`);
 
-const stayBtn = phone.getByRole('button', { name: 'Stay' });
+const stayBtn = phone.getByRole('button', { name: 'Stay', exact: true });
 if (await stayBtn.count()) {
   const box = await stayBtn.boundingBox();
   assert(box && box.height >= 40 && box.width >= 60, 'Mobile Stay control is cramped');
+}
+
+const moveMap = phone.locator('svg[aria-label="Move map"]');
+if (await moveMap.count()) {
+  const box = await moveMap.boundingBox();
+  assert(box && box.height >= 240 && box.width >= 280, `Inline move map is cramped: ${JSON.stringify(box)}`);
+  const compass = phone.getByRole('button', { name: 'NE' });
+  assert((await compass.count()) === 0, 'Compass buttons should be gone during Movement');
 }
 
 const overlapping = await host.evaluate(() => {

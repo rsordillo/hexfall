@@ -8,6 +8,7 @@ import AvatarView from '../components/AvatarView';
 import TimerBar from '../components/TimerBar';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
 import HexMap from './HexMap';
+import TileLegend from '../components/TileLegend';
 
 const HOST_KEY = 'hexfall.host';
 
@@ -212,11 +213,23 @@ export default function HostApp() {
             <div className="h-[min(68vh,620px)]">
               <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} />
             </div>
+            <div className="mt-3">
+              <TileLegend />
+            </div>
             {pub.miniGames.length > 0 && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {pub.miniGames.map((g) => (
-                  <div key={g.id} className="rounded-xl border border-zinc-200 px-3 py-2 text-body">
-                    {g.playerIds.map((id) => pub.players.find((p) => p.id === id)?.name).join(' · ')}
+                  <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 text-body">
+                    {g.playerIds.map((id) => {
+                      const player = pub.players.find((p) => p.id === id);
+                      if (!player) return null;
+                      return (
+                        <span key={id} className="inline-flex items-center gap-1.5">
+                          <AvatarView avatar={player.avatar} size={22} />
+                          {player.name}
+                        </span>
+                      );
+                    })}
                   </div>
                 ))}
               </div>

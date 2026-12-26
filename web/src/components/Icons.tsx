@@ -60,6 +60,14 @@ export function TrapIcon({ size = 16 }: { size?: number }) {
   );
 }
 
+export function StarIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <path d="M12 3.2 14.4 9l6.1.5-4.7 4 1.5 6-5.3-3.2L6.7 19.5l1.5-6-4.7-4L9.6 9 12 3.2Z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function FogIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>

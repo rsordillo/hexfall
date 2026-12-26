@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import type { PublicHex, PublicPlayer, TileKind } from '@shared/types';
-import { CampIcon, FogIcon, FoodIcon, IronIcon, TrapIcon, WoodIcon } from '../components/Icons';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { Axial, PublicHex, PublicPlayer, TileKind } from '@shared/types';
+import { CampIcon, FogIcon, FoodIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from '../components/Icons';
 
 const SIZE = 46;
 
-export function axialToPixel(q: number, r: number) {
-  const x = SIZE * (1.5 * q);
-  const y = SIZE * ((Math.sqrt(3) / 2) * q + Math.sqrt(3) * r);
+export function axialToPixel(q: number, r: number, size = SIZE) {
+  const x = size * (1.5 * q);
+  const y = size * ((Math.sqrt(3) / 2) * q + Math.sqrt(3) * r);
   return { x, y };
 }
 
@@ -19,6 +19,10 @@ function hexPoints(cx: number, cy: number, size: number) {
   return pts.join(' ');
 }
 
+function sameHex(a: Axial | null | undefined, b: Axial | null | undefined) {
+  return Boolean(a && b && a.q === b.q && a.r === b.r);
+}
+
 const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
   wood: { fill: '#FED7AA', ink: '#9A3412' },
   food: { fill: '#BBF7D0', ink: '#166534' },
@@ -27,8 +31,8 @@ const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
   trap: { fill: '#FECACA', ink: '#991B1B' },
 };
 
-function TileGlyph({ tile, x, y, ink }: { tile: TileKind; x: number; y: number; ink: string }) {
-  const Icon = tile === 'wood' ? WoodIcon : tile === 'food' ? FoodIcon : tile === 'iron' ? IronIcon : tile === 'trap' ? TrapIcon : CampIcon;
+function TileGlyph({ tile, x, y, ink, sanctuary = false }: { tile: TileKind; x: number; y: number; ink: string; sanctuary?: boolean }) {
+  const Icon = sanctuary ? StarIcon : tile === 'wood' ? WoodIcon : tile === 'food' ? FoodIcon : tile === 'iron' ? IronIcon : tile === 'trap' ? TrapIcon : CampIcon;
   return (
     <g transform={`translate(${x - 8}, ${y - 18})`} color={ink}>
       <Icon size={16} />
@@ -36,27 +40,71 @@ function TileGlyph({ tile, x, y, ink }: { tile: TileKind; x: number; y: number; 
   );
 }
 
+function fittedViewBox(size: number) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let q = -2; q <= 2; q++) {
+    const rMin = Math.max(-2, -q - 2);
+    const rMax = Math.min(2, -q + 2);
+    for (let r = rMin; r <= rMax; r++) {
+      const { x, y } = axialToPixel(q, r, size);
+      minX = Math.min(minX, x - size);
+      maxX = Math.max(maxX, x + size);
+      minY = Math.min(minY, y - size);
+      maxY = Math.max(maxY, y + size);
+    }
+  }
+  const pad = 10;
+  return {
+    x: minX - pad,
+    y: minY - pad,
+    w: maxX - minX + pad * 2,
+    h: maxY - minY + pad * 2,
+    ox: 0,
+    oy: 0,
+  };
+}
+
 export default function HexMap({
   map,
   players,
   suddenDeath,
+  fit = false,
+  interactive = false,
+  here = null,
+  legalMoves = [],
+  selected = null,
+  onHexTap,
 }: {
   map: PublicHex[];
   players: PublicPlayer[];
   suddenDeath: boolean;
+  fit?: boolean;
+  interactive?: boolean;
+  here?: Axial | null;
+  legalMoves?: Axial[];
+  selected?: Axial | null;
+  onHexTap?: (hex: Axial) => void;
 }) {
-  const width = 640;
-  const height = 560;
-  const ox = width / 2;
-  const oy = height / 2;
+  const reactId = useId().replace(/:/g, '');
+  const size = SIZE;
+  const fitted = fit ? fittedViewBox(size) : null;
+  const width = fitted ? fitted.w : 640;
+  const height = fitted ? fitted.h : 560;
+  const ox = fitted ? fitted.ox : width / 2;
+  const oy = fitted ? fitted.oy : height / 2;
+  const viewBox = fitted ? `${fitted.x} ${fitted.y} ${fitted.w} ${fitted.h}` : `0 0 ${width} ${height}`;
   const [tokens, setTokens] = useState<Record<string, { x: number; y: number }>>({});
   const frame = useRef<number>(0);
+  const legalKeys = new Set(legalMoves.map((h) => `${h.q},${h.r}`));
 
   useEffect(() => {
     const targets: Record<string, { x: number; y: number }> = {};
     for (const p of players) {
       if (!p.isAlive || p.q === null || p.r === null) continue;
-      const { x, y } = axialToPixel(p.q, p.r);
+      const { x, y } = axialToPixel(p.q, p.r, size);
       targets[p.id] = { x: ox + x, y: oy + y };
     }
     const start = performance.now();
@@ -76,41 +124,105 @@ export default function HexMap({
     return () => cancelAnimationFrame(frame.current);
     // tokens intentionally omitted so animation starts from last drawn positions
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [players, ox, oy]);
+  }, [players, ox, oy, size]);
+
+  const herePix = here ? axialToPixel(here.q, here.r, size) : null;
+  const selectedPix = selected ? axialToPixel(selected.q, selected.r, size) : null;
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-full w-full">
+    <svg
+      viewBox={viewBox}
+      className={fit ? 'h-auto w-full' : 'h-full w-full'}
+      preserveAspectRatio="xMidYMid meet"
+      role={interactive ? 'group' : undefined}
+      aria-label={interactive ? 'Move map' : 'Hex map'}
+    >
       {map.map((hex) => {
-        const { x, y } = axialToPixel(hex.q, hex.r);
+        const { x, y } = axialToPixel(hex.q, hex.r, size);
         const cx = ox + x;
         const cy = oy + y;
-        const style = hex.revealed && hex.tile ? TILE_STYLE[hex.tile] : null;
+        const style = hex.tile ? TILE_STYLE[hex.tile] : null;
         const fill = hex.collapsed ? '#FECACA' : style ? style.fill : '#F4F4F5';
         const ink = hex.collapsed ? '#991B1B' : style ? style.ink : '#A1A1AA';
-        const sanctuary = hex.q === 0 && hex.r === 0 && hex.revealed && !hex.collapsed;
+        const sanctuary = hex.q === 0 && hex.r === 0 && Boolean(hex.tile) && !hex.collapsed;
+        const isHere = sameHex(here, hex);
+        const isLegal = legalKeys.has(`${hex.q},${hex.r}`);
+        const isSelected = sameHex(selected, hex);
+        const fogged = !hex.tile && !hex.collapsed;
+        const muted = interactive && (!isLegal || hex.collapsed);
+        const canTap = interactive && isLegal && !hex.collapsed;
+        const stroke = isSelected ? '#18181B' : isHere ? '#18181B' : isLegal && interactive ? '#3F3F46' : hex.warning ? '#991B1B' : suddenDeath && hex.ring === 0 ? '#5B21B6' : '#E4E4E7';
+        const strokeWidth = isSelected ? 3.4 : isHere ? 2.6 : isLegal && interactive ? 2.2 : hex.warning ? 3 : 1.5;
         return (
-          <g key={`${hex.q},${hex.r}`} className={hex.warning ? 'ring-warn' : undefined}>
+          <g
+            key={`${hex.q},${hex.r}`}
+            data-hex={`${hex.q},${hex.r}`}
+            className={`${hex.warning ? 'ring-warn' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere ? 'hex-legal' : ''}`.trim()}
+            opacity={muted ? 0.42 : hex.collapsed ? 0.7 : fogged && interactive && !isLegal ? 0.55 : 1}
+            role={canTap ? 'button' : undefined}
+            tabIndex={canTap ? 0 : undefined}
+            aria-label={canTap ? (isHere ? 'Stay on your hex' : `Move to hex ${hex.q},${hex.r}`) : undefined}
+            aria-pressed={canTap ? isSelected : undefined}
+            onClick={canTap ? () => onHexTap?.({ q: hex.q, r: hex.r }) : undefined}
+            onKeyDown={
+              canTap
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onHexTap?.({ q: hex.q, r: hex.r });
+                    }
+                  }
+                : undefined
+            }
+            style={{ cursor: canTap ? 'pointer' : 'default' }}
+          >
             <polygon
-              points={hexPoints(cx, cy, SIZE - 3)}
+              className="hex-hit"
+              points={hexPoints(cx, cy, size + 2)}
+              fill="transparent"
+              stroke="none"
+            />
+            <polygon
+              className="hex-face"
+              points={hexPoints(cx, cy, size - 3)}
               fill={sanctuary ? '#E9D5FF' : fill}
-              stroke={hex.warning ? '#991B1B' : suddenDeath && hex.ring === 0 ? '#5B21B6' : '#E4E4E7'}
-              strokeWidth={hex.warning ? 3 : 1.5}
-              opacity={hex.collapsed ? 0.7 : 1}
+              stroke={stroke}
+              strokeWidth={strokeWidth}
             />
             {hex.collapsed ? (
               <text x={cx} y={cy + 4} textAnchor="middle" fill="#991B1B" fontSize="12" fontFamily="Plus Jakarta Sans">
                 ·
               </text>
-            ) : hex.revealed && hex.tile ? (
-              <TileGlyph tile={hex.tile} x={cx} y={cy} ink={sanctuary ? '#5B21B6' : ink} />
+            ) : hex.tile ? (
+              <TileGlyph tile={hex.tile} x={cx} y={cy} ink={sanctuary ? '#5B21B6' : ink} sanctuary={sanctuary} />
             ) : (
               <g transform={`translate(${cx - 8}, ${cy - 8})`} color="#A1A1AA">
                 <FogIcon size={16} />
               </g>
             )}
+            {isSelected && (
+              <g transform={`translate(${cx + 14}, ${cy - 16})`} pointerEvents="none">
+                <circle r="8" fill="#18181B" />
+                <path d="M-3.2 0.2  -1 2.4  3.4 -2.4" fill="none" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+            )}
           </g>
         );
       })}
+      {interactive && herePix && selectedPix && !sameHex(here, selected) && (
+        <g pointerEvents="none">
+          <line
+            x1={ox + herePix.x}
+            y1={oy + herePix.y}
+            x2={ox + selectedPix.x}
+            y2={oy + selectedPix.y}
+            stroke="#18181B"
+            strokeWidth="2"
+            strokeDasharray="4 4"
+            opacity="0.7"
+          />
+        </g>
+      )}
       {Object.values(
         players
           .filter((p) => p.isAlive && p.q !== null && p.r !== null)
@@ -123,21 +235,44 @@ export default function HexMap({
       ).map((group) => {
         const lead = group[0]!;
         const pos = tokens[lead.id] ?? (() => {
-          const pix = axialToPixel(lead.q!, lead.r!);
+          const pix = axialToPixel(lead.q!, lead.r!, size);
           return { x: ox + pix.x, y: oy + pix.y };
         })();
         const visible = group.slice(0, 3);
         const extra = group.length - visible.length;
         return (
-          <g key={`${lead.q},${lead.r}`}>
+          <g key={`${lead.q},${lead.r}`} pointerEvents="none">
             {visible.map((p, idx) => {
               const oxOff = (idx - (visible.length - 1) / 2) * 13;
+              const clipId = `av-${reactId}-${p.id}`;
               return (
                 <g key={p.id} transform={`translate(${pos.x + oxOff}, ${pos.y + 10})`}>
-                  <circle r="11" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
-                  <text textAnchor="middle" y="4" fontSize="11">
-                    {p.avatar.type === 'emoji' ? p.avatar.value : '🙂'}
-                  </text>
+                  {p.avatar.type === 'photo' ? (
+                    <>
+                      <defs>
+                        <clipPath id={clipId}>
+                          <circle r="10" />
+                        </clipPath>
+                      </defs>
+                      <circle r="11" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
+                      <image
+                        href={p.avatar.dataUrl}
+                        x="-10"
+                        y="-10"
+                        width="20"
+                        height="20"
+                        clipPath={`url(#${clipId})`}
+                        preserveAspectRatio="xMidYMid slice"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <circle r="11" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
+                      <text textAnchor="middle" y="4" fontSize="11">
+                        {p.avatar.value}
+                      </text>
+                    </>
+                  )}
                 </g>
               );
             })}
