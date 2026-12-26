@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
@@ -17,63 +17,121 @@ import CluesPanel from '../components/CluesPanel';
 import ShowdownBoard from './ShowdownBoard';
 
 const HOST_KEY = 'hexfall.host';
+const CREATE_KEY = 'hexfall.hostCreateRequest';
+type HostAuth = { roomCode: string; hostToken: string };
+type HostReply = Partial<HostAuth> & { ok: boolean; message?: string };
+
+function readHostSession(): HostAuth | null {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(HOST_KEY) ?? 'null');
+    if (typeof stored?.roomCode === 'string' && typeof stored?.hostToken === 'string') return stored;
+  } catch {
+    sessionStorage.removeItem(HOST_KEY);
+  }
+  return null;
+}
 
 export default function HostApp() {
   const [sync, setSync] = useState<StateSyncPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [override, setOverride] = useState('');
-  const [hostAuth, setHostAuth] = useState<{ roomCode: string; hostToken: string } | null>(null);
-  const started = useRef(false);
+  const [hostAuth, setHostAuth] = useState<HostAuth | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [recovery, setRecovery] = useState<'retry' | 'new' | null>(null);
+  const [roomAttempt, setRoomAttempt] = useState(0);
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const stored = sessionStorage.getItem(HOST_KEY);
-    const parsed = stored ? (JSON.parse(stored) as { roomCode: string; hostToken: string }) : null;
-
-    const onSync = (payload: StateSyncPayload) => setSync(payload);
-    const onError = (payload: { message: string }) => setError(payload.message);
-    socket.on('state:sync', onSync);
-    socket.on('room:error', onError);
-    const onSessionEnded = (payload: { reason: string }) => {
-      if (payload.reason === 'room-ended') {
-        sessionStorage.removeItem(HOST_KEY);
-        setError('Room ended. Ask the host for a new code.');
-        setSync(null);
-      }
+    let active = true;
+    let ended = false;
+    let joined = false;
+    const onSync = (payload: StateSyncPayload) => {
+      if (!payload.youAreHost) return;
+      setSync(payload);
+      setReconnecting(false);
+      setError(null);
     };
-    socket.on('session:ended', onSessionEnded);
-
-    if (parsed) {
-      socket.emit('host:resume', parsed, (ack: { ok: boolean; roomCode?: string; hostToken?: string }) => {
-        if (ack.ok && ack.roomCode && ack.hostToken) {
-          const auth = { roomCode: ack.roomCode, hostToken: ack.hostToken };
-          sessionStorage.setItem(HOST_KEY, JSON.stringify(auth));
-          setHostAuth(auth);
-        } else {
-          socket.emit('host:create', {}, saveHost);
+    const onError = (payload: { message: string }) => setError(payload.message);
+    const onSessionEnded = (payload: { reason: string }) => {
+      ended = true;
+      if (payload.reason === 'room-ended') sessionStorage.removeItem(HOST_KEY);
+      setReconnecting(false);
+      setSync(null);
+      setError(payload.reason === 'replaced' ? 'This host room is open in another tab.' : 'Room ended.');
+    };
+    const onDisconnect = () => {
+      if (!ended) setReconnecting(true);
+    };
+    const connectHost = () => {
+      if (!socket.connected || ended) return;
+      const connection = socket.id;
+      const current = () => active && !ended && socket.connected && socket.id === connection;
+      const saveHost = (ack: HostReply) => {
+        if (!current()) return;
+        if (!ack.ok || !ack.roomCode || !ack.hostToken) {
+          setReconnecting(false);
+          setSync(null);
+          setError(ack.message ?? 'Could not host');
+          return;
         }
-      });
-    } else {
-      socket.emit('host:create', {}, saveHost);
-    }
-
-    function saveHost(ack: { ok: boolean; roomCode?: string; hostToken?: string; message?: string }) {
-      if (!ack.ok || !ack.roomCode || !ack.hostToken) {
-        setError(ack.message ?? 'Could not host');
+        joined = true;
+        const auth = { roomCode: ack.roomCode, hostToken: ack.hostToken };
+        sessionStorage.setItem(HOST_KEY, JSON.stringify(auth));
+        sessionStorage.removeItem(CREATE_KEY);
+        setHostAuth(auth);
+      };
+      const request = (event: 'host:create' | 'host:resume', payload: object, reply: (ack: HostReply) => void) => {
+        const send = (retried: boolean) => {
+          socket.timeout(2000).emit(event, payload, (error: Error | null, ack: HostReply) => {
+            if (!current()) return;
+            if (error && !retried) send(true);
+            else if (error) {
+              saveHost({ ok: false, message: 'No response from the host server.' });
+              setRecovery('retry');
+            } else reply(ack);
+          });
+        };
+        send(false);
+      };
+      const createRoom = () => {
+        let requestId = sessionStorage.getItem(CREATE_KEY);
+        if (!requestId) {
+          requestId = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+          sessionStorage.setItem(CREATE_KEY, requestId);
+        }
+        request('host:create', { requestId }, saveHost);
+      };
+      const stored = readHostSession();
+      if (!stored) {
+        createRoom();
         return;
       }
-      const auth = { roomCode: ack.roomCode, hostToken: ack.hostToken };
-      sessionStorage.setItem(HOST_KEY, JSON.stringify(auth));
-      setHostAuth(auth);
-    }
+      request('host:resume', stored, (ack) => {
+        if (ack.ok) saveHost(ack);
+        else if (!joined) createRoom();
+        else {
+          saveHost(ack);
+          setRecovery('new');
+        }
+      });
+    };
+    socket.on('state:sync', onSync);
+    socket.on('room:error', onError);
+    socket.on('session:ended', onSessionEnded);
+    socket.on('connect', connectHost);
+    socket.on('disconnect', onDisconnect);
+    // Let Strict Mode clean up its first subscription before creating a room.
+    const initial = socket.connected ? window.setTimeout(connectHost, 0) : undefined;
 
     return () => {
+      active = false;
+      window.clearTimeout(initial);
       socket.off('state:sync', onSync);
       socket.off('room:error', onError);
       socket.off('session:ended', onSessionEnded);
+      socket.off('connect', connectHost);
+      socket.off('disconnect', onDisconnect);
     };
-  }, []);
+  }, [roomAttempt]);
 
   const pub = sync?.public;
 
@@ -83,10 +141,18 @@ export default function HostApp() {
     if (pub?.phase === 'GAME_OVER') sfx.win();
   }, [pub?.phase, pub?.outerWarning]);
 
-  if (!pub) {
+  if (!pub || !hostAuth || reconnecting) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-6 text-center text-body">
-        {error ?? 'Loading'}
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center text-body">
+        <p role="status">{reconnecting ? 'Host disconnected. Reconnecting…' : error ?? 'Loading'}</p>
+        {recovery && !reconnecting && (
+          <button type="button" className="btn btn-primary" onClick={() => {
+            if (recovery === 'new') sessionStorage.removeItem(HOST_KEY);
+            setRecovery(null);
+            setError(null);
+            setRoomAttempt((attempt) => attempt + 1);
+          }}>{recovery === 'new' ? 'Create new room' : 'Retry'}</button>
+        )}
       </div>
     );
   }

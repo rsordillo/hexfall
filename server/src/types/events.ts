@@ -10,6 +10,7 @@ import type {
 
 export interface HostCreatePayload {
   hostToken?: string;
+  requestId?: string;
 }
 
 export interface HostStartPayload {
