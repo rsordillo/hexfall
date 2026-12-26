@@ -93,7 +93,7 @@ export default function MysteryCoin({
   };
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="mystery-card flex flex-col items-center gap-2">
       <button
         type="button"
         className={`mystery-coin ${flipping ? 'is-flipping' : ''} ${landed ? `is-landed is-${face}` : ''}`}
@@ -137,10 +137,10 @@ export default function MysteryCoin({
       </button>
       <p className="text-body" aria-live="polite">{status}</p>
       <div className="grid w-full grid-cols-2 gap-2">
-        <button type="button" className="btn btn-primary disabled:opacity-35" disabled={locked} onClick={startFlip}>
+        <button type="button" className="btn btn-primary min-h-12 disabled:opacity-100" disabled={locked} onClick={startFlip}>
           Flip
         </button>
-        <button type="button" className="btn btn-ghost disabled:opacity-35" disabled={locked} onClick={startSkip}>
+        <button type="button" className="btn btn-ghost min-h-12 disabled:opacity-100" disabled={locked} onClick={startSkip}>
           Skip
         </button>
       </div>

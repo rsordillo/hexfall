@@ -4,6 +4,7 @@ import type { Rng } from './rng.ts';
 
 export type MysteryRoll = 'resources' | 'challenge';
 export type NormalizedMysteryChoice = 'flip' | 'skip';
+export const MAX_MYSTERY_BOXES = 2;
 
 const RESOURCE_KINDS: ResourceKind[] = ['wood', 'food', 'iron'];
 

@@ -418,6 +418,8 @@ export interface PrivatePlayerState {
   submittedMystery: boolean;
   mysteryChoice: MysteryChoice | null;
   mysteryOutcome: MysteryOutcome | null;
+  mysteryBoxesUsed: number;
+  mysteryBoxesMax: number;
   submittedEncounter: boolean;
   submittedPoison: boolean;
   submittedMiniGame: boolean;

@@ -72,6 +72,7 @@ export default function HexMap({
   players,
   suddenDeath,
   fit = false,
+  fill = false,
   interactive = false,
   here = null,
   legalMoves = [],
@@ -83,6 +84,7 @@ export default function HexMap({
   players: PublicPlayer[];
   suddenDeath: boolean;
   fit?: boolean;
+  fill?: boolean;
   interactive?: boolean;
   here?: Axial | null;
   legalMoves?: Axial[];
@@ -134,7 +136,7 @@ export default function HexMap({
   return (
     <svg
       viewBox={viewBox}
-      className={fit ? 'h-auto w-full' : 'h-full w-full'}
+      className={fit && !fill ? 'h-auto w-full' : 'h-full w-full'}
       preserveAspectRatio="xMidYMid meet"
       role={interactive ? 'group' : undefined}
       aria-label={interactive ? 'Move map' : 'Hex map'}

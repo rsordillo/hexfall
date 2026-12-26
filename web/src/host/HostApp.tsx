@@ -242,11 +242,11 @@ export default function HostApp() {
   const showingWashup = pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE';
 
   return (
-    <div className="min-h-screen overflow-x-hidden px-3 py-3 lg:px-4">
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div className={`overflow-x-hidden px-2 py-2 lg:px-3 ${pub.phase === 'LOBBY' || showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}>
+      <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
           <p className="text-meta">Hexfall</p>
-          <h1 className="text-display">{pub.roomCode}</h1>
+          <h1 className="text-heading tracking-[0.18em]">{pub.roomCode}</h1>
         </div>
         <div className="flex items-center gap-4">
           <h2 id="host-phase-heading" tabIndex={-1} className="card px-4 py-2 text-body">
@@ -262,7 +262,7 @@ export default function HostApp() {
       </p>
 
       {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
           <button
             id={showingWashup ? 'host-continue' : undefined}
             className={`btn ${showingWashup ? 'btn-primary' : 'btn-ghost'}`}
@@ -362,12 +362,12 @@ export default function HostApp() {
       ) : showingWashup ? (
         <RoundWashup state={pub} />
       ) : (
-        <div className="grid max-h-[calc(100vh-88px)] min-w-0 gap-3 lg:grid-cols-[minmax(160px,200px)_minmax(0,1fr)_minmax(200px,240px)]">
-          <aside className={`grid min-w-0 content-start gap-2 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : ''}`}>
+        <div className="grid min-h-0 min-w-0 flex-1 gap-2 lg:grid-cols-[minmax(132px,156px)_minmax(0,1fr)_minmax(168px,200px)]">
+          <aside className={`grid min-h-0 min-w-0 content-start gap-1.5 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : ''}`}>
             {pub.players.map((p) => (
-              <div key={p.id} className={`card px-2 py-2 ${p.isAlive ? '' : 'opacity-45'}`}>
+              <div key={p.id} className={`card px-2 py-1.5 ${p.isAlive ? '' : 'opacity-45'}`}>
                 <div className="flex items-center gap-2">
-                  <AvatarView avatar={p.avatar} size={28} />
+                  <AvatarView avatar={p.avatar} size={24} />
                   <div className="min-w-0 flex-1">
                     <div className="text-body truncate">
                       {p.name}
@@ -384,9 +384,14 @@ export default function HostApp() {
             ))}
           </aside>
 
-          <section className="card min-w-0 p-4">
+          <section className="card flex min-h-0 min-w-0 flex-col p-2">
+            {pub.phase === 'ROLE_REVEAL' && (
+              <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
+                <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Damage lands next round. Survivors: watch Clues and Accuse.
+              </div>
+            )}
             {pub.outerWarning && !pub.showdown && !pub.suddenDeath && (
-              <div className="mb-3 rounded-xl px-4 py-2 text-center text-body ring-warn" style={{ background: '#fecaca', color: '#991b1b' }}>
+              <div className="mb-2 rounded-xl px-3 py-1.5 text-center text-body ring-warn" style={{ background: '#fecaca', color: '#991b1b' }}>
                 Tiles cracking this round
               </div>
             )}
@@ -395,7 +400,7 @@ export default function HostApp() {
             ) : (
               <>
                 {pub.suddenDeath && (
-                  <div className="mb-3 rounded-xl px-4 py-2 text-center text-body" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
+                  <div className="mb-2 rounded-xl px-3 py-1.5 text-center text-body" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
                     <strong>Centre Brawl · Last player standing</strong>
                     {Boolean(pub.centreDamage) && <p>
                       Bottom half: {pub.centreDamage} damage this clash. A shield absorbs one point.
@@ -403,16 +408,15 @@ export default function HostApp() {
                     </p>}
                   </div>
                 )}
-                <div className="h-[min(58vh,540px)]">
-                  <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} />
+                <div className="flex min-h-0 flex-1 items-stretch justify-stretch">
+                  <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} fit fill />
                 </div>
-                <div className="mt-3 grid gap-2">
-                  <TileLegend />
-                  <CraftKey />
+                <div className="mt-1">
+                  <TileLegend compact />
                 </div>
               </>
             )}
-            <div className="mt-3 grid gap-2">
+            <div className="mt-1 grid gap-1">
               <FallenRow players={pub.players} />
               <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />
             </div>
@@ -516,8 +520,8 @@ export default function HostApp() {
             )}
           </section>
 
-          <aside className="card min-w-0 overflow-x-hidden overflow-y-auto p-3 lg:p-4">
-            <h2 className="text-heading mb-3">Feed</h2>
+          <aside className="card min-h-0 min-w-0 overflow-x-hidden overflow-y-auto p-2">
+            <h2 className="text-heading mb-2">Feed</h2>
             <div className="space-y-2">
               {feed.slice().reverse().map((e, i) => (
                 <FeedCard key={e.id} event={e} delayMs={i * 60} players={pub.players} />
