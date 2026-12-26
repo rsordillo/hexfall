@@ -1,9 +1,8 @@
-const MUTE_KEY = 'hexfall.host.muted';
+import { soundEngine } from '../lib/soundEngine';
+
 const FADE_OUT_SEC = 3.1;
 const RESTART_FADE_SEC = 0.1;
-const MUTE_FADE_SEC = 0.45;
 
-type AudioCtor = typeof AudioContext;
 type SourceNode = OscillatorNode | AudioBufferSourceNode;
 
 interface VoiceGroup {
@@ -45,28 +44,6 @@ const FALLEN_MOTIFS: RevealMotif[] = [
   { bass: 51.9, root: 103.8, third: 123.5, fifth: 155.6, sting: [207.7, 246.9, 311.1], drum: 48, pan: 0.18 },
 ];
 
-function audioContextCtor(): AudioCtor | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as Window & { webkitAudioContext?: AudioCtor };
-  return window.AudioContext ?? w.webkitAudioContext ?? null;
-}
-
-function readMuted(): boolean {
-  try {
-    return localStorage.getItem(MUTE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeMuted(muted: boolean): void {
-  try {
-    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-  } catch {
-    // Ignore storage failures in private or headless contexts.
-  }
-}
-
 function hashId(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) {
@@ -101,7 +78,6 @@ class CinematicAudio {
   private master: GainNode | null = null;
   private fxBus: GainNode | null = null;
   private spaceIn: GainNode | null = null;
-  private muted = readMuted();
   private groups: VoiceGroup[] = [];
   private current: VoiceGroup | null = null;
   private pulseTimer: number | null = null;
@@ -113,37 +89,34 @@ class CinematicAudio {
   private stopping = false;
 
   isMuted(): boolean {
-    return this.muted;
+    soundEngine.configure('host');
+    return soundEngine.isMuted();
   }
 
   setMuted(muted: boolean): void {
-    this.muted = muted;
-    writeMuted(muted);
-    if (this.master && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setTargetAtTime(muted ? 0 : 0.92, now, MUTE_FADE_SEC / 3);
-    }
+    soundEngine.configure('host');
+    soundEngine.setMuted(muted);
   }
 
   toggleMute(): boolean {
-    this.setMuted(!this.muted);
-    return this.muted;
+    soundEngine.configure('host');
+    return soundEngine.toggleMute();
   }
 
   unlock(): void {
-    const ac = this.ensure();
-    if (!ac) return;
-    if (ac.state === 'suspended') void ac.resume().catch(() => {});
+    soundEngine.configure('host');
+    soundEngine.unlock();
+    this.ensure();
   }
 
   startCastScore(): void {
     this.beginScore('cast');
     const ac = this.ensure();
     if (!ac || !this.current) return;
-    this.startSubBass(ac, 32.7, 0.07);
-    this.startPad(ac, 55, 82.4, 0.038);
-    this.startHornBed(ac, [110, 138.6, 164.8, 220], 0.028);
+    this.startSubBass(ac, 27.5, 0.11);
+    this.startPad(ac, 55, 82.4, 0.05);
+    this.startStringSwell(ac, [110, 164.8, 220, 261.6], 0.03);
+    this.startHornBed(ac, [110, 138.6, 164.8, 220, 277.2], 0.04);
     this.pulseStep = 0;
     this.schedulePulse(ac, this.generation);
     this.scheduleMotif(ac, this.generation, 0);
@@ -152,7 +125,7 @@ class CinematicAudio {
 
   playRevealHit(index = 0, playerId = ''): void {
     const ac = this.ensure();
-    if (!ac || !this.master || this.muted) return;
+    if (!ac || !this.master || soundEngine.isMuted()) return;
     const motif = motifFor('cast', index, playerId);
     const now = ac.currentTime;
     this.whoosh(ac, now, motif.pan);
@@ -165,15 +138,16 @@ class CinematicAudio {
     this.beginScore('fallen');
     const ac = this.ensure();
     if (!ac || !this.current) return;
-    this.startSubBass(ac, 29.1, 0.075);
-    this.startPad(ac, 49, 73.4, 0.042);
-    this.startHornBed(ac, [98, 123.5, 146.8, 196], 0.032);
+    this.startSubBass(ac, 24.5, 0.12);
+    this.startPad(ac, 49, 73.4, 0.055);
+    this.startStringSwell(ac, [98, 146.8, 196, 246.9], 0.034);
+    this.startHornBed(ac, [98, 123.5, 146.8, 196, 246.9], 0.044);
     this.scheduleTension(ac, this.generation, 0);
   }
 
   playCannon(index = 0, playerId = ''): void {
     const ac = this.ensure();
-    if (!ac || !this.master || this.muted) return;
+    if (!ac || !this.master || soundEngine.isMuted()) return;
     const motif = motifFor('fallen', index, playerId);
     const now = ac.currentTime;
     this.cannonBoom(ac, now, motif);
@@ -207,11 +181,11 @@ class CinematicAudio {
     fxBus.connect(this.master);
     if (this.spaceIn) {
       const scoreWet = ac.createGain();
-      scoreWet.gain.value = 0.62;
+      scoreWet.gain.value = 0.74;
       bus.connect(scoreWet);
       scoreWet.connect(this.spaceIn);
       const fxWet = ac.createGain();
-      fxWet.gain.value = 0.5;
+      fxWet.gain.value = 0.62;
       fxBus.connect(fxWet);
       fxWet.connect(this.spaceIn);
       this.current = { gen: this.generation, bus, fxBus, nodes: [bus, fxBus, scoreWet, fxWet], sources: [], haltTimer: null };
@@ -224,39 +198,20 @@ class CinematicAudio {
   }
 
   private ensure(): AudioContext | null {
-    if (this.ctx) return this.ctx;
-    const Ctor = audioContextCtor();
-    if (!Ctor) return null;
-    try {
-      const ac = new Ctor();
-      const master = ac.createGain();
-      master.gain.value = this.muted ? 0 : 0.92;
-      master.connect(ac.destination);
-
-      const spaceIn = ac.createGain();
-      const delay = ac.createDelay(1.6);
-      delay.delayTime.value = 0.23;
-      const feedback = ac.createGain();
-      feedback.gain.value = 0.36;
-      const wet = ac.createGain();
-      wet.gain.value = 0.42;
-      const filter = ac.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 1600;
-      spaceIn.connect(delay);
-      delay.connect(feedback);
-      feedback.connect(delay);
-      delay.connect(filter);
-      filter.connect(wet);
-      wet.connect(master);
-
-      this.ctx = ac;
-      this.master = master;
-      this.spaceIn = spaceIn;
-      return ac;
-    } catch {
-      return null;
-    }
+    if (this.ctx && this.master) return this.ctx;
+    soundEngine.configure('host');
+    const graph = soundEngine.ensureGraph('host');
+    if (!graph) return null;
+    const master = graph.ctx.createGain();
+    master.gain.value = 1;
+    master.connect(graph.input);
+    const spaceIn = graph.ctx.createGain();
+    spaceIn.gain.value = 0.7;
+    spaceIn.connect(graph.reverbSend);
+    this.ctx = graph.ctx;
+    this.master = master;
+    this.spaceIn = spaceIn;
+    return graph.ctx;
   }
 
   private track<T extends AudioNode>(node: T, group = this.current): T {
@@ -289,7 +244,7 @@ class CinematicAudio {
     osc.type = 'sine';
     osc.frequency.value = freq;
     filter.type = 'lowpass';
-    filter.frequency.value = 90;
+    filter.frequency.value = 78;
     g.gain.value = 0;
     g.gain.linearRampToValueAtTime(gain, ac.currentTime + 1.8);
     osc.connect(filter);
@@ -329,6 +284,33 @@ class CinematicAudio {
     }
   }
 
+  private startStringSwell(ac: AudioContext, freqs: number[], gain: number): void {
+    freqs.forEach((freq, index) => {
+      const osc = this.trackSource(ac.createOscillator());
+      const osc2 = this.trackSource(ac.createOscillator());
+      const g = this.track(ac.createGain());
+      const filter = this.track(ac.createBiquadFilter());
+      const pan = this.track(ac.createStereoPanner());
+      osc.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc.frequency.value = cents(freq, -9);
+      osc2.frequency.value = cents(freq * 2, 7);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(280, ac.currentTime);
+      filter.frequency.linearRampToValueAtTime(980, ac.currentTime + 3.6);
+      pan.pan.value = index % 2 === 0 ? -0.28 : 0.28;
+      g.gain.value = 0;
+      g.gain.linearRampToValueAtTime(gain, ac.currentTime + 2.1);
+      osc.connect(filter);
+      osc2.connect(filter);
+      filter.connect(g);
+      g.connect(pan);
+      this.out(ac, pan, 0.78);
+      osc.start();
+      osc2.start();
+    });
+  }
+
   private startHornBed(ac: AudioContext, freqs: number[], gain: number): void {
     freqs.forEach((freq, index) => {
       this.hornVoice(ac, freq, gain, index % 2 === 0 ? -0.18 : 0.18, true);
@@ -345,8 +327,8 @@ class CinematicAudio {
     const lfoGain = this.track(ac.createGain());
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(260, ac.currentTime);
-    filter.frequency.linearRampToValueAtTime(swell ? 860 : 720, ac.currentTime + (swell ? 3.4 : 0.4));
+    filter.frequency.setValueAtTime(220, ac.currentTime);
+    filter.frequency.linearRampToValueAtTime(swell ? 1180 : 860, ac.currentTime + (swell ? 3.2 : 0.4));
     filter.Q.value = 0.7;
     chorus.delayTime.value = 0.018;
     chorusGain.gain.value = 0.28;
@@ -385,10 +367,10 @@ class CinematicAudio {
     if (this.playing !== 'cast' || this.generation !== gen) return;
     const now = ac.currentTime;
     const downbeat = this.pulseStep % 4 === 0;
-    this.warDrum(ac, now, downbeat ? 46 : 58, downbeat ? 0.38 : 0.26, downbeat ? 0.26 : 0.14, this.current);
-    if (downbeat) this.warDrum(ac, now + 0.11, 62, 0.22, 0.1, this.current);
+    this.warDrum(ac, now, downbeat ? 36 : 48, downbeat ? 0.5 : 0.32, downbeat ? 0.34 : 0.18, this.current);
+    if (downbeat) this.warDrum(ac, now + 0.12, 52, 0.28, 0.14, this.current);
     this.pulseStep += 1;
-    this.pulseTimer = window.setTimeout(() => this.schedulePulse(ac, gen), 700);
+    this.pulseTimer = window.setTimeout(() => this.schedulePulse(ac, gen), 720);
   }
 
   private scheduleMotif(ac: AudioContext, gen: number, step: number): void {
@@ -433,9 +415,9 @@ class CinematicAudio {
     const g = group ? this.track(ac.createGain(), group) : ac.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, when);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(24, freq * 0.42), when + duration);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq * 0.36), when + duration);
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.exponentialRampToValueAtTime(gain, when + 0.014);
+    g.gain.exponentialRampToValueAtTime(gain, when + 0.016);
     g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
     osc.connect(g);
     if (group) this.out(ac, g, 0.28, group);
@@ -555,31 +537,44 @@ class CinematicAudio {
     const osc = ac.createOscillator();
     const g = ac.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(motif.drum + 40, when);
-    osc.frequency.exponentialRampToValueAtTime(26, when + 0.95);
+    osc.frequency.setValueAtTime(motif.drum + 52, when);
+    osc.frequency.exponentialRampToValueAtTime(22, when + 1.25);
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.exponentialRampToValueAtTime(0.58, when + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + 1.15);
+    g.gain.exponentialRampToValueAtTime(0.62, when + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 1.45);
     osc.connect(g);
-    this.fxOut(ac, g, 0.38);
+    this.fxOut(ac, g, 0.46);
     osc.start(when);
-    osc.stop(when + 1.2);
+    osc.stop(when + 1.5);
+
+    const sub = ac.createOscillator();
+    const sg = ac.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(38, when);
+    sub.frequency.exponentialRampToValueAtTime(18, when + 1.4);
+    sg.gain.setValueAtTime(0.0001, when);
+    sg.gain.exponentialRampToValueAtTime(0.34, when + 0.02);
+    sg.gain.exponentialRampToValueAtTime(0.0001, when + 1.5);
+    sub.connect(sg);
+    this.fxOut(ac, sg, 0.28);
+    sub.start(when);
+    sub.stop(when + 1.55);
 
     const src = ac.createBufferSource();
-    src.buffer = noiseBuffer(ac, 0.75);
+    src.buffer = noiseBuffer(ac, 0.9);
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(980, when);
-    filter.frequency.exponentialRampToValueAtTime(110, when + 0.6);
+    filter.frequency.setValueAtTime(1400, when);
+    filter.frequency.exponentialRampToValueAtTime(90, when + 0.75);
     const ng = ac.createGain();
     ng.gain.setValueAtTime(0.0001, when);
-    ng.gain.exponentialRampToValueAtTime(0.3, when + 0.015);
-    ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.7);
+    ng.gain.exponentialRampToValueAtTime(0.34, when + 0.012);
+    ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.85);
     src.connect(filter);
     filter.connect(ng);
     this.fxOut(ac, ng, 0.32);
     src.start(when);
-    src.stop(when + 0.75);
+    src.stop(when + 0.9);
   }
 
   private solemnChord(ac: AudioContext, when: number, motif: RevealMotif): void {

@@ -18,6 +18,9 @@ import MysteryCoin from './MysteryCoin';
 import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
+import MuteButton from '../components/MuteButton';
+import { usePhoneGameAudio } from '../hooks/useGameAudio';
+import { gameSounds } from '../lib/gameSounds';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -41,6 +44,7 @@ export default function PlayerApp() {
   const [mysterySettled, setMysterySettled] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const ageOptions = useRef<HTMLDivElement>(null);
+  const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
 
   useWakeLock(joined);
 
@@ -274,7 +278,7 @@ export default function PlayerApp() {
               <AvatarView avatar={avatar} size={56} />
             </div>
           )}
-          <button className="btn btn-primary w-full">Join</button>
+          <button className="btn btn-primary w-full" onClick={() => gameSounds.unlock()}>Join</button>
         </form>
       </main>
     );
@@ -296,6 +300,7 @@ export default function PlayerApp() {
 
   const submitMove = (hex: Axial) => {
     setPicked(hex);
+    gameSounds.moveThud();
     socket.emit('player:move', hex);
   };
 
@@ -313,7 +318,14 @@ export default function PlayerApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <TimerBar compact endsAt={pub.phaseEndsAt} startedAt={pub.phaseStartedAt} serverNow={pub.serverNow} />
+          <TimerBar
+            compact
+            endsAt={pub.phaseEndsAt}
+            startedAt={pub.phaseStartedAt}
+            serverNow={pub.serverNow}
+            tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
+          />
+          <MuteButton compact muted={muted} onToggle={toggleMute} />
           <button
             aria-label="How to play"
             onClick={() => setShowGuide(true)}
@@ -641,6 +653,7 @@ function AccuseButton({ targets, clues, players }: { targets: { id: string; name
                 <button
                   key={t.id}
                   onClick={() => {
+                    gameSounds.accuseSuspense();
                     socket.emit('player:accuse', { targetId: t.id });
                     setOpen(false);
                   }}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MysteryChoice, MysteryOutcome } from '@shared/types';
-import { sfx } from '../lib/audio';
+import { gameSounds } from '../lib/gameSounds';
 
 const FLIP_MS = 1050;
 
@@ -53,6 +53,8 @@ export default function MysteryCoin({
     if (reduced || outcome === 'skip') {
       setFlipping(false);
       setLanded(true);
+      if (outcome === 'resources') gameSounds.mysteryReward();
+      else if (outcome === 'challenge') gameSounds.mysteryBust();
       settledRef.current?.();
       return;
     }
@@ -60,8 +62,8 @@ export default function MysteryCoin({
     const timer = window.setTimeout(() => {
       setFlipping(false);
       setLanded(true);
-      if (outcome === 'resources') sfx.win();
-      else sfx.warn();
+      if (outcome === 'resources') gameSounds.mysteryReward();
+      else gameSounds.mysteryBust();
       settledRef.current?.();
     }, FLIP_MS);
     return () => window.clearTimeout(timer);
@@ -81,7 +83,7 @@ export default function MysteryCoin({
     setPending(true);
     if (!reduced) {
       setFlipping(true);
-      sfx.flip();
+      gameSounds.coinFlip();
     }
     onFlip();
   };
