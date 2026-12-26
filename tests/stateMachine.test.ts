@@ -181,6 +181,29 @@ describe('Hexfall state machine', () => {
     expect(other.lives).toBe(1);
   });
 
+  it('caps bonus lives at 4 from a correct accusation or Medkit', () => {
+    const room = makeRoom(3, 71);
+    readyAll(room);
+    const murderer = room.players.find((p) => p.role === 'MURDERER')!;
+    const accuser = room.players.find((p) => p.role === 'SURVIVOR')!;
+    expect(accuser.lives).toBe(3);
+    room.accuse(accuser.id, murderer.id);
+    stayAll(room);
+    skipSolos(room);
+    resolveEncountersPeacefully(room);
+    finishMinigamesWithScores(room, {});
+    expect(accuser.lives).toBe(4);
+
+    finishSummary(room);
+    readyAll(room);
+    accuser.resources = { wood: 1, food: 2, iron: 0 };
+    accuser.lives = 3;
+    room.craft(accuser.id, 'medkit');
+    expect(accuser.lives).toBe(4);
+    accuser.resources = { wood: 1, food: 2, iron: 0 };
+    expect(() => room.craft(accuser.id, 'medkit')).toThrow(/max lives/);
+  });
+
   it('lets a shield block poison, duel, FFA, mystery fail, and collapse damage', () => {
     const room = makeRoom(3, 19);
     readyAll(room);

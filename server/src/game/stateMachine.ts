@@ -38,7 +38,8 @@ import { createRng, type Rng } from './rng.ts';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 20;
-export const MAX_LIVES = 3;
+export const START_LIVES = 3;
+export const MAX_LIVES = 4;
 export const AVATAR_MAX_BYTES = 100 * 1024;
 export const DISCONNECT_GRACE_MS = 10_000;
 
@@ -288,7 +289,7 @@ export class GameRoom {
       token: randomUUID(),
       name: trimmed,
       avatar,
-      lives: MAX_LIVES,
+      lives: START_LIVES,
       shields: 0,
       resources: { wood: 1, food: 1, iron: 0 },
       edge: 0,
@@ -385,7 +386,7 @@ export class GameRoom {
     this.rng = createRng(this.rngSeed);
     this.players = kept.map((p) => ({
       ...p,
-      lives: MAX_LIVES,
+      lives: START_LIVES,
       shields: 0,
       resources: { wood: 1, food: 1, iron: 0 },
       edge: 0,
@@ -433,7 +434,7 @@ export class GameRoom {
       const spawn = spawns[i]!;
       p.q = spawn.q;
       p.r = spawn.r;
-      p.lives = MAX_LIVES;
+      p.lives = START_LIVES;
       p.shields = 0;
       p.resources = { wood: 1, food: 1, iron: 0 };
       p.edge = 0;
