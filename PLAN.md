@@ -130,7 +130,7 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 ## 4. Mini-Game Catalog (v1, Jitter-Proof)
 
 1. **Precision Stop (1v1, FFA, Solo):** Oscillating marker sweeping across a bar; closest tap to centre wins. Edge token widens the target/tolerance.
-2. **Quick-Fire Trivia (1v1, FFA, Solo):** Offline bank of 50+ general knowledge multiple-choice questions; fastest accurate tap wins (FFA: wrong or slowest loses). Edge token removes 2 wrong options (50/50).
+2. **Quick-Fire Trivia (1v1, FFA, Solo):** Offline bank of 60+ broad, accessible, relatively current general-knowledge multiple-choice questions (avoiding obscure/niche topics). Players select an age bracket on `/join` (`18 & under`, `19-35`, `36-60`, `61+`, saved in their reconnect profile). Questions are tagged for all-ages or gently tailored by age bracket: solo Mystery Box trivia draws from the player's bracket (plus all-ages), while 1v1 and FFA matches draw from the shared bracket if players match or from the all-ages pool for mixed-age groups so every match stays fair. Fastest accurate tap wins (FFA: wrong or slowest loses). Edge token removes 2 wrong options (50/50).
 3. **Blind Clock (1v1, FFA):** Timer starts and hides after 1.5s; tap Stop when you think it hit `7.00s`. Timed locally on the phone (`performance.now()`) to avoid Wi-Fi jitter. Furthest from `7.00s` loses. Edge token grants a small tolerance buffer.
 4. **Reaction Duel (1v1):** Red screen ("Wait...") flashes green ("DRAW!") after a random 2-5s delay; false start loses immediately. Timed locally on the phone (`performance.now()` from green frame render via `requestAnimationFrame`) so Wi-Fi latency does not decide the winner.
 
