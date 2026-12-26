@@ -130,14 +130,35 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 
 ---
 
-## 5. Security & Hardening Checklist
+## 5. Design Brief & Visual Direction
+
+- **Simple, modern GUI:** Super clean interface with generous whitespace, minimal chrome, and zero visual clutter. Both the TV/laptop Host screen and phone controllers should be legible at a glance.
+- **One typeface throughout:** Use a single clean geometric or neo-grotesque sans-serif font (e.g. `Inter` or `Plus Jakarta Sans`) across the entire app, loaded locally or bundled cleanly.
+- **Strict type scale (limit font sizes):** Stick to 4 clear sizes with strong hierarchy:
+  - Display / Room Code & Phase Heading
+  - Section / Card Heading
+  - Body / Action Button
+  - Meta / Badge Label
+- **Show, do not tell:** Use visual design in place of text wherever possible (hex icons, heart pips for lives, shield badges, progress rings, subtle motion and colour states instead of wordy instructions).
+- **Plain, human copy (not AI-y):** Keep all in-game explanations ultra-short and natural (3 to 8 words where possible). Avoid dramatic flavour text, buzzwords, or verbose tooltips.
+- **Clear colour coding for resources and map states:**
+  - **Wood:** Warm amber / cedar brown (`#B45309` / `#D97706`) with a simple tree/log icon.
+  - **Food:** Fresh emerald / leaf green (`#15803D` / `#22C55E`) with a wheat/apple icon.
+  - **Iron:** Crisp slate / steel blue (`#334155` / `#64748B`) with an anvil/ore icon.
+  - **Danger / Collapse Warning:** High-contrast coral red (`#DC2626`) with clear pulsing edge/icon cues.
+  - **Safe / Camp & Sanctuary:** Calm teal / soft gold (`#0D9488` / `#EAB308`).
+  - Keep neutral surfaces (clean dark slate or crisp off-white cards) restrained so resource and status colours pop unmistakably.
+
+---
+
+## 6. Security & Hardening Checklist
 - **Anti-leakage:** Never broadcast `murdererId` or pending poison targets in `/host` state or `round:summary`.
 - **Timer authority:** Server owns all phase deadlines and resolves ties deterministically.
 - **Payload caps:** Reject avatar payloads over `100 KB` and rate-limit rapid tap events.
 
 ---
 
-## 6. Phased Build Roadmap
+## 7. Phased Build Roadmap
 1. **Milestone 1 - Lobby & Networking:** Node/Socket.io server, smart LAN/public QR generator, `/host` & `/join`, avatar downscaler, `localStorage` reconnect tokens, Wake Lock.
 2. **Milestone 2 - 19-Hex Map & Movement:** Axial grid renderer, fog-of-war reveals, adjacency validation, Outer Ring warning and collapse, Sudden Death.
 3. **Milestone 3 - Encounters, Crafting & Murderer:** 2-player Truce/Fight, 3+ player FFA dispatch, Shield/Medkit crafting, delayed Poison, 1-shot Accusation, batched delayed damage feed.
