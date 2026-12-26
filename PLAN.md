@@ -10,22 +10,18 @@ It combines Jackbox-style QR phone lobbies, Catan-style 19-hex exploration, a Hu
 
 ### Surfaces
 - **Host Screen (`/host`):** Big-screen landscape view for a TV or laptop. Displays the QR code lobby, animated 19-hex map, collapse warnings, encounter spotlights, delayed end-of-round damage feed, and final standings.
-- **Player Controllers (`/join/:roomCode` and `/?room=ABCD`):** Zero-install mobile web UI. Players scan the QR code, enter a name, pick an emoji/avatar or upload a downscaled photo, receive private role/inventory prompts, choose movement, craft items, open Mystery Boxes, play mini-games, and optionally accuse the Murderer.
+- **Player Controllers (`/join/:roomCode` and `/?room=ABCD`):** Zero-install mobile web UI. Players scan the QR code, enter a name, pick a preset emoji avatar, receive private role/inventory prompts, choose movement, craft items, open Mystery Boxes, play mini-games, and optionally accuse the Murderer.
 - **Landing Page (`/`):** Quick entry with "Host a Game" and "Join with Room Code".
 
 ### Running Locally at $0 (with 5G Fallback)
-1. **Single Local Server Process:** Node.js + TypeScript + Express/Fastify + Socket.io serves both the static React/Vite frontend and the real-time WebSocket channel on one port (default `3000`, configurable via `PORT`).
-2. **Smart QR URL Generation:**
-   - **Local LAN mode (default):** Auto-detects the laptop's non-internal IPv4 address (preferring Wi-Fi interfaces such as `en0`/`wlan0`/`Wi-Fi` and deprioritising VPN, Docker, or Tailscale virtual adapters) and allows a manual URL override in the lobby settings.
-   - **Public / 5G fallback (free):** When accessed through a public origin, `PUBLIC_URL` env var, or a free Cloudflare Quick Tunnel (`cloudflared tunnel --url http://localhost:3000`), the QR code automatically uses that `https://` URL so players on 5G or isolated guest Wi-Fi can join seamlessly.
-3. **Mobile Resilience:**
-   - **Reconnect tokens:** Store `playerToken` and `roomCode` in `localStorage`. If a phone sleeps, refreshes, or drops Wi-Fi, reconnecting restores exact lives, inventory, role, and active prompts via a full `state:sync` snapshot.
-   - **Screen Wake Lock:** Request `navigator.wakeLock.request('screen')` on player phones when running over HTTPS and re-acquire on visibility change.
-   - **Mid-duel grace window:** Give disconnected players a short grace timer (10s) before auto-forfeiting an active mini-game.
-   - **Stateless Host & Crash Recovery:** Refreshing `/host` resyncs the full match state cleanly from the server. Persist a lightweight JSON snapshot of active room state to disk on each phase transition.
-4. **Avatars (Plain HTTP Friendly):**
-   - Preset emoji/avatar picker (always works with zero friction).
-   - Optional photo upload (`<input type="file" accept="image/*">`) downscaled client-side on `<canvas>` to `160x160` JPEG (`< 100 KB`), enforced server-side. No self-signed certificates required.
+1. **One local server and one active room:** Node.js + TypeScript + Express + Socket.IO serves built React/Vite assets and real-time traffic on one port (`3000`, overridable via `PORT`). Bind to the LAN interface for LAN play; bind to loopback for tunnel-only play.
+2. **Choose the QR origin before anyone joins:**
+   - **LAN by default:** Suggest a non-internal IPv4 address, preferring Wi-Fi over virtual adapters. Show the full join URL and allow a manual override before the first join. The suggested address is not a reachability check; document firewall and guest Wi-Fi isolation troubleshooting.
+   - **Cellular / isolated Wi-Fi fallback:** Run a free Cloudflare Quick Tunnel (`cloudflared tunnel --url http://localhost:3000`) and set `PUBLIC_URL` to its issued HTTPS origin before creating the room. Generate QR links from configuration, not request headers. Phones use the same origin for both the app and Socket.IO.
+   - **No seamless origin switch:** Browser storage is origin-scoped. If the LAN or tunnel URL must change mid-match, create a new room and rescan; warn before ending the current room.
+3. **Reconnect to the live server:** Keep the player credential in `localStorage`, scoped to the room on that origin. Reconnect or refresh restores the player's seat, current private snapshot, locked inputs, and remaining deadlines; it does not rewind play or restart a timed prompt. Host refresh restores the existing room through the host credential. The newest authenticated connection replaces the previous connection for that seat or host; the replaced tab stops retrying and explains why.
+4. **Server restart ends the room in v1:** State lives in memory; no disk snapshots or crash replay. Show "Room ended. Ask the host for a new code." when the server is back and rejects an old room. If the server is unreachable, show reconnecting rather than claiming the room ended.
+5. **Grace and Wake Lock are best-effort:** An unanswered mini-game becomes a no-show after 10 seconds offline or at its original deadline, whichever comes first. Reconnecting within grace restores only the time left on the original clock. Accepted results stay locked. Request Wake Lock on supported secure origins and retry when visible; plain HTTP, denial, or missing support never blocks play.
 
 ---
 
@@ -33,11 +29,10 @@ It combines Jackbox-style QR phone lobbies, Catan-style 19-hex exploration, a Hu
 
 | Layer | Choice | Why It Fits |
 | :--- | :--- | :--- |
-| **Runtime & Server** | Node.js + TypeScript + Express/Fastify + Socket.io | Fast local setup, typed event contracts, automatic reconnects, rooms out of the box. |
+| **Runtime & Server** | Node.js + TypeScript + Express + Socket.IO | Fast local setup, typed event contracts, automatic reconnects. |
 | **Frontend** | React + Vite + Tailwind CSS | Single codebase serving `/host` (landscape board) and `/join/:roomCode` (thumb-friendly mobile UI). |
-| **Map & Animations** | SVG + HTML5 Canvas | Crisp axial-coordinate 19-hex rendering, fog-of-war reveals, collapse shake/flood effects, smooth token movement. |
+| **Map & Animations** | SVG + CSS | Crisp axial-coordinate 19-hex rendering, fog-of-war reveals, and smooth token movement. |
 | **QR Generation** | `qrcode` / `qrcode.react` | Instant offline QR rendering with zero external API calls. |
-| **Image Handling** | Client-side `<canvas>` downscaler | Resizes uploads to `160x160` JPEG (`~15-30 KB`) sent as data URLs; no object storage needed. |
 | **Audio (Optional)** | Web Audio API / local `.mp3` assets | Lobby join chimes, collapse sirens, duel countdowns with zero CDN dependencies. |
 
 ```text
@@ -55,22 +50,22 @@ hexfall/
 ├── web/
 │   ├── src/
 │   │   ├── host/                 # Big-screen lobby, hex map, delayed damage feed
-│   │   ├── player/               # Join flow, avatar cropper, compass, craft drawer, accusations
-│   │   └── minigames/            # Precision Stop, Trivia, Blind Clock, Reaction Duel
+│   │   ├── player/               # Join flow, compass, craft drawer, accusations
+│   │   └── minigames/            # Trivia first; add timing games after playtesting
 ├── PLAN.md
 └── package.json
 ```
 
 ---
 
-## 3. Gameplay Rules (Locked v1 Scope)
+## 3. Gameplay Rules (v1 Defaults to Playtest)
 
 ### 3.1 Players, Lives & Roles
-- **Player count:** 3 to 20 players (allow starting with 2 for quick testing).
+- **Player count:** 3 to 20 seats (2 in development). Every occupied seat must be connected and have completed onboarding at Start. The host can remove disconnected or unfinished seats. No new seats after Start; existing seats can reconnect.
 - **Starting state:** `3 lives` (max 4, allowing 1 bonus life), `0 shields`, `1 Wood`, `1 Food`, `0 Edge tokens`.
 - **Roles:** 1 secret `MURDERER`, all others `SURVIVOR` (private role modal on each phone at match start).
 - **Elimination (No Ghost Mode in v1):** Reaching `0 lives` eliminates the player (`isAlive: false`). Eliminated players see a clean spectator screen and watch the big screen until the match ends.
-- **Win condition:** Last living player standing wins.
+- **Win condition:** Last living player standing wins, with a simultaneous-elimination tiebreak (section 3.7).
 
 ### 3.2 Shrinking 19-Hex Catan Map
 Axial coordinates `(q, r)` with radius `2`:
@@ -78,63 +73,86 @@ Axial coordinates `(q, r)` with radius `2`:
 - **Ring 1 (6 hexes):** Inner Ring.
 - **Ring 2 (12 hexes):** Outer Ring (players spawn spread around this ring).
 
-**Randomized per match:** Every new match shuffles the 18 inner and outer ring tiles (balanced distribution of Wood Forest, Food Fields, Iron Mountains, Safe Camp, and Trap/Danger, with the Centre Sanctuary fixed at `(0, 0)`), and randomizes player spawn positions around the Outer Ring. Unexplored hexes start hidden (fog-of-war) and flip open when stepped on.
+Shuffle the 18 non-centre tiles each match. Shuffle the player and outer-ring spawn orders; give the first 12 players distinct spawns, then reuse the spawn order for any extras. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects. The centre is always visible.
+
+| Tile | Count | First reveal effect per arriving player |
+| :--- | ---: | :--- |
+| Wood Forest | 5 | `+2 Wood` |
+| Food Fields | 5 | `+2 Food` |
+| Iron Mountains | 4 | `+1 Iron` |
+| Safe Camp | 2 | Heal `1 life`, capped at 4 |
+| Trap / Danger | 2 | Queue `1` shieldable damage |
+| Centre Sanctuary | 1 | None |
 
 | Round Band | Active Hexes | Map State |
 | :--- | :--- | :--- |
 | Rounds 1-2 | All 19 | Full exploration; fog-of-war reveals tiles as players step onto them. |
-| Rounds 3-4 | 19 (Warning) | Outer Ring pulses red with a visible collapse countdown on the Host screen. End of Round 4 collapses the Outer Ring. |
-| Rounds 5-6 | 7 | Inner Ring + Centre only. Stranded players take `-1 life` (shieldable) and are pushed inward. |
-| Round 7+ (Sudden Death) | 1 | Centre hex only. Everyone battles in free-for-all mini-games each round until 1 winner remains. |
+| Rounds 3-4 | 19 (Warning) | Warn on host and phones. Collapse the Outer Ring during the Round 4 summary. |
+| Rounds 5-6 | 7 (Warning) | Inner Ring + Centre only. Warn again and collapse the Inner Ring during the Round 6 summary. |
+| Round 7+ (Sudden Death) | 1 | Mandatory mini-game for all remaining players, including a final pair. Each contest eliminates the bottom half (rounded down), so 20 players finish within 5 contests. No movement, crafting, boxes, Truce, poison, or accusations. |
+
+At each collapse, players on the collapsing ring take `1` shieldable damage. Surviving stranded players move to an adjacent active hex with the smallest `(q, r)` in lexicographic order. A forced move does not reveal the destination, pay out loot, or trigger an encounter that round. If a later voluntary arrival reveals that hex, only the arriving players get its effect.
 
 ### 3.3 Resources & Crafting (v1)
-Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Inventory/Craft drawer during the Movement phase:
+Players can choose one craft per Movement phase using resources they already hold. At lock, apply valid crafts before moving and before awarding tile or box loot. Don't charge for crafting at the life or shield cap.
 
 | Item | Recipe | Effect |
 | :--- | :--- | :--- |
-| **Shield** | `2 Wood + 1 Iron` | Blocks the next 1 life loss (from duels, FFA losses, Mystery Box fails, collapse, or Murderer poison). Emits a subtle "A shield shattered!" cue. |
-| **Medkit** | `2 Food + 1 Wood` | Restores `+1 life` (capped at 4). |
+| **Shield** | `2 Wood + 1 Iron` | Hold at most one. Automatically blocks the next shieldable damage in the summary's resolution order. |
+| **Medkit** | `2 Food + 1 Wood` | Use immediately on craft to restore `1 life` (max 4); cannot stockpile. |
 
 ### 3.4 Encounters & Mystery Boxes
-- **Solo player on a hex (Mystery Box):** Offered `Open` or `Skip` so solo players have zero downtime:
-  - **50% Resource Drop:** Instant `+2` random resources with zero risk.
-  - **50% Solo Challenge:** Fast 10-15s solo mini-game (Precision Stop or Trivia). **Fail = `-1 life`**. **Pass = earn 1 `Edge` token** (max 1 held at a time; grants a small advantage in your next mini-game: 50/50 removing two wrong answers in Trivia, wider target zone in Precision Stop, or a tolerance buffer in Blind Clock).
-- **2 players on a hex:** Both secretly pick `Truce` or `Fight`. Both Truce = peaceful (no duel). If either picks Fight = 1v1 mini-game (loser takes `-1 life`).
-- **3+ players on a hex (and Sudden Death):** Automatically triggers a **Free-For-All (FFA)** mini-game where the lowest scorer loses `1 life`.
+- **Solo arrival (Mystery Box):** A player who voluntarily moves and ends alone gets one `Open` or `Skip` choice, even on a revisit. Staying and forced movement never grant boxes. The first valid choice is final; the server rolls once on Open:
+  - **50% Resource Drop:** `+2` random resources awarded before the round summary.
+  - **50% Solo Challenge:** Pass to earn one Edge (max one held); fail or time out to queue `1` damage. Spend Edge on the first valid answer or tap in your next eligible normal-round game, not on a no-show or in Sudden Death.
+- **2 players on a hex:** Both secretly pick `Truce` or `Fight`. Both Truce = no duel; either Fight = 1v1 mini-game.
+- **3+ players on a hex:** Automatically start a free-for-all mini-game. In either normal-round format, only a sole lowest-ranked player takes `1` damage. See section 4 for scores and no-shows.
 
 ### 3.5 Secret Murderer: Delayed Poison & Accusations
-- **Delayed Poison (Plausible Deniability):** When off cooldown (1-round cooldown) and sharing a hex with at least one other living player, the Murderer can secretly tag one co-located player with Poison. The `-1 life` damage does **not** trigger that round; it triggers at the end of the **next** round inside the batched damage feed with vague wording (e.g. "A shadow caught up with Alex... -1 life!"). This preserves plausible deniability even when the strike happened in a 2-person hex.
-- **One-Shot Accusation:** Each living Survivor gets **1 accusation per game** (used during the Movement phase):
-  - **Correct guess:** Accuser gains `+1 life` (capped at 4) and the **Murderer loses `-1 life`**.
-  - **Wrong guess:** Accuser loses `-1 life`.
+- **Delayed Poison:** After movement, the Murderer may privately choose one other living player on the same hex. A strike in round N locks out round N+1 and deals shieldable damage in the N+1 summary, even if the Murderer has since died or been kicked. Discard it if the target is no longer alive or the match has ended. Don't offer poison in Round 6 because no normal summary follows it. Delay obscures the source but doesn't guarantee secrecy when the TV showed who shared a hex.
+- **One-Shot Accusation:** During Movement, a living Survivor may nominate another living player if the Murderer is still alive. Spend the charge when a valid choice locks, not when it is selected. Resolve in the summary: a correct guess heals the accuser `1 life` (max 4) and damages the Murderer `1 life`; a wrong guess damages the accuser `1 life`. Accusation damage bypasses shields. Give the accuser the result privately; public life changes may still give players a clue. If the Murderer is eliminated, continue without offering new accusations or poison.
 
 ### 3.6 Round State Machine
-1. `LOBBY`: QR code, room code, live player roster, Host "Start Game".
-2. `ROLE_REVEAL`: Private role modal on each phone.
-3. `MOVEMENT`: Players pick an adjacent active hex (or Stay), optionally craft Shield/Medkit, and optionally make their 1-shot Murderer accusation. Server-owned 20s timer.
-4. `REVEAL_AND_BOX`: Unexplored hexes flip open and grant resources; solo players receive their Mystery Box prompt.
-5. `ENCOUNTER_DECISION`: 2-player hexes choose Truce/Fight; 3+ player hexes queue FFA; Murderer may queue a delayed Poison on a co-located player.
-6. `MINIGAMES_AND_BOXES`: Active 1v1 duels, FFA games, and accepted Mystery Box challenges run concurrently on phones while the Host spotlights matches.
-7. `ROUND_SUMMARY_AND_COLLAPSE`: Batched delayed damage feed (duels, FFA losses, Mystery Box fails, accusations, collapse damage, and delayed Murderer poison from the prior round), Shield checks, eliminations, win check, and map shrink update.
-8. `NEXT_ROUND_READY` (30s Ready-Up Timer): Between rounds (after `ROUND_SUMMARY_AND_COLLAPSE`, and when starting/restarting from Lobby once players are ready), a server-owned **30-second countdown timer** forces players to ready up for the next round. Players tap "Ready" on their phones (bots auto-ready); as soon as all living players tap Ready **or** the 30s timer hits `0`, the next round starts automatically. Display a clean animated 30s countdown bar and ready count on both `/host` and `/join` (Host "Skip Timer" can also advance immediately).
 
----
+| Phase | Deadline and default |
+| :--- | :--- |
+| `LOBBY` | No deadline. Host starts once the player count is valid. |
+| `ROLE_REVEAL` | 5s, then ready-up for Round 1. Role remains available privately if the player misses the modal. |
+| `NEXT_ROUND_READY` | 30s max. Start on unanimous living-player Ready, host Skip, or expiry. Disconnected players don't block expiry. Both screens show the countdown and ready count. |
+| `MOVEMENT` | 20s. Latest valid choices lock at expiry; move one adjacent active hex or Stay. Defaults: Stay, no craft, and no accusation. Apply crafts, then simultaneous moves. |
+| `REVEAL_AND_BOX` | Apply tile effects and offer boxes. 8s max; default Skip. |
+| `ENCOUNTER_DECISION` | If any hex is shared, wait the full 8s regardless of poison eligibility or submissions, so timing doesn't reveal the role. Lock the latest valid choices; default Truce and no poison. |
+| `MINIGAMES_AND_BOXES` | Run contests concurrently, max 15s. Close each on all results or timeout; absent results are no-shows. |
+| `ROUND_SUMMARY_AND_COLLAPSE` | Resolve once on entry (see section 3.7). Show the feed for 5s, then go to standings or ready-up. |
+| `MATCH_OVER` | No deadline. Show final standings until the host chooses Play Again. |
 
-### 3.7 Edge-Case Defaults, Host Controls & Bot Fill
-- **Timeout defaults (never hang a round):** If a player fails to submit before a phase timer expires, default to Stay on current hex (Movement), Skip (Mystery Box), and Truce (2-player Encounter).
-- **Deterministic tie-breakers:** Mini-game ties break by faster submission time; exact dead ties deal no life loss. If the final living players all hit `0 lives` in the same round, break ties by total resources held (then random seed).
-- **Early Murderer elimination:** If the Murderer reaches `0 lives`, the match continues cleanly as a straight survival battle until 1 player remains.
-- **Host living-room controls (`/host`):** Include compact Host controls to **Kick AFK** players, **Skip Timer / Advance Phase**, and **Play Again** (keeps the same lobby and room code, resets lives/inventory, and generates a fresh shuffled map without rescanning the QR code).
-- **Fill with Bots (Lobby):** A lobby button to add 1 to 5 simple server-side bots (auto-moving, crafting, and playing mini-games with realistic variance) so the host can playtest a full 6-player match solo in 2 minutes.
+Skip waits with no applicable actions, but still apply tile and summary effects. Sudden Death uses only ready-up, the mandatory contest, and summary. Accept inputs before, not at, the server deadline. Scope lobby actions to the current room and in-match actions to the match and phase IDs (plus prompt ID for contests); reject stale or unauthorized inputs and make retries harmless. Expiry, early completion, and host Skip use a single transition that advances a phase only once.
 
-## 4. Mini-Game Catalog (v1, Jitter-Proof)
+### 3.7 Resolution Order, Ties & Host Controls
 
-1. **Precision Stop (1v1, FFA, Solo):** Oscillating marker sweeping across a bar; closest tap to centre wins. Edge token widens the target/tolerance.
-2. **Quick-Fire Trivia (1v1, FFA, Solo):** Offline bank of 60+ broad, accessible, relatively current general-knowledge multiple-choice questions (avoiding obscure/niche topics). Players select an age bracket on `/join` (`18 & under`, `19-35`, `36-60`, `61+`, saved in their reconnect profile). Questions are tagged for all-ages or gently tailored by age bracket: solo Mystery Box trivia draws from the player's bracket (plus all-ages), while 1v1 and FFA matches draw from the shared bracket if players match or from the all-ages pool for mixed-age groups so every match stays fair. Fastest accurate tap wins (FFA: wrong or slowest loses). Edge token removes 2 wrong options (50/50).
-3. **Blind Clock (1v1, FFA):** Timer starts and hides after 1.5s; tap Stop when you think it hit `7.00s`. Timed locally on the phone (`performance.now()`) to avoid Wi-Fi jitter. Furthest from `7.00s` loses. Edge token grants a small tolerance buffer.
-4. **Reaction Duel (1v1):** Red screen ("Wait...") flashes green ("DRAW!") after a random 2-5s delay; false start loses immediately. Timed locally on the phone (`performance.now()` from green frame render via `requestAnimationFrame`) so Wi-Fi latency does not decide the winner.
+| Order | Apply once |
+| ---: | :--- |
+| 1 | In normal rounds, apply correct-accusation heals. Medkits and camp heals have already applied. |
+| 2 | Apply damage in order: trap, failed box or lost contest, due poison, collapse, then accusation. A shield absorbs the first eligible point; accusation damage ignores it. Resolve all queued effects without eliminating anyone mid-batch. In Sudden Death, skip normal damage and eliminate the bottom half outright, using a server-only match-seeded order to resolve ties at the cutoff. |
+| 3 | Eliminate players at zero lives. If everyone who entered the summary alive hits zero, choose the winner only from that group: most total resources after the round, then the match-seeded order. Otherwise the sole living player wins, if any. |
+| 4 | If the match continues, remove collapsed tiles and relocate surviving stranded players. Publish the outcome and a batched public feed without private choices or poison-source attribution. For non-winners, rank by latest elimination round; players eliminated together share a place. |
 
-*(Future v2 ideas: Blind Slider, Number Guess estimation, Memory Grid, Ghost Mode betting and capped haunts, Snare crafting.)*
+- **Kick AFK:** Allow kicks only in Lobby and during ready-up, never with an unresolved contest. A kicked player loses their seat and reconnect credential. Drop queued poison targeting that seat; poison they already placed remains. A mid-match kick counts as elimination; recheck victory and readiness.
+- **Play Again:** From standings, return to the same lobby and QR with remaining seats and credentials. At Start create a new match ID, reset all per-match state, and generate fresh roles, tiles, and spawns. Ignore requests and callbacks from the previous match.
+- **End Room:** Require host confirmation, discard match state, and invalidate all seats and the QR code. Use this before changing the join origin.
+
+## 4. Mini-Games (Latency-Tolerant, Not Cheat-Proof)
+
+**First playable game: Quick-Fire Trivia (1v1, FFA, Solo).** Use a bundled all-ages bank with four clear choices per question, the same question for each contestant, and the answer key on the server. Correct beats wrong; wrong beats no answer. Rank correct answers by phone-reported elapsed time since question display, in 50ms buckets. Wrong answers tie with each other. Solo passes on a correct answer; Edge hides two wrong choices and is spent on a submitted answer. Avoid repeats within a match until the bank is exhausted.
+
+**Shared rules:** The server validates participant, prompt, answer or score range, and deadline, and accepts only one result per player per prompt. Network arrival order never breaks ties. A reconnect can resume the same prompt within the grace window if its local timer is intact. If a reload or sleep discards or interrupts that timer, don't restart it; show a no-show for unanswered timed prompts and preserve any accepted result. Client timing reduces network bias but isn't proof of honest play; v1 assumes trusted friends.
+
+**Only add after the full loop is fun:**
+- **Precision Stop (1v1, FFA, Solo):** Rank by distance from centre as a percentage of bar width; solo passes at 5% or less. Edge subtracts 5 percentage points from the error, flooring it at zero.
+- **Blind Clock (1v1, FFA):** Hide the timer after 1.5s. Rank by absolute error from 7s; Edge subtracts 250ms from that error, flooring it at zero.
+- **Reaction Duel (1v1):** After a random 2-5s wait, show `DRAW!` as well as a colour change. Rank valid taps by elapsed time from display. False starts and no-shows are equally last (both false-starting is a tie). Edge doesn't apply.
+
+For these timed games, a no-show ranks below a valid result, and equal scores tie. Use the same normal-round and Sudden Death tie rules as Trivia.
 
 ---
 
@@ -159,20 +177,21 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 - **Animations, bars & infographics:** Use crisp, purposeful motion and clean visual bars/infographics so everyone can follow the action without reading walls of text (animated countdown bars and phase progress rings, smooth token glides between hexes, visual life/shield/resource bars on Host and phone, and animated round-summary cards).
 - **Expandable corner Map button (Phone):** Include a compact map icon button in the corner of the mobile UI that expands an overlay of the 19-hex board anytime.
 - **2-Hex Vision Radius (Phone Map):** On a player's phone map, only hex details and other players within **2 hexes** (axial distance `<= 2`) of their current hex are visible; tiles and players further away stay fogged out, enforced server-side in player state payloads.
-- **Mandatory Simple Onboarding Flow (`/join`):** Right after setting nickname, avatar, and age bracket, every player goes through a super simple, mandatory 4-card visual "How to Play" walkthrough before landing in the Lobby (1. Move & Gather pastel hexes, 2. Meet Others: Truce, Duel or FFA, 3. Craft Shields & Medkits / Spot the Murderer, 4. Map Shrinks to the Centre). Each card uses icons/infographics and 1 short plain sentence, with a fast `Next` button to step through (and `Let's Play` on the final card). Saved per player session so reconnects and `Play Again` do not repeat it, with a subtle `?` icon to reopen anytime.
+- **Mandatory simple onboarding (`/join`):** After choosing a name and avatar, players see four visual cards before entering the lobby: Move & Gather; Truce, Duel or FFA; Craft & Spot the Murderer; and Survive the Shrinking Map. Use one short sentence per card, `Next` to advance, and `Let's Play` to finish. Save completion on the seat so reconnect and Play Again don't repeat the walkthrough; a labelled `?` button reopens it without changing lobby readiness.
+- **Accessible phone play:** Don't rely on colour, audio, or animation alone for warnings, prompts, or results. Show text or icons, support reduced motion, and keep the phase's main action reachable without opening the map.
+- **Crowded hexes:** On the host board, group player markers into a count if they would overlap, and keep the roster and encounter participants legible at 20 players.
 
 ---
 
 ## 6. Security & Hardening Checklist
-- **Anti-leakage:** Never broadcast `murdererId` or pending poison targets in `/host` state or `round:summary`.
-- **Timer authority:** Server owns all phase deadlines and resolves ties deterministically.
-- **Payload caps:** Reject avatar payloads over `100 KB` and rate-limit rapid tap events.
+- **Authorization:** Room codes locate a room, not a seat or a host. Use separate, unpredictable host and player credentials; the local startup console supplies the host credential for room creation and controls. Never put credentials in the QR URL, public state, or logs. Allow only the configured game origins and the local host origin, and require credentials even on a trusted origin.
+- **State separation:** Build host and individual player views server-side for both live updates and reconnects. Host gets public board information, not hidden tile contents, secret roles, pending poison, private choices, or answer keys. Phones get their own private role and inventory plus only the board details allowed by their vision radius. Keep public roster, phase, and round outcomes separate from private prompts.
+- **Input limits:** Validate event shape, phase, actor, and target server-side; cap event size and display-name length, and rate-limit joins and rapid or invalid actions. Render names as text. Use the tunnel only with invited players and close it when the session is over.
 
 ---
 
 ## 7. Phased Build Roadmap
-1. **Milestone 1 - Lobby & Networking:** Node/Socket.io server, smart LAN/public QR generator, `/host` & `/join`, avatar downscaler, `localStorage` reconnect tokens, Wake Lock.
-2. **Milestone 2 - 19-Hex Map & Movement:** Axial grid renderer, fog-of-war reveals, adjacency validation, Outer Ring warning and collapse, Sudden Death.
-3. **Milestone 3 - Encounters, Crafting & Murderer:** 2-player Truce/Fight, 3+ player FFA dispatch, Shield/Medkit crafting, delayed Poison, 1-shot Accusation, batched delayed damage feed.
-4. **Milestone 4 - Mini-Games & Mystery Box:** Precision Stop, Quick-Fire Trivia, Blind Clock, locally timed Reaction Duel, Mystery Box 50/50 + Edge token.
-5. **Milestone 5 - Polish & Verification:** State-machine unit tests, multi-client end-to-end test, README with local laptop + Cloudflare Quick Tunnel setup.
+1. **Lobby & networking:** Serve `/host` and `/join`, emoji avatars, QR, and reconnect. Verify with a real phone on LAN and another session on cellular through the tunnel. Check host refresh, duplicate-tab takeover, denied or unsupported Wake Lock, invalid room codes, stale credentials after restart, and rejection of host actions from a player.
+2. **Playable match:** Ship the map, movement, both collapses, normal encounters, and mandatory Sudden Death with Trivia only. Start with state-machine tests for shared arrivals, spawn/Stay/forced-move rewards, both collapse boundaries, a final pair, all-wrong and all-no-show contests, and Skip racing expiry. Run a 20-client match through Play Again: check shared spawns, crowded-board legibility, the five-contest finale bound, and stale input rejection.
+3. **Crafting, boxes & secret role:** Add Shields, Medkits, Mystery Boxes, Edge, poison, and accusations. Cover the four-life cap, simultaneous damage and the all-dead tiebreak, poison due after the Murderer leaves, shield ordering, one-shot input replay, and private payloads on join and reconnect. Refresh during an active contest and check that accepted results survive and an unanswered timer doesn't restart. Add the four-card onboarding; verify it gates the first Start but doesn't repeat on reconnect or Play Again. Playtest whether skipping boxes, farming easy revisits, or stockpiling resources for shields dominates exploring or fighting.
+4. **Polish after playtesting:** Keep a short setup and troubleshooting README for LAN and the tunnel. Check phone controls with reduced motion and without audio or colour cues. Add the optional timing games only if the first game is fun end to end. Defer photo uploads, age-banded trivia, and bots; use multiple browser clients for early solo development.
