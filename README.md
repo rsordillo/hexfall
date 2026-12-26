@@ -6,7 +6,7 @@ It mixes Jackbox-style phone lobbies, a Catan-style 19-hex map, a shrinking Hung
 
 ## Local laptop setup
 
-You need Node.js 18 or newer.
+Use Node.js 22 (22.12 or newer), the same major version used on Render.
 
 ```bash
 npm install
@@ -50,3 +50,7 @@ npm test
 ```
 
 `npm run dev` starts the API on port 3000 and the Vite UI on port 5173.
+
+For browser regressions, install Chromium with `npx playwright install chromium`.
+Run `npm run test:washup -- --dev` to exercise Vite development mode, or
+`npm run build && npm run test:washup` to test the production bundle.

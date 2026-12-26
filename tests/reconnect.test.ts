@@ -6,9 +6,12 @@ import type { StateSyncPayload } from '../shared/types.ts';
 
 type Client = Socket;
 
-function connect(port: number): Promise<Client> {
+function connect(port: number, hostname?: string): Promise<Client> {
   return new Promise((resolve, reject) => {
-    const socket = io(`http://127.0.0.1:${port}`, { transports: ['websocket'], forceNew: true });
+    const socket = io(`http://127.0.0.1:${port}`, {
+      transports: ['websocket'], forceNew: true,
+      extraHeaders: hostname ? { 'x-forwarded-host': hostname, 'x-forwarded-proto': 'https' } : undefined,
+    });
     const timer = setTimeout(() => reject(new Error('socket connect timeout')), 4000);
     socket.on('connect', () => {
       clearTimeout(timer);
@@ -66,6 +69,27 @@ describe('socket reconnect', () => {
     sockets.length = 0;
     if (closeServer) await closeServer();
     closeServer = null;
+  });
+
+  it('reuses a pending host creation and keeps each room’s QR origin independent', async () => {
+    const server = createHexfallServer({ persist: false });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+    const [first, second, resumed] = await Promise.all(['first', 'second', 'first'].map((name) => connect(port, `${name}.example.test`)));
+    sockets.push(first!, second!, resumed!);
+    const requestId = '0123456789abcdef'.repeat(4);
+    const firstSync = waitForSync(first!, (state) => state.youAreHost, 'first room');
+    first!.emit('host:create', { requestId }); // The browser never receives an acknowledgement.
+    const code = (await firstSync).public.roomCode;
+    first!.close();
+    const other = await emitAck<{ roomCode: string }>(second!, 'host:create', {});
+    const retried = await emitAck<{ roomCode: string; hostToken: string }>(resumed!, 'host:create', { requestId });
+    expect(retried.roomCode).toBe(code);
+    expect(server.rooms.size).toBe(2);
+    await emitAck(resumed!, 'host:resume', retried);
+    expect(server.rooms.get(code)?.joinUrl).toContain('https://first.example.test/');
+    expect(server.rooms.get(other.roomCode)?.joinUrl).toContain('https://second.example.test/');
   });
 
   it('rebinds a new socket.id so Ready and Move work after reconnect', async () => {

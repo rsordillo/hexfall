@@ -20,14 +20,15 @@ export default function Landing() {
           Host
         </Link>
         <form onSubmit={onJoin} className="card p-4">
-          <label className="text-meta">Room code</label>
+          <label htmlFor="room-code" className="text-meta">Room code</label>
           <div className="mt-2 flex gap-2">
             <input
+              id="room-code"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               maxLength={4}
               placeholder="ABCD"
-              className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-3 tracking-[0.35em] outline-none"
+              className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-3 tracking-[0.35em]"
             />
             <button className="btn btn-ghost" type="submit">
               Join
