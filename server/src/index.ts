@@ -1,0 +1,295 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+import type { Avatar } from '../../shared/types.ts';
+import { generateRoomCode, GameRoom, isValidAvatar } from './game/stateMachine.ts';
+import { detectLanIPv4, joinUrlForRoom, listLanCandidates, resolveJoinBaseUrl, type HeaderBag } from './network.ts';
+import { loadSnapshots, saveSnapshots } from './persist.ts';
+import type { ClientToServerEvents, ServerToClientEvents } from './types/events.ts';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT ?? 3000);
+const TIMER_SCALE = Number(process.env.HEXFALL_TIMER_SCALE ?? '1');
+const WEB_DIST = path.resolve(__dirname, '../../web/dist');
+
+const app = express();
+const httpServer = createServer(app);
+const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
+  cors: { origin: true },
+});
+
+app.set('trust proxy', true);
+app.use(express.json({ limit: '150kb' }));
+
+const rooms = new Map<string, GameRoom>();
+const socketMeta = new Map<string, { roomCode: string; playerId?: string; hostToken?: string }>();
+const tapBuckets = new Map<string, { count: number; resetAt: number }>();
+
+for (const room of loadSnapshots(TIMER_SCALE)) {
+  rooms.set(room.roomCode, room);
+}
+
+function persist(): void {
+  saveSnapshots([...rooms.values()]);
+}
+
+function refreshJoinUrls(reqHostBase?: string): void {
+  const lan = listLanCandidates().map((c) => c.address);
+  for (const room of rooms.values()) {
+    room.lanCandidates = lan;
+    const base = room.joinUrlOverride || reqHostBase || resolveJoinBaseUrl(null, PORT);
+    room.joinUrl = joinUrlForRoom(base, room.roomCode);
+  }
+}
+
+function rateLimit(socketId: string): boolean {
+  const now = Date.now();
+  const bucket = tapBuckets.get(socketId);
+  if (!bucket || now > bucket.resetAt) {
+    tapBuckets.set(socketId, { count: 1, resetAt: now + 1000 });
+    return true;
+  }
+  bucket.count += 1;
+  return bucket.count <= 20;
+}
+
+function emitRoom(room: GameRoom): void {
+  const now = Date.now();
+  for (const [socketId, meta] of socketMeta) {
+    if (meta.roomCode !== room.roomCode) continue;
+    const sock = io.sockets.sockets.get(socketId);
+    if (!sock) continue;
+    const youAreHost = Boolean(meta.hostToken && meta.hostToken === room.hostToken);
+    sock.emit('state:sync', room.syncFor(meta.playerId ?? null, youAreHost, now));
+  }
+}
+
+function getRoom(code: string): GameRoom | undefined {
+  return rooms.get(code.toUpperCase());
+}
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, rooms: rooms.size });
+});
+
+app.get('/api/network', (req, res) => {
+  const base = resolveJoinBaseUrl(req, PORT);
+  res.json({
+    port: PORT,
+    lanIp: detectLanIPv4(),
+    candidates: listLanCandidates(),
+    suggestedBaseUrl: base,
+    publicUrl: process.env.PUBLIC_URL ?? null,
+  });
+});
+
+app.get('/', (req, res, next) => {
+  const room = typeof req.query.room === 'string' ? req.query.room.trim().toUpperCase() : '';
+  if (room) {
+    res.redirect(302, `/join/${room}`);
+    return;
+  }
+  next();
+});
+
+app.use(express.static(WEB_DIST));
+app.use((req, res, next) => {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+    next();
+    return;
+  }
+  res.sendFile(path.join(WEB_DIST, 'index.html'), (err) => {
+    if (err) res.status(503).send('Hexfall frontend is not built yet. Run npm start.');
+  });
+});
+
+io.on('connection', (socket) => {
+  socket.on('host:create', (payload, ack) => {
+    try {
+      const existingToken = payload?.hostToken;
+      if (existingToken) {
+        const found = [...rooms.values()].find((r) => r.hostToken === existingToken && r.phase !== 'GAME_OVER');
+        if (found) {
+          socket.join(found.roomCode);
+          socketMeta.set(socket.id, { roomCode: found.roomCode, hostToken: found.hostToken });
+          refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
+          emitRoom(found);
+          ack?.({ ok: true, roomCode: found.roomCode, hostToken: found.hostToken });
+          return;
+        }
+      }
+      const roomCode = generateRoomCode(new Set(rooms.keys()));
+      const room = new GameRoom({ roomCode, timerScale: TIMER_SCALE });
+      rooms.set(roomCode, room);
+      socket.join(roomCode);
+      socketMeta.set(socket.id, { roomCode, hostToken: room.hostToken });
+      refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
+      persist();
+      emitRoom(room);
+      ack?.({ ok: true, roomCode, hostToken: room.hostToken });
+    } catch (err) {
+      ack?.({ ok: false, message: err instanceof Error ? err.message : 'Could not create room' });
+    }
+  });
+
+  socket.on('host:resume', (payload, ack) => {
+    const room = getRoom(payload.roomCode);
+    if (!room || room.hostToken !== payload.hostToken) {
+      ack?.({ ok: false, message: 'Host session not found' });
+      return;
+    }
+    socket.join(room.roomCode);
+    socketMeta.set(socket.id, { roomCode: room.roomCode, hostToken: room.hostToken });
+    refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
+    emitRoom(room);
+    ack?.({ ok: true, roomCode: room.roomCode, hostToken: room.hostToken });
+  });
+
+  socket.on('host:start', (payload) => {
+    const room = getRoom(payload.roomCode);
+    if (!room || room.hostToken !== payload.hostToken) {
+      socket.emit('room:error', { message: 'Only the host can start the match' });
+      return;
+    }
+    try {
+      room.startGame();
+      persist();
+      emitRoom(room);
+    } catch (err) {
+      socket.emit('room:error', { message: err instanceof Error ? err.message : 'Could not start' });
+    }
+  });
+
+  const withHost = (payload: { roomCode: string; hostToken: string }, fn: (room: GameRoom) => void) => {
+    const room = getRoom(payload.roomCode);
+    if (!room || room.hostToken !== payload.hostToken) {
+      socket.emit('room:error', { message: 'Host only' });
+      return;
+    }
+    try {
+      fn(room);
+      persist();
+      emitRoom(room);
+    } catch (err) {
+      socket.emit('room:error', { message: err instanceof Error ? err.message : 'Host action failed' });
+    }
+  };
+
+  socket.on('host:fillBots', (payload) => withHost(payload, (room) => room.fillBots(6)));
+  socket.on('host:kick', (payload) => withHost(payload, (room) => room.kickPlayer(payload.playerId)));
+  socket.on('host:kickAfk', (payload) => withHost(payload, (room) => room.kickAfk()));
+  socket.on('host:skipTimer', (payload) => withHost(payload, (room) => room.skipTimer()));
+  socket.on('host:playAgain', (payload) => withHost(payload, (room) => room.playAgain()));
+
+  socket.on('host:setJoinUrl', (payload) => {
+    const room = getRoom(payload.roomCode);
+    if (!room || room.hostToken !== payload.hostToken) return;
+    room.setJoinUrlOverride(payload.joinUrl);
+    refreshJoinUrls(resolveJoinBaseUrl(socket.request as HeaderBag, PORT));
+    persist();
+    emitRoom(room);
+  });
+
+  socket.on('player:join', (payload, ack) => {
+    try {
+      const room = getRoom(payload.roomCode);
+      if (!room) throw new Error('Room not found');
+      if (payload.playerToken) {
+        const existing = room.playerByToken(payload.playerToken);
+        if (existing) {
+          room.reconnect(payload.playerToken);
+          socket.join(room.roomCode);
+          socketMeta.set(socket.id, { roomCode: room.roomCode, playerId: existing.id });
+          emitRoom(room);
+          ack?.({ ok: true, playerToken: existing.token, playerId: existing.id, roomCode: room.roomCode });
+          return;
+        }
+      }
+      if (!isValidAvatar(payload.avatar as Avatar)) throw new Error('Avatar must be an emoji or a photo under 100 KB');
+      if (!payload.ageBracket) throw new Error('Pick an age bracket');
+      const player = room.addPlayer(payload.name, payload.avatar, payload.ageBracket);
+      socket.join(room.roomCode);
+      socketMeta.set(socket.id, { roomCode: room.roomCode, playerId: player.id });
+      persist();
+      emitRoom(room);
+      ack?.({ ok: true, playerToken: player.token, playerId: player.id, roomCode: room.roomCode });
+    } catch (err) {
+      ack?.({ ok: false, message: err instanceof Error ? err.message : 'Could not join' });
+    }
+  });
+
+  const withPlayer = (fn: (room: GameRoom, playerId: string) => void) => {
+    const meta = socketMeta.get(socket.id);
+    if (!meta?.playerId) {
+      socket.emit('room:error', { message: 'Join a room first' });
+      return;
+    }
+    const room = getRoom(meta.roomCode);
+    if (!room) {
+      socket.emit('room:error', { message: 'Room not found' });
+      return;
+    }
+    try {
+      fn(room, meta.playerId);
+      persist();
+      emitRoom(room);
+    } catch (err) {
+      socket.emit('room:error', { message: err instanceof Error ? err.message : 'Action failed' });
+    }
+  };
+
+  socket.on('player:ready', () => withPlayer((room, id) => room.markReady(id)));
+  socket.on('player:move', (payload) => withPlayer((room, id) => room.submitMove(id, payload)));
+  socket.on('player:craft', (payload) => withPlayer((room, id) => room.craft(id, payload.item)));
+  socket.on('player:accuse', (payload) => withPlayer((room, id) => room.accuse(id, payload.targetId)));
+  socket.on('player:mystery', (payload) => withPlayer((room, id) => room.submitMystery(id, payload.choice)));
+  socket.on('player:encounter', (payload) => withPlayer((room, id) => room.submitEncounter(id, payload.choice)));
+  socket.on('player:poison', (payload) => withPlayer((room, id) => room.submitPoison(id, payload.targetId)));
+  socket.on('player:skipPoison', () => withPlayer((room, id) => room.skipPoison(id)));
+  socket.on('player:minigame', (payload) => {
+    if (!rateLimit(socket.id)) {
+      socket.emit('room:error', { message: 'Too many taps, slow down' });
+      return;
+    }
+    withPlayer((room, id) => room.submitMinigame(id, payload));
+  });
+
+  socket.on('disconnect', () => {
+    const meta = socketMeta.get(socket.id);
+    socketMeta.delete(socket.id);
+    tapBuckets.delete(socket.id);
+    if (!meta?.playerId) return;
+    const room = getRoom(meta.roomCode);
+    if (!room) return;
+    const stillConnected = [...socketMeta.values()].some(
+      (m) => m.roomCode === meta.roomCode && m.playerId === meta.playerId,
+    );
+    if (!stillConnected) {
+      room.markDisconnected(meta.playerId);
+      emitRoom(room);
+    }
+  });
+});
+
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    const before = room.phase;
+    const changed = room.tick(now);
+    if (changed || room.phase !== before) {
+      persist();
+      emitRoom(room);
+    }
+  }
+}, 200);
+
+refreshJoinUrls();
+
+httpServer.listen(PORT, '0.0.0.0', () => {
+  const lan = detectLanIPv4();
+  console.log(`Hexfall listening on http://localhost:${PORT}`);
+  if (lan) console.log(`LAN join base: http://${lan}:${PORT}`);
+  if (process.env.PUBLIC_URL) console.log(`PUBLIC_URL: ${process.env.PUBLIC_URL}`);
+});

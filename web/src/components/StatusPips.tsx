@@ -1,0 +1,55 @@
+import type { Resources } from '@shared/types';
+import { FoodIcon, HeartIcon, IronIcon, ShieldIcon, WoodIcon } from './Icons';
+
+export function LifePips({ lives, max = 3 }: { lives: number; max?: number }) {
+  return (
+    <span className="inline-flex items-center gap-1" aria-label={`${lives} lives`}>
+      {Array.from({ length: max }, (_, i) => (
+        <HeartIcon key={i} filled={i < lives} />
+      ))}
+      <span className="ml-1 hidden h-1.5 w-10 overflow-hidden rounded-full bg-zinc-200 sm:inline-block">
+        <span className="block h-full rounded-full bg-rose-500 transition-all" style={{ width: `${(lives / max) * 100}%` }} />
+      </span>
+    </span>
+  );
+}
+
+export function ShieldBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="chip" style={{ background: '#bfdbfe', color: '#1e3a8a' }}>
+      <ShieldIcon />
+      {count}
+    </span>
+  );
+}
+
+function Bar({ value, max, color }: { value: number; max: number; color: string }) {
+  return (
+    <span className="h-1.5 w-10 overflow-hidden rounded-full bg-white/70">
+      <span className="block h-full rounded-full transition-all" style={{ width: `${Math.min(100, (value / max) * 100)}%`, background: color }} />
+    </span>
+  );
+}
+
+export function ResourceChips({ resources }: { resources: Resources }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className="chip" style={{ background: '#fed7aa', color: '#9a3412' }}>
+        <WoodIcon size={12} />
+        {resources.wood}
+        <Bar value={resources.wood} max={6} color="#9a3412" />
+      </span>
+      <span className="chip" style={{ background: '#bbf7d0', color: '#166534' }}>
+        <FoodIcon size={12} />
+        {resources.food}
+        <Bar value={resources.food} max={6} color="#166534" />
+      </span>
+      <span className="chip" style={{ background: '#bfdbfe', color: '#1e3a8a' }}>
+        <IronIcon size={12} />
+        {resources.iron}
+        <Bar value={resources.iron} max={6} color="#1e3a8a" />
+      </span>
+    </span>
+  );
+}

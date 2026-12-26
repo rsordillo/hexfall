@@ -1,0 +1,112 @@
+import type {
+  AgeBracket,
+  Avatar,
+  Axial,
+  CraftItem,
+  EncounterChoice,
+  MysteryChoice,
+  StateSyncPayload,
+} from '../../../shared/types.ts';
+
+export interface HostCreatePayload {
+  hostToken?: string;
+}
+
+export interface HostStartPayload {
+  roomCode: string;
+  hostToken: string;
+}
+
+export interface HostSetJoinUrlPayload {
+  roomCode: string;
+  hostToken: string;
+  joinUrl: string | null;
+}
+
+export interface PlayerJoinPayload {
+  roomCode: string;
+  name: string;
+  avatar: Avatar;
+  ageBracket?: AgeBracket;
+  playerToken?: string;
+}
+
+export interface PlayerMovePayload {
+  q: number;
+  r: number;
+}
+
+export interface PlayerCraftPayload {
+  item: CraftItem;
+}
+
+export interface PlayerAccusePayload {
+  targetId: string;
+}
+
+export interface PlayerMysteryPayload {
+  choice: MysteryChoice;
+}
+
+export interface PlayerEncounterPayload {
+  choice: EncounterChoice;
+}
+
+export interface PlayerPoisonPayload {
+  targetId: string;
+}
+
+export interface MiniGameSubmitPayload {
+  gameId: string;
+  scoreHint?: number;
+  precisionPos?: number;
+  triviaIndex?: number;
+  elapsedMs?: number;
+  reactionMs?: number;
+  falseStart?: boolean;
+}
+
+export interface ServerToClientEvents {
+  'state:sync': (payload: StateSyncPayload) => void;
+  'room:error': (payload: { message: string }) => void;
+  toast: (payload: { message: string }) => void;
+}
+
+export interface ClientToServerEvents {
+  'host:create': (payload: HostCreatePayload, ack?: (res: HostAck) => void) => void;
+  'host:resume': (payload: { roomCode: string; hostToken: string }, ack?: (res: HostAck) => void) => void;
+  'host:start': (payload: HostStartPayload) => void;
+  'host:setJoinUrl': (payload: HostSetJoinUrlPayload) => void;
+  'host:fillBots': (payload: HostStartPayload) => void;
+  'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
+  'host:kickAfk': (payload: HostStartPayload) => void;
+  'host:skipTimer': (payload: HostStartPayload) => void;
+  'host:playAgain': (payload: HostStartPayload) => void;
+  'player:join': (payload: PlayerJoinPayload, ack?: (res: PlayerAck) => void) => void;
+  'player:ready': () => void;
+  'player:move': (payload: PlayerMovePayload) => void;
+  'player:craft': (payload: PlayerCraftPayload) => void;
+  'player:accuse': (payload: PlayerAccusePayload) => void;
+  'player:mystery': (payload: PlayerMysteryPayload) => void;
+  'player:encounter': (payload: PlayerEncounterPayload) => void;
+  'player:poison': (payload: PlayerPoisonPayload) => void;
+  'player:skipPoison': () => void;
+  'player:minigame': (payload: MiniGameSubmitPayload) => void;
+}
+
+export interface HostAck {
+  ok: boolean;
+  roomCode?: string;
+  hostToken?: string;
+  message?: string;
+}
+
+export interface PlayerAck {
+  ok: boolean;
+  playerToken?: string;
+  playerId?: string;
+  roomCode?: string;
+  message?: string;
+}
+
+export type { Axial };
