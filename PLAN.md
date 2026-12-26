@@ -78,7 +78,7 @@ Axial coordinates `(q, r)` with radius `2`:
 - **Ring 1 (6 hexes):** Inner Ring.
 - **Ring 2 (12 hexes):** Outer Ring (players spawn spread around this ring).
 
-Unexplored hexes start hidden (fog-of-war) and flip open when stepped on, revealing Wood Forest, Food Fields, Iron Mountains, Safe Camp, or Trap/Danger tiles.
+**Randomized per match:** Every new match shuffles the 18 inner and outer ring tiles (balanced distribution of Wood Forest, Food Fields, Iron Mountains, Safe Camp, and Trap/Danger, with the Centre Sanctuary fixed at `(0, 0)`), and randomizes player spawn positions around the Outer Ring. Unexplored hexes start hidden (fog-of-war) and flip open when stepped on.
 
 | Round Band | Active Hexes | Map State |
 | :--- | :--- | :--- |
