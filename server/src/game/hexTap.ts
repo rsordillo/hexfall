@@ -3,6 +3,8 @@ import type { Rng } from './rng.ts';
 export const HEX_TAP_MS = 10_000;
 export const HEX_TAP_COUNT = 7;
 export const HEX_TAP_SOLO_PASS = 6;
+export const HEX_TAP_GOLD_HOLD_MS = 1050;
+export const HEX_TAP_BOMB_HOLD_MS = 820;
 
 export type HexTapKind = 'gold' | 'bomb';
 
@@ -20,7 +22,7 @@ export function generateHexTapSchedule(rng: Rng, durationMs = HEX_TAP_MS): HexTa
   let id = 0;
   while (t < durationMs - 500) {
     const bomb = rng.next() < 0.22;
-    const hold = bomb ? 780 : 700;
+    const hold = bomb ? HEX_TAP_BOMB_HOLD_MS : HEX_TAP_GOLD_HOLD_MS;
     beats.push({
       id,
       hex: rng.int(HEX_TAP_COUNT),
@@ -29,7 +31,7 @@ export function generateHexTapSchedule(rng: Rng, durationMs = HEX_TAP_MS): HexTa
       endMs: Math.min(durationMs, t + hold),
     });
     id += 1;
-    t += 420 + rng.int(180);
+    t += 540 + rng.int(160);
   }
   return beats;
 }

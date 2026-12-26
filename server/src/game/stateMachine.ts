@@ -13,6 +13,7 @@ import type {
   MiniGameMode,
   MurderClue,
   MysteryChoice,
+  MysteryOutcome,
   Phase,
   PlayerPrompt,
   PowerItem,
@@ -49,7 +50,7 @@ import {
   type MapHex,
 } from './mapGen.ts';
 import { classifyGroup, groupLivingByHex, pairFightTriggered } from './encounters.ts';
-import { grantRandomResources, pickSoloChallenge, rollMysteryBox } from './mysteryBox.ts';
+import { grantRandomResources, isMysteryFlip, normalizeMysteryChoice, pickSoloChallenge, rollMysteryBox } from './mysteryBox.ts';
 import { applyEdgeToTrivia, isAgeBracket, pickTrivia, type TriviaQuestion } from './triviaBank.ts';
 import { pickHigherLower, type HigherLowerQuestion } from './higherLowerBank.ts';
 import { applyEdgeToMath, generateMathSprint, type MathQuestion } from './mathSprint.ts';
@@ -157,7 +158,7 @@ export interface InternalPlayer {
   accusationUsed: boolean;
   pendingMove: Axial | null;
   mysteryChoice: MysteryChoice | null;
-  mysteryOutcome: 'resources' | 'challenge' | 'skip' | null;
+  mysteryOutcome: MysteryOutcome | null;
   mysteryOffered: boolean;
   encounterChoice: EncounterChoice | null;
   poisonTargetId: string | null;
@@ -837,7 +838,18 @@ export class GameRoom {
     if (this.phase !== 'REVEAL_AND_BOX') throw new Error('No Mystery Box right now');
     const player = this.requireLiving(playerId);
     if (!player.mysteryOffered) throw new Error('Mystery Box is only for solo hexes');
-    player.mysteryChoice = choice;
+    const normalized = normalizeMysteryChoice(choice);
+    if (!normalized) throw new Error('Choose Flip or Skip');
+    if (player.mysteryChoice) {
+      this.maybeAdvance(now);
+      return;
+    }
+    player.mysteryChoice = normalized;
+    if (normalized === 'flip') {
+      player.mysteryOutcome = rollMysteryBox(this.rng);
+    } else {
+      player.mysteryOutcome = 'skip';
+    }
     this.maybeAdvance(now);
   }
 
@@ -1564,7 +1576,7 @@ export class GameRoom {
           this.submitMove(bot.id, dest, now);
           acted = true;
         } else if (this.phase === 'REVEAL_AND_BOX' && bot.mysteryOffered && !bot.mysteryChoice) {
-          this.submitMystery(bot.id, this.rng.next() < 0.7 ? 'open' : 'skip', now);
+          this.submitMystery(bot.id, this.rng.next() < 0.7 ? 'flip' : 'skip', now);
           acted = true;
         } else if (this.phase === 'ENCOUNTER_DECISION') {
           if (this.pairPartners(bot) && !bot.encounterChoice) {
@@ -1877,6 +1889,8 @@ export class GameRoom {
       submittedMove: Boolean(player.pendingMove),
       pendingMove: player.pendingMove ? { q: player.pendingMove.q, r: player.pendingMove.r } : null,
       submittedMystery: Boolean(player.mysteryChoice),
+      mysteryChoice: player.mysteryChoice,
+      mysteryOutcome: player.mysteryOutcome,
       submittedEncounter: Boolean(player.encounterChoice),
       submittedPoison: player.poisonDecided,
       submittedMiniGame: player.miniGameSubmitted,
@@ -1985,15 +1999,19 @@ export class GameRoom {
     return this.showdown ? SHOWDOWN_MAX_LIVES : MAX_LIVES;
   }
 
+  private clearMysteryOutcomes(): void {
+    for (const player of this.players) player.mysteryOutcome = null;
+  }
+
   private beginRound(now: number): void {
     this.roundChanges = {};
     this.estimateReveals = {};
+    this.clearMysteryOutcomes();
     if (onlyOneHexRemains(this.map) && this.living().length === 2) {
       this.maybeStartShowdown([]);
       for (const p of this.living()) {
         p.q = 0;
         p.r = 0;
-        p.mysteryOutcome = null;
         p.doubleMoveArmed = false;
       }
       this.enterPhase('MINIGAMES_AND_BOXES', now);
@@ -2011,7 +2029,6 @@ export class GameRoom {
     for (const p of this.living()) {
       p.q = 0;
       p.r = 0;
-      p.mysteryOutcome = null;
       p.doubleMoveArmed = false;
     }
     this.enterPhase('MINIGAMES_AND_BOXES', now);
@@ -2070,15 +2087,18 @@ export class GameRoom {
 
   private beginEncounters(): void {
     for (const p of this.living()) {
-      p.mysteryOutcome = null;
-      if (this.isSolo(p) && p.mysteryChoice === 'open') {
-        const roll = rollMysteryBox(this.rng);
-        p.mysteryOutcome = roll;
-        if (roll === 'resources') {
+      if (this.isSolo(p) && isMysteryFlip(p.mysteryChoice)) {
+        if (p.mysteryOutcome !== 'resources' && p.mysteryOutcome !== 'challenge') {
+          p.mysteryOutcome = rollMysteryBox(this.rng);
+        }
+        if (p.mysteryOutcome === 'resources') {
           grantRandomResources(p.resources, this.rng, 2);
         }
-      } else if (this.isSolo(p)) {
+      } else if (p.mysteryOffered && this.isSolo(p)) {
+        p.mysteryChoice = p.mysteryChoice ?? 'skip';
         p.mysteryOutcome = 'skip';
+      } else {
+        p.mysteryOutcome = null;
       }
     }
   }
@@ -2144,6 +2164,14 @@ export class GameRoom {
       }
     }
     this.pendingTraps = [];
+
+    for (const player of this.players) {
+      if (player.mysteryOutcome === 'skip') {
+        feed.push(this.event('info', `${player.name} skipped the Mystery Box.`));
+      } else if (player.mysteryOutcome === 'resources') {
+        feed.push(this.event('info', `${player.name} flipped the Mystery Box and found supplies.`));
+      }
+    }
 
     const contests = this.miniGames.map((game) => {
       this.finalizeMissingScores(game, now);
@@ -2449,7 +2477,10 @@ export class GameRoom {
     }
     if (this.phase === 'REVEAL_AND_BOX') {
       for (const p of this.soloPlayers()) {
-        if (!p.mysteryChoice) p.mysteryChoice = 'skip';
+        if (!p.mysteryChoice) {
+          p.mysteryChoice = 'skip';
+          p.mysteryOutcome = 'skip';
+        }
       }
     }
     if (this.phase === 'ENCOUNTER_DECISION') {

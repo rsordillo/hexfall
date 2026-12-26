@@ -414,7 +414,7 @@ export default function HostApp() {
             )}
             <div className="mt-3 grid gap-2">
               <FallenRow players={pub.players} />
-              <CluesPanel clues={pub.clues ?? []} compact />
+              <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />
             </div>
             {pub.miniGames.length > 0 && !pub.showdown && !pub.suddenDeath && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -468,17 +468,41 @@ export default function HostApp() {
                     )}
                     {g.splitOrSteal?.revealed && (
                       <p className="mt-2 text-body">
-                        {g.playerIds.map((id) => `${pub.players.find((p) => p.id === id)?.name}: ${g.splitOrSteal!.choices[id]}`).join(' · ')}
+                        {g.playerIds.map((id) => {
+                          const player = pub.players.find((p) => p.id === id);
+                          return (
+                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+                              {player && <AvatarView avatar={player.avatar} size={20} />}
+                              {player?.name}: {g.splitOrSteal!.choices[id]}
+                            </span>
+                          );
+                        })}
                       </p>
                     )}
                     {g.rps && (
                       <p className="mt-2 text-body">
-                        R{g.rps.round} · {g.playerIds.map((id) => `${pub.players.find((p) => p.id === id)?.name} ${g.rps!.scores[id] ?? 0}`).join(' · ')}
+                        R{g.rps.round} · {g.playerIds.map((id) => {
+                          const player = pub.players.find((p) => p.id === id);
+                          return (
+                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+                              {player && <AvatarView avatar={player.avatar} size={20} />}
+                              {player?.name} {g.rps!.scores[id] ?? 0}
+                            </span>
+                          );
+                        })}
                       </p>
                     )}
                     {g.hexTap && (
                       <p className="mt-2 text-body">
-                        {g.playerIds.map((id) => `${pub.players.find((p) => p.id === id)?.name} ${g.hexTap!.scores[id] ?? 0}`).join(' · ')}
+                        {g.playerIds.map((id) => {
+                          const player = pub.players.find((p) => p.id === id);
+                          return (
+                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+                              {player && <AvatarView avatar={player.avatar} size={20} />}
+                              {player?.name} {g.hexTap!.scores[id] ?? 0}
+                            </span>
+                          );
+                        })}
                       </p>
                     )}
                     {g.quickDraw && (
@@ -496,14 +520,26 @@ export default function HostApp() {
             <h2 className="text-heading mb-3">Feed</h2>
             <div className="space-y-2">
               {feed.slice().reverse().map((e, i) => (
-                <FeedCard key={e.id} event={e} delayMs={i * 60} />
+                <FeedCard key={e.id} event={e} delayMs={i * 60} players={pub.players} />
               ))}
             </div>
             {pub.phase === 'GAME_OVER' && (
               <div className="mt-4 rounded-2xl px-4 py-4" style={{ background: '#fef08a', color: '#713f12' }}>
                 <div className="text-meta">Winner</div>
-                <div className="text-heading">{winner?.name ?? 'None'}</div>
-                {pub.murdererReveal && <div className="text-body mt-2">Murderer: {pub.murdererReveal.name}</div>}
+                <div className="mt-1 flex items-center gap-2 text-heading">
+                  {winner && <AvatarView avatar={winner.avatar} size={28} />}
+                  {winner?.name ?? 'None'}
+                </div>
+                {pub.murdererReveal && (
+                  <div className="text-body mt-2 flex items-center gap-2">
+                    Murderer:
+                    {(() => {
+                      const murderer = pub.players.find((player) => player.id === pub.murdererReveal?.id);
+                      return murderer ? <AvatarView avatar={murderer.avatar} size={22} /> : null;
+                    })()}
+                    {pub.murdererReveal.name}
+                  </div>
+                )}
               </div>
             )}
           </aside>

@@ -173,7 +173,7 @@ describe('host round wash-up', () => {
     const host = room.syncFor(null, true).public;
     const phone = room.syncFor(other!.id, false).public;
     for (const view of [host, phone]) {
-      expect(view.lastSummary.every((event) => event.kind !== 'accusation' && !event.text.includes(murderer.name))).toBe(true);
+      expect(view.lastSummary.every((event) => event.kind !== 'accusation' && !/accus|murderer/i.test(event.text))).toBe(true);
     }
     expect(phone.roundWashup).toBeNull();
   });

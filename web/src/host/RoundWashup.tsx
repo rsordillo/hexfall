@@ -1,5 +1,6 @@
-import type { ContestResult, MiniGameKind, PublicRoomState } from '@shared/types';
+import type { ContestResult, MiniGameKind, PublicPlayer, PublicRoomState } from '@shared/types';
 import FeedCard from '../components/FeedCard';
+import { NamedPlayer } from '../components/FeedText';
 
 const GAME_NAMES: Record<MiniGameKind, string> = {
   precision: 'Precision Stop',
@@ -34,13 +35,13 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
       <section aria-labelledby="washup-heading" className="card space-y-3 p-5">
         <h2 id="washup-heading" className="text-heading">Round {round} wash-up</h2>
         <p>Detailed results are unavailable for this round.</p>
-        {lastSummary.map((event) => <FeedCard key={event.id} event={event} />)}
+        {lastSummary.map((event) => <FeedCard key={event.id} event={event} players={players} />)}
       </section>
     );
   }
 
   return (
-    <section aria-labelledby="washup-heading" className="card space-y-4 p-5">
+    <section aria-labelledby="washup-heading" className="card min-w-0 max-w-full space-y-4 overflow-x-hidden p-5">
       <header>
         <h2 id="washup-heading" className="text-heading">Round {round} wash-up</h2>
         {roundWashup.clash && <p className="text-body">
@@ -61,20 +62,22 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
                 shieldsUsed > 0 ? `Used ${shieldsUsed} ${shieldsUsed === 1 ? 'shield' : 'shields'}` : null,
                 dead ? 'Died' : null,
               ].filter(Boolean);
-              return <li key={id} className="rounded-xl border border-zinc-200 p-3">
-                <strong className="break-words">{name(id)}</strong> · {details.join(' · ')}
+              const player = players.find((entry) => entry.id === id);
+              return <li key={id} className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-zinc-200 p-3">
+                {player ? <NamedPlayer player={player} size={24} /> : <strong className="break-words">{name(id)}</strong>}
+                <span>· {details.join(' · ')}</span>
               </li>;
             })}
           </ul>
         )}
         {lastSummary.length > 0 && (
           <div className="mt-3 space-y-2">
-            {lastSummary.filter((event) => event.kind === 'murder').map((event) => <FeedCard key={event.id} event={event} />)}
+            {lastSummary.filter((event) => event.kind === 'murder').map((event) => <FeedCard key={event.id} event={event} players={players} />)}
             {lastSummary.some((event) => event.kind !== 'murder') && (
               <details>
                 <summary className="cursor-pointer">Round feed</summary>
                 <div className="mt-2 space-y-2">
-                  {lastSummary.filter((event) => event.kind !== 'murder').map((event) => <FeedCard key={event.id} event={event} />)}
+                  {lastSummary.filter((event) => event.kind !== 'murder').map((event) => <FeedCard key={event.id} event={event} players={players} />)}
                 </div>
               </details>
             )}
@@ -82,41 +85,54 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
         )}
       </section>
       {contests.length === 0 && <p>No contests this round.</p>}
-      <div className={`grid items-start gap-3 ${contests.length > 1 ? 'lg:grid-cols-2' : ''}`}>
-        {contests.map((contest) => <ContestCard key={contest.id} contest={contest} name={name} />)}
+      <div className={`grid min-w-0 items-start gap-3 ${contests.length > 1 ? 'xl:grid-cols-2' : ''}`}>
+        {contests.map((contest) => <ContestCard key={contest.id} contest={contest} name={name} players={players} />)}
       </div>
     </section>
   );
 }
 
-function ContestCard({ contest, name }: { contest: ContestResult; name: (id: string) => string }) {
+function ContestCard({ contest, name, players }: { contest: ContestResult; name: (id: string) => string; players: PublicPlayer[] }) {
   const title = `${GAME_NAMES[contest.kind]}${contest.hex ? ` · ${contest.hex}` : ''}`;
   return (
-    <article className="min-w-0 rounded-2xl border border-zinc-200 p-4">
+    <article className="min-w-0 max-w-full rounded-2xl border border-zinc-200 p-4">
       <h3 className="text-heading">{title}</h3>
       {contest.kind === 'estimate' && contest.answers[0] && (
         <p className="mt-1">{contest.answers[0].prompt} <strong>Correct answer</strong>: {contest.answers[0].answer}</p>
       )}
-      <table aria-label={`${title} results`} className="mt-2 w-full text-left text-body [overflow-wrap:anywhere]">
-        <thead>
-          <tr className="border-b border-zinc-200">
-            <th scope="col" className="py-1 pr-2">Rank</th>
-            <th scope="col" className="py-1 pr-2">Player</th>
-            <th scope="col" className="py-1 pr-2">Score</th>
-            <th scope="col" className="py-1">Result</th>
-          </tr>
-        </thead>
-        <tbody>
-          {contest.players.map((row) => (
-            <tr key={row.id} className="border-b border-zinc-100 last:border-0">
-              <td className="py-1 pr-2">{row.rank ?? '—'}</td>
-              <th scope="row" className="py-1 pr-2">{name(row.id)}</th>
-              <td className="py-1 pr-2">{row.score ?? (row.noShow ? 'No-show' : '—')}{row.edge && row.score && ' · Edge'}</td>
-              <td className="py-1">{OUTCOMES[row.outcome]}</td>
+      <div className="mt-2 w-full min-w-0">
+        <table aria-label={`${title} results`} className="w-full table-fixed text-left text-body">
+          <colgroup>
+            <col className="w-14" />
+            <col />
+            <col className="w-[30%]" />
+            <col className="w-[11.5rem]" />
+          </colgroup>
+          <thead>
+            <tr className="border-b border-zinc-200">
+              <th scope="col" className="py-1 pr-2">Rank</th>
+              <th scope="col" className="py-1 pr-2">Player</th>
+              <th scope="col" className="py-1 pr-2">Score</th>
+              <th scope="col" className="py-1 whitespace-nowrap">Result</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {contest.players.map((row) => (
+              <tr key={row.id} className="border-b border-zinc-100 last:border-0">
+                <td className="py-1 pr-2 align-middle">{row.rank ?? '—'}</td>
+                <th scope="row" className="min-w-0 py-1 pr-2 align-middle font-medium">
+                  {(() => {
+                    const player = players.find((entry) => entry.id === row.id);
+                    return player ? <NamedPlayer player={player} size={24} /> : name(row.id);
+                  })()}
+                </th>
+                <td className="py-1 pr-2 align-middle break-words">{row.score ?? (row.noShow ? 'No-show' : '—')}{row.edge && row.score && ' · Edge'}</td>
+                <td className="py-1 align-middle whitespace-nowrap">{OUTCOMES[row.outcome]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {contest.kind === 'trivia' && contest.answers.length > 0 && (
         <div className="mt-3">
           <h4 className="font-semibold">Answer key</h4>

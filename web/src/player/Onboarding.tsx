@@ -15,7 +15,7 @@ const STEPS = [
   },
   {
     title: 'Face Others',
-    sentence: 'Alone opens a box, two players choose, three or more fight.',
+    sentence: 'Alone flips a coin, two players choose, three or more fight.',
     art: (
       <div className="flex items-center justify-center gap-2">
         <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fef08a', color: '#713f12' }}>1 Box</span>

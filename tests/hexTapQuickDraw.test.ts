@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyHexTapScore, generateHexTapSchedule, HEX_TAP_COUNT, HEX_TAP_MS } from '../server/src/game/hexTap.ts';
+import { applyHexTapScore, generateHexTapSchedule, HEX_TAP_COUNT, HEX_TAP_GOLD_HOLD_MS, HEX_TAP_MS } from '../server/src/game/hexTap.ts';
 import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { createRng } from '../server/src/game/rng.ts';
 import { QUICK_DRAW_TAP_WINDOW_MS, quickDrawMatchWinner, quickDrawRoundWinner } from '../server/src/game/quickDraw.ts';
@@ -51,6 +51,8 @@ describe('hex tap and quick draw', () => {
     expect(schedule.some((beat) => beat.kind === 'gold')).toBe(true);
     expect(schedule.some((beat) => beat.kind === 'bomb')).toBe(true);
     expect(schedule.at(-1)!.endMs).toBeLessThanOrEqual(HEX_TAP_MS);
+    expect(schedule.filter((beat) => beat.kind === 'gold').every((beat) => beat.endMs - beat.startMs >= HEX_TAP_GOLD_HOLD_MS - 1 || beat.endMs === HEX_TAP_MS)).toBe(true);
+    expect(HEX_TAP_GOLD_HOLD_MS).toBeGreaterThanOrEqual(1000);
     expect(applyHexTapScore(3, 'gold')).toBe(4);
     expect(applyHexTapScore(3, 'bomb')).toBe(2);
   });

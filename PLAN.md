@@ -10,7 +10,7 @@ It combines Jackbox-style QR phone lobbies, Catan-style 19-hex exploration, a Hu
 
 ### Surfaces
 - **Host Screen (`/host`):** Big-screen landscape view for a TV or laptop. Displays the QR code lobby, animated 19-hex map, collapse warnings, encounter spotlights, delayed end-of-round damage feed, and final standings.
-- **Player Controllers (`/join/:roomCode` and `/?room=ABCD`):** Zero-install mobile web UI. Players scan the QR code, enter a name, pick a preset emoji avatar, receive private role/inventory prompts, choose movement, craft items, open Mystery Boxes, play mini-games, and optionally accuse the Murderer.
+- **Player Controllers (`/join/:roomCode` and `/?room=ABCD`):** Zero-install mobile web UI. Players scan the QR code, enter a name, pick a preset emoji avatar, receive private role/inventory prompts, choose movement, craft items, flip or skip Mystery Boxes, play mini-games, and optionally accuse the Murderer.
 - **Landing Page (`/`):** Quick entry with "Host a Game" and "Join with Room Code".
 
 ### Running Locally at $0 (with 5G Fallback)
@@ -115,9 +115,10 @@ Players accumulate Wood, Food, and Iron across rounds. The phone Move screen sho
 | **Double Move** | `1 Wood + 1 Food + 1 Iron` | During Move, tap to highlight active hexes within 2 steps. Resources are spent only when a 2-step move locks in. Tap again to cancel without spending. |
 
 ### 3.4 Encounters & Mystery Boxes
-- **Solo arrival (Mystery Box):** A player who voluntarily moves and ends alone gets one `Open` or `Skip` choice, even on a revisit. Staying and forced movement never grant boxes. The first valid choice is final; the server rolls once on Open:
+- **Solo arrival (Mystery Box):** A player who voluntarily moves and ends alone gets one `Flip` or `Skip` choice, even on a revisit. Staying and forced movement never grant boxes. The phone shows a clickable coin with `Flip` and `Skip`. The first valid choice is final; the server rolls once on Flip:
   - **50% Resource Drop:** `+2` random resources awarded before the round summary.
   - **50% Solo Challenge:** Pass to earn one Edge (max one held); fail or time out to queue `1` damage. Spend Edge on the first valid answer or tap in your next eligible normal-round game, not on a no-show or in Sudden Death.
+  - **Skip:** Safe exit. No reward and no life lost. The skip is reported in the round feed, and the player's turn resolves immediately without waiting for timeout.
 - **2 players on a hex:** Both secretly pick `Truce` or `Fight`. Both Truce = no duel; either Fight = 1v1 mini-game.
 - **3+ players on a hex:** Automatically start a free-for-all mini-game. In either normal-round format, only a sole lowest-ranked player takes `1` damage. See section 4 for scores and no-shows.
 

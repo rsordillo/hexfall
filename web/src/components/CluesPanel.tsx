@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import type { MurderClue } from '@shared/types';
+import type { MurderClue, PublicPlayer } from '@shared/types';
+import { NamedPlayer } from './FeedText';
 
 export default function CluesPanel({
   clues,
+  players = [],
   compact = false,
 }: {
   clues: MurderClue[];
+  players?: PublicPlayer[];
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -22,11 +25,16 @@ export default function CluesPanel({
       {open && (
         <div className="mt-2 space-y-1.5 rounded-2xl border border-zinc-200 bg-white px-3 py-2">
           {clues.length === 0 && <p className="text-body">No murders yet</p>}
-          {clues.map((clue, i) => (
-            <p key={`${clue.victimId}-${clue.round}-${i}`} className="text-body">
-              R{clue.round}: {clue.victimName} on hex {clue.hexLabel}
-            </p>
-          ))}
+          {clues.map((clue, i) => {
+            const victim = players.find((player) => player.id === clue.victimId);
+            return (
+              <p key={`${clue.victimId}-${clue.round}-${i}`} className="flex flex-wrap items-center gap-1.5 text-body">
+                <span>R{clue.round}:</span>
+                {victim ? <NamedPlayer player={victim} /> : <span>{clue.victimName}</span>}
+                <span>on hex {clue.hexLabel}</span>
+              </p>
+            );
+          })}
         </div>
       )}
     </div>
