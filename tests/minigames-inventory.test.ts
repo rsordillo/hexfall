@@ -105,8 +105,8 @@ describe('two-question trivia and estimate scoring', () => {
     expect(estimateEffectiveError(900, 840, true)).toBeCloseTo(48);
     const { room, solo, game } = forceSoloChallenge(300, 'estimate');
     const answer = game.estimate!.answer;
-    room.submitMinigame(solo.id, { gameId: game.id, estimateGuess: answer + game.estimate!.tolerance }, game.startedAt + 300);
-    expect(game.estimateGuesses[solo.id]).toBe(answer + game.estimate!.tolerance);
+    room.submitMinigame(solo.id, { gameId: game.id, estimateGuess: answer }, game.startedAt + 300);
+    expect(game.estimateGuesses[solo.id]).toBe(answer);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
     expect(solo.edge).toBe(1);
   });

@@ -50,16 +50,31 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
     return () => window.clearTimeout(t);
   }, [feedback, game?.kind]);
 
-  if (!game) return null;
+  if (!game) {
+    return (
+      <section className="card space-y-3 p-5">
+        <h2 className="text-heading">Get ready</h2>
+        <p className="text-body">Waiting for the game…</p>
+      </section>
+    );
+  }
   if (feedback && game.kind !== 'estimate' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
   if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   if (game.kind === 'trivia') {
+    if (!game.trivia?.options?.length) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Trivia</h2>
+          <p className="text-body">Loading questions…</p>
+        </section>
+      );
+    }
     return (
       <TriviaGame
         gameId={game.id}
-        trivia={game.trivia!}
+        trivia={game.trivia}
       />
     );
   }
@@ -80,28 +95,92 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
     );
   }
   if (game.kind === 'math') {
-    return <MathSprint gameId={game.id} math={game.math!} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+    if (!game.math?.options?.length) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Math</h2>
+          <p className="text-body">Loading questions…</p>
+        </section>
+      );
+    }
+    return <MathSprint gameId={game.id} math={game.math} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   }
   if (game.kind === 'higher_lower') {
-    return <HigherLower gameId={game.id} question={game.higherLower!} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+    if (!game.higherLower) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Higher or Lower</h2>
+          <p className="text-body">Loading…</p>
+        </section>
+      );
+    }
+    return <HigherLower gameId={game.id} question={game.higherLower} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   }
   if (game.kind === 'tic_tac_toe') {
-    return <TicTacToeGame gameId={game.id} board={game.ticTacToe!} serverNowHint={game.remainingMs} />;
+    if (!game.ticTacToe) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Tic-Tac-Toe</h2>
+          <p className="text-body">Loading board…</p>
+        </section>
+      );
+    }
+    return <TicTacToeGame gameId={game.id} board={game.ticTacToe} serverNowHint={game.remainingMs} />;
   }
   if (game.kind === 'split_or_steal') {
-    return <SplitOrStealGame gameId={game.id} state={game.splitOrSteal!} />;
+    if (!game.splitOrSteal) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Split or Steal</h2>
+          <p className="text-body">Loading…</p>
+        </section>
+      );
+    }
+    return <SplitOrStealGame gameId={game.id} state={game.splitOrSteal} />;
   }
   if (game.kind === 'connect_four') {
-    return <ConnectFourGame gameId={game.id} state={game.connectFour!} />;
+    if (!game.connectFour) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Connect 4</h2>
+          <p className="text-body">Loading board…</p>
+        </section>
+      );
+    }
+    return <ConnectFourGame gameId={game.id} state={game.connectFour} />;
   }
   if (game.kind === 'rps') {
-    return <RpsGame gameId={game.id} state={game.rps!} />;
+    if (!game.rps) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Rock Paper Scissors</h2>
+          <p className="text-body">Loading…</p>
+        </section>
+      );
+    }
+    return <RpsGame gameId={game.id} state={game.rps} />;
   }
   if (game.kind === 'hex_tap') {
-    return <HexTapGame gameId={game.id} state={game.hexTap!} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+    if (!game.hexTap) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Hex Tap</h2>
+          <p className="text-body">Loading…</p>
+        </section>
+      );
+    }
+    return <HexTapGame gameId={game.id} state={game.hexTap} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   }
   if (game.kind === 'quick_draw') {
-    return <QuickDrawGame gameId={game.id} state={game.quickDraw!} serverNow={serverNow} />;
+    if (!game.quickDraw) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">Quick Draw</h2>
+          <p className="text-body">Loading…</p>
+        </section>
+      );
+    }
+    return <QuickDrawGame gameId={game.id} state={game.quickDraw} serverNow={serverNow} />;
   }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }

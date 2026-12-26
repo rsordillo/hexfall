@@ -42,12 +42,8 @@ export function skipSolos(room: GameRoom, now = 4_000): void {
 }
 
 export function resolveEncountersPeacefully(room: GameRoom, now = 5_000): void {
-  if (room.phase !== 'ENCOUNTER_DECISION') room.expirePhase(now);
+  if (room.phase === 'REVEAL_AND_BOX') room.expirePhase(now);
   if (room.phase !== 'ENCOUNTER_DECISION') return;
-  for (const p of room.living()) {
-    const group = room.living().filter((o) => o.q === p.q && o.r === p.r);
-    if (group.length === 2 && !room.isSuddenDeath()) room.submitEncounter(p.id, 'truce', now);
-  }
   const murderer = room.players.find((p) => p.role === 'MURDERER' && p.isAlive);
   if (murderer && room.phase === 'ENCOUNTER_DECISION') {
     try {
@@ -60,7 +56,7 @@ export function resolveEncountersPeacefully(room: GameRoom, now = 5_000): void {
 }
 
 export function finishMinigamesWithScores(room: GameRoom, scores: Record<string, number>, now = 6_000): void {
-  if (room.phase !== 'MINIGAMES_AND_BOXES') room.expirePhase(now);
+  if (room.phase === 'ENCOUNTER_DECISION') resolveEncountersPeacefully(room, now);
   if (room.phase !== 'MINIGAMES_AND_BOXES') return;
   for (const game of room.miniGames) {
     for (const id of game.playerIds) {

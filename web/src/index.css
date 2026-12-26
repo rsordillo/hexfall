@@ -27,12 +27,18 @@
 
 html, body, #root {
   min-height: 100%;
+  min-height: 100dvh;
   margin: 0;
   background: var(--canvas);
   color: var(--ink);
   font-family: "Plus Jakarta Sans", sans-serif;
   font-size: var(--fs-body);
   line-height: 1.45;
+}
+
+.player-shell {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 button, input {
@@ -156,6 +162,16 @@ button, input {
   pointer-events: none;
 }
 
+.hex-move-trail {
+  fill: none;
+  stroke: #18181b;
+  stroke-width: 2.4;
+  stroke-dasharray: 7 5;
+  stroke-linecap: round;
+  opacity: 0.72;
+  filter: drop-shadow(0 0 4px rgba(24, 24, 27, 0.45));
+}
+
 .hex-tappable {
   outline: none;
 }
@@ -172,7 +188,8 @@ button, input {
   .hex-legal .hex-face,
   .hex-cracking .hex-face,
   .hex-you-ring,
-  .event-card {
+  .event-card,
+  .hex-move-trail {
     animation: none;
   }
 
@@ -415,8 +432,8 @@ button, input {
   padding: 0;
   background: transparent;
   cursor: pointer;
-  width: 168px;
-  height: 188px;
+  width: 112px;
+  height: 120px;
   perspective: 820px;
 }
 
@@ -430,17 +447,17 @@ button, input {
 
 .mystery-coin-lift {
   display: block;
-  width: 156px;
-  height: 156px;
-  margin: 16px auto 0;
+  width: 104px;
+  height: 104px;
+  margin: 8px auto 0;
   transform-style: preserve-3d;
 }
 
 .mystery-coin-inner {
   position: relative;
   display: block;
-  width: 156px;
-  height: 156px;
+  width: 104px;
+  height: 104px;
   transform-style: preserve-3d;
   transition: transform 0.45s ease;
 }
