@@ -28,8 +28,8 @@ export function groupLivingByHex(players: EncounterPlayer[]): HexGroup[] {
   }));
 }
 
-export function classifyGroup(size: number, suddenDeath: boolean): 'solo' | 'pair' | 'ffa' {
-  if (suddenDeath || size >= 3) return 'ffa';
+export function classifyGroup(size: number, suddenDeath: boolean): 'solo' | 'pair' | 'brawl' {
+  if (suddenDeath || size >= 3) return 'brawl';
   if (size === 2) return 'pair';
   return 'solo';
 }

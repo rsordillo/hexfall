@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, PlayerPrompt } from '@shared/types';
+import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { socket } from '../lib/socket';
 import HexTapGame from './HexTapGame';
 
@@ -40,6 +41,9 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
   const feedback = game?.answerFeedback;
   const [holdFeedback, setHoldFeedback] = useState(Boolean(feedback));
   const seenSeq = useRef(0);
+  const startKey = game ? `hexfall.start.${game.id}` : '';
+  const [started, setStarted] = useState(() => Boolean(game && (sessionStorage.getItem(startKey) === '1' || serverNow >= game.playStartsAt)));
+  const [now, setNow] = useState(serverNow);
 
   useEffect(() => {
     if (!feedback || feedback.seq === seenSeq.current) return;
@@ -50,7 +54,35 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
     return () => window.clearTimeout(t);
   }, [feedback, game?.kind]);
 
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!game || started) return;
+    if (now >= game.playStartsAt || now >= game.readyEndsAt) {
+      sessionStorage.setItem(startKey, '1');
+      setStarted(true);
+    }
+  }, [game, now, startKey, started]);
+
   if (!game) return null;
+  if (!started && now < game.playStartsAt) {
+    const seconds = Math.max(0, Math.ceil((game.readyEndsAt - now) / 1000));
+    return (
+      <StartGate
+        title={game.title || GAME_TITLES[game.kind]}
+        rule={game.rules || GAME_RULES[game.kind]}
+        seconds={seconds}
+        onStart={() => {
+          sessionStorage.setItem(startKey, '1');
+          setStarted(true);
+          socket.emit('player:minigame', { gameId: game.id, tapToStart: true });
+        }}
+      />
+    );
+  }
   if (feedback && game.kind !== 'estimate' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
@@ -103,24 +135,17 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
   if (game.kind === 'quick_draw') {
     return <QuickDrawGame gameId={game.id} state={game.quickDraw!} serverNow={serverNow} />;
   }
+  if (game.kind === 'hot_potato') {
+    return <HotPotatoGame gameId={game.id} state={game.hotPotato!} />;
+  }
+  if (game.kind === 'speed_tap') {
+    return <SpeedTapGame gameId={game.id} state={game.speedTap!} />;
+  }
+  if (game.kind === 'card_higher_lower') {
+    return <CardHigherLowerGame gameId={game.id} state={game.cardHigherLower!} />;
+  }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }
-
-const GAME_RULES = {
-  precision: 'Tap Stop right when the moving marker hits the target zone.',
-  trivia: 'Pick the correct answer before time runs out.',
-  estimate: 'Guess the number as closely as you can.',
-  blind: 'Count 7.0 seconds in your head, then tap Stop as close to the target as you can.',
-  memory: 'Watch the tile pattern flash, then tap the same tiles in order.',
-  math: 'Solve each problem and tap the right answer.',
-  higher_lower: 'Tap the side that is higher or lower, as the prompt asks.',
-  tic_tac_toe: 'Take turns placing your mark and get three in a row.',
-  split_or_steal: 'Secretly pick Split or Steal. Both Split survive; a Steal beats Split.',
-  connect_four: 'Drop a disc into a column and get four in a row.',
-  rps: 'Throw rock, paper, or scissors at the same time. First to 2 wins.',
-  reaction: 'Wait for green, then tap as fast as you can.',
-  quick_draw: 'Wait for DRAW!, then tap as fast as you can. Tapping early is a foul.',
-} as const;
 
 function GameRule({ text }: { text: string }) {
   return <p className="text-body">{text}</p>;
@@ -136,13 +161,26 @@ function useStarted(gameId: string) {
   return { started, start };
 }
 
-function StartGate({ title, rule, onStart }: { title: string; rule: string; onStart: () => void }) {
+function StartGate({
+  title,
+  rule,
+  seconds,
+  onStart,
+}: {
+  title: string;
+  rule: string;
+  seconds?: number;
+  onStart: () => void;
+}) {
   return (
-    <section className="card space-y-4 p-5">
-      <h2 className="text-heading">{title}</h2>
+    <section className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">{title}</h2>
+        {typeof seconds === 'number' && <span className="chip">{seconds}s</span>}
+      </div>
       <GameRule text={rule} />
-      <button type="button" onClick={onStart} className="btn btn-primary w-full">
-        Start
+      <button type="button" onClick={onStart} className="btn btn-primary w-full py-4">
+        Tap to Start
       </button>
     </section>
   );
@@ -930,6 +968,127 @@ function QuickDrawGame({
       >
         {game.youTapped ? 'Locked' : roundOver ? 'Round over' : draw ? 'DRAW!' : 'Wait'}
       </button>
+    </section>
+  );
+}
+
+function HotPotatoGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['hotPotato'];
+}) {
+  const game = state!;
+  const pass = (targetId: string) => {
+    if (!game.youHold || !game.canPass || game.exploding) return;
+    socket.emit('player:minigame', { gameId, hotPotatoPass: targetId });
+  };
+  return (
+    <section className={`card space-y-3 p-5 ${game.youHold ? 'hot-potato-bomb' : ''}`}>
+      <h2 className="text-heading">Hot Potato Bomb</h2>
+      <p className="text-body">
+        {game.exploding
+          ? `${game.holderName} was holding the bomb!`
+          : game.youHold
+            ? 'You have the bomb! Tap another player to pass it.'
+            : `${game.holderName} has the bomb.`}
+      </p>
+      <div className="grid gap-2">
+        {game.targets.map((target) => (
+          <button
+            key={target.id}
+            type="button"
+            disabled={!game.youHold || !game.canPass || game.exploding}
+            onClick={() => pass(target.id)}
+            className="btn btn-danger w-full py-4"
+          >
+            Pass to {target.name}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SpeedTapGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['speedTap'];
+}) {
+  const game = state!;
+  const [taps, setTaps] = useState(game.taps);
+  const [now, setNow] = useState(Date.now());
+  const done = useRef(false);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 80);
+    return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (done.current || now < game.endsAt) return;
+    done.current = true;
+    socket.emit('player:minigame', { gameId, speedTapDone: true });
+  }, [game.endsAt, gameId, now]);
+  const remain = Math.max(0, game.endsAt - now);
+  const tap = () => {
+    if (game.locked || now >= game.endsAt) return;
+    setTaps((value) => value + 1);
+    socket.emit('player:minigame', { gameId, speedTap: true });
+  };
+  return (
+    <section className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Speed Tap Race</h2>
+        <span className="chip">{Math.ceil(remain / 1000)}s</span>
+      </div>
+      <p className="text-display text-center">{taps}</p>
+      <div className="hex-tap-timer" aria-label={`${Math.ceil(remain / 1000)} seconds left`}>
+        <div className="hex-tap-timer-fill" style={{ width: `${(remain / game.durationMs) * 100}%` }} />
+      </div>
+      <button type="button" onClick={tap} className="btn btn-primary w-full py-16 text-display">
+        TAP!
+      </button>
+    </section>
+  );
+}
+
+function CardHigherLowerGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['cardHigherLower'];
+}) {
+  const game = state!;
+  const seconds = useSeconds(game.turnEndsAt);
+  const guess = (cardGuess: 'higher' | 'lower') => {
+    if (!game.yourTurn || game.loserId) return;
+    socket.emit('player:minigame', { gameId, cardGuess });
+  };
+  const red = game.face.suit === 'hearts' || game.face.suit === 'diamonds';
+  return (
+    <section className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Card Higher or Lower</h2>
+        {!game.loserId && <span className="chip">{seconds}s</span>}
+      </div>
+      <div
+        className="mx-auto flex h-36 w-28 flex-col items-center justify-center rounded-2xl border border-zinc-200 text-display"
+        style={{ color: red ? '#b91c1c' : '#18181b', background: '#fff' }}
+      >
+        {game.face.label}
+      </div>
+      <p className="text-body text-center">{game.resultMessage ?? (game.yourTurn ? 'Will the next card be higher or lower?' : 'Wait for your turn')}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('higher')} className="btn btn-primary py-5">
+          Higher
+        </button>
+        <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('lower')} className="btn btn-ghost py-5">
+          Lower
+        </button>
+      </div>
     </section>
   );
 }

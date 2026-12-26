@@ -1,7 +1,7 @@
 export type TicTacToeMark = 'X' | 'O';
 export type TicTacToeCell = TicTacToeMark | null;
 
-export const TIC_TAC_TOE_TURN_MS = 7000;
+export const TIC_TAC_TOE_TURN_MS = 15_000;
 
 const LINES = [
   [0, 1, 2],

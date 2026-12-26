@@ -156,6 +156,17 @@ button, input {
   pointer-events: none;
 }
 
+@keyframes bomb-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px) rotate(-1deg); }
+  75% { transform: translateX(3px) rotate(1deg); }
+}
+
+.hot-potato-bomb {
+  animation: bomb-shake 0.28s linear infinite, pulse-warn 0.7s ease-in-out infinite;
+  box-shadow: 0 0 0 3px #dc2626;
+}
+
 .hex-tappable {
   outline: none;
 }

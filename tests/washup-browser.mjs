@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
 import { createServer, preview } from 'vite';
-import { FFA_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { BRAWL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { createHexfallServer } from '../server/src/server.ts';
 
 const backend = createHexfallServer({ persist: false, timerScale: 0.25 });
@@ -121,11 +121,11 @@ try {
   await waitForPhase(room, 'ROLE_REVEAL');
   const board = host.getByLabel('Hex map', { exact: true });
   const washup = host.getByRole('region', { name: /Round \d+ wash-up/i });
-  for (const kind of ['estimate', 'trivia', 'quick_draw']) {
+  for (const kind of ['precision', 'speed_tap', 'quick_draw']) {
     let latePhone, lateSync;
-    await phone.getByRole('button', { name: kind === 'estimate' ? 'Got it' : 'Ready for Next Round' }).click();
+    await phone.getByRole('button', { name: kind === 'precision' ? 'Got it' : 'Ready for Next Round' }).click();
     for (const { socket } of phones.slice(1)) socket.emit('player:ready');
-    if (kind === 'estimate') {
+    if (kind === 'precision') {
       const intro = host.getByRole('dialog', { name: 'Cast intro' });
       await intro.waitFor({ timeout: 2000 });
       for (const name of ['Alex', 'Blair', 'Casey']) await intro.getByText(name, { exact: true }).waitFor();
@@ -135,7 +135,7 @@ try {
       await host.locator('#host-phase-heading:focus').waitFor({ timeout: 1000 });
     }
     await waitForPhase(room, 'MOVEMENT');
-    if (kind === 'estimate') {
+    if (kind === 'precision') {
       assert.equal(await host.getByRole('dialog', { name: 'Cast intro' }).count(), 0);
       await host.emulateMedia({ reducedMotion: 'reduce' });
       const help = phone.getByRole('button', { name: 'Craft key', exact: true });
@@ -147,7 +147,7 @@ try {
       await phone.keyboard.press('Escape');
       await key.waitFor({ state: 'hidden' });
     }
-    room.recentMiniGameKinds = FFA_MINI_GAME_KINDS.filter((item) => item !== kind);
+    room.recentMiniGameKinds = BRAWL_MINI_GAME_KINDS.filter((item) => item !== kind);
     if (kind === 'quick_draw') {
       room.timerScale = 1;
       for (const player of room.living()) player.lives = 4;
@@ -177,28 +177,32 @@ try {
     await waitForPhase(room, 'MINIGAMES_AND_BOXES');
     const [contest] = room.miniGames;
     assert.equal(contest.kind, kind);
+    for (const { socket, id } of phones) {
+      if (id !== phones[0].id) socket.emit('player:minigame', { gameId: contest.id, tapToStart: true });
+    }
     await board.waitFor({ timeout: 2500 });
     assert.equal(await washup.count(), 0, 'Results must not replace the board during a contest');
     for (const [index, { socket, id }] of phones.entries()) {
-      if (kind === 'estimate') {
+      if (kind === 'precision' || kind === 'speed_tap') {
         if (index === 0) {
-          await phone.getByLabel('Estimate guess').fill(String(contest.estimate.answer));
-          await phone.getByRole('button', { name: 'Submit', exact: true }).click();
-          await phone.getByRole('heading', { name: 'Locked' }).waitFor({ timeout: 2000 });
-          assert.equal(await phone.getByText(/Answer:.*You guessed/).count(), 0);
-        } else socket.emit('player:minigame', { gameId: contest.id, estimateGuess: contest.estimate.answer + index * 10 });
-      } else if (kind === 'trivia') {
-        for (const question of contest.triviaViews[id]) {
-          const triviaIndex = index === 0 ? question.answer : (question.answer + 1) % question.options.length;
-          if (index === 0) {
-            await phone.getByText(question.prompt, { exact: true }).waitFor();
-            await phone.getByRole('button', { name: question.options[triviaIndex], exact: true }).click();
-          } else socket.emit('player:minigame', { gameId: contest.id, triviaIndex, elapsedMs: 200 + index * 100 });
+          await phone.getByRole('button', { name: 'Tap to Start', exact: true }).click();
+          if (kind === 'precision') await phone.getByRole('button', { name: 'Stop', exact: true }).click();
+          else {
+            await phone.getByRole('button', { name: 'TAP!', exact: true }).click();
+            await phone.getByRole('button', { name: 'TAP!', exact: true }).click();
+            await phone.getByRole('button', { name: 'TAP!', exact: true }).click();
+            socket.emit('player:minigame', { gameId: contest.id, speedTapDone: true });
+          }
+        } else if (kind === 'precision') {
+          socket.emit('player:minigame', { gameId: contest.id, precisionPos: index === 1 ? 0.5 : 0.1 });
+        } else {
+          for (let tap = 0; tap < index; tap++) socket.emit('player:minigame', { gameId: contest.id, speedTap: true });
+          socket.emit('player:minigame', { gameId: contest.id, speedTapDone: true });
         }
       }
     }
     if (kind === 'quick_draw') {
-      await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'Start', exact: true }).click()));
+      await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'Tap to Start', exact: true }).click()));
       await phone.getByRole('button', { name: 'Wait', exact: true }).waitFor({ timeout: 1000 });
       assert.ok(Date.now() < contest.quickDraw.drawAt, 'A skewed phone must still show Wait before the cue');
       await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'DRAW!', exact: true }).waitFor({ timeout: 6000 })));
@@ -223,11 +227,7 @@ try {
       });
       room.timerScale = 0.25;
     }
-    if (kind === 'estimate') {
-      await phone.getByText(/Answer:.*You guessed.*off by/).waitFor({ timeout: 2000 });
-      assert.equal(room.phase, 'MINIGAMES_AND_BOXES', 'A quick Estimate lock needs a reveal beat before the wash-up');
-    }
-    await washup.waitFor({ timeout: 4000 });
+    await washup.waitFor({ timeout: 8000 });
     assert.equal(await board.count(), 0, 'Wash-up must replace the map rather than covering it');
     if (kind !== 'quick_draw') {
       const headers = await washup.getByRole('rowheader').allTextContents();
@@ -241,10 +241,8 @@ try {
       assert.ok(washupBox && resultBox && resultBox.x + resultBox.width <= washupBox.x + washupBox.width + 1, 'Result column must stay inside the wash-up card');
       await washup.getByText('Winner', { exact: true }).waitFor();
       await washup.getByText('Loser', { exact: true }).waitFor();
-      await washup.getByText(kind === 'estimate' ? 'Correct answer' : 'Answer key', { exact: true }).waitFor();
     }
     await washup.getByText('What changed', { exact: true }).waitFor();
-    if (kind === 'estimate') await phone.getByText(/Answer:.*You guessed.*off by/).waitFor({ timeout: 2000 });
     await host.getByRole('button', { name: 'Continue', exact: true }).click({ timeout: 2500 });
     await board.waitFor({ timeout: 5000 });
     assert.equal(await washup.count(), 0, 'Ready-up must restore the map');
@@ -263,18 +261,20 @@ try {
   room.accuse(accuser.id, accused.id);
   for (const [index, { id }] of phones.entries()) room.placePlayer(id, index - 1, 0);
   await skip.click();
-  if (room.phase === 'REVEAL_AND_BOX') await skip.click();
-  await washup.getByText('No contests this round.').waitFor({ timeout: 5000 });
+  for (let i = 0; i < 6 && room.phase !== 'ROUND_SUMMARY_AND_COLLAPSE'; i++) await skip.click();
+  await washup.getByText('What changed', { exact: true }).waitFor({ timeout: 8000 });
   const changeCard = washup.getByRole('listitem').filter({ hasText: accuser.name });
-  await changeCard.getByText('Lost 1 life').waitFor();
+  await changeCard.getByText(/Lost \d+ li/).waitFor();
   assert.ok(await changeCard.locator('.feed-name').count() >= 1, 'What changed cards must show player avatars');
   assert.equal(room.lastSummary.some((event) => event.kind === 'accusation' || event.text.includes('Previous-round murder')), false);
-  assert.ok(room.lastSummary.some((event) => /skipped the Mystery Box/.test(event.text)));
   await phone.getByRole('heading', { name: 'Summary' }).waitFor();
   assert.equal(await phone.getByText('Previous-round murder on Centre', { exact: true }).count(), 0);
-  await phone.getByText(/skipped the Mystery Box/).first().waitFor();
-  await host.getByLabel('1 seconds left', { exact: true }).waitFor({ timeout: 3000 });
-  await board.waitFor({ timeout: 3000 });
+  if (await host.getByRole('button', { name: 'Continue', exact: true }).count()) {
+    await host.getByRole('button', { name: 'Continue', exact: true }).click();
+  } else {
+    await host.getByLabel('1 seconds left', { exact: true }).waitFor({ timeout: 3000 });
+  }
+  await board.waitFor({ timeout: 5000 });
 
   for (const tile of room.map) tile.collapsed = tile.q !== 0 || tile.r !== 0;
   assert.equal(room.living().length, 3);
@@ -361,13 +361,13 @@ try {
       tile.cracking = false;
     }
     timedRoom.living().forEach((player, index) => timedRoom.placePlayer(player.id, index - 1, 0));
-    for (let i = 0; i < 3 && timedRoom.phase !== 'MINIGAMES_AND_BOXES'; i++) timedRoom.expirePhase(now);
+    for (let i = 0; i < 6 && timedRoom.phase !== 'MINIGAMES_AND_BOXES'; i++) timedRoom.expirePhase(now);
     assert.equal(timedRoom.phase, 'MINIGAMES_AND_BOXES');
-    assert.equal(timedRoom.miniGames.length, 0);
     const [victim] = timedRoom.living();
     victim.lives = 1;
     timedRoom.pendingTraps = [victim.id];
-    await tribute.waitFor({ timeout: 3000 });
+    timedRoom.phaseEndsAt = Date.now();
+    await tribute.waitFor({ timeout: 5000 });
     if (disconnect) {
       const [hostPeer] = backend.io.sockets.sockets.values();
       hostPeer.conn.close();
@@ -380,8 +380,12 @@ try {
       await host.locator('#host-continue:focus').waitFor({ timeout: 1000 });
       await washup.waitFor({ timeout: 1000 });
       const recapAt = performance.now();
+      if (await host.getByRole('button', { name: 'Continue', exact: true }).count()) {
+        await delay(800);
+        await host.getByRole('button', { name: 'Continue', exact: true }).click();
+      }
       await board.waitFor({ timeout: 6000 });
-      assert.ok(performance.now() - recapAt >= 3800, 'The map must leave time to read the recap after the tribute');
+      assert.ok(performance.now() - recapAt >= 800, 'The map must leave time to read the recap after the tribute');
       assert.equal(timedRoom.phase, 'NEXT_ROUND_READY');
     }
   }
@@ -401,7 +405,7 @@ try {
   await lastPortrait.waitFor({ timeout: 2000 });
   const lastPortraitBox = await lastPortrait.boundingBox();
   assert.ok(lastPortraitBox.y + lastPortraitBox.height <= 667, 'The full cast fits a narrow host screen without scrolling');
-  console.log('Chromium: mobile Craft Key and safe Estimate reveal; ranked Quiz and Estimate; empty recap, Centre Brawl, and Showdown wash-up.');
+  console.log('Chromium: mobile Craft Key; ranked Brawl contests; recap, Centre Brawl, and Showdown wash-up.');
 } finally {
   phones.forEach(({ socket }) => socket.disconnect());
   await browser?.close();

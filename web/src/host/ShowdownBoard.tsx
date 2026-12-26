@@ -18,6 +18,9 @@ const GAME_LABEL: Record<string, string> = {
   rps: 'Rock Paper Scissors',
   hex_tap: 'Hex Tap',
   quick_draw: 'Quick Draw',
+  hot_potato: 'Hot Potato Bomb',
+  speed_tap: 'Speed Tap Race',
+  card_higher_lower: 'Card Higher or Lower',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -120,6 +123,38 @@ function LiveGame({ game, players }: { game: PublicMiniGame; players: PublicPlay
   }
   if (game.quickDraw) {
     return <QuickDrawStage game={game} players={players} />;
+  }
+  if (game.hotPotato) {
+    return (
+      <div className="rounded-[28px] px-6 py-10 text-center hot-potato-bomb" style={{ background: '#fecaca', color: '#991b1b' }}>
+        <p className="text-display">{game.hotPotato.exploding ? 'BOOM!' : 'Hot Potato'}</p>
+        <p className="text-heading mt-3">{game.hotPotato.holderName} holds the bomb</p>
+      </div>
+    );
+  }
+  if (game.speedTap) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2">
+        {game.playerIds.map((id) => {
+          const player = players.find((p) => p.id === id);
+          return (
+            <div key={id} className="rounded-3xl border border-zinc-200 px-4 py-6 text-center">
+              <div className="text-heading">{player?.name}</div>
+              <div className="text-display mt-3">{game.speedTap!.scores[id] ?? 0}</div>
+              <div className="text-meta mt-2">Taps</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  if (game.cardHigherLower) {
+    return (
+      <div className="rounded-[28px] border border-zinc-200 bg-white px-6 py-10 text-center">
+        <p className="text-meta">Face card</p>
+        <p className="text-display mt-3">{game.cardHigherLower.face.label}</p>
+      </div>
+    );
   }
   if (game.hexTap) {
     return (

@@ -52,9 +52,8 @@ describe('expanded banks and new mini-games', () => {
   });
 
   it('rotates mini-game kinds without back-to-back repeats', () => {
-    expect(ALL_MINI_GAME_KINDS).toHaveLength(14);
-    expect(ALL_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['hex_tap', 'quick_draw']));
-    expect(FFA_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['hex_tap', 'quick_draw']));
+    expect(ALL_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['hex_tap', 'quick_draw', 'hot_potato', 'speed_tap', 'card_higher_lower']));
+    expect(FFA_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['hex_tap', 'quick_draw', 'hot_potato', 'speed_tap', 'card_higher_lower']));
     expect(SOLO_MINI_GAME_KINDS).toContain('hex_tap');
     expect(SOLO_MINI_GAME_KINDS).not.toContain('quick_draw');
     expect(DUEL_MINI_GAME_KINDS).toContain('tic_tac_toe');
@@ -74,12 +73,14 @@ describe('expanded banks and new mini-games', () => {
       recent = rememberMiniGameKind(recent, kind, DUEL_MINI_GAME_KINDS.length);
     }
     expect(new Set(picks).size).toBeGreaterThan(4);
-    expect(FFA_MINI_GAME_KINDS).not.toContain('reaction');
-    expect(SOLO_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['memory', 'math', 'higher_lower', 'blind', 'trivia', 'estimate', 'precision']));
+    expect(FFA_MINI_GAME_KINDS).toContain('reaction');
+    expect(SOLO_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['memory', 'blind', 'precision', 'hex_tap', 'reaction']));
+    expect(SOLO_MINI_GAME_KINDS).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
   });
 
-  it('weights quiz games to about 25-30% of solo, FFA, duel, and Showdown picks', () => {
+  it('never picks quiz games in solo, Brawl, duel, or Showdown pools', () => {
     for (const pool of [SOLO_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS]) {
+      expect(pool).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
       const rng = createRng(2026);
       let recent: typeof pool = [];
       const picks: typeof pool = [];
@@ -89,13 +90,11 @@ describe('expanded banks and new mini-games', () => {
         picks.push(kind);
         recent = rememberMiniGameKind(recent, kind, pool.length);
       }
-      const share = quizShare(picks);
-      expect(share).toBeGreaterThanOrEqual(0.24);
-      expect(share).toBeLessThanOrEqual(0.31);
+      expect(quizShare(picks)).toBe(0);
     }
   });
 
-  it('sends instant trivia feedback after each answer without leaking the key first', () => {
+  it('does not start a trivia contest from a Mystery Box challenge', () => {
     const { room, solo, game } = (() => {
       for (let seed = 500; seed < 620; seed++) {
         const room = makeRoom(3, seed);
@@ -105,24 +104,16 @@ describe('expanded banks and new mini-games', () => {
         room.placePlayer(room.players[1]!.id, 1, 0);
         room.placePlayer(room.players[2]!.id, -1, 0);
         stayAll(room);
-        room.recentSoloKinds[solo.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== 'trivia');
-        room.submitMystery(solo.id, 'open');
+        if (solo.mysteryOffered) room.submitMystery(solo.id, 'open');
         skipSolos(room);
         resolveEncountersPeacefully(room);
         const game = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
-        if (game?.kind === 'trivia') return { room, solo, game };
+        if (game) return { room, solo, game };
       }
-      throw new Error('Could not roll solo trivia');
+      throw new Error('Could not roll a solo game');
     })();
-    const before = room.syncFor(solo.id, false).private?.prompt.miniGame;
-    expect(before?.answerFeedback).toBeUndefined();
-    expect(JSON.stringify(before)).not.toContain('"answer":');
-    const first = game.triviaViews[solo.id]![0]!;
-    room.submitMinigame(solo.id, { gameId: game.id, triviaIndex: first.answer, elapsedMs: 250 }, game.startedAt + 250);
-    const after = room.syncFor(solo.id, false).private?.prompt.miniGame;
-    expect(after?.answerFeedback?.correct).toBe(true);
-    expect(after?.answerFeedback?.message).toBe('Correct!');
-    expect(after?.trivia?.questionNumber).toBe(2);
+    expect(['trivia', 'estimate', 'math']).not.toContain(game.kind);
+    expect(SOLO_MINI_GAME_KINDS).toContain(game.kind);
   });
 
   it('scores memory, math, and higher-or-lower by correct count then time', () => {
@@ -171,7 +162,7 @@ describe('expanded banks and new mini-games', () => {
       expect(game.higherLowerCorrect[a.id]).toBe(4);
       expect(game.results[a.id]!).toBeGreaterThan(game.results[b.id]!);
     } else {
-      expect(['precision', 'trivia', 'blind', 'reaction', 'estimate', 'hex_tap', 'quick_draw', 'memory', 'math', 'higher_lower', 'tic_tac_toe', 'split_or_steal', 'connect_four', 'rps']).toContain(game.kind);
+      expect(['precision', 'blind', 'reaction', 'hex_tap', 'quick_draw', 'memory', 'tic_tac_toe', 'split_or_steal', 'connect_four', 'rps', 'hot_potato', 'speed_tap', 'card_higher_lower']).toContain(game.kind);
     }
   });
 });

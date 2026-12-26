@@ -17,6 +17,9 @@ const GAME_NAMES: Record<MiniGameKind, string> = {
   rps: 'Rock Paper Scissors',
   hex_tap: 'Hex Tap',
   quick_draw: 'Quick Draw',
+  hot_potato: 'Hot Potato Bomb',
+  speed_tap: 'Speed Tap Race',
+  card_higher_lower: 'Card Higher or Lower',
 };
 
 const OUTCOMES: Record<ContestResult['players'][number]['outcome'], string> = {
@@ -93,7 +96,8 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
 }
 
 function ContestCard({ contest, name, players }: { contest: ContestResult; name: (id: string) => string; players: PublicPlayer[] }) {
-  const title = `${GAME_NAMES[contest.kind]}${contest.hex ? ` · ${contest.hex}` : ''}`;
+  const modeLabel = contest.mode === 'brawl' || contest.mode === 'ffa' ? 'Brawl' : contest.mode === '1v1' ? 'Duel' : 'Solo';
+  const title = `${GAME_NAMES[contest.kind]}${contest.hex ? ` · ${contest.hex}` : ''} · ${modeLabel}`;
   return (
     <article className="min-w-0 max-w-full rounded-2xl border border-zinc-200 p-4">
       <h3 className="text-heading">{title}</h3>

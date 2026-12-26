@@ -8,6 +8,8 @@ import {
   remainingConnectedFromCentre,
   selectCrackingTiles,
   spawnPositions,
+  startingActiveHexCount,
+  startingBlankHexCount,
 } from '../server/src/game/mapGen.ts';
 import { createRng } from '../server/src/game/rng.ts';
 import { makeRoom, playPeacefulRound, readyAll } from './helpers.ts';
@@ -21,28 +23,19 @@ function crackingKeys(room: ReturnType<typeof makeRoom>): string[] {
 }
 
 describe('player-count map scaling', () => {
-  it('starts 2-5 players on the 7-hex inner board with inner-ring spawns', () => {
-    for (const count of [2, 3, 5]) {
+  it('scales the starting board so there are never more than 4 blank hexes', () => {
+    for (const count of [2, 3, 4, 5, 6, 10, 15, 16, 20]) {
       const room = makeRoom(count, 10 + count);
-      expect(activeCount(room)).toBe(7);
-      expect(room.map.filter((h) => h.ring === 2).every((h) => h.collapsed)).toBe(true);
-      expect(room.map.filter((h) => !h.collapsed).every((h) => hexRing(h.q, h.r) <= 1)).toBe(true);
+      const active = startingActiveHexCount(count);
+      expect(active).toBe(Math.min(19, Math.max(3, count + 4)));
+      expect(activeCount(room)).toBe(active);
+      expect(startingBlankHexCount(count)).toBe(19 - active);
+      if (count >= 15) expect(startingBlankHexCount(count)).toBeLessThanOrEqual(4);
+      expect(room.map.filter((h) => h.collapsed)).toHaveLength(19 - active);
+      expect(remainingConnectedFromCentre(room.map)).toBe(true);
       for (const player of room.players) {
-        expect(hexRing(player.q, player.r)).toBe(1);
+        expect(room.map.find((h) => h.q === player.q && h.r === player.r)?.collapsed).toBe(false);
       }
-      const pub = room.toPublicState();
-      expect(pub.map.filter((h) => !h.collapsed)).toHaveLength(7);
-    }
-    for (const pos of spawnPositions(5, createRng(8))) {
-      expect(hexRing(pos.q, pos.r)).toBe(1);
-    }
-  });
-
-  it('starts 6-20 players on the full 19-hex board', () => {
-    for (const count of [6, 10, 11, 15, 16, 20]) {
-      const room = makeRoom(count, 20 + count);
-      expect(activeCount(room)).toBe(19);
-      expect(room.map.every((h) => !h.collapsed)).toBe(true);
     }
   });
 
@@ -63,7 +56,7 @@ describe('player-count map scaling', () => {
     playPeacefulRound(room);
     expect(room.round).toBe(2);
     expect(crackingKeys(room)).toHaveLength(1);
-    expect(room.map.find((h) => h.cracking)?.ring).toBe(1);
+    expect(room.map.find((h) => h.cracking)?.collapsed).toBe(false);
   });
 
   it('cracks 3 tiles from round 2 in a 6-10 player match', () => {

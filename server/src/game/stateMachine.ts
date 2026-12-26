@@ -56,12 +56,16 @@ import { pickHigherLower, type HigherLowerQuestion } from './higherLowerBank.ts'
 import { applyEdgeToMath, generateMathSprint, type MathQuestion } from './mathSprint.ts';
 import { generateMemorySequence, MEMORY_FLASH_MS, MEMORY_TILE_COUNT, memoryPrefixScore, memorySequenceLength } from './memoryFlash.ts';
 import {
+  BRAWL_MINI_GAME_KINDS,
   DUEL_MINI_GAME_KINDS,
-  FFA_MINI_GAME_KINDS,
   pickRotatingKind,
   rememberMiniGameKind,
   SOLO_MINI_GAME_KINDS,
 } from './miniGameRotation.ts';
+import { CARD_HL_TURN_MS, cardLabel, compareGuess, shuffleDeck, type PlayingCard } from './cardHigherLower.ts';
+import { canPassHotPotato, hotPotatoFuseMs, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
+import { SPEED_TAP_MS, speedTapScore } from './speedTap.ts';
+import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, MYSTERY_BOX_LIMIT, TAP_TO_START_MS } from '../../../shared/gameRules.ts';
 import {
   applyTicTacToeMove,
   chooseTicTacToeMove,
@@ -130,8 +134,8 @@ const BASE_TIMERS: Record<Phase, number> = {
   ROLE_REVEAL: 7000,
   MOVEMENT: 20000,
   REVEAL_AND_BOX: 12000,
-  ENCOUNTER_DECISION: 15000,
-  MINIGAMES_AND_BOXES: 18000,
+  ENCOUNTER_DECISION: 18000,
+  MINIGAMES_AND_BOXES: 28000,
   ROUND_SUMMARY_AND_COLLAPSE: 8000,
   NEXT_ROUND_READY: 30000,
   GAME_OVER: 0,
@@ -160,7 +164,11 @@ export interface InternalPlayer {
   mysteryChoice: MysteryChoice | null;
   mysteryOutcome: MysteryOutcome | null;
   mysteryOffered: boolean;
+  mysteryBoxesTaken: number;
   encounterChoice: EncounterChoice | null;
+  duelTargetId: string | null;
+  duelSkipped: boolean;
+  duelResponded: boolean;
   poisonTargetId: string | null;
   poisonDecided: boolean;
   ready: boolean;
@@ -269,9 +277,36 @@ export interface MiniGameSession {
     draw: boolean;
     revealUntil: number | null;
   } | null;
+  hotPotato: {
+    holderId: string;
+    fuseMs: number;
+    explodeAt: number;
+    lastPassAt: number;
+    exploding: boolean;
+    loserId: string | null;
+  } | null;
+  speedTap: {
+    taps: Record<string, number>;
+    endsAt: number;
+  } | null;
+  cardHigherLower: {
+    deck: PlayingCard[];
+    face: PlayingCard;
+    turnPlayerId: string | null;
+    turnEndsAt: number | null;
+    turnIndex: number;
+    lastGuess: 'higher' | 'lower' | null;
+    lastResult: 'win' | 'lose' | 'push' | null;
+    lastCard: PlayingCard | null;
+    loserId: string | null;
+  } | null;
   reactionDelayMs: number;
   startedAt: number;
   durationMs: number;
+  readyMs: number;
+  readyEndsAt: number;
+  playStartsAt: number;
+  ready: Record<string, boolean>;
   results: Record<string, number>;
   submitted: Record<string, boolean>;
   submittedAt: Record<string, number>;
@@ -307,12 +342,20 @@ export interface RoomSnapshot {
   usedHigherLowerIds: string[];
   recentMiniGameKinds: MiniGameKind[];
   recentSoloKinds: Record<string, MiniGameKind[]>;
+  pendingDuels?: PendingDuel[];
   rngSeed: number;
   eventSeq: number;
   startingPlayerCount: number;
   showdown: boolean;
   showdownStarted: boolean;
   clues: MurderClue[];
+}
+
+export interface PendingDuel {
+  fromId: string;
+  toId: string;
+  status: 'pending' | 'accepted' | 'declined';
+  expiresAt: number;
 }
 
 export interface GameRoomOptions {
@@ -378,6 +421,7 @@ export class GameRoom {
   usedHigherLowerIds = new Set<string>();
   recentMiniGameKinds: MiniGameKind[] = [];
   recentSoloKinds: Record<string, MiniGameKind[]> = {};
+  pendingDuels: PendingDuel[] = [];
   rng: Rng;
   rngSeed: number;
   timerScale: number;
@@ -417,6 +461,10 @@ export class GameRoom {
       shieldArmed: p.shieldArmed ?? (p.shields ?? 0) > 0,
       doubleMoveArmed: Boolean(p.doubleMoveArmed),
       mysteryOffered: Boolean(p.mysteryOffered),
+      mysteryBoxesTaken: p.mysteryBoxesTaken ?? 0,
+      duelTargetId: p.duelTargetId ?? null,
+      duelSkipped: Boolean(p.duelSkipped),
+      duelResponded: Boolean(p.duelResponded),
     }));
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
     room.usedHigherLowerIds = new Set(snap.usedHigherLowerIds ?? []);
@@ -441,8 +489,16 @@ export class GameRoom {
       ...game,
       hexTap: game.hexTap ?? null,
       quickDraw: game.quickDraw ?? null,
+      hotPotato: game.hotPotato ?? null,
+      speedTap: game.speedTap ?? null,
+      cardHigherLower: game.cardHigherLower ?? null,
+      readyMs: game.readyMs ?? 0,
+      readyEndsAt: game.readyEndsAt ?? game.startedAt,
+      playStartsAt: game.playStartsAt ?? game.startedAt,
+      ready: game.ready ?? {},
       answerFeedback: game.answerFeedback ?? {},
     }));
+    room.pendingDuels = [...(snap.pendingDuels ?? [])];
     room.damageFeed = snap.damageFeed;
     room.lastSummary = snap.lastSummary;
     room.roundWashup = snap.roundWashup ?? null;
@@ -484,6 +540,7 @@ export class GameRoom {
       usedHigherLowerIds: [...this.usedHigherLowerIds],
       recentMiniGameKinds: [...this.recentMiniGameKinds],
       recentSoloKinds: { ...this.recentSoloKinds },
+      pendingDuels: [...this.pendingDuels],
       rngSeed: this.rngSeed,
       eventSeq: this.eventSeq,
       startingPlayerCount: this.startingPlayerCount,
@@ -543,7 +600,11 @@ export class GameRoom {
       mysteryChoice: null,
       mysteryOutcome: null,
       mysteryOffered: false,
+      mysteryBoxesTaken: 0,
       encounterChoice: null,
+      duelTargetId: null,
+      duelSkipped: false,
+      duelResponded: false,
       poisonTargetId: null,
       poisonDecided: false,
       ready: false,
@@ -645,6 +706,7 @@ export class GameRoom {
     this.usedHigherLowerIds = new Set();
     this.recentMiniGameKinds = [];
     this.recentSoloKinds = {};
+    this.pendingDuels = [];
     this.startingPlayerCount = 0;
     this.showdown = false;
     this.showdownStarted = false;
@@ -670,7 +732,11 @@ export class GameRoom {
       mysteryChoice: null,
       mysteryOutcome: null,
       mysteryOffered: false,
+      mysteryBoxesTaken: 0,
       encounterChoice: null,
+      duelTargetId: null,
+      duelSkipped: false,
+      duelResponded: false,
       poisonTargetId: null,
       poisonDecided: false,
       ready: false,
@@ -704,7 +770,8 @@ export class GameRoom {
     if (this.players.some((p) => !p.isBot && !p.connected)) throw new Error('Every seat must be connected');
     this.startingPlayerCount = this.players.length;
     this.map = generateMap(this.rng, this.startingPlayerCount);
-    const spawns = spawnPositions(this.players.length, this.rng);
+    const activeKeys = new Set(this.map.filter((hex) => !hex.collapsed).map((hex) => hexKey(hex.q, hex.r)));
+    const spawns = spawnPositions(this.players.length, this.rng, activeKeys);
     this.players.forEach((p, i) => {
       const spawn = spawns[i]!;
       p.q = spawn.q;
@@ -846,6 +913,7 @@ export class GameRoom {
     }
     player.mysteryChoice = normalized;
     if (normalized === 'flip') {
+      player.mysteryBoxesTaken += 1;
       player.mysteryOutcome = rollMysteryBox(this.rng);
     } else {
       player.mysteryOutcome = 'skip';
@@ -877,8 +945,69 @@ export class GameRoom {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Poison is chosen during Encounters');
     const murderer = this.requireLiving(playerId);
     if (murderer.role !== 'MURDERER') throw new Error('Only the Murderer can poison');
+    if (murderer.poisonDecided) {
+      this.maybeAdvance(now);
+      return;
+    }
     murderer.poisonTargetId = null;
     murderer.poisonDecided = true;
+    this.maybeAdvance(now);
+  }
+
+  requestDuel(playerId: string, targetId: string, now = Date.now()): void {
+    if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Duel requests happen during Encounters');
+    const player = this.requireLiving(playerId);
+    if (!this.isSolo(player) || this.isSuddenDeath() || this.showdown) throw new Error('Only a lone player can request a duel');
+    if (this.incomingDuel(player.id)) throw new Error('Respond to your duel challenge first');
+    if (player.duelTargetId || player.duelSkipped) throw new Error('Duel choice already locked');
+    const targets = this.duelRequestTargets(player);
+    if (!targets.some((other) => other.id === targetId)) throw new Error('That player cannot be challenged');
+    player.duelTargetId = targetId;
+    player.duelSkipped = false;
+    this.pendingDuels.push({
+      fromId: player.id,
+      toId: targetId,
+      status: 'pending',
+      expiresAt: now + this.scaledMs(DUEL_ACCEPT_MS),
+    });
+    this.maybeAdvance(now);
+  }
+
+  skipDuelRequest(playerId: string, now = Date.now()): void {
+    if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Duel requests happen during Encounters');
+    const player = this.requireLiving(playerId);
+    if (!this.isSolo(player)) throw new Error('Only a lone player can skip a duel request');
+    if (this.incomingDuel(player.id)) throw new Error('Respond to your duel challenge first');
+    player.duelSkipped = true;
+    player.duelTargetId = null;
+    this.maybeAdvance(now);
+  }
+
+  respondDuel(playerId: string, accept: boolean, now = Date.now()): void {
+    if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('No duel challenge right now');
+    const player = this.requireLiving(playerId);
+    const pending = this.incomingDuel(player.id);
+    if (!pending) throw new Error('No duel challenge right now');
+    pending.status = accept ? 'accepted' : 'declined';
+    player.duelResponded = true;
+    if (!accept) {
+      const challenger = this.playerById(pending.fromId);
+      if (challenger) {
+        challenger.duelTargetId = null;
+        challenger.duelSkipped = true;
+      }
+    }
+    this.maybeAdvance(now);
+  }
+
+  tapToStart(playerId: string, gameId: string, now = Date.now()): void {
+    if (this.phase !== 'MINIGAMES_AND_BOXES') throw new Error('No mini-game right now');
+    const game = this.miniGames.find((item) => item.id === gameId);
+    if (!game || !game.playerIds.includes(playerId)) throw new Error('Unknown mini-game');
+    game.ready[playerId] = true;
+    if (game.playerIds.every((id) => game.ready[id] || this.playerById(id)?.isBot)) {
+      this.beginMiniGamePlay(game, now, true);
+    }
     this.maybeAdvance(now);
   }
 
@@ -902,6 +1031,11 @@ export class GameRoom {
       hexTap?: number;
       hexTapDone?: boolean;
       quickDrawTap?: boolean;
+      tapToStart?: boolean;
+      hotPotatoPass?: string;
+      speedTap?: boolean;
+      speedTapDone?: boolean;
+      cardGuess?: 'higher' | 'lower';
     },
     now = Date.now(),
   ): void {
@@ -909,6 +1043,11 @@ export class GameRoom {
     const player = this.requireLiving(playerId);
     const game = this.miniGames.find((g) => g.id === payload.gameId);
     if (!game || !game.playerIds.includes(playerId)) throw new Error('Unknown mini-game');
+    if (payload.tapToStart) {
+      this.tapToStart(playerId, payload.gameId, now);
+      return;
+    }
+    if (now < game.playStartsAt) throw new Error('Tap to Start first');
     if (game.submitted[playerId]) return;
     const quickDrawDeadline = game.quickDraw ? this.quickDrawDeadline(game.quickDraw) : Infinity;
     const deadline = Math.min(this.phaseEndsAt ?? Infinity, quickDrawDeadline,
@@ -962,6 +1101,21 @@ export class GameRoom {
     }
     if (game.kind === 'quick_draw') {
       this.submitQuickDraw(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'hot_potato') {
+      this.submitHotPotato(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'speed_tap') {
+      this.submitSpeedTap(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'card_higher_lower') {
+      this.submitCardHigherLower(game, player, payload, now);
       this.maybeAdvance(now);
       return;
     }
@@ -1400,6 +1554,18 @@ export class GameRoom {
           changed = true;
         }
       }
+      if (game.kind === 'hot_potato' && game.hotPotato && !game.hotPotato.exploding && now >= game.playStartsAt && now >= game.hotPotato.explodeAt && !game.playerIds.every((id) => game.submitted[id])) {
+        this.explodeHotPotato(game, now);
+        changed = true;
+      }
+      if (game.kind === 'speed_tap' && game.speedTap && now >= game.speedTap.endsAt && !game.playerIds.every((id) => game.submitted[id])) {
+        this.finishSpeedTap(game, now);
+        changed = true;
+      }
+      if (game.kind === 'card_higher_lower' && game.cardHigherLower && !game.cardHigherLower.loserId && game.cardHigherLower.turnEndsAt && now >= game.cardHigherLower.turnEndsAt && !game.playerIds.every((id) => game.submitted[id])) {
+        this.applyCardGuess(game, null, now);
+        changed = true;
+      }
       if (game.kind === 'rps' && game.rps) {
         const state = game.rps;
         if (!state.revealed && state.endsAt && now >= state.endsAt) {
@@ -1419,6 +1585,178 @@ export class GameRoom {
       }
     }
     return changed;
+  }
+
+  private beginMiniGamePlay(game: MiniGameSession, now: number, force = false): void {
+    if (game.playStartsAt < game.readyEndsAt) return;
+    const allReady = game.playerIds.every((id) => game.ready[id] || this.playerById(id)?.isBot);
+    if (!force && now < game.readyEndsAt && !allReady) return;
+    const startAt = Math.min(Math.max(now, game.startedAt), game.readyEndsAt);
+    game.playStartsAt = startAt;
+    if (game.ticTacToe) game.ticTacToe.turnEndsAt = startAt + this.turnMs();
+    if (game.connectFour) game.connectFour.turnEndsAt = startAt + this.scaledMs(CONNECT_FOUR_TURN_MS);
+    if (game.splitOrSteal) game.splitOrSteal.endsAt = startAt + this.scaledMs(SPLIT_OR_STEAL_MS);
+    if (game.rps) game.rps.endsAt = startAt + this.scaledMs(RPS_THROW_MS);
+    if (game.quickDraw) game.quickDraw.drawAt = startAt + this.scaledMs(game.quickDraw.delayMs);
+    if (game.hotPotato) {
+      game.hotPotato.explodeAt = startAt + this.scaledMs(game.hotPotato.fuseMs);
+      game.hotPotato.lastPassAt = startAt - this.scaledMs(HOT_POTATO_PASS_COOLDOWN_MS);
+    }
+    if (game.speedTap) game.speedTap.endsAt = startAt + this.scaledMs(SPEED_TAP_MS);
+    if (game.cardHigherLower) game.cardHigherLower.turnEndsAt = startAt + this.scaledMs(CARD_HL_TURN_MS);
+  }
+
+  private advanceTapToStart(now: number): boolean {
+    let changed = false;
+    for (const game of this.miniGames) {
+      if (game.playStartsAt < game.readyEndsAt) continue;
+      if (now >= game.readyEndsAt || game.playerIds.every((id) => game.ready[id] || this.playerById(id)?.isBot)) {
+        this.beginMiniGamePlay(game, Math.min(now, game.readyEndsAt), true);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  private submitHotPotato(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { hotPotatoPass?: string },
+    now: number,
+  ): void {
+    const state = game.hotPotato;
+    if (!state || state.exploding) throw new Error('The bomb already exploded');
+    if (state.holderId !== player.id) throw new Error('You are not holding the bomb');
+    if (!payload.hotPotatoPass || !game.playerIds.includes(payload.hotPotatoPass) || payload.hotPotatoPass === player.id) {
+      throw new Error('Pass the bomb to another player');
+    }
+    if (!canPassHotPotato(now, state.lastPassAt, this.scaledMs(HOT_POTATO_PASS_COOLDOWN_MS))) return;
+    state.holderId = payload.hotPotatoPass;
+    state.lastPassAt = now;
+  }
+
+  private explodeHotPotato(game: MiniGameSession, now: number): void {
+    const state = game.hotPotato;
+    if (!state || state.exploding) return;
+    state.exploding = true;
+    state.loserId = state.holderId;
+    for (const id of game.playerIds) {
+      const seated = this.playerById(id);
+      if (!seated) continue;
+      this.lockMiniGame(game, seated, id === state.loserId ? 0 : 1, now);
+    }
+  }
+
+  private submitSpeedTap(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { speedTap?: boolean; speedTapDone?: boolean },
+    now: number,
+  ): void {
+    const state = game.speedTap;
+    if (!state) throw new Error('No tap race');
+    if (payload.speedTap && now < state.endsAt) {
+      state.taps[player.id] = (state.taps[player.id] ?? 0) + 1;
+    }
+    if (payload.speedTapDone || now >= state.endsAt) {
+      this.lockMiniGame(game, player, speedTapScore(state.taps[player.id] ?? 0), now);
+    }
+  }
+
+  private finishSpeedTap(game: MiniGameSession, now: number): void {
+    const state = game.speedTap;
+    if (!state) return;
+    for (const id of game.playerIds) {
+      if (game.submitted[id]) continue;
+      const seated = this.playerById(id);
+      if (seated) this.lockMiniGame(game, seated, speedTapScore(state.taps[id] ?? 0), now);
+    }
+  }
+
+  private submitCardHigherLower(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { cardGuess?: 'higher' | 'lower' },
+    now: number,
+  ): void {
+    const state = game.cardHigherLower;
+    if (!state || state.loserId) throw new Error('Card Higher or Lower is over');
+    if (state.turnPlayerId !== player.id) throw new Error('Not your turn');
+    if (payload.cardGuess !== 'higher' && payload.cardGuess !== 'lower') throw new Error('Guess Higher or Lower');
+    this.applyCardGuess(game, payload.cardGuess, now);
+  }
+
+  private applyCardGuess(game: MiniGameSession, guess: 'higher' | 'lower' | null, now: number): void {
+    const state = game.cardHigherLower;
+    if (!state || state.loserId) return;
+    const next = state.deck.shift();
+    if (!next) {
+      state.loserId = state.turnPlayerId;
+      this.finishCardHigherLower(game, now);
+      return;
+    }
+    const result = guess ? compareGuess(state.face, next, guess) : 'lose';
+    state.lastGuess = guess;
+    state.lastResult = result;
+    state.lastCard = next;
+    state.face = next;
+    if (result === 'lose') {
+      state.loserId = state.turnPlayerId;
+      this.finishCardHigherLower(game, now);
+      return;
+    }
+    state.turnIndex = (state.turnIndex + 1) % game.playerIds.length;
+    state.turnPlayerId = game.playerIds[state.turnIndex] ?? null;
+    state.turnEndsAt = now + this.scaledMs(CARD_HL_TURN_MS);
+  }
+
+  private finishCardHigherLower(game: MiniGameSession, now: number): void {
+    const state = game.cardHigherLower;
+    if (!state) return;
+    state.turnPlayerId = null;
+    state.turnEndsAt = null;
+    for (const id of game.playerIds) {
+      const seated = this.playerById(id);
+      if (!seated) continue;
+      this.lockMiniGame(game, seated, id === state.loserId ? 0 : 1, now);
+    }
+  }
+
+  private expireDuelChallenges(now: number): boolean {
+    let changed = false;
+    for (const duel of this.pendingDuels) {
+      if (duel.status !== 'pending' || now < duel.expiresAt) continue;
+      duel.status = 'declined';
+      const challenger = this.playerById(duel.fromId);
+      const target = this.playerById(duel.toId);
+      if (challenger) {
+        challenger.duelTargetId = null;
+        challenger.duelSkipped = true;
+      }
+      if (target) target.duelResponded = true;
+      changed = true;
+    }
+    if (changed) this.maybeAdvance(now);
+    return changed;
+  }
+
+  private incomingDuel(playerId: string): PendingDuel | undefined {
+    return this.pendingDuels.find((duel) => duel.toId === playerId && duel.status === 'pending');
+  }
+
+  private acceptedDuelFor(playerId: string): PendingDuel | undefined {
+    return this.pendingDuels.find((duel) => duel.status === 'accepted' && (duel.fromId === playerId || duel.toId === playerId));
+  }
+
+  private duelRequestTargets(player: InternalPlayer): InternalPlayer[] {
+    return this.living().filter((other) => {
+      if (other.id === player.id) return false;
+      if (other.q === player.q && other.r === player.r) return false;
+      if (!this.isSolo(other)) return false;
+      if (this.acceptedDuelFor(other.id) || this.incomingDuel(other.id)) return false;
+      if (other.duelTargetId) return false;
+      return true;
+    });
   }
 
   private lockMiniGame(game: MiniGameSession, player: InternalPlayer, score: number, now: number): void {
@@ -1519,7 +1857,11 @@ export class GameRoom {
 
   tick(now = Date.now(), skipPresentation = false): boolean {
     let changed = false;
+    if (this.phase === 'ENCOUNTER_DECISION') {
+      if (this.expireDuelChallenges(now)) changed = true;
+    }
     if (this.phase === 'MINIGAMES_AND_BOXES') {
+      if (this.advanceTapToStart(now)) changed = true;
       if (this.advanceTicTacToeTimeouts(now)) changed = true;
       if (this.advanceNewGameTimeouts(now)) changed = true;
       for (const player of this.players) {
@@ -1583,6 +1925,16 @@ export class GameRoom {
             this.submitEncounter(bot.id, this.rng.next() < 0.55 ? 'fight' : 'truce', now);
             acted = true;
           }
+          const incoming = this.incomingDuel(bot.id);
+          if (incoming && !bot.duelResponded) {
+            this.respondDuel(bot.id, this.rng.next() < 0.55, now);
+            acted = true;
+          } else if (this.isSolo(bot) && !bot.duelSkipped && !bot.duelTargetId && !this.incomingDuel(bot.id)) {
+            const targets = this.duelRequestTargets(bot);
+            if (targets.length > 0 && this.rng.next() < 0.4) this.requestDuel(bot.id, this.rng.pick(targets).id, now);
+            else this.skipDuelRequest(bot.id, now);
+            acted = true;
+          }
           if (bot.role === 'MURDERER' && !bot.poisonDecided) {
             const targets = this.coLocatedOthers(bot);
             if (targets.length && this.round >= this.poisonCooldownUntilRound && this.rng.next() < 0.6) {
@@ -1594,7 +1946,12 @@ export class GameRoom {
           }
         } else if (this.phase === 'MINIGAMES_AND_BOXES' && !bot.miniGameSubmitted) {
           const game = this.miniGames.find((g) => g.playerIds.includes(bot.id));
-          if (game?.kind === 'tic_tac_toe') {
+          if (game && !game.ready[bot.id]) {
+            this.tapToStart(bot.id, game.id, now);
+            acted = true;
+          } else if (game && now < game.playStartsAt) {
+            // wait for the shared start
+          } else if (game?.kind === 'tic_tac_toe') {
             if (game.ticTacToe?.turnPlayerId === bot.id) {
               this.submitBotMinigame(bot, game, now);
               acted = true;
@@ -1614,9 +1971,14 @@ export class GameRoom {
               this.submitBotMinigame(bot, game, now);
               acted = true;
             }
-          } else if (game?.kind === 'hex_tap') {
-            this.submitBotMinigame(bot, game, now);
-            acted = true;
+          } else if (game?.kind === 'hex_tap' || game?.kind === 'hot_potato' || game?.kind === 'speed_tap' || game?.kind === 'card_higher_lower') {
+            if (!game.ready[bot.id]) {
+              this.tapToStart(bot.id, game.id, now);
+              acted = true;
+            } else if (now >= game.playStartsAt) {
+              this.submitBotMinigame(bot, game, now);
+              acted = true;
+            }
           } else if (game) {
             this.submitBotMinigame(bot, game, now);
             acted = true;
@@ -1712,6 +2074,26 @@ export class GameRoom {
       if (now < game.quickDraw.drawAt) return;
       const falseStart = this.rng.next() < 0.06;
       this.submitMinigame(bot.id, { gameId: game.id, quickDrawTap: true, falseStart, reactionMs: 170 + this.rng.int(260) }, now);
+      return;
+    }
+    if (game.kind === 'hot_potato' && game.hotPotato) {
+      if (game.hotPotato.holderId !== bot.id || game.hotPotato.exploding) return;
+      const others = game.playerIds.filter((id) => id !== bot.id);
+      if (others.length === 0) return;
+      this.submitMinigame(bot.id, { gameId: game.id, hotPotatoPass: this.rng.pick(others) }, now);
+      return;
+    }
+    if (game.kind === 'speed_tap' && game.speedTap) {
+      if (now < game.speedTap.endsAt) {
+        this.submitMinigame(bot.id, { gameId: game.id, speedTap: true }, now);
+        return;
+      }
+      this.submitMinigame(bot.id, { gameId: game.id, speedTapDone: true }, now);
+      return;
+    }
+    if (game.kind === 'card_higher_lower' && game.cardHigherLower) {
+      if (game.cardHigherLower.turnPlayerId !== bot.id || game.cardHigherLower.loserId) return;
+      this.submitMinigame(bot.id, { gameId: game.id, cardGuess: this.rng.next() < 0.55 ? 'higher' : 'lower' }, now);
       return;
     }
     if (game.kind === 'blind') {
@@ -1829,6 +2211,22 @@ export class GameRoom {
             }
           : undefined,
         hexTap: g.hexTap ? { scores: { ...g.hexTap.scores } } : undefined,
+        hotPotato: g.hotPotato
+          ? {
+              holderId: g.hotPotato.holderId,
+              holderName: this.playerById(g.hotPotato.holderId)?.name ?? 'Player',
+              exploding: g.hotPotato.exploding,
+              loserId: g.hotPotato.loserId,
+            }
+          : undefined,
+        speedTap: g.speedTap ? { scores: { ...g.speedTap.taps }, endsAt: g.speedTap.endsAt } : undefined,
+        cardHigherLower: g.cardHigherLower
+          ? {
+              face: { rank: g.cardHigherLower.face.rank, suit: g.cardHigherLower.face.suit, label: cardLabel(g.cardHigherLower.face) },
+              turnPlayerId: g.cardHigherLower.turnPlayerId,
+              loserId: g.cardHigherLower.loserId,
+            }
+          : undefined,
         quickDraw: g.quickDraw
           ? {
               round: g.quickDraw.round,
@@ -1950,14 +2348,17 @@ export class GameRoom {
     if (phase === 'ENCOUNTER_DECISION' && !this.needsEncounterInput()) {
       this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(1500 * this.timerScale) || 400);
     }
+    if (phase === 'ENCOUNTER_DECISION' && this.living().some((p) => this.isSolo(p))) {
+      this.phaseEndsAt = now + Math.max(this.timerMs(phase), this.scaledMs(DUEL_ACCEPT_MS) + this.scaledMs(4000));
+    }
     if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.length === 0) {
       this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(1200 * this.timerScale) || 400);
     }
     if (phase === 'MOVEMENT' && (this.isSuddenDeath() || this.showdown)) {
       this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(2500 * this.timerScale) || 400);
     }
-    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'tic_tac_toe' || g.kind === 'connect_four')) {
-      this.phaseEndsAt = now + Math.max(this.timerMs(phase), Math.round(70000 * Math.max(this.timerScale, 0.35)));
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'tic_tac_toe' || g.kind === 'connect_four' || g.kind === 'card_higher_lower')) {
+      this.phaseEndsAt = now + Math.max(this.timerMs(phase), Math.round(90000 * Math.max(this.timerScale, 0.35)));
     }
     if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'split_or_steal')) {
       this.phaseEndsAt = now + Math.max(this.timerMs(phase), this.scaledMs(SPLIT_OR_STEAL_MS) + this.revealMs());
@@ -1965,8 +2366,8 @@ export class GameRoom {
     if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'rps')) {
       this.phaseEndsAt = now + Math.max(this.timerMs(phase), (this.scaledMs(RPS_THROW_MS) + this.revealMs()) * RPS_MAX_ROUNDS);
     }
-    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'blind' || g.kind === 'precision' || g.kind === 'reaction' || g.kind === 'memory' || g.kind === 'hex_tap' || g.kind === 'quick_draw')) {
-      const longest = Math.max(...this.miniGames.map((g) => g.durationMs), this.timerMs(phase));
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.length > 0) {
+      const longest = Math.max(...this.miniGames.map((g) => g.readyMs + g.durationMs), this.timerMs(phase));
       this.phaseEndsAt = now + longest + Math.round(5000 * Math.max(this.timerScale, 0.35));
     }
     if (phase === 'ROUND_SUMMARY_AND_COLLAPSE' && (this.roundWashup?.contests.length || this.winnerId)) {
@@ -1981,6 +2382,9 @@ export class GameRoom {
       p.mysteryChoice = null;
       if (this.phase !== 'REVEAL_AND_BOX') p.mysteryOffered = false;
       p.encounterChoice = null;
+      p.duelTargetId = null;
+      p.duelSkipped = false;
+      p.duelResponded = false;
       p.poisonTargetId = null;
       p.poisonDecided = false;
       p.ready = this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY' || this.phase === 'LOBBY' ? p.ready : false;
@@ -1989,6 +2393,7 @@ export class GameRoom {
       if (this.phase !== 'MINIGAMES_AND_BOXES') p.usedEdgeThisGame = false;
     }
     if (this.phase !== 'MINIGAMES_AND_BOXES') this.miniGames = [];
+    if (this.phase !== 'ENCOUNTER_DECISION') this.pendingDuels = [];
   }
 
   isSuddenDeath(): boolean {
@@ -2086,7 +2491,11 @@ export class GameRoom {
   }
 
   private beginEncounters(): void {
+    this.pendingDuels = [];
     for (const p of this.living()) {
+      p.duelTargetId = null;
+      p.duelSkipped = false;
+      p.duelResponded = false;
       if (this.isSolo(p) && isMysteryFlip(p.mysteryChoice)) {
         if (p.mysteryOutcome !== 'resources' && p.mysteryOutcome !== 'challenge') {
           p.mysteryOutcome = rollMysteryBox(this.rng);
@@ -2118,8 +2527,8 @@ export class GameRoom {
       const kind = classifyGroup(group.playerIds.length, sudden && group.playerIds.length >= 2 && !finalePair);
       if (finalePair) {
         this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', group.playerIds, group.hex, now));
-      } else if (kind === 'ffa' && group.playerIds.length >= 2) {
-        this.miniGames.push(this.createMiniGame(this.pickFfaKind(), 'ffa', group.playerIds, group.hex, now));
+      } else if (kind === 'brawl' && group.playerIds.length >= 2) {
+        this.miniGames.push(this.createMiniGame(this.pickBrawlKind(), 'brawl', group.playerIds, group.hex, now));
       } else if (kind === 'pair') {
         const [aId, bId] = group.playerIds;
         const a = this.playerById(aId!)!;
@@ -2129,8 +2538,20 @@ export class GameRoom {
         }
       }
     }
+    const paired = new Set<string>();
+    for (const duel of this.pendingDuels.filter((item) => item.status === 'accepted')) {
+      if (paired.has(duel.fromId) || paired.has(duel.toId)) continue;
+      const a = this.playerById(duel.fromId);
+      const b = this.playerById(duel.toId);
+      if (!a?.isAlive || !b?.isAlive) continue;
+      paired.add(a.id);
+      paired.add(b.id);
+      this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', [a.id, b.id], { q: a.q, r: a.r }, now));
+    }
     for (const p of this.living()) {
-      if (p.mysteryOutcome === 'challenge') {
+      if (paired.has(p.id)) continue;
+      if (this.miniGames.some((game) => game.playerIds.includes(p.id))) continue;
+      if (p.mysteryOutcome === 'challenge' || (this.isSolo(p) && !this.isSuddenDeath() && !this.showdown)) {
         const recent = this.recentSoloKinds[p.id] ?? [];
         const soloKind = pickSoloChallenge(this.rng, recent);
         this.recentSoloKinds[p.id] = rememberMiniGameKind(recent, soloKind, SOLO_MINI_GAME_KINDS.length);
@@ -2271,7 +2692,11 @@ export class GameRoom {
           : game.kind === 'split_or_steal' ? game.splitOrSteal?.winnerId ?? null
             : game.kind === 'rps' ? game.rps?.winnerId ?? null
               : game.kind === 'quick_draw' ? game.quickDraw?.winnerId ?? null
-                : null;
+                : game.mode === '1v1' && game.kind === 'hot_potato' && game.hotPotato?.loserId
+                  ? game.playerIds.find((id) => id !== game.hotPotato!.loserId) ?? null
+                  : game.mode === '1v1' && game.kind === 'card_higher_lower' && game.cardHigherLower?.loserId
+                    ? game.playerIds.find((id) => id !== game.cardHigherLower!.loserId) ?? null
+                    : null;
     const showdownTieBreak = this.showdown && clash === null && game.mode === '1v1' && eligible.length === 2 && tied && !drawn && !bothLose && !duelWinnerId;
     const losers = clash !== null
       ? eligible.slice(Math.ceil(eligible.length / 2))
@@ -2285,14 +2710,20 @@ export class GameRoom {
 
     if (solo?.isAlive) {
       if (passed) {
-        solo.edge = 1;
-        feed.push(this.event('info', `${solo.name} passed a solo challenge and earned an Edge token!`));
-      } else {
+        if (solo.mysteryOutcome === 'challenge') {
+          solo.edge = 1;
+          feed.push(this.event('info', `${solo.name} passed a solo challenge and earned an Edge token!`));
+        } else {
+          feed.push(this.event('info', `${solo.name} finished a solo game.`));
+        }
+      } else if (solo.mysteryOutcome === 'challenge') {
         this.applyLifeLoss(solo, 'mystery', `${solo.name} failed a Mystery Box challenge. -1 life`, true, feed);
+      } else {
+        this.applyLifeLoss(solo, 'mystery', `${solo.name} missed a solo game. -1 life`, true, feed);
       }
     } else if (game.mode !== 'solo') {
       if (clash !== null) {
-        feed.push(this.event('ffa', `Centre clash ${clash}: the bottom half take ${clash} damage.`));
+        feed.push(this.event('brawl', `Centre clash ${clash}: the bottom half take ${clash} damage.`));
       } else if (drawn) {
         if (game.mode === '1v1' && eligible.length === 2) {
           feed.push(this.duelEvent(game, eligible[0]!, eligible[1]!, { draw: true, winnerId: null, loserIds: [], shielded: {} }));
@@ -2304,9 +2735,9 @@ export class GameRoom {
       }
       const shielded: Record<string, boolean> = {};
       for (const player of losers) {
-        const kind = game.mode === '1v1' ? 'duel' : 'ffa';
-        const text = clash === null ? `${player.name} lost the ${kind === 'duel' ? 'duel' : 'free-for-all'}. -1 life`
-          : `${player.name} took damage in the Centre brawl.`;
+        const kind = game.mode === '1v1' ? 'duel' : 'brawl';
+        const text = clash === null ? `${player.name} lost the ${kind === 'duel' ? 'duel' : 'Brawl'}. -1 life`
+          : `${player.name} took damage in the Centre Brawl.`;
         shielded[player.id] = player.shields > 0;
         this.applyLifeLoss(player, kind, text, true, feed, clash ?? 1);
       }
@@ -2451,7 +2882,14 @@ export class GameRoom {
           this.coLocatedOthers(murderer).length > 0,
       );
       const poisonReady = !poisonNeeded || Boolean(murderer?.poisonDecided);
-      return pairsReady && poisonReady;
+      const solosReady = living.every((p) => {
+        if (!this.isSolo(p) || this.isSuddenDeath() || this.showdown) return true;
+        if (this.incomingDuel(p.id)) return p.duelResponded;
+        if (this.acceptedDuelFor(p.id)) return true;
+        return Boolean(p.duelSkipped || p.duelTargetId);
+      });
+      const challengesReady = this.pendingDuels.every((duel) => duel.status !== 'pending');
+      return pairsReady && poisonReady && solosReady && challengesReady;
     }
     if (this.phase === 'MINIGAMES_AND_BOXES') {
       return this.miniGames.every((g) => {
@@ -2486,6 +2924,20 @@ export class GameRoom {
     if (this.phase === 'ENCOUNTER_DECISION') {
       for (const p of this.living()) {
         if (this.pairPartners(p) && !p.encounterChoice) p.encounterChoice = 'truce';
+        if (this.isSolo(p) && !p.duelSkipped && !p.duelTargetId && !this.incomingDuel(p.id) && !this.acceptedDuelFor(p.id)) {
+          p.duelSkipped = true;
+        }
+      }
+      for (const duel of this.pendingDuels) {
+        if (duel.status !== 'pending') continue;
+        duel.status = 'declined';
+        const challenger = this.playerById(duel.fromId);
+        const target = this.playerById(duel.toId);
+        if (challenger) {
+          challenger.duelTargetId = null;
+          challenger.duelSkipped = true;
+        }
+        if (target) target.duelResponded = true;
       }
       const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
       if (murderer?.isAlive && !murderer.poisonDecided) murderer.poisonDecided = true;
@@ -2546,6 +2998,7 @@ export class GameRoom {
   private shouldOfferMysteryBox(player: InternalPlayer): boolean {
     if (!this.isSolo(player) || this.isSuddenDeath() || this.showdown) return false;
     if (player.edge > 0) return false;
+    if (player.mysteryBoxesTaken >= MYSTERY_BOX_LIMIT) return false;
     const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
     const sanctuary = player.q === 0 && player.r === 0;
     if (sanctuary || hex?.danger) return true;
@@ -2598,6 +3051,7 @@ export class GameRoom {
   private needsEncounterInput(): boolean {
     const living = this.living();
     if (living.some((p) => this.pairPartners(p))) return true;
+    if (!this.isSuddenDeath() && !this.showdown && living.some((p) => this.isSolo(p) && this.duelRequestTargets(p).length > 0)) return true;
     const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
     return Boolean(
       murderer?.isAlive &&
@@ -2671,6 +3125,23 @@ export class GameRoom {
           type: 'poison',
           poisonReady: true,
           poisonTargets: this.coLocatedOthers(player).map((p) => ({ id: p.id, name: p.name })),
+        };
+      }
+      const incoming = this.incomingDuel(player.id);
+      if (incoming) {
+        const from = this.playerById(incoming.fromId);
+        return {
+          type: 'duel_challenge',
+          message: `${from?.name ?? 'A player'} challenged you to a duel`,
+          duelFrom: from ? { id: from.id, name: from.name } : undefined,
+          duelEndsAt: incoming.expiresAt,
+        };
+      }
+      if (this.isSolo(player) && !this.isSuddenDeath() && !this.showdown) {
+        return {
+          type: 'duel_request',
+          message: player.duelTargetId ? 'Waiting for a duel answer' : 'Challenge another player or skip',
+          duelTargets: this.duelRequestTargets(player).map((p) => ({ id: p.id, name: p.name })),
         };
       }
       return { type: 'wait', message: 'Waiting' };
@@ -2835,7 +3306,58 @@ export class GameRoom {
                 schedule: game.hexTap.schedule,
                 score: game.hexTap.scores[player.id] ?? 0,
                 durationMs: game.durationMs,
-                startedAt: game.startedAt,
+                startedAt: game.playStartsAt,
+              }
+            : undefined,
+          hotPotato: game.hotPotato
+            ? {
+                holderId: game.hotPotato.holderId,
+                holderName: this.playerById(game.hotPotato.holderId)?.name ?? 'Player',
+                youHold: game.hotPotato.holderId === player.id,
+                targets: game.playerIds
+                  .filter((id) => id !== player.id)
+                  .map((id) => ({ id, name: this.playerById(id)?.name ?? 'Player' })),
+                canPass: game.hotPotato.holderId === player.id && !game.hotPotato.exploding && canPassHotPotato(Date.now(), game.hotPotato.lastPassAt, this.scaledMs(HOT_POTATO_PASS_COOLDOWN_MS)),
+                exploding: game.hotPotato.exploding,
+                loserId: game.hotPotato.loserId,
+                endsAt: game.hotPotato.explodeAt,
+              }
+            : undefined,
+          speedTap: game.speedTap
+            ? {
+                taps: game.speedTap.taps[player.id] ?? 0,
+                endsAt: game.speedTap.endsAt,
+                durationMs: this.scaledMs(SPEED_TAP_MS),
+                locked: Boolean(game.submitted[player.id]),
+              }
+            : undefined,
+          cardHigherLower: game.cardHigherLower
+            ? {
+                face: {
+                  rank: game.cardHigherLower.face.rank,
+                  suit: game.cardHigherLower.face.suit,
+                  label: cardLabel(game.cardHigherLower.face),
+                },
+                next: game.cardHigherLower.lastCard
+                  ? {
+                      rank: game.cardHigherLower.lastCard.rank,
+                      suit: game.cardHigherLower.lastCard.suit,
+                      label: cardLabel(game.cardHigherLower.lastCard),
+                    }
+                  : null,
+                turnPlayerId: game.cardHigherLower.turnPlayerId,
+                yourTurn: game.cardHigherLower.turnPlayerId === player.id,
+                turnEndsAt: game.cardHigherLower.turnEndsAt,
+                lastGuess: game.cardHigherLower.lastGuess,
+                lastResult: game.cardHigherLower.lastResult,
+                loserId: game.cardHigherLower.loserId,
+                resultMessage: game.cardHigherLower.loserId
+                  ? game.cardHigherLower.loserId === player.id
+                    ? 'Wrong guess. You lose a life.'
+                    : `${this.playerById(game.cardHigherLower.loserId)?.name ?? 'A player'} missed.`
+                  : game.cardHigherLower.lastResult === 'push'
+                    ? 'Tie! Safe, next player.'
+                    : undefined,
               }
             : undefined,
           quickDraw: game.quickDraw
@@ -2871,7 +3393,12 @@ export class GameRoom {
           reactionDelayMs: game.kind === 'reaction' ? game.reactionDelayMs : undefined,
           edgeActive: player.usedEdgeThisGame,
           durationMs: game.durationMs,
-          remainingMs: Math.max(0, game.startedAt + game.durationMs - Date.now()),
+          remainingMs: Math.max(0, game.playStartsAt + game.durationMs - Date.now()),
+          readyMs: game.readyMs,
+          readyEndsAt: game.readyEndsAt,
+          playStartsAt: game.playStartsAt,
+          rules: GAME_RULES[game.kind],
+          title: GAME_TITLES[game.kind],
         },
       };
     }
@@ -2942,23 +3469,27 @@ export class GameRoom {
     this.recentMiniGameKinds = rememberMiniGameKind(
       this.recentMiniGameKinds,
       kind,
-      mode === 'solo' ? SOLO_MINI_GAME_KINDS.length : mode === 'ffa' ? FFA_MINI_GAME_KINDS.length : DUEL_MINI_GAME_KINDS.length,
+      mode === 'solo' ? SOLO_MINI_GAME_KINDS.length : mode === 'brawl' || mode === 'ffa' ? BRAWL_MINI_GAME_KINDS.length : DUEL_MINI_GAME_KINDS.length,
     );
     const durationMs =
-      kind === 'precision' ? 13000
+      kind === 'precision' ? 16000
         : kind === 'trivia' ? 20000
           : kind === 'estimate' ? 15000
-            : kind === 'blind' ? 17000
-              : kind === 'memory' ? 17000
+            : kind === 'blind' ? 20000
+              : kind === 'memory' ? 20000
                 : kind === 'math' ? (anyEdge ? 21000 : 18000)
                   : kind === 'higher_lower' ? 16000
-                    : kind === 'tic_tac_toe' || kind === 'connect_four' ? 70000
+                    : kind === 'tic_tac_toe' || kind === 'connect_four' || kind === 'card_higher_lower' ? 90000
                       : kind === 'split_or_steal' ? SPLIT_OR_STEAL_MS
                         : kind === 'rps' ? RPS_THROW_MS * RPS_MAX_ROUNDS
-                          : kind === 'reaction' ? 14000
-                            : kind === 'hex_tap' ? HEX_TAP_MS + 1500
-                              : kind === 'quick_draw' ? (mode === '1v1' ? 28000 : 12000)
-                                : 9000;
+                          : kind === 'reaction' ? 16000
+                            : kind === 'hex_tap' ? HEX_TAP_MS + 2500
+                              : kind === 'quick_draw' ? (mode === '1v1' ? 32000 : 16000)
+                                : kind === 'hot_potato' ? 20000
+                                  : kind === 'speed_tap' ? SPEED_TAP_MS + 1500
+                                    : 12000;
+    const readyMs = this.presentationPacing ? this.scaledMs(TAP_TO_START_MS) : 0;
+    const readyEndsAt = now + readyMs;
     return {
       id: randomUUID(),
       kind,
@@ -2994,13 +3525,55 @@ export class GameRoom {
       rps: kind === 'rps' ? this.createRpsState(playerIds, now) : null,
       hexTap: kind === 'hex_tap' ? this.createHexTapState(playerIds) : null,
       quickDraw: kind === 'quick_draw' ? this.createQuickDrawState(playerIds, mode, now) : null,
+      hotPotato: kind === 'hot_potato' ? this.createHotPotatoState(playerIds, now) : null,
+      speedTap: kind === 'speed_tap' ? this.createSpeedTapState(playerIds, now) : null,
+      cardHigherLower: kind === 'card_higher_lower' ? this.createCardHigherLowerState(playerIds, now) : null,
       reactionDelayMs: 2000 + this.rng.int(3000),
       startedAt: now,
       durationMs: Math.max(1500, Math.round(durationMs * Math.max(this.timerScale, 0.35))),
+      readyMs,
+      readyEndsAt,
+      playStartsAt: readyEndsAt,
+      ready: Object.fromEntries(playerIds.map((id) => [id, Boolean(this.playerById(id)?.isBot)])),
       results: {},
       submitted: {},
       submittedAt: {},
       answerFeedback: {},
+    };
+  }
+
+  private createHotPotatoState(playerIds: string[], now: number): NonNullable<MiniGameSession['hotPotato']> {
+    const fuseMs = hotPotatoFuseMs(this.rng);
+    return {
+      holderId: this.rng.pick(playerIds),
+      fuseMs,
+      explodeAt: now + this.scaledMs(TAP_TO_START_MS) + this.scaledMs(fuseMs),
+      lastPassAt: 0,
+      exploding: false,
+      loserId: null,
+    };
+  }
+
+  private createSpeedTapState(playerIds: string[], now: number): NonNullable<MiniGameSession['speedTap']> {
+    return {
+      taps: Object.fromEntries(playerIds.map((id) => [id, 0])),
+      endsAt: now + this.scaledMs(TAP_TO_START_MS) + this.scaledMs(SPEED_TAP_MS),
+    };
+  }
+
+  private createCardHigherLowerState(playerIds: string[], now: number): NonNullable<MiniGameSession['cardHigherLower']> {
+    const deck = shuffleDeck(this.rng);
+    const face = deck.shift()!;
+    return {
+      deck,
+      face,
+      turnPlayerId: playerIds[0] ?? null,
+      turnEndsAt: now + this.scaledMs(TAP_TO_START_MS) + this.scaledMs(CARD_HL_TURN_MS),
+      turnIndex: 0,
+      lastGuess: null,
+      lastResult: null,
+      lastCard: null,
+      loserId: null,
     };
   }
 
@@ -3094,7 +3667,13 @@ export class GameRoom {
     if (game.kind === 'tic_tac_toe') return 'Tic-Tac-Toe';
     if (game.kind === 'hex_tap') return 'Hex Tap';
     if (game.kind === 'quick_draw') return game.quickDraw && Date.now() >= game.quickDraw.drawAt ? 'DRAW!' : 'Quick Draw';
-    return undefined;
+    if (game.kind === 'hot_potato') {
+      const holder = game.hotPotato ? this.playerById(game.hotPotato.holderId)?.name : null;
+      return holder ? `Hot Potato · ${holder} holds the bomb` : 'Hot Potato Bomb';
+    }
+    if (game.kind === 'speed_tap') return 'Speed Tap Race';
+    if (game.kind === 'card_higher_lower') return game.cardHigherLower ? `Card Higher or Lower · ${cardLabel(game.cardHigherLower.face)}` : 'Card Higher or Lower';
+    return GAME_TITLES[game.kind];
   }
 
   private publicMiniGameProgress(game: MiniGameSession): string | undefined {
@@ -3144,8 +3723,8 @@ export class GameRoom {
     return pickRotatingKind(this.rng, DUEL_MINI_GAME_KINDS, this.recentMiniGameKinds);
   }
 
-  private pickFfaKind(): MiniGameKind {
-    return pickRotatingKind(this.rng, FFA_MINI_GAME_KINDS, this.recentMiniGameKinds);
+  private pickBrawlKind(): MiniGameKind {
+    return pickRotatingKind(this.rng, BRAWL_MINI_GAME_KINDS, this.recentMiniGameKinds);
   }
 
   private scoreMinigame(
@@ -3197,6 +3776,8 @@ export class GameRoom {
     if (game.kind === 'math') return (game.mathCorrect[player.id] ?? 0) >= 2;
     if (game.kind === 'higher_lower') return (game.higherLowerCorrect[player.id] ?? 0) >= 3;
     if (game.kind === 'hex_tap') return score >= HEX_TAP_SOLO_PASS;
+    if (game.kind === 'reaction') return score > 0;
+    if (game.kind === 'speed_tap') return score >= 12;
     if (game.kind === 'estimate') {
       if (!game.estimate) return false;
       const guess = game.estimateGuesses[player.id];
@@ -3264,6 +3845,19 @@ export class GameRoom {
         }
       }
     }
+    if (game.kind === 'hot_potato' && game.hotPotato && !game.hotPotato.exploding && !game.playerIds.every((id) => game.submitted[id])) {
+      this.explodeHotPotato(game, now);
+    }
+    if (game.kind === 'speed_tap' && game.speedTap && !game.playerIds.every((id) => game.submitted[id])) {
+      this.finishSpeedTap(game, now);
+    }
+    if (game.kind === 'card_higher_lower' && game.cardHigherLower && !game.cardHigherLower.loserId && !game.playerIds.every((id) => game.submitted[id])) {
+      let guard = 0;
+      while (!game.cardHigherLower.loserId && guard < 52) {
+        guard += 1;
+        this.applyCardGuess(game, null, now);
+      }
+    }
     if (game.kind === 'rps' && game.rps && !game.rps.winnerId && !game.rps.draw) {
       let guard = 0;
       while (!game.rps.winnerId && !game.rps.draw && guard < RPS_MAX_ROUNDS + 1) {
@@ -3327,6 +3921,12 @@ export class GameRoom {
       game.results[id] = game.hexTap?.scores[id] ?? (game.mode === 'solo' ? -9999 : -5000);
     } else if (game.kind === 'quick_draw') {
       game.results[id] = -1;
+    } else if (game.kind === 'speed_tap') {
+      game.results[id] = speedTapScore(game.speedTap?.taps[id] ?? 0);
+    } else if (game.kind === 'hot_potato') {
+      game.results[id] = game.hotPotato?.loserId === id ? 0 : 1;
+    } else if (game.kind === 'card_higher_lower') {
+      game.results[id] = game.cardHigherLower?.loserId === id ? 0 : 1;
     } else {
       game.results[id] = game.mode === 'solo' ? -9999 : -5000;
     }

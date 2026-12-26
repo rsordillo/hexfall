@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sequenceRng } from '../server/src/game/rng.ts';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
 import { normalizeMysteryChoice } from '../server/src/game/mysteryBox.ts';
-import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
+import { finishMinigamesWithScores, makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 
 function offerCentreBox(seed = 31) {
   const room = makeRoom(3, seed);
@@ -42,7 +42,7 @@ describe('mystery box flip and skip', () => {
     expect(room.syncFor(solo.id, false).private?.mysteryOutcome).toBe('resources');
     skipSolos(room);
     resolveEncountersPeacefully(room);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
+    finishMinigamesWithScores(room, {});
     expect(resourceTotal(solo)).toBe(before + 2);
     expect(solo.lives).toBe(3);
     expect(solo.edge).toBe(0);
@@ -70,11 +70,11 @@ describe('mystery box flip and skip', () => {
     skipSolos(room);
     expect(room.phase).not.toBe('REVEAL_AND_BOX');
     resolveEncountersPeacefully(room);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
+    expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(true);
+    finishMinigamesWithScores(room, {});
     expect(resourceTotal(solo)).toBe(before);
     expect(solo.lives).toBe(3);
     expect(solo.edge).toBe(0);
-    expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(false);
     expect(room.lastSummary.some((event) => event.text === `${solo.name} skipped the Mystery Box.`)).toBe(true);
     solo.isAlive = false;
     if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.continueRound(room.round);
