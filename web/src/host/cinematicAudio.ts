@@ -9,6 +9,7 @@ type SourceNode = OscillatorNode | AudioBufferSourceNode;
 interface VoiceGroup {
   gen: number;
   bus: GainNode;
+  fxBus: GainNode;
   nodes: AudioNode[];
   sources: SourceNode[];
   haltTimer: number | null;
@@ -201,14 +202,25 @@ class CinematicAudio {
     const bus = ac.createGain();
     bus.gain.value = 1;
     bus.connect(this.master);
-    this.current = { gen: this.generation, bus, nodes: [bus], sources: [], haltTimer: null };
-    this.groups.push(this.current);
-    this.playing = kind;
-    if (this.fxBus) {
-      const now = ac.currentTime;
-      this.fxBus.gain.cancelScheduledValues(now);
-      this.fxBus.gain.setValueAtTime(1, now);
+    const fxBus = ac.createGain();
+    fxBus.gain.value = 1;
+    fxBus.connect(this.master);
+    if (this.spaceIn) {
+      const scoreWet = ac.createGain();
+      scoreWet.gain.value = 0.62;
+      bus.connect(scoreWet);
+      scoreWet.connect(this.spaceIn);
+      const fxWet = ac.createGain();
+      fxWet.gain.value = 0.5;
+      fxBus.connect(fxWet);
+      fxWet.connect(this.spaceIn);
+      this.current = { gen: this.generation, bus, fxBus, nodes: [bus, fxBus, scoreWet, fxWet], sources: [], haltTimer: null };
+    } else {
+      this.current = { gen: this.generation, bus, fxBus, nodes: [bus, fxBus], sources: [], haltTimer: null };
     }
+    this.groups.push(this.current);
+    this.fxBus = fxBus;
+    this.playing = kind;
   }
 
   private ensure(): AudioContext | null {
@@ -220,10 +232,6 @@ class CinematicAudio {
       const master = ac.createGain();
       master.gain.value = this.muted ? 0 : 0.92;
       master.connect(ac.destination);
-
-      const fxBus = ac.createGain();
-      fxBus.gain.value = 1;
-      fxBus.connect(master);
 
       const spaceIn = ac.createGain();
       const delay = ac.createDelay(1.6);
@@ -244,7 +252,6 @@ class CinematicAudio {
 
       this.ctx = ac;
       this.master = master;
-      this.fxBus = fxBus;
       this.spaceIn = spaceIn;
       return ac;
     } catch {
@@ -264,27 +271,15 @@ class CinematicAudio {
   }
 
   private out(ac: AudioContext, node: AudioNode, wet = 0.55, group = this.current): void {
-    const dest = group?.bus ?? this.fxBus ?? this.master;
+    const dest = group?.bus ?? this.current?.bus ?? this.master;
     if (!dest) return;
     node.connect(dest);
-    if (this.spaceIn && wet > 0) {
-      const send = ac.createGain();
-      send.gain.value = wet;
-      node.connect(send);
-      send.connect(this.spaceIn);
-      this.track(send, group);
-    }
   }
 
-  private fxOut(ac: AudioContext, node: AudioNode, wet = 0.45): void {
-    if (!this.fxBus) return;
-    node.connect(this.fxBus);
-    if (this.spaceIn && wet > 0) {
-      const send = ac.createGain();
-      send.gain.value = wet;
-      node.connect(send);
-      send.connect(this.spaceIn);
-    }
+  private fxOut(_ac: AudioContext, node: AudioNode, _wet = 0.45): void {
+    const dest = this.current?.fxBus ?? this.fxBus;
+    if (!dest) return;
+    node.connect(dest);
   }
 
   private startSubBass(ac: AudioContext, freq: number, gain: number): void {
@@ -614,11 +609,17 @@ class CinematicAudio {
   }
 
   private fadeFx(seconds: number): void {
-    if (!this.ctx || !this.fxBus) return;
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.fxBus.gain.cancelScheduledValues(now);
-    this.fxBus.gain.setValueAtTime(Math.max(0.0001, this.fxBus.gain.value), now);
-    this.fxBus.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+    for (const group of this.groups) {
+      try {
+        group.fxBus.gain.cancelScheduledValues(now);
+        group.fxBus.gain.setValueAtTime(Math.max(0.0001, group.fxBus.gain.value), now);
+        group.fxBus.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+      } catch {
+        // FX bus may already be disconnected.
+      }
+    }
   }
 
   private releaseGroup(group: VoiceGroup | null, seconds: number): void {
@@ -628,6 +629,9 @@ class CinematicAudio {
       group.bus.gain.cancelScheduledValues(now);
       group.bus.gain.setValueAtTime(Math.max(0.0001, group.bus.gain.value), now);
       group.bus.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.04, seconds));
+      group.fxBus.gain.cancelScheduledValues(now);
+      group.fxBus.gain.setValueAtTime(Math.max(0.0001, group.fxBus.gain.value), now);
+      group.fxBus.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.04, seconds));
     } catch {
       // Gain may already be disconnected.
     }
