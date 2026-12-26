@@ -775,6 +775,7 @@ export class GameRoom {
       accusationUsed: player.accusationUsed,
       prompt: this.promptFor(player),
       submittedMove: Boolean(player.pendingMove),
+      pendingMove: player.pendingMove ? { q: player.pendingMove.q, r: player.pendingMove.r } : null,
       submittedMystery: Boolean(player.mysteryChoice),
       submittedEncounter: Boolean(player.encounterChoice),
       submittedPoison: player.poisonDecided,

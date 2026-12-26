@@ -338,6 +338,31 @@ describe('Hexfall state machine', () => {
     expect(room.phase).toBe('MOVEMENT');
   });
 
+  it('lets a player change a pending move and exposes it privately', () => {
+    const room = makeRoom(3, 17);
+    readyAll(room);
+    const player = room.players[0]!;
+    const legal = room.syncFor(player.id, false).private?.prompt.legalMoves ?? [];
+    const stay = { q: player.q, r: player.r };
+    const step = legal.find((h) => h.q !== stay.q || h.r !== stay.r);
+    expect(step).toBeTruthy();
+    room.submitMove(player.id, stay);
+    expect(room.syncFor(player.id, false).private?.pendingMove).toEqual(stay);
+    room.submitMove(player.id, step!);
+    expect(room.players[0]!.pendingMove).toEqual(step);
+    expect(room.syncFor(player.id, false).private?.submittedMove).toBe(true);
+    expect(room.syncFor(player.id, false).private?.pendingMove).toEqual(step);
+  });
+
+  it('accepts a compact photo avatar and keeps it on the public roster', () => {
+    const room = new GameRoom({ roomCode: 'PIC', seed: 8, timerScale: 1 });
+    const dataUrl =
+      'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAADAAAAAAAAAAECAwQFBgcICQoLDA0ODxAR/8QAHwEABgMBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoLDA0ODxAR/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAADAAAAAAAAAAECAwQFBgcICQoLDA0ODxAR/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AVN//2Q==';
+    const player = room.addPlayer('Alex', { type: 'photo', dataUrl }, '19-35');
+    expect(player.avatar.type).toBe('photo');
+    expect(room.toPublicState().players[0]?.avatar).toEqual({ type: 'photo', dataUrl });
+  });
+
   it('fills bots, skips timers, and can play again in the same room', () => {
     const room = new GameRoom({ roomCode: 'TEST', seed: 53, timerScale: 1 });
     room.addPlayer('Alex', { type: 'emoji', value: '🦊' }, '19-35');

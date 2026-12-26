@@ -137,6 +137,7 @@ export interface PrivatePlayerState {
   accusationUsed: boolean;
   prompt: PlayerPrompt;
   submittedMove: boolean;
+  pendingMove: Axial | null;
   submittedMystery: boolean;
   submittedEncounter: boolean;
   submittedPoison: boolean;

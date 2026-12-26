@@ -1,0 +1,183 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { io, type Socket } from 'socket.io-client';
+import type { AddressInfo } from 'node:net';
+import { createHexfallServer } from '../server/src/server.ts';
+import type { StateSyncPayload } from '../shared/types.ts';
+
+type Client = Socket;
+
+function connect(port: number): Promise<Client> {
+  return new Promise((resolve, reject) => {
+    const socket = io(`http://127.0.0.1:${port}`, { transports: ['websocket'], forceNew: true });
+    const timer = setTimeout(() => reject(new Error('socket connect timeout')), 4000);
+    socket.on('connect', () => {
+      clearTimeout(timer);
+      resolve(socket);
+    });
+    socket.on('connect_error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}
+
+function emitAck<T>(socket: Client, event: string, payload: unknown): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${event} ack timeout`)), 4000);
+    socket.emit(event, payload, (ack: T) => {
+      clearTimeout(timer);
+      resolve(ack);
+    });
+  });
+}
+
+function waitForSync(socket: Client, pred: (payload: StateSyncPayload) => boolean, label: string): Promise<StateSyncPayload> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off('state:sync', onSync);
+      reject(new Error(`timed out waiting for ${label}`));
+    }, 6000);
+    const onSync = (payload: StateSyncPayload) => {
+      if (!pred(payload)) return;
+      clearTimeout(timer);
+      socket.off('state:sync', onSync);
+      resolve(payload);
+    };
+    socket.on('state:sync', onSync);
+  });
+}
+
+function waitForError(socket: Client): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timed out waiting for room:error')), 3000);
+    socket.once('room:error', (payload: { message: string }) => {
+      clearTimeout(timer);
+      resolve(payload.message);
+    });
+  });
+}
+
+describe('socket reconnect', () => {
+  let closeServer: (() => Promise<void>) | null = null;
+  const sockets: Client[] = [];
+
+  afterEach(async () => {
+    for (const socket of sockets) socket.close();
+    sockets.length = 0;
+    if (closeServer) await closeServer();
+    closeServer = null;
+  });
+
+  it('rebinds a new socket.id so Ready and Move work after reconnect', async () => {
+    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+
+    const host = await connect(port);
+    sockets.push(host);
+    const created = await emitAck<{ ok: boolean; roomCode?: string; hostToken?: string }>(host, 'host:create', {});
+    expect(created.ok).toBe(true);
+    const roomCode = created.roomCode!;
+    const hostToken = created.hostToken!;
+
+    const joinPlayer = async (name: string, emoji: string) => {
+      const socket = await connect(port);
+      sockets.push(socket);
+      const lobby = waitForSync(socket, (p) => p.public.roomCode === roomCode && Boolean(p.private?.playerId), `${name} join`);
+      const ack = await emitAck<{ ok: boolean; playerToken?: string; playerId?: string }>(socket, 'player:join', {
+        roomCode,
+        name,
+        avatar: { type: 'emoji', value: emoji },
+        ageBracket: '19-35',
+      });
+      expect(ack.ok).toBe(true);
+      await lobby;
+      return { socket, token: ack.playerToken!, playerId: ack.playerId! };
+    };
+
+    const alex = await joinPlayer('Alex', '🦊');
+    const blair = await joinPlayer('Blair', '🐻');
+
+    const roleWait = waitForSync(alex.socket, (p) => p.public.phase === 'ROLE_REVEAL', 'role reveal');
+    host.emit('host:start', { roomCode, hostToken });
+    await roleWait;
+
+    const moveWait = waitForSync(alex.socket, (p) => p.public.phase === 'MOVEMENT', 'movement');
+    alex.socket.emit('player:ready');
+    blair.socket.emit('player:ready');
+    await moveWait;
+
+    const firstId = alex.socket.id;
+    alex.socket.close();
+    await new Promise((r) => setTimeout(r, 80));
+
+    const stranded = await connect(port);
+    sockets.push(stranded);
+    const strandedError = waitForError(stranded);
+    stranded.emit('player:ready');
+    expect(await strandedError).toBe('Join a room first');
+    stranded.close();
+
+    const alexAgain = await connect(port);
+    sockets.push(alexAgain);
+    expect(alexAgain.id).not.toBe(firstId);
+    const reboundWait = waitForSync(alexAgain, (p) => p.private?.playerId === alex.playerId, 'rebind');
+    const rebound = await emitAck<{ ok: boolean; playerToken?: string }>(alexAgain, 'player:join', {
+      roomCode,
+      name: 'Player',
+      avatar: { type: 'emoji', value: '🦊' },
+      ageBracket: '19-35',
+      playerToken: alex.token,
+    });
+    expect(rebound.ok).toBe(true);
+    await reboundWait;
+
+    const moveSync = waitForSync(
+      alexAgain,
+      (p) => p.private?.playerId === alex.playerId && Boolean(p.private.pendingMove),
+      'move after reconnect',
+    );
+    const me = server.rooms.get(roomCode)!.playerById(alex.playerId)!;
+    alexAgain.emit('player:move', { q: me.q, r: me.r });
+    const moved = await moveSync;
+    expect(moved.private?.submittedMove).toBe(true);
+    expect(moved.public.phase).toBe('MOVEMENT');
+
+    const blairPos = server.rooms.get(roomCode)!.playerById(blair.playerId)!;
+    blair.socket.emit('player:move', { q: blairPos.q, r: blairPos.r });
+
+    for (let i = 0; i < 10; i++) {
+      const phase = server.rooms.get(roomCode)!.phase;
+      if (phase === 'NEXT_ROUND_READY') break;
+      const next = waitForSync(alexAgain, (p) => p.public.phase !== phase, `skip ${phase}`);
+      host.emit('host:skipTimer', { roomCode, hostToken });
+      await next;
+    }
+    expect(server.rooms.get(roomCode)!.phase).toBe('NEXT_ROUND_READY');
+
+    alexAgain.close();
+    await new Promise((r) => setTimeout(r, 80));
+    const alexReady = await connect(port);
+    sockets.push(alexReady);
+    const readyRebound = waitForSync(alexReady, (p) => p.private?.playerId === alex.playerId, 'ready rebind');
+    const reboundReady = await emitAck<{ ok: boolean }>(alexReady, 'player:join', {
+      roomCode,
+      name: 'Player',
+      avatar: { type: 'emoji', value: '🦊' },
+      ageBracket: '19-35',
+      playerToken: alex.token,
+    });
+    expect(reboundReady.ok).toBe(true);
+    await readyRebound;
+
+    const readySync = waitForSync(
+      alexReady,
+      (p) => Boolean(p.public.players.find((pl) => pl.id === alex.playerId)?.ready),
+      'ready after reconnect',
+    );
+    alexReady.emit('player:ready');
+    const ready = await readySync;
+    expect(ready.public.players.find((pl) => pl.id === alex.playerId)?.ready).toBe(true);
+  }, 20000);
+});
