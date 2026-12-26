@@ -63,7 +63,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
   const last = step === STEPS.length - 1;
 
   return (
-    <main className="mx-auto flex h-[100dvh] max-w-md flex-col justify-center overflow-y-auto px-5 py-4">
+    <main className="mx-auto flex h-[100dvh] max-w-md flex-col justify-start overflow-y-auto px-5 py-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-meta">How to play</p>
         <button className="btn btn-ghost px-3 py-2" onClick={onDone}>

@@ -319,7 +319,7 @@ describe('Hexfall state machine', () => {
     stayAll(room);
     skipSolos(room);
     expect(room.phase).toBe('ENCOUNTER_DECISION');
-    room.expirePhase(8_000);
+    room.expirePhase();
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     expect(room.miniGames[0]?.mode).toBe('ffa');
     const [a, b, c] = room.players;
@@ -342,7 +342,7 @@ describe('Hexfall state machine', () => {
     if (murderer && room.phase === 'ENCOUNTER_DECISION') {
       try { room.skipPoison(murderer.id); } catch { /* optional */ }
     }
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     const game = room.miniGames[0]!;
     game.results[room.players[0]!.id] = 500;
     game.results[room.players[1]!.id] = 500;
