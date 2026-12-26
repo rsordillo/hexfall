@@ -10,9 +10,11 @@ import TimerBar from '../components/TimerBar';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
 import MiniGameView from '../minigames/MiniGameView';
 import HexMap from '../host/HexMap';
+import Onboarding from './Onboarding';
 
 const TOKEN_KEY = 'hexfall.playerToken';
 const ROOM_KEY = 'hexfall.roomCode';
+const ONBOARD_KEY = 'hexfall.onboarded';
 
 export default function PlayerApp() {
   const { roomCode = '' } = useParams();
@@ -25,6 +27,7 @@ export default function PlayerApp() {
   const [joined, setJoined] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
   const reconnected = useRef(false);
 
   useWakeLock(joined);
@@ -151,6 +154,17 @@ export default function PlayerApp() {
 
   const prompt = priv.prompt;
 
+  if (showGuide) {
+    return (
+      <Onboarding
+        onDone={() => {
+          localStorage.setItem(ONBOARD_KEY, '1');
+          setShowGuide(false);
+        }}
+      />
+    );
+  }
+
   return (
     <main className="relative mx-auto flex min-h-screen max-w-md flex-col overflow-x-hidden px-4 py-4">
       <header className="mb-4 flex items-center justify-between gap-2">
@@ -166,6 +180,13 @@ export default function PlayerApp() {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <TimerBar compact endsAt={pub.phaseEndsAt} startedAt={pub.phaseStartedAt} serverNow={pub.serverNow} />
+          <button
+            aria-label="How to play"
+            onClick={() => setShowGuide(true)}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white text-body"
+          >
+            ?
+          </button>
           {pub.phase !== 'LOBBY' && (
             <button
               aria-label="Map"

@@ -24,6 +24,10 @@ await phone.goto(`${BASE}/join/${roomCode}`, { waitUntil: 'networkidle' });
 await phone.getByPlaceholder('Your name').fill('Alex');
 await phone.getByRole('button', { name: '19-35' }).click();
 await phone.getByRole('button', { name: 'Join', exact: true }).click();
+await phone.getByRole('button', { name: 'Next' }).click();
+await phone.getByRole('button', { name: 'Next' }).click();
+await phone.getByRole('button', { name: 'Next' }).click();
+await phone.getByRole('button', { name: 'Join Lobby' }).click();
 await phone.getByText('Alex').waitFor();
 await phone.screenshot({ path: path.join(OUT, 'phone_lobby_390.png'), fullPage: true });
 

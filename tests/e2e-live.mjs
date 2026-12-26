@@ -15,6 +15,10 @@ async function joinPlayer(page, name, emoji) {
   await page.getByRole('button', { name: emoji }).click();
   await page.getByRole('button', { name: '19-35' }).click();
   await page.getByRole('button', { name: 'Join', exact: true }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Join Lobby' }).click();
   await page.getByText(name).waitFor({ timeout: 8000 });
 }
 
