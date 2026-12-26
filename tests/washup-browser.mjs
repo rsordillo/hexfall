@@ -156,6 +156,11 @@ try {
     for (const name of ['Alex', 'Blair', 'Casey']) {
       assert.ok(headers.some((text) => text.includes(name)), `Wash-up should list ${name}`);
     }
+    assert.ok(await washup.locator('tbody .feed-name').count() >= 3, 'Contest rows must show player avatars');
+    const washupBox = await washup.boundingBox();
+    const resultHeader = washup.getByRole('columnheader', { name: 'Result' });
+    const resultBox = await resultHeader.boundingBox();
+    assert.ok(washupBox && resultBox && resultBox.x + resultBox.width <= washupBox.x + washupBox.width + 1, 'Result column must stay inside the wash-up card');
     await washup.getByText('Winner', { exact: true }).waitFor();
     await washup.getByText('Loser', { exact: true }).waitFor();
     await washup.getByText(kind === 'estimate' ? 'Correct answer' : 'Answer key', { exact: true }).waitFor();
@@ -181,13 +186,14 @@ try {
   await skip.click();
   if (room.phase === 'REVEAL_AND_BOX') await skip.click();
   await washup.getByText('No contests this round.').waitFor({ timeout: 5000 });
-  await washup.getByText(accuser.name).waitFor();
-  await washup.getByText('Lost 1 life').waitFor();
+  const changeCard = washup.getByRole('listitem').filter({ hasText: accuser.name });
+  await changeCard.getByText('Lost 1 life').waitFor();
+  assert.ok(await changeCard.locator('.feed-name').count() >= 1, 'What changed cards must show player avatars');
   assert.equal(room.lastSummary.some((event) => event.kind === 'accusation' || event.text.includes('Previous-round murder')), false);
   assert.ok(room.lastSummary.some((event) => /skipped the Mystery Box/.test(event.text)));
   await phone.getByRole('heading', { name: 'Summary' }).waitFor();
   assert.equal(await phone.getByText('Previous-round murder on Centre', { exact: true }).count(), 0);
-  await phone.getByText(/skipped the Mystery Box/).waitFor();
+  await phone.getByText(/skipped the Mystery Box/).first().waitFor();
   await host.getByLabel('1 seconds left', { exact: true }).waitFor({ timeout: 3000 });
   await board.waitFor({ timeout: 3000 });
 

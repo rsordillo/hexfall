@@ -81,7 +81,7 @@ export default function FeedCard({
         fontWeight: murder ? 650 : undefined,
       }}
     >
-      <FeedText text={event.text} players={players} />
+      <FeedText text={event.text} players={players} size={24} />
     </div>
   );
 }
