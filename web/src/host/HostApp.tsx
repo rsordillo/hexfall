@@ -384,7 +384,7 @@ export default function HostApp() {
             ))}
           </aside>
 
-          <section className="card flex min-h-0 min-w-0 flex-col p-2">
+          <section className="card flex min-h-0 min-w-0 flex-col overflow-y-auto p-2">
             {pub.phase === 'ROLE_REVEAL' && (
               <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
                 <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Damage lands next round. Survivors: watch Clues and Accuse.
@@ -396,7 +396,9 @@ export default function HostApp() {
               </div>
             )}
             {pub.showdown ? (
-              <ShowdownBoard pub={pub} />
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <ShowdownBoard pub={pub} />
+              </div>
             ) : (
               <>
                 {pub.suddenDeath && (
@@ -408,7 +410,7 @@ export default function HostApp() {
                     </p>}
                   </div>
                 )}
-                <div className="flex min-h-0 flex-1 items-stretch justify-stretch">
+                <div className="flex min-h-[280px] flex-1 items-stretch justify-stretch">
                   <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} fit fill />
                 </div>
                 <div className="mt-1">

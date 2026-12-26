@@ -114,7 +114,10 @@ describe('host round wash-up', () => {
     skipSolos(room);
     room.recentMiniGameKinds = DUEL_MINI_GAME_KINDS.filter((kind) => kind !== 'reaction');
     for (const player of room.players) room.submitEncounter(player.id, 'fight');
-    if (room.phase === 'ENCOUNTER_DECISION') room.skipPoison(room.murdererId!);
+    if (room.phase === 'ENCOUNTER_DECISION') {
+      try { room.skipPoison(room.murdererId!); } catch { /* optional */ }
+      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
+    }
     const [game] = room.miniGames;
     expect(game?.kind).toBe('reaction');
     const tap = opponent === 'equal-time' ? { reactionMs: 250 } : { falseStart: true };

@@ -27,7 +27,7 @@ function startDuel(kind: MiniGameKind, seedStart = 1200) {
     if (murderer && room.phase === 'ENCOUNTER_DECISION') {
       try { room.skipPoison(murderer.id); } catch { /* optional */ }
     }
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     if (room.miniGames[0]?.kind === kind) return room;
   }
   throw new Error(`Could not roll a ${kind} duel`);
@@ -190,7 +190,7 @@ describe('showdown and collapse floor', () => {
     }
     if (room.phase === 'MOVEMENT') stayAll(room);
     skipSolos(room);
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(12_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(40_000);
     expect(onlyOneHexRemains(room.map)).toBe(true);
     expect(room.showdown).toBe(true);
@@ -335,7 +335,7 @@ describe('blind clock feedback', () => {
       if (murderer && room.phase === 'ENCOUNTER_DECISION') {
         try { room.skipPoison(murderer.id); } catch { /* optional */ }
       }
-      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
       const game = room.miniGames[0];
       if (game?.kind !== 'blind') continue;
       room.submitMinigame(room.players[0]!.id, { gameId: game.id, elapsedMs: 6600 });

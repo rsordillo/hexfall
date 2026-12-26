@@ -138,7 +138,7 @@ describe('expanded banks and new mini-games', () => {
     if (murderer && room.phase === 'ENCOUNTER_DECISION') {
       try { room.skipPoison(murderer.id); } catch { /* optional */ }
     }
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     const game = room.miniGames[0]!;
     const a = room.players[0]!;
@@ -191,7 +191,7 @@ describe('murder feed alerts', () => {
     skipSolos(room);
     room.submitPoison(murderer.id, victim.id);
     resolveEncountersPeacefully(room);
-    room.expirePhase(20_000);
+    room.expirePhase();
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
 
     finishSummary(room);

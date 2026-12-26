@@ -35,7 +35,7 @@ function forceKind(kind: MiniGameKind, mode: 'solo' | 'ffa' | '1v1') {
     }
     if (room.phase === 'ENCOUNTER_DECISION') {
       try { room.skipPoison(room.murdererId!); } catch { /* optional */ }
-      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     }
     const game = room.miniGames.find((item) => item.kind === kind);
     if (game) return { room, game };

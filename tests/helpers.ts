@@ -45,14 +45,14 @@ export function resolveEncountersPeacefully(room: GameRoom, now = 5_000): void {
   if (room.phase === 'REVEAL_AND_BOX') room.expirePhase(now);
   if (room.phase !== 'ENCOUNTER_DECISION') return;
   const murderer = room.players.find((p) => p.role === 'MURDERER' && p.isAlive);
-  if (murderer && room.phase === 'ENCOUNTER_DECISION') {
+  if (murderer && room.phase === 'ENCOUNTER_DECISION' && !murderer.poisonDecided) {
     try {
       room.skipPoison(murderer.id, now);
     } catch {
       // Poison may not be available.
     }
   }
-  if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(now + 20_000);
+  if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(Math.max(now + 20_000, Date.now()));
 }
 
 export function finishMinigamesWithScores(room: GameRoom, scores: Record<string, number>, now = 6_000): void {

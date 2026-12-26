@@ -2477,6 +2477,8 @@ export class GameRoom {
     }
     if (this.phase === 'REVEAL_AND_BOX') return this.soloPlayers().every((p) => p.mysteryChoice);
     if (this.phase === 'ENCOUNTER_DECISION') {
+      // Shared hexes always wait out the encounter clock so timing cannot reveal the Murderer.
+      if (this.hasSharedHex()) return false;
       const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
       const poisonNeeded = Boolean(
         murderer?.isAlive &&
@@ -2634,7 +2636,12 @@ export class GameRoom {
     return this.living().filter((p) => p.id !== player.id && p.q === player.q && p.r === player.r);
   }
 
+  private hasSharedHex(): boolean {
+    return groupLivingByHex(this.living()).some((group) => group.playerIds.length >= 2);
+  }
+
   private needsEncounterInput(): boolean {
+    if (this.hasSharedHex()) return true;
     const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
     return Boolean(
       murderer?.isAlive &&

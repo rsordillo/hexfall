@@ -78,7 +78,7 @@ describe('two-question trivia and estimate scoring', () => {
       if (murderer && room.phase === 'ENCOUNTER_DECISION') {
         try { room.skipPoison(murderer.id); } catch { /* optional */ }
       }
-      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
       if (room.miniGames[0]?.kind === 'trivia') {
         game = room.miniGames[0];
         break;

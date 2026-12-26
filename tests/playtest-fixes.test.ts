@@ -21,7 +21,7 @@ describe('playtest fixes', () => {
       if (murderer) {
         try { room.skipPoison(murderer.id); } catch { /* optional */ }
       }
-      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     }
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     expect(room.miniGames).toHaveLength(1);
@@ -39,7 +39,7 @@ describe('playtest fixes', () => {
     for (const player of room.players) room.placePlayer(player.id, 0, 0);
     stayAll(room);
     skipSolos(room);
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     expect(room.miniGames[0]?.mode).toBe('ffa');
     expect(room.miniGames[0]?.playerIds).toHaveLength(3);
@@ -53,7 +53,7 @@ describe('playtest fixes', () => {
     expect(room.players.every((player) => player.mysteryOffered)).toBe(true);
     expect(room.players.every((player) => player.mysteryBoxesUsed === 1)).toBe(true);
     skipSolos(room);
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(9_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
     finishSummary(room);
     readyAll(room, 8_000);
@@ -134,6 +134,34 @@ describe('playtest fixes', () => {
     expect(pub?.q).toBe(dest!.q);
     expect(pub?.r).toBe(dest!.r);
     expect(room.toPublicState().players.find((player) => player.id === room.players[1]!.id)?.prevQ).toBe(1);
+  });
+
+  it('keeps shared-hex encounter timing the same whether or not poison is available', () => {
+    const shared = makeRoom(3, 85);
+    readyAll(shared);
+    shared.placePlayer(shared.players[0]!.id, 0, 0);
+    shared.placePlayer(shared.players[1]!.id, 0, 0);
+    shared.placePlayer(shared.players[2]!.id, 1, 0);
+    stayAll(shared);
+    skipSolos(shared);
+    expect(shared.phase).toBe('ENCOUNTER_DECISION');
+    const sharedEnds = shared.phaseEndsAt;
+
+    const murderer = shared.players.find((player) => player.role === 'MURDERER' && player.isAlive)!;
+    try { shared.skipPoison(murderer.id); } catch { /* optional */ }
+    expect(shared.phase).toBe('ENCOUNTER_DECISION');
+    expect(shared.phaseEndsAt).toBe(sharedEnds);
+
+    const solo = makeRoom(3, 86);
+    readyAll(solo);
+    solo.placePlayer(solo.players[0]!.id, 0, 0);
+    solo.placePlayer(solo.players[1]!.id, 1, 0);
+    solo.placePlayer(solo.players[2]!.id, -1, 0);
+    stayAll(solo);
+    skipSolos(solo);
+    if (solo.phase === 'ENCOUNTER_DECISION') {
+      expect(solo.phaseEndsAt! - solo.phaseStartedAt!).toBeLessThan(sharedEnds! - shared.phaseStartedAt!);
+    }
   });
 
   it('explains the Murderer on the role reveal prompt', () => {
