@@ -73,6 +73,9 @@ export interface MiniGameSubmitPayload {
   splitChoice?: 'split' | 'steal';
   connectFourCol?: number;
   rpsThrow?: 'rock' | 'paper' | 'scissors';
+  hexTap?: number;
+  hexTapDone?: boolean;
+  quickDrawTap?: boolean;
 }
 
 export interface ServerToClientEvents {

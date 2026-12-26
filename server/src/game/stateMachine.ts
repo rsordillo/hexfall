@@ -86,6 +86,23 @@ import {
 import { isSplitOrStealChoice, resolveSplitOrSteal, SPLIT_OR_STEAL_MS } from './splitOrSteal.ts';
 import { isRpsThrow, RPS_MAX_ROUNDS, RPS_THROW_MS, RPS_THROWS, rpsMatchOver, rpsMatchWinner, rpsRoundWinner } from './rps.ts';
 import {
+  activeHexTapBeat,
+  applyHexTapScore,
+  generateHexTapSchedule,
+  HEX_TAP_COUNT,
+  HEX_TAP_MS,
+  HEX_TAP_SOLO_PASS,
+  type HexTapBeat,
+} from './hexTap.ts';
+import {
+  QUICK_DRAW_DUEL_ROUNDS,
+  QUICK_DRAW_TAP_WINDOW_MS,
+  quickDrawDelayMs,
+  quickDrawMatchOver,
+  quickDrawMatchWinner,
+  quickDrawRoundWinner,
+} from './quickDraw.ts';
+import {
   estimateEffectiveError,
   estimateHint,
   estimateSoloTolerance,
@@ -102,7 +119,8 @@ export const START_LIVES = 3;
 export const MAX_LIVES = 4;
 export const SHOWDOWN_BONUS_LIVES = 2;
 export const SHOWDOWN_MAX_LIVES = 6;
-export const AVATAR_MAX_BYTES = 100 * 1024;
+export const AVATAR_MAX_BYTES = 160 * 1024;
+export const AVATAR_MAX_DATA_URL_CHARS = 240_000;
 export const DISCONNECT_GRACE_MS = 10_000;
 
 const BASE_TIMERS: Record<Phase, number> = {
@@ -231,6 +249,24 @@ export interface MiniGameSession {
     revealUntil: number | null;
     lastThrows: Record<string, RpsThrow | null>;
   } | null;
+  hexTap: {
+    schedule: HexTapBeat[];
+    scores: Record<string, number>;
+    tapped: Record<string, number[]>;
+  } | null;
+  quickDraw: {
+    round: number;
+    maxRounds: number;
+    scores: Record<string, number>;
+    delayMs: number;
+    drawAt: number;
+    taps: Record<string, number | null>;
+    fouls: Record<string, boolean>;
+    revealed: boolean;
+    winnerId: string | null;
+    draw: boolean;
+    revealUntil: number | null;
+  } | null;
   reactionDelayMs: number;
   startedAt: number;
   durationMs: number;
@@ -306,6 +342,7 @@ export function isValidAvatar(avatar: Avatar): boolean {
     return typeof avatar.value === 'string' && avatar.value.length > 0 && avatar.value.length <= 8;
   }
   if (typeof avatar.dataUrl !== 'string' || !avatar.dataUrl.startsWith('data:image/')) return false;
+  if (avatar.dataUrl.length > AVATAR_MAX_DATA_URL_CHARS) return false;
   return avatarPayloadBytes(avatar) > 0 && avatarPayloadBytes(avatar) <= AVATAR_MAX_BYTES;
 }
 
@@ -397,6 +434,8 @@ export class GameRoom {
     room.pendingTraps = snap.pendingTraps ?? [];
     room.miniGames = (snap.miniGames ?? []).map((game) => ({
       ...game,
+      hexTap: game.hexTap ?? null,
+      quickDraw: game.quickDraw ?? null,
       answerFeedback: game.answerFeedback ?? {},
     }));
     room.damageFeed = snap.damageFeed;
@@ -844,6 +883,9 @@ export class GameRoom {
       splitChoice?: SplitOrStealChoice;
       connectFourCol?: number;
       rpsThrow?: RpsThrow;
+      hexTap?: number;
+      hexTapDone?: boolean;
+      quickDrawTap?: boolean;
     },
     now = Date.now(),
   ): void {
@@ -889,6 +931,16 @@ export class GameRoom {
     }
     if (game.kind === 'rps') {
       this.submitRpsThrow(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'hex_tap') {
+      this.submitHexTap(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'quick_draw') {
+      this.submitQuickDraw(game, player, payload, now);
       this.maybeAdvance(now);
       return;
     }
@@ -1216,6 +1268,74 @@ export class GameRoom {
     }
   }
 
+  private submitHexTap(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { hexTap?: number; hexTapDone?: boolean; elapsedMs?: number },
+    now: number,
+  ): void {
+    const state = game.hexTap;
+    if (!state) throw new Error('Hex Tap is not active');
+    if (payload.hexTapDone) {
+      this.lockMiniGame(game, player, state.scores[player.id] ?? 0, now);
+      return;
+    }
+    const hex = payload.hexTap;
+    if (!Number.isInteger(hex) || hex! < 0 || hex! >= HEX_TAP_COUNT) throw new Error('Tap a hex');
+    const elapsed = clamp(payload.elapsedMs ?? now - game.startedAt, 0, game.durationMs + 500);
+    const beat = activeHexTapBeat(state.schedule, hex!, elapsed);
+    if (!beat) return;
+    const tapped = state.tapped[player.id] ?? [];
+    if (tapped.includes(beat.id)) return;
+    tapped.push(beat.id);
+    state.tapped[player.id] = tapped;
+    state.scores[player.id] = applyHexTapScore(state.scores[player.id] ?? 0, beat.kind);
+    player.miniGameScore = state.scores[player.id]!;
+  }
+
+  private submitQuickDraw(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { quickDrawTap?: boolean; falseStart?: boolean; reactionMs?: number },
+    now: number,
+  ): void {
+    const state = game.quickDraw;
+    if (!state || state.winnerId || state.draw) throw new Error('Quick Draw is over');
+    if (state.revealed) throw new Error('Wait for the next draw');
+    if (state.taps[player.id] != null || state.fouls[player.id]) return;
+    const early = Boolean(payload.falseStart) || now < state.drawAt;
+    if (early) {
+      state.fouls[player.id] = true;
+      state.taps[player.id] = -1;
+    } else {
+      const reaction = clamp(payload.reactionMs ?? now - state.drawAt, 0, QUICK_DRAW_TAP_WINDOW_MS + 400);
+      state.taps[player.id] = reaction;
+    }
+    this.maybeRevealQuickDraw(game, now);
+  }
+
+  private maybeRevealQuickDraw(game: MiniGameSession, now: number): void {
+    const state = game.quickDraw;
+    if (!state || state.revealed) return;
+    if (!game.playerIds.every((id) => state.taps[id] != null || state.fouls[id])) return;
+    state.revealed = true;
+    const winner = quickDrawRoundWinner(state.taps, state.fouls, game.playerIds);
+    if (winner) state.scores[winner] = (state.scores[winner] ?? 0) + 1;
+    state.revealUntil = now + this.revealMs();
+    if (quickDrawMatchOver(state.scores, game.playerIds, state.round, state.maxRounds)) {
+      const matchWinner = state.maxRounds === 1 ? winner : quickDrawMatchWinner(state.scores, game.playerIds);
+      state.draw = matchWinner === null;
+      state.winnerId = matchWinner;
+      for (const id of game.playerIds) {
+        const foul = Boolean(state.fouls[id]);
+        const tap = state.taps[id];
+        const score = foul || tap == null || tap < 0 ? -1 : 10000 - tap;
+        const seated = this.playerById(id);
+        if (seated) this.lockMiniGame(game, seated, score, now);
+      }
+    }
+  }
+
   private advanceNewGameTimeouts(now: number): boolean {
     let changed = false;
     for (const game of this.miniGames) {
@@ -1233,6 +1353,25 @@ export class GameRoom {
         const state = game.connectFour;
         if (state.turnPlayerId && state.turnEndsAt && now >= state.turnEndsAt) {
           this.applyConnectFourTurn(game, state.turnPlayerId, randomOpenColumn(state.board, this.rng), now);
+          changed = true;
+        }
+      }
+      if (game.kind === 'quick_draw' && game.quickDraw) {
+        const state = game.quickDraw;
+        if (!state.revealed && now >= state.drawAt + QUICK_DRAW_TAP_WINDOW_MS) {
+          for (const id of game.playerIds) {
+            if (state.taps[id] == null && !state.fouls[id]) state.taps[id] = QUICK_DRAW_TAP_WINDOW_MS;
+          }
+          this.maybeRevealQuickDraw(game, now);
+          changed = true;
+        } else if (state.revealed && !state.winnerId && !state.draw && state.revealUntil && now >= state.revealUntil) {
+          state.round += 1;
+          state.revealed = false;
+          state.delayMs = quickDrawDelayMs(this.rng);
+          state.drawAt = now + this.scaledMs(state.delayMs);
+          state.taps = Object.fromEntries(game.playerIds.map((id) => [id, null]));
+          state.fouls = Object.fromEntries(game.playerIds.map((id) => [id, false]));
+          state.revealUntil = null;
           changed = true;
         }
       }
@@ -1442,6 +1581,14 @@ export class GameRoom {
               this.submitBotMinigame(bot, game, now);
               acted = true;
             }
+          } else if (game?.kind === 'quick_draw') {
+            if (game.quickDraw && !game.quickDraw.revealed && game.quickDraw.taps[bot.id] == null && !game.quickDraw.fouls[bot.id] && now >= game.quickDraw.drawAt) {
+              this.submitBotMinigame(bot, game, now);
+              acted = true;
+            }
+          } else if (game?.kind === 'hex_tap') {
+            this.submitBotMinigame(bot, game, now);
+            acted = true;
           } else if (game) {
             this.submitBotMinigame(bot, game, now);
             acted = true;
@@ -1520,6 +1667,23 @@ export class GameRoom {
     }
     if (game.kind === 'rps') {
       this.submitMinigame(bot.id, { gameId: game.id, rpsThrow: this.rng.pick(RPS_THROWS) }, now);
+      return;
+    }
+    if (game.kind === 'hex_tap' && game.hexTap) {
+      const elapsed = Math.max(0, now - game.startedAt);
+      const open = game.hexTap.schedule.find((beat) => elapsed >= beat.startMs && elapsed <= beat.endMs && !(game.hexTap!.tapped[bot.id] ?? []).includes(beat.id));
+      if (open && (open.kind === 'gold' || this.rng.next() < 0.15)) {
+        this.submitMinigame(bot.id, { gameId: game.id, hexTap: open.hex, elapsedMs: elapsed }, now);
+      }
+      if (elapsed >= HEX_TAP_MS - 200) {
+        this.submitMinigame(bot.id, { gameId: game.id, hexTapDone: true }, now);
+      }
+      return;
+    }
+    if (game.kind === 'quick_draw' && game.quickDraw) {
+      if (now < game.quickDraw.drawAt) return;
+      const falseStart = this.rng.next() < 0.06;
+      this.submitMinigame(bot.id, { gameId: game.id, quickDrawTap: true, falseStart, reactionMs: 170 + this.rng.int(260) }, now);
       return;
     }
     if (game.kind === 'blind') {
@@ -1634,6 +1798,25 @@ export class GameRoom {
               winnerId: g.splitOrSteal.winnerId,
               draw: g.splitOrSteal.draw,
               bothLose: g.splitOrSteal.bothLose,
+            }
+          : undefined,
+        hexTap: g.hexTap ? { scores: { ...g.hexTap.scores } } : undefined,
+        quickDraw: g.quickDraw
+          ? {
+              round: g.quickDraw.round,
+              maxRounds: g.quickDraw.maxRounds,
+              scores: { ...g.quickDraw.scores },
+              drawAt: g.quickDraw.drawAt,
+              startedAt: g.startedAt,
+              phase: g.quickDraw.winnerId || g.quickDraw.draw
+                ? 'done'
+                : g.quickDraw.revealed
+                  ? 'reveal'
+                  : Date.now() >= g.quickDraw.drawAt
+                    ? 'draw'
+                    : 'wait',
+              winnerId: g.quickDraw.winnerId,
+              draw: g.quickDraw.draw,
             }
           : undefined,
         prompt: this.publicMiniGamePrompt(g),
@@ -1752,7 +1935,7 @@ export class GameRoom {
     if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'rps')) {
       this.phaseEndsAt = now + Math.max(this.timerMs(phase), (this.scaledMs(RPS_THROW_MS) + this.revealMs()) * RPS_MAX_ROUNDS);
     }
-    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'blind' || g.kind === 'precision' || g.kind === 'reaction' || g.kind === 'memory')) {
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'blind' || g.kind === 'precision' || g.kind === 'reaction' || g.kind === 'memory' || g.kind === 'hex_tap' || g.kind === 'quick_draw')) {
       const longest = Math.max(...this.miniGames.map((g) => g.durationMs), this.timerMs(phase));
       this.phaseEndsAt = now + longest + Math.round(5000 * Math.max(this.timerScale, 0.35));
     }
@@ -2007,7 +2190,7 @@ export class GameRoom {
     const noShow = (id: string) => game.noShows?.includes(id) ?? false;
     const invalidReaction = (id: string) => noShow(id) || game.results[id] === -1;
     const compare = (a: string, b: string) => {
-      if (game.kind === 'reaction' && (invalidReaction(a) || invalidReaction(b))) {
+      if ((game.kind === 'reaction' || game.kind === 'quick_draw') && (invalidReaction(a) || invalidReaction(b))) {
         return Number(invalidReaction(a)) - Number(invalidReaction(b));
       }
       const attendance = Number(noShow(a)) - Number(noShow(b));
@@ -2034,14 +2217,16 @@ export class GameRoom {
       (game.kind === 'tic_tac_toe' && game.ticTacToe?.draw) ||
       (game.kind === 'connect_four' && game.connectFour?.draw) ||
       (game.kind === 'split_or_steal' && game.splitOrSteal?.draw) ||
-      (game.kind === 'rps' && game.rps?.draw);
+      (game.kind === 'rps' && game.rps?.draw) ||
+      (game.kind === 'quick_draw' && game.quickDraw?.draw);
     const bothLose = game.kind === 'split_or_steal' && Boolean(game.splitOrSteal?.bothLose);
     const duelWinnerId =
       game.kind === 'tic_tac_toe' ? game.ticTacToe?.winnerId ?? null
         : game.kind === 'connect_four' ? game.connectFour?.winnerId ?? null
           : game.kind === 'split_or_steal' ? game.splitOrSteal?.winnerId ?? null
             : game.kind === 'rps' ? game.rps?.winnerId ?? null
-              : null;
+              : game.kind === 'quick_draw' ? game.quickDraw?.winnerId ?? null
+                : null;
     const showdownTieBreak = this.showdown && clash === null && game.mode === '1v1' && eligible.length === 2 && tied && !drawn && !bothLose && !duelWinnerId;
     const losers = clash !== null
       ? eligible.slice(Math.ceil(eligible.length / 2))
@@ -2196,6 +2381,8 @@ export class GameRoom {
         if (g.kind === 'split_or_steal' && g.splitOrSteal?.revealUntil && now < g.splitOrSteal.revealUntil) return false;
         if (g.kind === 'rps' && g.rps && !g.rps.winnerId && !g.rps.draw) return false;
         if (g.kind === 'rps' && g.rps?.revealUntil && now < g.rps.revealUntil) return false;
+        if (g.kind === 'quick_draw' && g.quickDraw && !g.quickDraw.winnerId && !g.quickDraw.draw) return false;
+        if (g.kind === 'quick_draw' && g.quickDraw?.revealUntil && now < g.quickDraw.revealUntil) return false;
         return g.playerIds.every((id) => g.submitted[id]);
       });
     }
@@ -2563,6 +2750,43 @@ export class GameRoom {
               hint: player.usedEdgeThisGame ? question.hint : undefined,
             };
           })(),
+          hexTap: game.hexTap
+            ? {
+                schedule: game.hexTap.schedule,
+                score: game.hexTap.scores[player.id] ?? 0,
+                durationMs: game.durationMs,
+                startedAt: game.startedAt,
+              }
+            : undefined,
+          quickDraw: game.quickDraw
+            ? {
+                round: game.quickDraw.round,
+                maxRounds: game.quickDraw.maxRounds,
+                scores: { ...game.quickDraw.scores },
+                youScore: game.quickDraw.scores[player.id] ?? 0,
+                drawAt: game.quickDraw.drawAt,
+                startedAt: game.startedAt,
+                phase: game.quickDraw.winnerId || game.quickDraw.draw
+                  ? 'done'
+                  : game.quickDraw.revealed
+                    ? 'reveal'
+                    : Date.now() >= game.quickDraw.drawAt
+                      ? 'draw'
+                      : 'wait',
+                youTapped: game.quickDraw.taps[player.id] != null || Boolean(game.quickDraw.fouls[player.id]),
+                winnerId: game.quickDraw.winnerId,
+                draw: game.quickDraw.draw,
+                resultMessage: game.quickDraw.fouls[player.id]
+                  ? 'False start!'
+                  : game.quickDraw.winnerId
+                    ? game.quickDraw.winnerId === player.id
+                      ? 'You drew first!'
+                      : 'Too slow'
+                    : game.quickDraw.revealed
+                      ? 'Round over'
+                      : undefined,
+              }
+            : undefined,
           reactionDelayMs: game.kind === 'reaction' ? game.reactionDelayMs : undefined,
           edgeActive: player.usedEdgeThisGame,
           durationMs: game.durationMs,
@@ -2651,7 +2875,9 @@ export class GameRoom {
                       : kind === 'split_or_steal' ? SPLIT_OR_STEAL_MS
                         : kind === 'rps' ? RPS_THROW_MS * RPS_MAX_ROUNDS
                           : kind === 'reaction' ? 14000
-                            : 9000;
+                            : kind === 'hex_tap' ? HEX_TAP_MS + 1500
+                              : kind === 'quick_draw' ? (mode === '1v1' ? 28000 : 12000)
+                                : 9000;
     return {
       id: randomUUID(),
       kind,
@@ -2685,6 +2911,8 @@ export class GameRoom {
       splitOrSteal: kind === 'split_or_steal' ? this.createSplitOrStealState(playerIds, now) : null,
       connectFour: kind === 'connect_four' ? this.createConnectFourState(playerIds, now) : null,
       rps: kind === 'rps' ? this.createRpsState(playerIds, now) : null,
+      hexTap: kind === 'hex_tap' ? this.createHexTapState(playerIds) : null,
+      quickDraw: kind === 'quick_draw' ? this.createQuickDrawState(playerIds, mode, now) : null,
       reactionDelayMs: 2000 + this.rng.int(3000),
       startedAt: now,
       durationMs: Math.max(1500, Math.round(durationMs * Math.max(this.timerScale, 0.35))),
@@ -2735,6 +2963,31 @@ export class GameRoom {
     };
   }
 
+  private createHexTapState(playerIds: string[]): NonNullable<MiniGameSession['hexTap']> {
+    return {
+      schedule: generateHexTapSchedule(this.rng),
+      scores: Object.fromEntries(playerIds.map((id) => [id, 0])),
+      tapped: Object.fromEntries(playerIds.map((id) => [id, []])),
+    };
+  }
+
+  private createQuickDrawState(playerIds: string[], mode: MiniGameMode, now: number): NonNullable<MiniGameSession['quickDraw']> {
+    const delayMs = quickDrawDelayMs(this.rng);
+    return {
+      round: 1,
+      maxRounds: mode === '1v1' ? QUICK_DRAW_DUEL_ROUNDS : 1,
+      scores: Object.fromEntries(playerIds.map((id) => [id, 0])),
+      delayMs,
+      drawAt: now + this.scaledMs(delayMs),
+      taps: Object.fromEntries(playerIds.map((id) => [id, null])),
+      fouls: Object.fromEntries(playerIds.map((id) => [id, false])),
+      revealed: false,
+      winnerId: null,
+      draw: false,
+      revealUntil: null,
+    };
+  }
+
   private createRpsState(playerIds: string[], now: number): NonNullable<MiniGameSession['rps']> {
     return {
       throws: Object.fromEntries(playerIds.map((id) => [id, null])),
@@ -2758,6 +3011,8 @@ export class GameRoom {
     if (game.kind === 'rps') return `Rock Paper Scissors · Round ${game.rps?.round ?? 1}`;
     if (game.kind === 'connect_four') return 'Connect 4 Mini';
     if (game.kind === 'tic_tac_toe') return 'Tic-Tac-Toe';
+    if (game.kind === 'hex_tap') return 'Hex Tap';
+    if (game.kind === 'quick_draw') return game.quickDraw && Date.now() >= game.quickDraw.drawAt ? 'DRAW!' : 'Quick Draw';
     return undefined;
   }
 
@@ -2860,6 +3115,7 @@ export class GameRoom {
     }
     if (game.kind === 'math') return (game.mathCorrect[player.id] ?? 0) >= 2;
     if (game.kind === 'higher_lower') return (game.higherLowerCorrect[player.id] ?? 0) >= 3;
+    if (game.kind === 'hex_tap') return score >= HEX_TAP_SOLO_PASS;
     if (game.kind === 'estimate') {
       if (!game.estimate) return false;
       const guess = game.estimateGuesses[player.id];
@@ -2903,6 +3159,34 @@ export class GameRoom {
         if (!game.splitOrSteal.choices[id]) game.splitOrSteal.choices[id] = 'split';
       }
       this.maybeRevealSplitOrSteal(game, Date.now());
+    }
+    if (game.kind === 'quick_draw' && game.quickDraw && !game.quickDraw.winnerId && !game.quickDraw.draw) {
+      let guard = 0;
+      while (!game.quickDraw.winnerId && !game.quickDraw.draw && guard < game.quickDraw.maxRounds + 1) {
+        guard += 1;
+        if (!game.quickDraw.revealed) {
+          for (const id of game.playerIds) {
+            if (game.quickDraw.taps[id] == null && !game.quickDraw.fouls[id]) {
+              game.quickDraw.taps[id] = 400 + this.rng.int(200);
+            }
+          }
+          this.maybeRevealQuickDraw(game, Date.now());
+        }
+        if (!game.quickDraw.winnerId && !game.quickDraw.draw) {
+          game.quickDraw.round += 1;
+          game.quickDraw.revealed = false;
+          game.quickDraw.taps = Object.fromEntries(game.playerIds.map((id) => [id, null]));
+          game.quickDraw.fouls = Object.fromEntries(game.playerIds.map((id) => [id, false]));
+          game.quickDraw.revealUntil = null;
+        }
+      }
+      if (!game.quickDraw.winnerId && !game.quickDraw.draw) {
+        game.quickDraw.draw = true;
+        for (const id of game.playerIds) {
+          const player = this.playerById(id);
+          if (player) this.lockMiniGame(game, player, 0, Date.now());
+        }
+      }
     }
     if (game.kind === 'rps' && game.rps && !game.rps.winnerId && !game.rps.draw) {
       let guard = 0;
@@ -2952,7 +3236,7 @@ export class GameRoom {
   }
 
   private finalizeMissingScore(game: MiniGameSession, id: string, now: number): void {
-    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id];
+    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id] || game.hexTap?.tapped[id]?.length || game.quickDraw?.taps[id] != null;
     if (!attempted) (game.noShows ??= []).push(id);
     if (game.kind === 'trivia') {
       game.results[id] = (game.triviaCorrect[id] ?? 0) * 1_000_000 - (game.triviaElapsed[id] ?? 20000);
@@ -2963,6 +3247,10 @@ export class GameRoom {
       game.results[id] = (game.mathCorrect[id] ?? 0) * 1_000_000 - (game.mathElapsed[id] ?? 18000);
     } else if (game.kind === 'higher_lower') {
       game.results[id] = (game.higherLowerCorrect[id] ?? 0) * 1_000_000 - (game.higherLowerElapsed[id] ?? 16000);
+    } else if (game.kind === 'hex_tap') {
+      game.results[id] = game.hexTap?.scores[id] ?? (game.mode === 'solo' ? -9999 : -5000);
+    } else if (game.kind === 'quick_draw') {
+      game.results[id] = -1;
     } else {
       game.results[id] = game.mode === 'solo' ? -9999 : -5000;
     }
