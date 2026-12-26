@@ -12,7 +12,22 @@ export type Phase =
 export type Role = 'MURDERER' | 'SURVIVOR';
 export type TileKind = 'wood' | 'food' | 'iron' | 'safe' | 'trap';
 export type ResourceKind = 'wood' | 'food' | 'iron';
-export type MiniGameKind = 'precision' | 'trivia' | 'blind' | 'reaction' | 'estimate' | 'memory' | 'math' | 'higher_lower' | 'tic_tac_toe';
+export type MiniGameKind =
+  | 'precision'
+  | 'trivia'
+  | 'blind'
+  | 'reaction'
+  | 'estimate'
+  | 'memory'
+  | 'math'
+  | 'higher_lower'
+  | 'tic_tac_toe'
+  | 'split_or_steal'
+  | 'connect_four'
+  | 'rps';
+export type SplitOrStealChoice = 'split' | 'steal';
+export type RpsThrow = 'rock' | 'paper' | 'scissors';
+export type ConnectFourDisc = 'R' | 'Y';
 export type MiniGameMode = '1v1' | 'ffa' | 'solo';
 export type EncounterChoice = 'truce' | 'fight';
 export type MysteryChoice = 'open' | 'skip';
@@ -78,11 +93,34 @@ export interface PublicPlayer {
   onboarded?: boolean;
 }
 
+export interface MurderClue {
+  round: number;
+  victimId: string;
+  victimName: string;
+  hexLabel: string;
+  resource: TileKind | 'centre';
+}
+
+export interface DuelSide {
+  playerId: string;
+  name: string;
+  avatar: Avatar;
+  outcome: 'win' | 'lose' | 'draw' | 'shielded';
+  livesLost: number;
+}
+
+export interface DuelCard {
+  gameKind: MiniGameKind;
+  draw: boolean;
+  sides: DuelSide[];
+}
+
 export interface DamageEvent {
   id: string;
   text: string;
   kind: 'duel' | 'ffa' | 'mystery' | 'accusation' | 'collapse' | 'poison' | 'murder' | 'trap' | 'shield' | 'heal' | 'elim' | 'info';
   severity?: 'danger';
+  duel?: DuelCard;
 }
 
 export interface PublicMiniGame {
@@ -98,6 +136,29 @@ export interface PublicMiniGame {
     winner: 'X' | 'O' | null;
     draw: boolean;
   };
+  connectFour?: {
+    board: Array<ConnectFourDisc | null>;
+    turnPlayerId: string | null;
+    winnerId: string | null;
+    draw: boolean;
+  };
+  rps?: {
+    round: number;
+    scores: Record<string, number>;
+    revealed: boolean;
+    throws: Record<string, RpsThrow | null>;
+    winnerId: string | null;
+    draw: boolean;
+  };
+  splitOrSteal?: {
+    revealed: boolean;
+    choices: Record<string, SplitOrStealChoice | null>;
+    winnerId: string | null;
+    draw: boolean;
+    bothLose: boolean;
+  };
+  prompt?: string;
+  progress?: string;
 }
 
 export interface PublicEncounter {
@@ -165,6 +226,43 @@ export interface TicTacToePublic {
   resultMessage?: string;
 }
 
+export interface SplitOrStealPublic {
+  youChose: SplitOrStealChoice | null;
+  opponentChose: SplitOrStealChoice | null;
+  revealed: boolean;
+  endsAt: number | null;
+  draw: boolean;
+  bothLose: boolean;
+  winnerId: string | null;
+  resultMessage?: string;
+}
+
+export interface ConnectFourPublic {
+  board: Array<ConnectFourDisc | null>;
+  you: ConnectFourDisc;
+  turnPlayerId: string | null;
+  yourTurn: boolean;
+  turnEndsAt: number | null;
+  winnerId: string | null;
+  draw: boolean;
+  resultMessage?: string;
+}
+
+export interface RpsPublic {
+  round: number;
+  maxRounds: number;
+  scores: Record<string, number>;
+  youScore: number;
+  opponentScore: number;
+  youThrow: RpsThrow | null;
+  opponentThrow: RpsThrow | null;
+  revealed: boolean;
+  endsAt: number | null;
+  winnerId: string | null;
+  draw: boolean;
+  resultMessage?: string;
+}
+
 export interface AnswerFeedback {
   seq: number;
   correct: boolean;
@@ -214,6 +312,9 @@ export interface PlayerPrompt {
     math?: MathPublic;
     higherLower?: HigherLowerPublic;
     ticTacToe?: TicTacToePublic;
+    splitOrSteal?: SplitOrStealPublic;
+    connectFour?: ConnectFourPublic;
+    rps?: RpsPublic;
     answerFeedback?: AnswerFeedback;
     locked?: boolean;
     reactionDelayMs?: number;
@@ -263,6 +364,9 @@ export interface PublicRoomState {
   activeRing: 0 | 1 | 2;
   collapseCountdown: number | null;
   suddenDeath: boolean;
+  showdown: boolean;
+  maxLives: number;
+  clues: MurderClue[];
   readyCount: number;
   readyNeeded: number;
   playerCount: number;

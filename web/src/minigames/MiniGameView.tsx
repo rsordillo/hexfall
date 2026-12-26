@@ -44,7 +44,7 @@ export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
     if (!feedback || feedback.seq === seenSeq.current) return;
     seenSeq.current = feedback.seq;
     setHoldFeedback(true);
-    if (game?.kind === 'estimate') return;
+    if (game?.kind === 'estimate' || game?.kind === 'blind') return;
     const t = window.setTimeout(() => setHoldFeedback(false), FEEDBACK_MS);
     return () => window.clearTimeout(t);
   }, [feedback, game?.kind]);
@@ -89,7 +89,208 @@ export default function MiniGameView({ prompt }: { prompt: PlayerPrompt }) {
   if (game.kind === 'tic_tac_toe') {
     return <TicTacToeGame gameId={game.id} board={game.ticTacToe!} serverNowHint={game.remainingMs} />;
   }
+  if (game.kind === 'split_or_steal') {
+    return <SplitOrStealGame gameId={game.id} state={game.splitOrSteal!} />;
+  }
+  if (game.kind === 'connect_four') {
+    return <ConnectFourGame gameId={game.id} state={game.connectFour!} />;
+  }
+  if (game.kind === 'rps') {
+    return <RpsGame gameId={game.id} state={game.rps!} />;
+  }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+}
+
+const GAME_RULES = {
+  precision: 'Tap Stop right when the moving marker hits the target zone.',
+  trivia: 'Pick the correct answer before time runs out.',
+  estimate: 'Guess the number as closely as you can.',
+  blind: 'Count 7.0 seconds in your head, then tap Stop as close to the target as you can.',
+  memory: 'Watch the tile pattern flash, then tap the same tiles in order.',
+  math: 'Solve each problem and tap the right answer.',
+  higher_lower: 'Tap the side that is higher or lower, as the prompt asks.',
+  tic_tac_toe: 'Take turns placing your mark and get three in a row.',
+  split_or_steal: 'Secretly pick Split or Steal. Both Split survive; a Steal beats Split.',
+  connect_four: 'Drop a disc into a column and get four in a row.',
+  rps: 'Throw rock, paper, or scissors at the same time. First to 2 wins.',
+  reaction: 'Wait for green, then tap as fast as you can.',
+} as const;
+
+function GameRule({ text }: { text: string }) {
+  return <p className="text-body">{text}</p>;
+}
+
+function useStarted(gameId: string) {
+  const key = `hexfall.start.${gameId}`;
+  const [started, setStarted] = useState(() => sessionStorage.getItem(key) === '1');
+  const start = () => {
+    sessionStorage.setItem(key, '1');
+    setStarted(true);
+  };
+  return { started, start };
+}
+
+function StartGate({ title, rule, onStart }: { title: string; rule: string; onStart: () => void }) {
+  return (
+    <section className="card space-y-4 p-5">
+      <h2 className="text-heading">{title}</h2>
+      <GameRule text={rule} />
+      <button type="button" onClick={onStart} className="btn btn-primary w-full">
+        Start
+      </button>
+    </section>
+  );
+}
+
+function useSeconds(endsAt: number | null | undefined) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(id);
+  }, []);
+  return endsAt ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : 0;
+}
+
+function SplitOrStealGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['splitOrSteal'];
+}) {
+  const game = state!;
+  const seconds = useSeconds(game.endsAt);
+  const pick = (splitChoice: 'split' | 'steal') => {
+    if (game.youChose || game.revealed) return;
+    socket.emit('player:minigame', { gameId, splitChoice });
+  };
+  return (
+    <section className="card space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Split or Steal</h2>
+        {!game.revealed && <span className="chip">{seconds}s</span>}
+      </div>
+      <GameRule text={GAME_RULES.split_or_steal} />
+      {game.revealed ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.youChose === 'steal' ? '#fecaca' : '#bbf7d0' }}>
+            <p className="text-meta">You</p>
+            <p className="text-heading capitalize">{game.youChose}</p>
+          </div>
+          <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.opponentChose === 'steal' ? '#fecaca' : '#bbf7d0' }}>
+            <p className="text-meta">Them</p>
+            <p className="text-heading capitalize">{game.opponentChose}</p>
+          </div>
+          <p className="col-span-2 text-body">{game.resultMessage}</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <button disabled={Boolean(game.youChose)} onClick={() => pick('split')} className="btn py-6" style={{ background: '#bbf7d0', color: '#166534' }}>
+            Split
+          </button>
+          <button disabled={Boolean(game.youChose)} onClick={() => pick('steal')} className="btn btn-danger py-6">
+            Steal
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ConnectFourGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['connectFour'];
+}) {
+  const game = state!;
+  const seconds = useSeconds(game.turnEndsAt);
+  const drop = (col: number) => {
+    if (!game.yourTurn || game.winnerId || game.draw) return;
+    socket.emit('player:minigame', { gameId, connectFourCol: col });
+  };
+  const rows = [3, 2, 1, 0];
+  return (
+    <section className="card space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Connect 4</h2>
+        <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>You are {game.you}</span>
+      </div>
+      <GameRule text={GAME_RULES.connect_four} />
+      <p className="text-body">{game.resultMessage ?? (game.yourTurn ? `Your turn · ${seconds}s` : `Opponent · ${seconds}s`)}</p>
+      <div className="grid grid-cols-5 gap-2">
+        {Array.from({ length: 5 }, (_, col) => (
+          <button key={col} type="button" className="btn btn-ghost py-2" disabled={!game.yourTurn} onClick={() => drop(col)}>
+            Drop
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-5 gap-2 rounded-3xl bg-sky-100 p-3">
+        {rows.flatMap((row) =>
+          Array.from({ length: 5 }, (_, col) => {
+            const cell = game.board[row * 5 + col];
+            return (
+              <button
+                key={`${row}-${col}`}
+                type="button"
+                className="aspect-square rounded-full"
+                style={{ background: cell === 'R' ? '#fb7185' : cell === 'Y' ? '#facc15' : '#ffffff' }}
+                onClick={() => drop(col)}
+                aria-label={`Column ${col + 1}`}
+              />
+            );
+          }),
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RpsGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['rps'];
+}) {
+  const game = state!;
+  const seconds = useSeconds(game.endsAt);
+  const pick = (rpsThrow: 'rock' | 'paper' | 'scissors') => {
+    if (game.youThrow || game.revealed || game.winnerId || game.draw) return;
+    socket.emit('player:minigame', { gameId, rpsThrow });
+  };
+  return (
+    <section className="card space-y-4 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Rock Paper Scissors</h2>
+        <span className="chip">R{game.round}/{game.maxRounds}</span>
+      </div>
+      <GameRule text={GAME_RULES.rps} />
+      <p className="text-body">You {game.youScore} · Them {game.opponentScore}{!game.revealed ? ` · ${seconds}s` : ''}</p>
+      {game.revealed ? (
+        <div className="grid grid-cols-2 gap-2 text-center">
+          <div className="rounded-2xl bg-zinc-100 px-3 py-4">
+            <p className="text-meta">You</p>
+            <p className="text-heading capitalize">{game.youThrow}</p>
+          </div>
+          <div className="rounded-2xl bg-zinc-100 px-3 py-4">
+            <p className="text-meta">Them</p>
+            <p className="text-heading capitalize">{game.opponentThrow}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          {(['rock', 'paper', 'scissors'] as const).map((choice) => (
+            <button key={choice} disabled={Boolean(game.youThrow)} onClick={() => pick(choice)} className="btn btn-ghost py-5 capitalize">
+              {choice}
+            </button>
+          ))}
+        </div>
+      )}
+      {game.resultMessage && <p className="text-body">{game.resultMessage}</p>}
+    </section>
+  );
 }
 
 function TicTacToeGame({
@@ -119,6 +320,7 @@ function TicTacToeGame({
           You are {ttt.you}
         </span>
       </div>
+      <GameRule text={GAME_RULES.tic_tac_toe} />
       <p className="text-body">
         {ttt.resultMessage ?? (ttt.yourTurn ? `Your turn · ${seconds}s` : `Opponent's turn · ${seconds}s`)}
       </p>
@@ -162,6 +364,7 @@ function MemoryFlash({
   feedback?: AnswerFeedback;
 }) {
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
+  const gate = useStarted(gameId);
   const [phase, setPhase] = useState<'flash' | 'input'>(alreadyElapsed >= flashMs ? 'input' : 'flash');
   const [lit, setLit] = useState<number | null>(null);
   const [step, setStep] = useState(0);
@@ -169,6 +372,7 @@ function MemoryFlash({
   const locked = useRef(false);
 
   useEffect(() => {
+    if (!gate.started) return;
     if (phase !== 'flash' || sequence.length === 0) {
       setPhase('input');
       started.current = performance.now();
@@ -189,7 +393,11 @@ function MemoryFlash({
       setLit(sequence[i] ?? null);
     }, each);
     return () => window.clearInterval(id);
-  }, [flashMs, phase, sequence]);
+  }, [flashMs, gate.started, phase, sequence]);
+
+  if (!gate.started) {
+    return <StartGate title="Memory Flash" rule={GAME_RULES.memory} onStart={gate.start} />;
+  }
 
   const tap = (tile: number) => {
     if (phase !== 'input' || locked.current) return;
@@ -206,11 +414,12 @@ function MemoryFlash({
   return (
     <section className="card space-y-4 p-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-heading">Memory</h2>
+        <h2 className="text-heading">Memory Flash</h2>
         <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
           {phase === 'flash' ? 'Watch' : `${Math.min(step + 1, sequence.length)} / ${sequence.length}`}
         </span>
       </div>
+      <GameRule text={GAME_RULES.memory} />
       <div className="grid grid-cols-3 gap-2">
         {MEMORY_COLORS.map((color, tile) => (
           <button
@@ -269,6 +478,7 @@ function MathSprint({
           Q{math.questionNumber} / {math.questionCount}
         </span>
       </div>
+      <GameRule text={GAME_RULES.math} />
       <p className="text-display text-center">{math.prompt}</p>
       <div className="grid grid-cols-2 gap-2">
         {math.options.map((opt, i) => (
@@ -316,6 +526,7 @@ function HigherLower({
           Q{question.questionNumber} / {question.questionCount}
         </span>
       </div>
+      <GameRule text={GAME_RULES.higher_lower} />
       <p className="text-body">{question.prompt}</p>
       {question.hint && (
         <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
@@ -343,12 +554,14 @@ function HigherLower({
 }
 
 function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remainingMs: number; durationMs: number }) {
+  const gate = useStarted(gameId);
   const [pos, setPos] = useState(0);
   const [stopped, setStopped] = useState(false);
   const dir = useRef(1);
   const posRef = useRef(0);
 
   useEffect(() => {
+    if (!gate.started) return;
     let raf = 0;
     let last = performance.now();
     const loop = (t: number) => {
@@ -370,7 +583,11 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [stopped]);
+  }, [gate.started, stopped]);
+
+  if (!gate.started) {
+    return <StartGate title="Precision Stop" rule={GAME_RULES.precision} onStart={gate.start} />;
+  }
 
   const stop = () => {
     if (stopped) return;
@@ -380,7 +597,8 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
 
   return (
     <section className="card space-y-4 p-5">
-      <h2 className="text-heading">Stop</h2>
+      <h2 className="text-heading">Precision Stop</h2>
+      <GameRule text={GAME_RULES.precision} />
       <div className="relative h-10 rounded-full bg-zinc-100">
         <div
           className="absolute top-0 h-10 rounded-full"
@@ -426,6 +644,7 @@ function TriviaGame({
           Q{trivia.questionNumber} / {trivia.questionCount}
         </span>
       </div>
+      <GameRule text={GAME_RULES.trivia} />
       <p className="text-body">{trivia.prompt}</p>
       <div className="grid gap-2">
         {trivia.options.map((opt, i) => (
@@ -463,6 +682,7 @@ function EstimateGame({
   return (
     <section className="card space-y-4 p-5">
       <h2 className="text-heading">Close Enough</h2>
+      <GameRule text={GAME_RULES.estimate} />
       <p className="text-body">{estimate.prompt}</p>
       {game.mode === 'solo' && (
         <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
@@ -543,33 +763,47 @@ function EstimateRevealBar({
 }
 
 function BlindClock({ gameId, remainingMs, durationMs }: { gameId: string; remainingMs: number; durationMs: number }) {
+  const gate = useStarted(gameId);
   const start = useRef(performance.now());
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
-  const [visible, setVisible] = useState(alreadyElapsed < 1500);
-  const [elapsed, setElapsed] = useState(alreadyElapsed);
+  const [visible, setVisible] = useState(true);
+  const [elapsed, setElapsed] = useState(0);
   const [stopped, setStopped] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
 
   useEffect(() => {
-    const hide = window.setTimeout(() => setVisible(false), Math.max(0, 1500 - alreadyElapsed));
-    const id = window.setInterval(() => setElapsed(alreadyElapsed + (performance.now() - start.current)), 50);
+    if (!gate.started) return;
+    start.current = performance.now();
+    const hide = window.setTimeout(() => setVisible(false), 1500);
+    const id = window.setInterval(() => setElapsed(performance.now() - start.current), 50);
     return () => {
       window.clearTimeout(hide);
       window.clearInterval(id);
     };
-  }, []);
+  }, [gate.started]);
 
   const stop = () => {
     if (stopped) return;
+    const stoppedAt = performance.now() - start.current;
     setStopped(true);
-    socket.emit('player:minigame', { gameId, elapsedMs: alreadyElapsed + (performance.now() - start.current) });
+    setElapsed(stoppedAt);
+    const off = Math.abs(stoppedAt - 7000);
+    setResult(`Target: 7.0s · You stopped at ${(stoppedAt / 1000).toFixed(1)}s (off by ${(off / 1000).toFixed(1)}s)`);
+    socket.emit('player:minigame', { gameId, elapsedMs: stoppedAt });
   };
+
+  if (!gate.started) {
+    return <StartGate title="Blind Clock" rule={GAME_RULES.blind} onStart={gate.start} />;
+  }
 
   return (
     <section className="card space-y-4 p-5">
-      <h2 className="text-heading">Clock</h2>
+      <h2 className="text-heading">Blind Clock</h2>
+      <GameRule text={GAME_RULES.blind} />
       <div className="rounded-2xl bg-zinc-100 py-8 text-center text-display">
-        {visible ? `${(elapsed / 1000).toFixed(2)}` : '·'}
+        {visible && !stopped ? `${(elapsed / 1000).toFixed(2)}` : '·'}
       </div>
+      {result && <p className="text-body">{result}</p>}
       <button onClick={stop} className="btn btn-primary w-full">
         {stopped ? 'Locked' : 'Stop'}
       </button>
@@ -578,21 +812,26 @@ function BlindClock({ gameId, remainingMs, durationMs }: { gameId: string; remai
 }
 
 function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: string; delayMs: number; remainingMs: number; durationMs: number }) {
+  const gate = useStarted(gameId);
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
-  const [green, setGreen] = useState(alreadyElapsed >= delayMs);
-  const greenAt = useRef<number | null>(alreadyElapsed >= delayMs ? performance.now() - (alreadyElapsed - delayMs) : null);
+  const [green, setGreen] = useState(false);
+  const greenAt = useRef<number | null>(null);
   const done = useRef(false);
 
   useEffect(() => {
-    const wait = Math.max(0, delayMs - alreadyElapsed);
+    if (!gate.started) return;
     const t = window.setTimeout(() => {
       requestAnimationFrame(() => {
         greenAt.current = performance.now();
         setGreen(true);
       });
-    }, wait);
+    }, delayMs);
     return () => window.clearTimeout(t);
-  }, [delayMs]);
+  }, [delayMs, gate.started]);
+
+  if (!gate.started) {
+    return <StartGate title="Reaction Duel" rule={GAME_RULES.reaction} onStart={gate.start} />;
+  }
 
   const tap = () => {
     if (done.current) return;
@@ -605,12 +844,18 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
   };
 
   return (
-    <button
-      onClick={tap}
-      className="flex min-h-[60vh] w-full flex-col items-center justify-center rounded-3xl text-display"
-      style={{ background: green ? '#bbf7d0' : '#fecaca', color: green ? '#166534' : '#991b1b' }}
-    >
-      {green ? 'Go' : 'Wait'}
-    </button>
+    <section className="space-y-3">
+      <div className="card p-5">
+        <h2 className="text-heading">Reaction Duel</h2>
+        <GameRule text={GAME_RULES.reaction} />
+      </div>
+      <button
+        onClick={tap}
+        className="flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
+        style={{ background: green ? '#bbf7d0' : '#fecaca', color: green ? '#166534' : '#991b1b' }}
+      >
+        {green ? 'Go' : 'Wait'}
+      </button>
+    </section>
   );
 }

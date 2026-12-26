@@ -9,7 +9,7 @@ function forceSoloChallenge(seedStart: number, kind: 'trivia' | 'estimate') {
     const room = makeRoom(3, seed);
     readyAll(room);
     const solo = room.players[0]!;
-    room.placePlayer(solo.id, 0, 1);
+    room.placePlayer(solo.id, 0, 0);
     room.placePlayer(room.players[1]!.id, 1, 0);
     room.placePlayer(room.players[2]!.id, -1, 0);
     stayAll(room);

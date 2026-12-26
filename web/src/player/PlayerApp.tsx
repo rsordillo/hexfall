@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
-import type { AgeBracket, Avatar, Axial, StateSyncPayload } from '@shared/types';
+import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
 import { socket } from '../lib/socket';
 import { downscaleAvatar } from '../lib/avatar';
@@ -14,6 +14,8 @@ import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
 import FeedCard from '../components/FeedCard';
+import FallenRow from '../components/FallenRow';
+import CluesPanel from '../components/CluesPanel';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -278,7 +280,7 @@ export default function PlayerApp() {
           <div className="min-w-0">
             <div className="text-body truncate">{me?.name}</div>
             <div className="mt-1 flex items-center gap-2">
-              <LifePips lives={me?.lives ?? 0} />
+              <LifePips lives={me?.lives ?? 0} max={pub.maxLives} />
               <ShieldBadge count={me?.shields ?? 0} />
             </div>
           </div>
@@ -310,6 +312,12 @@ export default function PlayerApp() {
         <ResourceChips resources={priv.resources} />
         {priv.edge > 0 && <span className="chip ml-2" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Edge</span>}
       </div>
+
+      {pub.phase !== 'LOBBY' && (
+        <div className="mb-3">
+          <FallenRow players={pub.players} />
+        </div>
+      )}
 
       {prompt.type === 'move' && (
         <div className="mb-3 grid grid-cols-3 gap-1.5" aria-label="Powers">
@@ -393,19 +401,23 @@ export default function PlayerApp() {
               legalMoves={prompt.legalMoves ?? []}
               selected={picked ?? priv.pendingMove}
               onHexTap={submitMove}
+              youId={priv.playerId}
             />
             <div className="mt-2">
               <TileLegend compact />
             </div>
           </section>
-          <div className="mt-auto flex gap-2 pt-3 pb-[env(safe-area-inset-bottom)]">
-            <button
-              onClick={() => submitMove({ q: me.q!, r: me.r! })}
-              className="btn btn-ghost flex-1"
-            >
-              Stay
-            </button>
-            {prompt.canAccuse && <AccuseButton targets={prompt.accusationTargets ?? []} />}
+          <div className="mt-auto flex flex-col gap-2 pt-3 pb-[env(safe-area-inset-bottom)]">
+            <div className="flex gap-2">
+              <button
+                onClick={() => submitMove({ q: me.q!, r: me.r! })}
+                className="btn btn-ghost flex-1"
+              >
+                Stay
+              </button>
+              {prompt.canAccuse && <AccuseButton targets={prompt.accusationTargets ?? []} clues={pub.clues ?? []} />}
+            </div>
+            {prompt.canAccuse && <CluesPanel clues={pub.clues ?? []} />}
           </div>
         </>
       )}
@@ -489,8 +501,8 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe) && <MiniGameView prompt={prompt} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && <Card title="Locked">Waiting</Card>}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind') && <MiniGameView prompt={prompt} />}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && <Card title="Locked">Waiting</Card>}
       {prompt.type === 'wait' && <Card title="Wait">{prompt.message}</Card>}
       {prompt.type === 'summary' && (
         <Card title="Summary">
@@ -552,6 +564,7 @@ export default function PlayerApp() {
               suddenDeath={pub.suddenDeath}
               fit
               here={me && me.q !== null && me.r !== null ? { q: me.q, r: me.r } : null}
+              youId={priv.playerId}
             />
           </div>
           <div className="mt-3">
@@ -572,7 +585,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function AccuseButton({ targets }: { targets: { id: string; name: string }[] }) {
+function AccuseButton({ targets, clues }: { targets: { id: string; name: string }[]; clues: MurderClue[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -581,8 +594,11 @@ function AccuseButton({ targets }: { targets: { id: string; name: string }[] }) 
       </button>
       {open && (
         <div className="fixed inset-0 z-20 bg-black/20 p-4" onClick={() => setOpen(false)}>
-          <div className="card mx-auto mt-24 max-w-md p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="card mx-auto mt-16 max-w-md p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-heading">Accuse</h3>
+            <div className="mt-3">
+              <CluesPanel clues={clues} />
+            </div>
             <div className="mt-3 space-y-2">
               {targets.map((t) => (
                 <button

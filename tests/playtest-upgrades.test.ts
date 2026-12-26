@@ -51,9 +51,13 @@ describe('expanded banks and new mini-games', () => {
   });
 
   it('rotates mini-game kinds without back-to-back repeats', () => {
-    expect(ALL_MINI_GAME_KINDS).toHaveLength(9);
+    expect(ALL_MINI_GAME_KINDS).toHaveLength(12);
     expect(DUEL_MINI_GAME_KINDS).toContain('tic_tac_toe');
+    expect(DUEL_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['split_or_steal', 'connect_four', 'rps']));
     expect(FFA_MINI_GAME_KINDS).not.toContain('tic_tac_toe');
+    expect(FFA_MINI_GAME_KINDS).not.toContain('split_or_steal');
+    expect(FFA_MINI_GAME_KINDS).not.toContain('connect_four');
+    expect(FFA_MINI_GAME_KINDS).not.toContain('rps');
     expect(SOLO_MINI_GAME_KINDS).not.toContain('tic_tac_toe');
     const rng = createRng(99);
     let recent: typeof DUEL_MINI_GAME_KINDS = [];
@@ -75,7 +79,7 @@ describe('expanded banks and new mini-games', () => {
         const room = makeRoom(3, seed);
         readyAll(room);
         const solo = room.players[0]!;
-        room.placePlayer(solo.id, 0, 1);
+        room.placePlayer(solo.id, 0, 0);
         room.placePlayer(room.players[1]!.id, 1, 0);
         room.placePlayer(room.players[2]!.id, -1, 0);
         stayAll(room);

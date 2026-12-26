@@ -97,7 +97,7 @@ describe('tic-tac-toe duels', () => {
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
     expect(x.lives).toBe(xLives);
     expect(o.lives).toBe(oLives);
-    expect(room.lastSummary.some((e) => e.text.includes('Draw! Both survive'))).toBe(true);
+    expect(room.lastSummary.some((e) => e.duel?.draw || e.text.includes('drew') || e.text.includes('Draw! Both survive'))).toBe(true);
   });
 
   it('auto-places a random open square when a turn times out', () => {

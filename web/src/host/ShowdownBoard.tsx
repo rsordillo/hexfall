@@ -1,0 +1,149 @@
+import type { PublicMiniGame, PublicPlayer, PublicRoomState } from '@shared/types';
+import AvatarView from '../components/AvatarView';
+import { LifePips, ShieldBadge } from '../components/StatusPips';
+
+const GAME_LABEL: Record<string, string> = {
+  precision: 'Precision Stop',
+  trivia: 'Trivia',
+  blind: 'Blind Clock',
+  reaction: 'Reaction',
+  estimate: 'Estimate',
+  memory: 'Memory Flash',
+  math: 'Math Sprint',
+  higher_lower: 'Higher or Lower',
+  tic_tac_toe: 'Tic-Tac-Toe',
+  split_or_steal: 'Split or Steal',
+  connect_four: 'Connect 4 Mini',
+  rps: 'Rock Paper Scissors',
+};
+
+function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-2 rounded-3xl border border-zinc-200 bg-white px-4 py-3">
+      <AvatarView avatar={player.avatar} size={64} />
+      <div className="text-heading truncate">{player.name}</div>
+      <div className="flex items-center gap-2">
+        <LifePips lives={player.lives} max={maxLives} />
+        <ShieldBadge count={player.shields} />
+      </div>
+    </div>
+  );
+}
+
+function LiveGame({ game, players }: { game: PublicMiniGame; players: PublicPlayer[] }) {
+  if (game.ticTacToe) {
+    return (
+      <div className="mx-auto grid w-[min(100%,420px)] grid-cols-3 gap-3">
+        {game.ticTacToe.board.map((cell, index) => (
+          <div
+            key={index}
+            className="flex aspect-square items-center justify-center rounded-3xl text-display"
+            style={{
+              background: cell === 'X' ? '#fecaca' : cell === 'O' ? '#bfdbfe' : '#f4f4f5',
+              color: cell === 'X' ? '#991b1b' : '#1e40af',
+            }}
+          >
+            {cell ?? ''}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (game.connectFour) {
+    const rows = [3, 2, 1, 0];
+    return (
+      <div className="mx-auto grid w-[min(100%,460px)] grid-cols-5 gap-3 rounded-[28px] bg-sky-100 p-4">
+        {rows.flatMap((row) =>
+          Array.from({ length: 5 }, (_, col) => {
+            const cell = game.connectFour!.board[row * 5 + col];
+            return (
+              <div
+                key={`${row}-${col}`}
+                className="aspect-square rounded-full"
+                style={{ background: cell === 'R' ? '#fb7185' : cell === 'Y' ? '#facc15' : '#ffffff' }}
+              />
+            );
+          }),
+        )}
+      </div>
+    );
+  }
+  if (game.rps) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2">
+        {game.playerIds.map((id) => {
+          const player = players.find((p) => p.id === id);
+          const thrown = game.rps!.revealed ? game.rps!.throws[id] : game.rps!.throws[id] ? 'Locked' : '…';
+          return (
+            <div key={id} className="rounded-3xl border border-zinc-200 px-4 py-6 text-center">
+              <div className="text-heading">{player?.name}</div>
+              <div className="text-display mt-3 capitalize">{thrown ?? '…'}</div>
+              <div className="text-meta mt-2">Score {game.rps!.scores[id] ?? 0}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  if (game.splitOrSteal) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2">
+        {game.playerIds.map((id) => {
+          const player = players.find((p) => p.id === id);
+          const choice = game.splitOrSteal!.revealed ? game.splitOrSteal!.choices[id] : game.splitOrSteal!.choices[id] ? 'Locked' : '…';
+          return (
+            <div
+              key={id}
+              className="rounded-3xl px-4 py-8 text-center"
+              style={{
+                background: choice === 'steal' ? '#fecaca' : choice === 'split' ? '#bbf7d0' : '#f4f4f5',
+                color: choice === 'steal' ? '#991b1b' : choice === 'split' ? '#166534' : '#18181b',
+              }}
+            >
+              <div className="text-heading">{player?.name}</div>
+              <div className="text-display mt-3 capitalize">{choice ?? '…'}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-3xl border border-zinc-200 bg-white px-6 py-10 text-center">
+      <p className="text-display">{game.prompt ?? GAME_LABEL[game.kind] ?? 'Mini-game'}</p>
+      {game.progress && <p className="text-heading mt-4">{game.progress}</p>}
+    </div>
+  );
+}
+
+export default function ShowdownBoard({ pub }: { pub: PublicRoomState }) {
+  const finalists = pub.players.filter((p) => p.isAlive);
+  const games = pub.miniGames;
+  return (
+    <section className="flex min-h-[min(68vh,640px)] flex-col" data-showdown="true">
+      <p className="text-display text-center tracking-[0.18em]" style={{ color: '#9f1239' }}>
+        SHOWDOWN
+      </p>
+      <div className={`mt-4 grid gap-3 ${finalists.length === 2 ? 'grid-cols-[1fr_auto_1fr] items-center' : 'grid-cols-2 md:grid-cols-3'}`}>
+        {finalists.length === 2 ? (
+          <>
+            {finalists[0] && <Finalist player={finalists[0]} maxLives={pub.maxLives} />}
+            <div className="text-heading text-center">VS</div>
+            {finalists[1] && <Finalist player={finalists[1]} maxLives={pub.maxLives} />}
+          </>
+        ) : (
+          finalists.map((player) => <Finalist key={player.id} player={player} maxLives={pub.maxLives} />)
+        )}
+      </div>
+      <div className="mt-5 flex min-h-0 flex-1 flex-col justify-center gap-4">
+        {games.length === 0 && <p className="text-heading text-center">Get ready</p>}
+        {games.map((game) => (
+          <div key={game.id} data-live-game={game.kind}>
+            <p className="text-meta mb-3 text-center">{GAME_LABEL[game.kind] ?? game.kind}</p>
+            <LiveGame game={game} players={pub.players} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

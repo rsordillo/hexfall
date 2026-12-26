@@ -69,6 +69,9 @@ export interface MiniGameSubmitPayload {
   mathIndex?: number;
   higherLowerPick?: 'left' | 'right';
   tttIndex?: number;
+  splitChoice?: 'split' | 'steal';
+  connectFourCol?: number;
+  rpsThrow?: 'rock' | 'paper' | 'scissors';
 }
 
 export interface ServerToClientEvents {
