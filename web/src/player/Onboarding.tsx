@@ -4,7 +4,7 @@ import { CampIcon, FoodIcon, HeartIcon, IronIcon, ShieldIcon, TrapIcon, WoodIcon
 const STEPS = [
   {
     title: 'Move & Gather',
-    sentence: 'Pick a nearby hex each round to collect resources.',
+    sentence: 'Move to unexplored hexes for resources.',
     art: (
       <div className="flex items-center justify-center gap-3">
         <span className="chip" style={{ background: '#fed7aa', color: '#9a3412' }}><WoodIcon size={18} /></span>
@@ -15,7 +15,7 @@ const STEPS = [
   },
   {
     title: 'Face Others',
-    sentence: 'Alone opens a box, two players choose, three or more fight.',
+    sentence: 'Move alone for a box, choose truce in pairs, or fight in groups.',
     art: (
       <div className="flex items-center justify-center gap-2">
         <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fef08a', color: '#713f12' }}>1 Box</span>
@@ -36,7 +36,7 @@ const STEPS = [
   },
   {
     title: 'Stay Inside',
-    sentence: 'The outer ring falls after Round 4. Last player wins.',
+    sentence: 'Rings collapse after rounds 4 and 6; the last player wins.',
     art: (
       <div className="flex items-center justify-center gap-3">
         <span className="chip" style={{ background: '#fecaca', color: '#991b1b' }}><TrapIcon size={18} /> Outer</span>
@@ -46,14 +46,23 @@ const STEPS = [
   },
 ] as const;
 
-export default function Onboarding({ onDone }: { onDone: () => void }) {
+export default function Onboarding({ onDone, canFinish = true, onClose, status }: {
+  onDone: () => void;
+  canFinish?: boolean;
+  onClose?: () => void;
+  status?: string;
+}) {
   const [step, setStep] = useState(0);
   const card = STEPS[step]!;
   const last = step === STEPS.length - 1;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10">
-      <p className="text-meta">How to play</p>
+    <section className={`mx-auto flex max-w-md flex-col justify-center px-5 py-10 ${onClose ? '' : 'min-h-screen'}`}>
+      <div className="flex items-center justify-between">
+        <p className="text-meta">How to play · {step + 1} of {STEPS.length}</p>
+        {onClose && <button className="btn btn-ghost" onClick={onClose}>Close</button>}
+      </div>
+      <div role="status">{status}</div>
       <section className="card mt-4 p-6">
         <h1 className="text-heading">{card.title}</h1>
         <div className="my-8">{card.art}</div>
@@ -69,11 +78,12 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
         </div>
         <button
           className="btn btn-primary mt-6 w-full"
+          disabled={last && !canFinish}
           onClick={() => (last ? onDone() : setStep((s) => s + 1))}
         >
-          {last ? 'Join Lobby' : 'Next'}
+          {last ? "Let's play" : 'Next'}
         </button>
       </section>
-    </main>
+    </section>
   );
 }

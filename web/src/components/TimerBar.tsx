@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 export default function TimerBar({
   endsAt,
@@ -11,14 +11,15 @@ export default function TimerBar({
   serverNow: number;
   compact?: boolean;
 }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => performance.now());
+  const receivedAt = useMemo(() => performance.now(), [serverNow]);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 120);
+    if (endsAt === null) return;
+    const id = window.setInterval(() => setNow(performance.now()), 120);
     return () => window.clearInterval(id);
-  }, []);
-  if (!endsAt) return null;
-  const skew = Date.now() - serverNow;
-  const localNow = now - skew;
+  }, [endsAt]);
+  if (endsAt === null) return null;
+  const localNow = serverNow + Math.max(0, now - receivedAt);
   const remain = Math.max(0, endsAt - localNow);
   const total = Math.max(1, endsAt - (startedAt ?? endsAt - 20000));
   const pct = Math.max(0, Math.min(1, remain / total));
@@ -29,7 +30,7 @@ export default function TimerBar({
     <div className="flex items-center gap-3">
       {!compact && (
         <div className="h-1.5 w-28 overflow-hidden rounded-full bg-zinc-200">
-          <div className="h-full rounded-full bg-zinc-900 transition-[width] duration-150" style={{ width: `${pct * 100}%` }} />
+          <div className="h-full rounded-full bg-zinc-900 transition-[width] duration-150 motion-reduce:transition-none" style={{ width: `${pct * 100}%` }} />
         </div>
       )}
       <div className="relative inline-flex h-10 w-10 items-center justify-center" aria-label={`${seconds} seconds left`}>

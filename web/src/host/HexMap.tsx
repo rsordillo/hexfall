@@ -59,6 +59,10 @@ export default function HexMap({
       const { x, y } = axialToPixel(p.q, p.r);
       targets[p.id] = { x: ox + x, y: oy + y };
     }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTokens(targets);
+      return;
+    }
     const start = performance.now();
     const from = { ...tokens };
     const tick = (now: number) => {

@@ -4,13 +4,14 @@ import type { Avatar } from '../shared/types.ts';
 const emoji = (value: string): Avatar => ({ type: 'emoji', value });
 
 export function makeRoom(playerCount = 3, seed = 42): GameRoom {
-  const room = new GameRoom({ roomCode: 'TEST', seed, timerScale: 1 });
+  const room = new GameRoom({ roomCode: 'TEST', seed, timerScale: 1, minPlayers: 2 });
   const names = ['Alex', 'Blair', 'Casey', 'Drew', 'Eden'];
   const faces = ['🦊', '🐻', '🐼', '🦁', '🐸'];
   for (let i = 0; i < playerCount; i++) {
-    room.addPlayer(names[i]!, emoji(faces[i]!), '19-35');
+    const player = room.addPlayer(names[i] ?? `Player ${i + 1}`, emoji(faces[i % faces.length]!));
+    room.completeOnboarding(player.id);
   }
-  room.startGame(1_000);
+  room.startGame();
   for (const hex of room.map) {
     hex.tile = 'safe';
     hex.revealed = true;
@@ -18,66 +19,39 @@ export function makeRoom(playerCount = 3, seed = 42): GameRoom {
   return room;
 }
 
-export function readyAll(room: GameRoom, now = 2_000): void {
+export function readyAll(room: GameRoom): void {
+  if (room.phase === 'ROLE_REVEAL') room.tick(room.phaseEndsAt!);
+  const now = room.phaseStartedAt! + 1;
   for (const p of room.living()) room.markReady(p.id, now);
 }
 
-export function stayAll(room: GameRoom, now = 3_000): void {
-  for (const p of room.living()) room.submitMove(p.id, { q: p.q, r: p.r }, now);
+export function stayAll(room: GameRoom): void {
+  if (room.phase === 'MOVEMENT') room.tick(room.phaseEndsAt!);
 }
 
-export function skipSolos(room: GameRoom, now = 4_000): void {
-  if (room.phase !== 'REVEAL_AND_BOX') return;
-  for (const p of room.living()) {
-    const alone = room.living().filter((o) => o.q === p.q && o.r === p.r).length === 1;
-    if (alone && room.round < 7) room.submitMystery(p.id, 'skip', now);
-  }
-  if (room.phase === 'REVEAL_AND_BOX') room.expirePhase(now + 20_000);
+export function skipSolos(room: GameRoom): void {
+  if (room.phase === 'REVEAL_AND_BOX') room.tick(room.phaseEndsAt!);
 }
 
-export function resolveEncountersPeacefully(room: GameRoom, now = 5_000): void {
-  if (room.phase !== 'ENCOUNTER_DECISION') room.expirePhase(now);
-  if (room.phase !== 'ENCOUNTER_DECISION') return;
-  for (const p of room.living()) {
-    const group = room.living().filter((o) => o.q === p.q && o.r === p.r);
-    if (group.length === 2 && room.round < 7) room.submitEncounter(p.id, 'truce', now);
-  }
-  const murderer = room.players.find((p) => p.role === 'MURDERER' && p.isAlive);
-  if (murderer && room.phase === 'ENCOUNTER_DECISION') {
-    try {
-      room.skipPoison(murderer.id, now);
-    } catch {
-      // Poison may not be available.
-    }
-  }
-  if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(now + 20_000);
+export function resolveEncountersPeacefully(room: GameRoom): void {
+  if (room.phase === 'ENCOUNTER_DECISION') room.tick(room.phaseEndsAt!);
 }
 
-export function finishMinigamesWithScores(room: GameRoom, scores: Record<string, number>, now = 6_000): void {
-  if (room.phase !== 'MINIGAMES_AND_BOXES') room.expirePhase(now);
+export function finishMinigamesWithScores(room: GameRoom, scores: Record<string, number>): void {
   if (room.phase !== 'MINIGAMES_AND_BOXES') return;
   for (const game of room.miniGames) {
     for (const id of game.playerIds) {
       if (game.submitted[id]) continue;
       game.results[id] = scores[id] ?? 800;
       game.submitted[id] = true;
-      game.submittedAt[id] = now;
-      const player = room.playerById(id);
-      if (player) {
-        player.miniGameSubmitted = true;
-        player.miniGameScore = game.results[id]!;
-      }
     }
   }
-  if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(now + 20_000);
+  room.tick(room.phaseEndsAt!);
 }
 
-export function finishSummary(room: GameRoom, now = 7_000): void {
-  if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.expirePhase(now + 20_000);
-  if (room.phase === 'NEXT_ROUND_READY') {
-    for (const p of room.living()) room.markReady(p.id, now);
-    if (room.phase === 'NEXT_ROUND_READY') room.expirePhase(now + 40_000);
-  }
+export function finishSummary(room: GameRoom): void {
+  if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.tick(room.phaseEndsAt!);
+  if (room.phase === 'NEXT_ROUND_READY') readyAll(room);
 }
 
 export function playPeacefulRound(room: GameRoom): void {

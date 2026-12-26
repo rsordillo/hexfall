@@ -1,10 +1,4 @@
 import os from 'node:os';
-export interface HeaderBag {
-  headers: Record<string, string | string[] | undefined>;
-  secure?: boolean;
-  protocol?: string;
-}
-
 const PREFER = /^(en0|en1|eth0|wlan0|wlan1|wi-?fi|enp|wlp|eno)/i;
 const DEPRIORITIZE = /(vpn|docker|br-|veth|tun|tap|tailscale|utun|wg|hamachi|virtual|vbox|vmnet|zt|nordlynx|proton|wireguard|cni|flannel|kube)/i;
 
@@ -58,24 +52,27 @@ export function isPrivateHost(host: string): boolean {
   );
 }
 
-export function requestOrigin(req: HeaderBag): string | null {
-  const xfHost = headerValue(req.headers['x-forwarded-host']);
-  const host = xfHost || headerValue(req.headers.host);
-  if (!host) return null;
-  const xfProto = headerValue(req.headers['x-forwarded-proto']);
-  const proto = xfProto || (req.secure ? 'https' : 'http');
-  return `${proto}://${host}`.replace(/\/$/, '');
+export function parseJoinOrigin(value: string): string {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+    url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('Join URL must be an HTTP(S) origin with no path, query, or credentials');
+  }
+  return url.origin;
 }
 
-export function resolveJoinBaseUrl(req: HeaderBag | null, port: number, override?: string | null): string {
-  if (override) return override.replace(/\/$/, '');
-  const envUrl = process.env.PUBLIC_URL?.trim();
-  if (envUrl) return envUrl.replace(/\/$/, '');
-  if (req) {
-    const origin = requestOrigin(req);
-    const host = headerValue(req.headers['x-forwarded-host']) || headerValue(req.headers.host) || '';
-    if (origin && host && !isLoopbackHost(host)) return origin;
-  }
+export function publicJoinOrigin(): string | null {
+  const envUrl = process.env.PUBLIC_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim();
+  if (!envUrl) return null;
+  const origin = parseJoinOrigin(envUrl);
+  if (!origin.startsWith('https://')) throw new Error('PUBLIC_URL must use HTTPS');
+  return origin;
+}
+
+export function resolveJoinBaseUrl(port: number, override?: string | null): string {
+  if (override) return parseJoinOrigin(override);
+  const publicOrigin = publicJoinOrigin();
+  if (publicOrigin) return publicOrigin;
   const lan = detectLanIPv4();
   if (lan) return `http://${lan}:${port}`;
   return `http://localhost:${port}`;
@@ -83,9 +80,4 @@ export function resolveJoinBaseUrl(req: HeaderBag | null, port: number, override
 
 export function joinUrlForRoom(base: string, roomCode: string): string {
   return `${base.replace(/\/$/, '')}/join/${roomCode}`;
-}
-
-function headerValue(value: string | string[] | undefined): string | undefined {
-  if (Array.isArray(value)) return value[0];
-  return value;
 }

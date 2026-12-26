@@ -62,10 +62,10 @@ export interface PublicPlayer {
   connected: boolean;
   q: number | null;
   r: number | null;
-  resources?: Resources;
   isBot?: boolean;
   ready?: boolean;
-  ageBracket?: AgeBracket;
+  onboarded: boolean;
+  place: number | null;
 }
 
 export interface DamageEvent {
@@ -123,7 +123,6 @@ export interface PlayerPrompt {
     kind: MiniGameKind;
     mode: MiniGameMode;
     trivia?: TriviaPublic;
-    reactionDelayMs?: number;
     edgeActive: boolean;
     durationMs: number;
   };
@@ -135,16 +134,27 @@ export interface PrivatePlayerState {
   resources: Resources;
   edge: number;
   accusationUsed: boolean;
+  accusationResult: 'correct' | 'wrong' | null;
+  accusationRound: number | null;
+  selectedAccusation: string | null;
+  selectedCraft: CraftItem | null;
+  selectedMove: Axial | null;
+  selectedEncounter: EncounterChoice | null;
+  selectedPoison: string | null;
   prompt: PlayerPrompt;
-  submittedMove: boolean;
   submittedMystery: boolean;
-  submittedEncounter: boolean;
   submittedPoison: boolean;
   submittedMiniGame: boolean;
+  miniGameMissed: boolean;
 }
 
-export interface PublicRoomState {
+export interface PhaseScope {
   roomCode: string;
+  matchId: string | null;
+  phaseId: number;
+}
+
+export interface PublicRoomState extends PhaseScope {
   phase: Phase;
   round: number;
   phaseEndsAt: number | null;
@@ -154,14 +164,14 @@ export interface PublicRoomState {
   map: PublicHex[];
   joinUrl: string;
   joinUrlOverride: string | null;
+  joinUrlLocked: boolean;
   lanCandidates: string[];
   damageFeed: DamageEvent[];
   lastSummary: DamageEvent[];
   encounters: PublicEncounter[];
   miniGames: PublicMiniGame[];
   winnerId: string | null;
-  murdererReveal: { id: string; name: string } | null;
-  outerWarning: boolean;
+  warningRing: 1 | 2 | null;
   activeRing: 0 | 1 | 2;
   collapseCountdown: number | null;
   suddenDeath: boolean;

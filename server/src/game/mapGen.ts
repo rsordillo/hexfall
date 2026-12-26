@@ -59,52 +59,18 @@ export function ringHexes(ring: number): Axial[] {
   return generateAxialGrid(2).filter((h) => hexRing(h.q, h.r) === ring);
 }
 
-/** Outer ring in clockwise order starting at (2, -2) for even spawn spreading. */
-export function outerRingOrdered(): Axial[] {
-  const start = { q: 2, r: -2 };
-  const ordered: Axial[] = [start];
-  let current = start;
-  // Walk clockwise: from a ring-2 hex, the clockwise neighbor is also ring 2.
-  const clockwise: Axial[] = [
-    { q: 0, r: 1 },
-    { q: -1, r: 1 },
-    { q: -1, r: 0 },
-    { q: 0, r: -1 },
-    { q: 1, r: -1 },
-    { q: 1, r: 0 },
-  ];
-  for (let i = 0; i < 11; i++) {
-    const next = clockwise
-      .map((d) => ({ q: current.q + d.q, r: current.r + d.r }))
-      .find((h) => hexRing(h.q, h.r) === 2 && !ordered.some((o) => sameHex(o, h)));
-    if (!next) break;
-    ordered.push(next);
-    current = next;
-  }
-  return ordered;
-}
-
 export function spawnPositions(count: number, rng: Rng): Axial[] {
-  const pool =
-    count <= 12
-      ? outerRingOrdered()
-      : generateAxialGrid(2).filter((h) => !(h.q === 0 && h.r === 0));
-  const offset = rng.int(pool.length);
-  const rotated = pool.map((_, i) => pool[(i + offset) % pool.length]!);
-  const positions: Axial[] = [];
-  for (let i = 0; i < count; i++) {
-    positions.push(rotated[i % rotated.length]!);
-  }
-  return positions;
+  const pool = rng.shuffle(ringHexes(2));
+  return Array.from({ length: count }, (_, i) => pool[i % pool.length]!);
 }
 
 /** Balanced pool for the 18 inner + outer hexes. Centre Sanctuary is fixed separately. */
 export const RING_TILE_BAG: TileKind[] = [
-  'wood', 'wood', 'wood', 'wood',
-  'food', 'food', 'food', 'food',
-  'iron', 'iron', 'iron',
-  'safe', 'safe', 'safe',
-  'trap', 'trap', 'trap', 'trap',
+  'wood', 'wood', 'wood', 'wood', 'wood',
+  'food', 'food', 'food', 'food', 'food',
+  'iron', 'iron', 'iron', 'iron',
+  'safe', 'safe',
+  'trap', 'trap',
 ];
 
 export function generateMap(rng: Rng): MapHex[] {
@@ -117,7 +83,7 @@ export function generateMap(rng: Rng): MapHex[] {
     r: c.r,
     ring: hexRing(c.q, c.r) as 0 | 1 | 2,
     tile: c.q === 0 && c.r === 0 ? 'safe' : tileByKey.get(hexKey(c.q, c.r))!,
-    revealed: false,
+    revealed: c.q === 0 && c.r === 0,
     collapsed: false,
   }));
 }
@@ -139,7 +105,7 @@ export function inwardPushTarget(from: Axial, map: MapHex[], round: number): Axi
     .map((n) => active.find((h) => sameHex(h, n)))
     .filter((h): h is MapHex => Boolean(h));
   if (adj.length > 0) {
-    adj.sort((a, b) => hexRing(a.q, a.r) - hexRing(b.q, b.r) || a.q - b.q || a.r - b.r);
+    adj.sort((a, b) => a.q - b.q || a.r - b.r);
     return { q: adj[0]!.q, r: adj[0]!.r };
   }
   const centre = active.find((h) => h.q === 0 && h.r === 0) ?? active[0];

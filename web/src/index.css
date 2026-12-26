@@ -95,6 +95,15 @@ button, input {
   color: var(--danger-ink);
 }
 
+button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -121,4 +130,10 @@ button, input {
 
 .event-card {
   animation: card-in 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-warn, .event-card {
+    animation: none;
+  }
 }

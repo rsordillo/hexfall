@@ -1,15 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type {
-  AgeBracket,
   Avatar,
   Axial,
   CraftItem,
   DamageEvent,
   EncounterChoice,
-  MiniGameKind,
   MiniGameMode,
   MysteryChoice,
   Phase,
+  PhaseScope,
   PlayerPrompt,
   PrivatePlayerState,
   PublicRoomState,
@@ -19,38 +18,36 @@ import type {
 } from '../../../shared/types.ts';
 import { PRESET_AVATARS } from '../../../shared/types.ts';
 import {
-  activeRingForRound,
   generateMap,
   hexDistance,
   hexKey,
   inwardPushTarget,
-  isHexActive,
   legalMovesFor,
   sameHex,
   spawnPositions,
   type MapHex,
 } from './mapGen.ts';
 import { classifyGroup, groupLivingByHex, pairFightTriggered } from './encounters.ts';
-import { grantRandomResources, pickSoloChallenge, rollMysteryBox } from './mysteryBox.ts';
-import { applyEdgeToTrivia, isAgeBracket, pickTrivia, type TriviaQuestion } from './triviaBank.ts';
+import { grantRandomResources, rollMysteryBox } from './mysteryBox.ts';
+import { applyEdgeToTrivia, pickTrivia, type TriviaQuestion } from './triviaBank.ts';
 import { createRng, type Rng } from './rng.ts';
 
 
-export const MIN_PLAYERS = 2;
+export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 20;
 export const START_LIVES = 3;
 export const MAX_LIVES = 4;
-export const AVATAR_MAX_BYTES = 100 * 1024;
 export const DISCONNECT_GRACE_MS = 10_000;
+const NO_SHOW = -Infinity;
 
 const BASE_TIMERS: Record<Phase, number> = {
-  LOBBY: 30000,
-  ROLE_REVEAL: 7000,
+  LOBBY: 0,
+  ROLE_REVEAL: 5000,
   MOVEMENT: 20000,
-  REVEAL_AND_BOX: 12000,
-  ENCOUNTER_DECISION: 15000,
-  MINIGAMES_AND_BOXES: 18000,
-  ROUND_SUMMARY_AND_COLLAPSE: 8000,
+  REVEAL_AND_BOX: 8000,
+  ENCOUNTER_DECISION: 8000,
+  MINIGAMES_AND_BOXES: 15000,
+  ROUND_SUMMARY_AND_COLLAPSE: 5000,
   NEXT_ROUND_READY: 30000,
   GAME_OVER: 0,
 };
@@ -71,7 +68,12 @@ export interface InternalPlayer {
   q: number;
   r: number;
   accusationUsed: boolean;
+  accusationResult: 'correct' | 'wrong' | null;
+  accusationRound: number | null;
+  pendingAccusation: string | null;
+  pendingCraft: CraftItem | null;
   pendingMove: Axial | null;
+  moved: boolean;
   mysteryChoice: MysteryChoice | null;
   mysteryOutcome: 'resources' | 'challenge' | 'skip' | null;
   encounterChoice: EncounterChoice | null;
@@ -79,10 +81,11 @@ export interface InternalPlayer {
   poisonDecided: boolean;
   ready: boolean;
   miniGameSubmitted: boolean;
-  miniGameScore: number | null;
-  usedEdgeThisGame: boolean;
+  miniGameMissed: boolean;
   isBot: boolean;
-  ageBracket: AgeBracket;
+  onboarded: boolean;
+  kicked: boolean;
+  eliminatedRound: number | null;
 }
 
 export interface PendingPoison {
@@ -98,42 +101,15 @@ export interface PendingAccusation {
 
 export interface MiniGameSession {
   id: string;
-  kind: MiniGameKind;
+  kind: 'trivia';
   mode: MiniGameMode;
   playerIds: string[];
   hex: Axial | null;
   trivia: TriviaQuestion | null;
   triviaView: Record<string, { prompt: string; options: string[]; answer: number }>;
-  reactionDelayMs: number;
-  startedAt: number;
   durationMs: number;
   results: Record<string, number>;
   submitted: Record<string, boolean>;
-  submittedAt: Record<string, number>;
-}
-
-export interface RoomSnapshot {
-  roomCode: string;
-  hostToken: string;
-  joinUrlOverride: string | null;
-  phase: Phase;
-  round: number;
-  phaseEndsAt: number | null;
-  phaseStartedAt: number | null;
-  players: InternalPlayer[];
-  map: MapHex[];
-  murdererId: string | null;
-  pendingPoisons: PendingPoison[];
-  poisonCooldownUntilRound: number;
-  pendingAccusations: PendingAccusation[];
-  pendingTraps: string[];
-  miniGames: MiniGameSession[];
-  damageFeed: DamageEvent[];
-  lastSummary: DamageEvent[];
-  winnerId: string | null;
-  usedTriviaIds: string[];
-  rngSeed: number;
-  eventSeq: number;
 }
 
 export interface GameRoomOptions {
@@ -141,38 +117,25 @@ export interface GameRoomOptions {
   hostToken?: string;
   seed?: number;
   timerScale?: number;
-  now?: number;
+  minPlayers?: number;
 }
 
 function cloneResources(r: Resources): Resources {
   return { wood: r.wood, food: r.food, iron: r.iron };
 }
 
-function defaultAvatar(): Avatar {
-  return { type: 'emoji', value: PRESET_AVATARS[0] };
-}
-
-export function avatarPayloadBytes(avatar: Avatar): number {
-  if (avatar.type !== 'photo') return 0;
-  const comma = avatar.dataUrl.indexOf(',');
-  const b64 = comma >= 0 ? avatar.dataUrl.slice(comma + 1) : avatar.dataUrl;
-  return Math.floor((b64.length * 3) / 4);
-}
-
-export function isValidAvatar(avatar: Avatar): boolean {
-  if (!avatar || (avatar.type !== 'emoji' && avatar.type !== 'photo')) return false;
-  if (avatar.type === 'emoji') {
-    return typeof avatar.value === 'string' && avatar.value.length > 0 && avatar.value.length <= 8;
-  }
-  if (typeof avatar.dataUrl !== 'string' || !avatar.dataUrl.startsWith('data:image/')) return false;
-  return avatarPayloadBytes(avatar) > 0 && avatarPayloadBytes(avatar) <= AVATAR_MAX_BYTES;
+function isValidAvatar(avatar: Avatar): boolean {
+  return avatar?.type === 'emoji' && PRESET_AVATARS.some((value) => avatar.value === value);
 }
 
 export class GameRoom {
   roomCode: string;
   hostToken: string;
   joinUrlOverride: string | null = null;
+  joinUrlLocked = false;
   phase: Phase = 'LOBBY';
+  matchId: string | null = null;
+  phaseId = 0;
   round = 0;
   phaseEndsAt: number | null = null;
   phaseStartedAt: number | null = null;
@@ -187,10 +150,12 @@ export class GameRoom {
   damageFeed: DamageEvent[] = [];
   lastSummary: DamageEvent[] = [];
   winnerId: string | null = null;
+  tieOrder: string[] = [];
   usedTriviaIds = new Set<string>();
   rng: Rng;
   rngSeed: number;
   timerScale: number;
+  minPlayers: number;
   eventSeq = 0;
   joinUrl = '';
   lanCandidates: string[] = [];
@@ -201,64 +166,16 @@ export class GameRoom {
     this.rngSeed = opts.seed ?? Math.floor(Math.random() * 1_000_000_000);
     this.rng = createRng(this.rngSeed);
     this.timerScale = opts.timerScale ?? Number(process.env.HEXFALL_TIMER_SCALE ?? '1');
+    this.minPlayers = opts.minPlayers ?? MIN_PLAYERS;
   }
 
-  static fromSnapshot(snap: RoomSnapshot, timerScale?: number): GameRoom {
-    const room = new GameRoom({
-      roomCode: snap.roomCode,
-      hostToken: snap.hostToken,
-      seed: snap.rngSeed,
-      timerScale,
-    });
-    room.joinUrlOverride = snap.joinUrlOverride;
-    room.phase = snap.phase;
-    room.round = snap.round;
-    room.phaseEndsAt = snap.phaseEndsAt;
-    room.phaseStartedAt = snap.phaseStartedAt ?? null;
-    room.players = snap.players;
-    room.map = snap.map;
-    room.murdererId = snap.murdererId;
-    room.pendingPoisons = snap.pendingPoisons;
-    room.poisonCooldownUntilRound = snap.poisonCooldownUntilRound;
-    room.pendingAccusations = snap.pendingAccusations;
-    room.pendingTraps = snap.pendingTraps ?? [];
-    room.miniGames = snap.miniGames;
-    room.damageFeed = snap.damageFeed;
-    room.lastSummary = snap.lastSummary;
-    room.winnerId = snap.winnerId;
-    room.usedTriviaIds = new Set(snap.usedTriviaIds);
-    room.eventSeq = snap.eventSeq;
-    return room;
+  matchesPhase(scope: PhaseScope | undefined): boolean {
+    return this.matchesMatch(scope) && scope?.phaseId === this.phaseId;
   }
 
-  toSnapshot(): RoomSnapshot {
-    return {
-      roomCode: this.roomCode,
-      hostToken: this.hostToken,
-      joinUrlOverride: this.joinUrlOverride,
-      phase: this.phase,
-      round: this.round,
-      phaseEndsAt: this.phaseEndsAt,
-      phaseStartedAt: this.phaseStartedAt,
-      players: this.players,
-      map: this.map,
-      murdererId: this.murdererId,
-      pendingPoisons: this.pendingPoisons,
-      poisonCooldownUntilRound: this.poisonCooldownUntilRound,
-      pendingAccusations: this.pendingAccusations,
-      pendingTraps: this.pendingTraps,
-      miniGames: this.miniGames,
-      damageFeed: this.damageFeed,
-      lastSummary: this.lastSummary,
-      winnerId: this.winnerId,
-      usedTriviaIds: [...this.usedTriviaIds],
-      rngSeed: this.rngSeed,
-      eventSeq: this.eventSeq,
-    };
-  }
-
-  nowMs(now?: number): number {
-    return now ?? Date.now();
+  matchesMatch(scope: PhaseScope | undefined): boolean {
+    return scope?.roomCode === this.roomCode && scope.matchId === this.matchId &&
+      (this.matchId !== null || scope.phaseId === this.phaseId);
   }
 
   timerMs(phase: Phase): number {
@@ -274,16 +191,16 @@ export class GameRoom {
   }
 
   playerByToken(token: string): InternalPlayer | undefined {
-    return this.players.find((p) => p.token === token);
+    return this.players.find((p) => p.token === token && !p.kicked);
   }
 
-  addPlayer(name: string, avatar: Avatar, ageBracket: AgeBracket = '19-35', now = Date.now()): InternalPlayer {
+  addPlayer(name: string, avatar: Avatar): InternalPlayer {
     if (this.phase !== 'LOBBY') throw new Error('Match already started');
     if (this.players.length >= MAX_PLAYERS) throw new Error('Room is full');
     if (!isValidAvatar(avatar)) throw new Error('Invalid avatar');
-    if (!isAgeBracket(ageBracket)) throw new Error('Pick an age bracket');
-    const trimmed = name.trim().slice(0, 16);
+    const trimmed = typeof name === 'string' ? name.normalize().trim().slice(0, 16).trimEnd() : '';
     if (!trimmed) throw new Error('Name required');
+    if (this.hasName(trimmed)) throw new Error('That name is taken. Choose another.');
     const player: InternalPlayer = {
       id: randomUUID(),
       token: randomUUID(),
@@ -300,7 +217,12 @@ export class GameRoom {
       q: 0,
       r: 0,
       accusationUsed: false,
+      accusationResult: null,
+      accusationRound: null,
+      pendingAccusation: null,
+      pendingCraft: null,
       pendingMove: null,
+      moved: false,
       mysteryChoice: null,
       mysteryOutcome: null,
       encounterChoice: null,
@@ -308,25 +230,32 @@ export class GameRoom {
       poisonDecided: false,
       ready: false,
       miniGameSubmitted: false,
-      miniGameScore: null,
-      usedEdgeThisGame: false,
+      miniGameMissed: false,
       isBot: false,
-      ageBracket,
+      onboarded: false,
+      kicked: false,
+      eliminatedRound: null,
     };
     this.players.push(player);
-    void now;
+    this.joinUrlLocked = true;
     return player;
   }
 
   addBot(): InternalPlayer {
     const names = ['Ash', 'Bee', 'Cal', 'Dot', 'Eli', 'Fay'];
     const faces = ['🐨', '🐰', '🦉', '🐙', '🦋', '🐢'];
-    const idx = this.players.filter((p) => p.isBot).length;
-    const bot = this.addPlayer(names[idx] ?? `Bot${idx + 1}`, { type: 'emoji', value: faces[idx] ?? '🎲' });
+    let idx = 0;
+    const name = () => names[idx] ?? `Bot${idx + 1}`;
+    while (this.hasName(name())) idx++;
+    const bot = this.addPlayer(name(), { type: 'emoji', value: faces[idx] ?? '🎲' });
     bot.isBot = true;
     bot.connected = true;
-    bot.ageBracket = this.rng.pick(['under18', '19-35', '36-60', '61+'] as AgeBracket[]);
+    bot.onboarded = true;
     return bot;
+  }
+
+  private hasName(name: string): boolean {
+    return this.players.some((p) => p.name.toLowerCase() === name.toLowerCase());
   }
 
   fillBots(target = 6): void {
@@ -336,38 +265,62 @@ export class GameRoom {
     }
   }
 
-  kickPlayer(playerId: string): void {
+  completeOnboarding(playerId: string): void {
+    const player = this.requireLiving(playerId);
+    if (this.phase !== 'LOBBY') throw new Error('Onboarding is only available in the lobby');
+    player.onboarded = true;
+  }
+
+  kickPlayer(playerId: string, now = Date.now()): void {
+    if (this.phase === 'NEXT_ROUND_READY') this.requireBeforeDeadline(now);
+    this.removePlayer(playerId);
+    this.afterKick(now);
+  }
+
+  private removePlayer(playerId: string): void {
     const player = this.playerById(playerId);
     if (!player) throw new Error('Unknown player');
     if (this.phase === 'LOBBY') {
       this.players = this.players.filter((p) => p.id !== playerId);
       return;
     }
+    if (this.phase !== 'NEXT_ROUND_READY' || !player.isAlive) throw new Error('Kick living players only between rounds');
+    player.kicked = true;
     player.isAlive = false;
     player.lives = 0;
     player.connected = false;
+    player.eliminatedRound = this.round - 1;
+    this.pendingPoisons = this.pendingPoisons.filter((p) => p.targetId !== playerId);
   }
 
-  kickAfk(): void {
-    const afk = this.players.filter((p) => !p.isBot && !p.connected);
-    for (const p of afk) this.kickPlayer(p.id);
+  private afterKick(now: number): void {
+    if (this.phase !== 'NEXT_ROUND_READY') return;
+    this.checkWinner();
+    if (this.winnerId) this.enterPhase('GAME_OVER', now);
+    else this.maybeAdvance(now);
+  }
+
+  kickAfk(now = Date.now()): void {
+    if (this.phase !== 'LOBBY' && this.phase !== 'NEXT_ROUND_READY') throw new Error('Kick only between rounds');
+    if (this.phase === 'NEXT_ROUND_READY') this.requireBeforeDeadline(now);
+    if (this.phase === 'NEXT_ROUND_READY' && !this.living().some((p) => p.connected)) {
+      throw new Error('No players are connected. Wait for them or end the room.');
+    }
+    const afk = this.players.filter((p) => !p.isBot && !p.connected && (this.phase === 'LOBBY' || p.isAlive));
+    for (const p of afk) this.removePlayer(p.id);
+    this.afterKick(now);
   }
 
   skipTimer(now = Date.now()): void {
-    this.expirePhase(now);
+    if (this.phase !== 'NEXT_ROUND_READY') throw new Error('Only ready-up can be skipped');
+    this.advancePhase(now);
   }
 
   playAgain(): void {
-    const kept = this.players.map((p) => ({
-      id: p.id,
-      token: p.token,
-      name: p.name,
-      avatar: p.avatar,
-      isBot: p.isBot,
-      connected: p.isBot ? true : p.connected,
-      ageBracket: p.ageBracket,
-    }));
+    if (this.phase !== 'GAME_OVER') throw new Error('Finish this match first');
     this.phase = 'LOBBY';
+    this.matchId = null;
+    this.phaseId += 1;
     this.round = 0;
     this.phaseEndsAt = null;
     this.phaseStartedAt = null;
@@ -384,7 +337,7 @@ export class GameRoom {
     this.usedTriviaIds = new Set();
     this.rngSeed = Math.floor(Math.random() * 1_000_000_000);
     this.rng = createRng(this.rngSeed);
-    this.players = kept.map((p) => ({
+    this.players = this.players.filter((p) => !p.kicked).map((p) => ({
       ...p,
       lives: START_LIVES,
       shields: 0,
@@ -396,7 +349,12 @@ export class GameRoom {
       q: 0,
       r: 0,
       accusationUsed: false,
+      accusationResult: null,
+      accusationRound: null,
+      pendingAccusation: null,
+      pendingCraft: null,
       pendingMove: null,
+      moved: false,
       mysteryChoice: null,
       mysteryOutcome: null,
       encounterChoice: null,
@@ -404,17 +362,18 @@ export class GameRoom {
       poisonDecided: false,
       ready: false,
       miniGameSubmitted: false,
-      miniGameScore: null,
-      usedEdgeThisGame: false,
-      ageBracket: p.ageBracket,
+      miniGameMissed: false,
+      eliminatedRound: null,
     }));
   }
 
-  reconnect(token: string): InternalPlayer {
+  reconnect(token: string, now = Date.now()): InternalPlayer {
     const player = this.playerByToken(token);
     if (!player) throw new Error('Unknown player token');
+    const expired = this.expireGrace(player, now);
     player.connected = true;
     player.disconnectedAt = null;
+    if (expired && this.phaseEndsAt !== null && now < this.phaseEndsAt) this.maybeAdvance(now);
     return player;
   }
 
@@ -427,10 +386,13 @@ export class GameRoom {
 
   startGame(now = Date.now()): void {
     if (this.phase !== 'LOBBY') throw new Error('Already started');
-    if (this.players.length < MIN_PLAYERS) throw new Error('Need at least 2 players');
+    if (this.players.length < this.minPlayers) throw new Error(`Need at least ${this.minPlayers} players`);
+    if (this.players.some((p) => !p.connected)) throw new Error('All occupied seats must be connected');
+    if (this.players.some((p) => !p.onboarded)) throw new Error('Wait for players to finish onboarding');
+    this.matchId = randomUUID();
     this.map = generateMap(this.rng);
     const spawns = spawnPositions(this.players.length, this.rng);
-    this.players.forEach((p, i) => {
+    this.rng.shuffle(this.players).forEach((p, i) => {
       const spawn = spawns[i]!;
       p.q = spawn.q;
       p.r = spawn.r;
@@ -443,6 +405,8 @@ export class GameRoom {
       p.role = 'SURVIVOR';
       p.ready = false;
     });
+    for (const hex of this.map) if (spawns.some((p) => sameHex(p, hex))) hex.revealed = true;
+    this.tieOrder = this.rng.shuffle(this.players.map((p) => p.id));
     const murderer = this.rng.pick(this.players);
     murderer.role = 'MURDERER';
     this.murdererId = murderer.id;
@@ -456,131 +420,129 @@ export class GameRoom {
   markReady(playerId: string, now = Date.now()): void {
     const player = this.playerById(playerId);
     if (!player) return;
-    if (this.phase === 'LOBBY') {
-      player.ready = true;
-      this.maybeStartLobbyCountdown(now);
-      return;
-    }
-    if (this.phase !== 'ROLE_REVEAL' && this.phase !== 'NEXT_ROUND_READY') return;
-    if (!player.isAlive && this.phase === 'NEXT_ROUND_READY') return;
+    if (this.phase !== 'NEXT_ROUND_READY' || !player.isAlive) return;
+    this.requireBeforeDeadline(now);
     player.ready = true;
     this.maybeAdvance(now);
   }
 
-  maybeStartLobbyCountdown(now = Date.now()): void {
-    if (this.phase !== 'LOBBY') return;
-    const ready = this.players.filter((p) => p.ready).length;
-    if (ready >= MIN_PLAYERS && this.players.length >= MIN_PLAYERS) {
-      if (!this.phaseEndsAt) {
-        this.phaseStartedAt = now;
-        this.phaseEndsAt = now + this.timerMs('LOBBY');
-      }
-      if (this.players.every((p) => p.ready)) this.startGame(now);
-    }
+  private requireBeforeDeadline(now: number): void {
+    if (this.phaseEndsAt !== null && now >= this.phaseEndsAt) throw new Error('The phase deadline has passed');
   }
 
   submitMove(playerId: string, target: Axial, now = Date.now()): void {
     if (this.phase !== 'MOVEMENT') throw new Error('Not in movement');
+    this.requireBeforeDeadline(now);
     const player = this.requireLiving(playerId);
     const legal = legalMovesFor({ q: player.q, r: player.r }, this.map, this.round);
     if (!legal.some((h) => sameHex(h, target))) throw new Error('Illegal move');
     player.pendingMove = { q: target.q, r: target.r };
-    this.maybeAdvance(now);
   }
 
-  craft(playerId: string, item: CraftItem): void {
+  craft(playerId: string, item: CraftItem | null, now = Date.now()): void {
     if (this.phase !== 'MOVEMENT') throw new Error('Crafting is only allowed during Movement');
+    this.requireBeforeDeadline(now);
     const player = this.requireLiving(playerId);
+    if (item === 'shield' && player.shields >= 1) throw new Error('Already holding a shield');
+    if (item === 'shield' && (player.resources.wood < 2 || player.resources.iron < 1)) throw new Error('Need 2 Wood and 1 Iron');
+    if (item === 'medkit' && player.lives >= MAX_LIVES) throw new Error('Already at max lives');
+    if (item === 'medkit' && (player.resources.food < 2 || player.resources.wood < 1)) throw new Error('Need 2 Food and 1 Wood');
+    if (item !== null && item !== 'shield' && item !== 'medkit') throw new Error('Unknown item');
+    player.pendingCraft = item;
+  }
+
+  private applyCraft(player: InternalPlayer): void {
+    const item = player.pendingCraft;
+    player.pendingCraft = null;
     if (item === 'shield') {
-      if (player.resources.wood < 2 || player.resources.iron < 1) throw new Error('Need 2 Wood and 1 Iron');
       player.resources.wood -= 2;
       player.resources.iron -= 1;
-      player.shields += 1;
-      return;
-    }
-    if (item === 'medkit') {
-      if (player.resources.food < 2 || player.resources.wood < 1) throw new Error('Need 2 Food and 1 Wood');
-      if (player.lives >= MAX_LIVES) throw new Error('Already at max lives');
+      player.shields = 1;
+    } else if (item === 'medkit') {
       player.resources.food -= 2;
       player.resources.wood -= 1;
-      player.lives = Math.min(MAX_LIVES, player.lives + 1);
-      return;
+      player.lives += 1;
     }
-    throw new Error('Unknown item');
   }
 
-  accuse(playerId: string, targetId: string, now = Date.now()): void {
+  accuse(playerId: string, targetId: string | null, now = Date.now()): void {
     if (this.phase !== 'MOVEMENT') throw new Error('Accusations happen during Movement');
+    this.requireBeforeDeadline(now);
     const accuser = this.requireLiving(playerId);
     if (accuser.role !== 'SURVIVOR') throw new Error('Only Survivors can accuse');
     if (accuser.accusationUsed) throw new Error('Accusation already used');
-    const target = this.playerById(targetId);
-    if (!target || !target.isAlive || target.id === accuser.id) throw new Error('Invalid accusation target');
-    accuser.accusationUsed = true;
-    this.pendingAccusations.push({ accuserId: accuser.id, targetId: target.id });
-    this.maybeAdvance(now);
+    if (targetId !== null) {
+      const target = this.playerById(targetId);
+      if (!target?.isAlive || target.id === accuser.id || !this.living().some((p) => p.id === this.murdererId)) {
+        throw new Error('Invalid accusation target');
+      }
+    }
+    accuser.pendingAccusation = targetId;
   }
 
   submitMystery(playerId: string, choice: MysteryChoice, now = Date.now()): void {
     if (this.phase !== 'REVEAL_AND_BOX') throw new Error('No Mystery Box right now');
+    this.requireBeforeDeadline(now);
     const player = this.requireLiving(playerId);
-    if (!this.isSolo(player)) throw new Error('Mystery Box is only for solo hexes');
+    if (!player.moved || !this.isSolo(player)) throw new Error('Mystery Box is only for solo arrivals');
+    if (choice !== 'open' && choice !== 'skip') throw new Error('Invalid box choice');
+    if (player.mysteryChoice) return;
     player.mysteryChoice = choice;
     this.maybeAdvance(now);
   }
 
   submitEncounter(playerId: string, choice: EncounterChoice, now = Date.now()): void {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('No encounter decision right now');
+    this.requireBeforeDeadline(now);
     const player = this.requireLiving(playerId);
     if (!this.pairPartners(player)) throw new Error('Not in a 2-player encounter');
+    if (choice !== 'truce' && choice !== 'fight') throw new Error('Invalid encounter choice');
     player.encounterChoice = choice;
-    this.maybeAdvance(now);
   }
 
   submitPoison(playerId: string, targetId: string, now = Date.now()): void {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Poison is chosen during Encounters');
+    this.requireBeforeDeadline(now);
     const murderer = this.requireLiving(playerId);
     if (murderer.role !== 'MURDERER') throw new Error('Only the Murderer can poison');
-    if (this.round < this.poisonCooldownUntilRound) throw new Error('Poison is on cooldown');
+    if (this.round >= 6 || this.round < this.poisonCooldownUntilRound) throw new Error('Poison is unavailable');
     const targets = this.coLocatedOthers(murderer);
     if (!targets.some((p) => p.id === targetId)) throw new Error('Target is not on your hex');
     murderer.poisonTargetId = targetId;
     murderer.poisonDecided = true;
-    this.maybeAdvance(now);
   }
 
   skipPoison(playerId: string, now = Date.now()): void {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Poison is chosen during Encounters');
+    this.requireBeforeDeadline(now);
     const murderer = this.requireLiving(playerId);
     if (murderer.role !== 'MURDERER') throw new Error('Only the Murderer can poison');
     murderer.poisonTargetId = null;
     murderer.poisonDecided = true;
-    this.maybeAdvance(now);
   }
 
   submitMinigame(
     playerId: string,
     payload: {
       gameId: string;
-      precisionPos?: number;
       triviaIndex?: number;
       elapsedMs?: number;
-      reactionMs?: number;
-      falseStart?: boolean;
+      noShow?: boolean;
     },
     now = Date.now(),
   ): void {
     if (this.phase !== 'MINIGAMES_AND_BOXES') throw new Error('No mini-game right now');
+    this.requireBeforeDeadline(now);
     const player = this.requireLiving(playerId);
     const game = this.miniGames.find((g) => g.id === payload.gameId);
     if (!game || !game.playerIds.includes(playerId)) throw new Error('Unknown mini-game');
     if (game.submitted[playerId]) return;
-    const score = this.scoreMinigame(game, player, payload);
-    game.results[playerId] = score;
-    game.submitted[playerId] = true;
-    game.submittedAt[playerId] = now;
-    player.miniGameSubmitted = true;
-    player.miniGameScore = score;
+    if (payload.noShow === true) {
+      this.recordScore(game, player, NO_SHOW);
+    } else {
+      this.recordScore(game, player, this.scoreMinigame(game, player, payload));
+      if (this.round < 7 && player.edge > 0) player.edge = 0;
+    }
     this.maybeAdvance(now);
   }
 
@@ -588,23 +550,8 @@ export class GameRoom {
     let changed = false;
     if (this.phase === 'MINIGAMES_AND_BOXES') {
       for (const player of this.players) {
-        if (!player.isAlive || player.connected || player.miniGameSubmitted) continue;
-        if (player.disconnectedAt && now - player.disconnectedAt >= DISCONNECT_GRACE_MS) {
-          const game = this.miniGames.find((g) => g.playerIds.includes(player.id) && !g.submitted[player.id]);
-          if (game) {
-            game.results[player.id] = -9999;
-            game.submitted[player.id] = true;
-            game.submittedAt[player.id] = now;
-            player.miniGameSubmitted = true;
-            player.miniGameScore = -9999;
-            changed = true;
-          }
-        }
+        if (this.expireGrace(player, now)) changed = true;
       }
-    }
-    if (this.phase === 'LOBBY' && this.phaseEndsAt && now >= this.phaseEndsAt && this.players.length >= MIN_PLAYERS) {
-      this.startGame(now);
-      return true;
     }
     if (this.phaseEndsAt && now >= this.phaseEndsAt && this.phase !== 'LOBBY' && this.phase !== 'GAME_OVER') {
       this.applyTimeoutDefaults();
@@ -616,18 +563,27 @@ export class GameRoom {
     return changed;
   }
 
+  private expireGrace(player: InternalPlayer, now: number): boolean {
+    if (this.phase !== 'MINIGAMES_AND_BOXES' || player.disconnectedAt === null ||
+      now < player.disconnectedAt + DISCONNECT_GRACE_MS) return false;
+    const game = this.miniGames.find((g) => g.playerIds.includes(player.id) && !g.submitted[player.id]);
+    if (!game) return false;
+    this.recordScore(game, player, NO_SHOW);
+    return true;
+  }
+
   actBots(now = Date.now()): boolean {
     let acted = false;
     for (const bot of this.players.filter((p) => p.isBot && p.isAlive)) {
       try {
         const botReadyDelay = (this.phaseStartedAt ?? now) + 1000;
-        if ((this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY' || this.phase === 'LOBBY') && !bot.ready && now >= botReadyDelay) {
+        if (this.phase === 'NEXT_ROUND_READY' && !bot.ready && now >= botReadyDelay) {
           this.markReady(bot.id, now);
           acted = true;
         } else if (this.phase === 'MOVEMENT' && !bot.pendingMove) {
-          if (bot.resources.wood >= 2 && bot.resources.iron >= 1 && this.rng.next() < 0.45) this.craft(bot.id, 'shield');
+          if (bot.shields === 0 && bot.resources.wood >= 2 && bot.resources.iron >= 1 && this.rng.next() < 0.45) this.craft(bot.id, 'shield', now);
           else if (bot.resources.food >= 2 && bot.resources.wood >= 1 && bot.lives < MAX_LIVES && this.rng.next() < 0.5) {
-            this.craft(bot.id, 'medkit');
+            this.craft(bot.id, 'medkit', now);
           }
           const legal = legalMovesFor({ q: bot.q, r: bot.r }, this.map, this.round);
           const dest = this.rng.pick(legal.length ? legal : [{ q: bot.q, r: bot.r }]);
@@ -643,7 +599,7 @@ export class GameRoom {
           }
           if (bot.role === 'MURDERER' && !bot.poisonDecided) {
             const targets = this.coLocatedOthers(bot);
-            if (targets.length && this.round >= this.poisonCooldownUntilRound && this.rng.next() < 0.6) {
+            if (targets.length && this.round < 6 && this.round >= this.poisonCooldownUntilRound && this.rng.next() < 0.6) {
               this.submitPoison(bot.id, this.rng.pick(targets).id, now);
             } else {
               this.skipPoison(bot.id, now);
@@ -665,45 +621,25 @@ export class GameRoom {
   }
 
   private submitBotMinigame(bot: InternalPlayer, game: MiniGameSession, now: number): void {
-    if (game.kind === 'precision') {
-      const pos = 0.5 + (this.rng.next() - 0.5) * 0.35;
-      this.submitMinigame(bot.id, { gameId: game.id, precisionPos: pos }, now);
-      return;
-    }
-    if (game.kind === 'trivia') {
-      const view = game.triviaView[bot.id]!;
-      const correct = this.rng.next() < 0.7;
-      const triviaIndex = correct ? view.answer : (view.answer + 1) % view.options.length;
-      this.submitMinigame(bot.id, { gameId: game.id, triviaIndex, elapsedMs: 800 + this.rng.int(2500) }, now);
-      return;
-    }
-    if (game.kind === 'blind') {
-      this.submitMinigame(bot.id, { gameId: game.id, elapsedMs: 6400 + this.rng.int(1200) }, now);
-      return;
-    }
-    const falseStart = this.rng.next() < 0.08;
-    this.submitMinigame(bot.id, { gameId: game.id, falseStart, reactionMs: 180 + this.rng.int(280) }, now);
-  }
-
-  expirePhase(now = Date.now()): void {
-    if (this.phase === 'GAME_OVER') return;
-    if (this.phase === 'LOBBY') {
-      if (this.players.length >= MIN_PLAYERS) this.startGame(now);
-      return;
-    }
-    this.phaseEndsAt = now;
-    this.tick(now);
+    const view = game.triviaView[bot.id]!;
+    const triviaIndex = this.rng.next() < 0.7 ? view.answer : (view.answer + 1) % view.options.length;
+    this.submitMinigame(bot.id, { gameId: game.id, triviaIndex, elapsedMs: Math.min(game.durationMs, 800 + this.rng.int(2500)) }, now);
   }
 
   setJoinUrlOverride(url: string | null): void {
+    if (this.phase !== 'LOBBY' || this.joinUrlLocked) throw new Error('End the room before changing its join URL');
     this.joinUrlOverride = url && url.trim() ? url.trim().replace(/\/$/, '') : null;
   }
 
   toPublicState(now = Date.now()): PublicRoomState {
-    const activeRing = this.round === 0 ? 2 : activeRingForRound(this.round);
-    const outerWarning = this.round >= 3 && this.round <= 4 && this.phase !== 'LOBBY' && this.phase !== 'GAME_OVER';
+    const activeRing = this.map.some((h) => h.ring === 2 && !h.collapsed) || this.round === 0 ? 2
+      : this.map.some((h) => h.ring === 1 && !h.collapsed) ? 1 : 0;
+    const warning = this.round >= 3 && this.round <= 4 ? 2 : this.round >= 5 && this.round <= 6 ? 1 : null;
+    const warningRing = warning === activeRing && !this.winnerId ? warning : null;
     return {
       roomCode: this.roomCode,
+      matchId: this.matchId,
+      phaseId: this.phaseId,
       phase: this.phase,
       round: this.round,
       phaseEndsAt: this.phaseEndsAt,
@@ -719,10 +655,12 @@ export class GameRoom {
         connected: p.connected,
         q: p.q,
         r: p.r,
-        resources: cloneResources(p.resources),
         isBot: p.isBot,
         ready: p.ready,
-        ageBracket: p.ageBracket,
+        onboarded: p.onboarded,
+        place: this.phase !== 'GAME_OVER' ? null : p.id === this.winnerId ? 1 :
+          2 + this.players.filter((other) => other.id !== this.winnerId &&
+            (other.eliminatedRound ?? -1) > (p.eliminatedRound ?? -1)).length,
       })),
       map: this.map.map((h) => ({
         q: h.q,
@@ -730,16 +668,17 @@ export class GameRoom {
         ring: h.ring,
         revealed: h.revealed,
         collapsed: h.collapsed || h.ring > activeRing,
-        warning: outerWarning && h.ring === 2 && !h.collapsed,
+        warning: h.ring === warningRing && !h.collapsed,
         tile: h.revealed ? h.tile : null,
       })),
-      joinUrl: this.resolvedJoinUrl(),
+      joinUrl: this.joinUrl,
       joinUrlOverride: this.joinUrlOverride,
+      joinUrlLocked: this.joinUrlLocked,
       lanCandidates: this.lanCandidates,
       damageFeed: this.damageFeed.slice(-12),
       lastSummary: this.lastSummary,
       encounters: this.publicEncounters(),
-      miniGames: this.miniGames.map((g) => ({
+      miniGames: this.miniGames.filter((g) => g.mode !== 'solo').map((g) => ({
         id: g.id,
         kind: g.kind,
         mode: g.mode,
@@ -748,18 +687,15 @@ export class GameRoom {
         status: g.playerIds.every((id) => g.submitted[id]) ? 'done' : 'running',
       })),
       winnerId: this.winnerId,
-      murdererReveal:
-        this.phase === 'GAME_OVER' && this.murdererId
-          ? { id: this.murdererId, name: this.playerById(this.murdererId)?.name ?? 'Unknown' }
-          : null,
-      outerWarning,
+      warningRing,
       activeRing,
-      collapseCountdown: this.round === 3 ? 2 : this.round === 4 ? 1 : this.round === 5 ? 2 : this.round === 6 ? 1 : null,
+      collapseCountdown: warningRing === null ? null : this.round % 2 === 0 ? 1 : 2,
       suddenDeath: this.round >= 7,
-      readyCount: (this.phase === 'LOBBY' ? this.players : this.living()).filter((p) => p.ready).length,
+      readyCount: this.phase === 'LOBBY' ? this.players.filter((p) => p.connected && p.onboarded).length
+        : this.living().filter((p) => p.ready).length,
       readyNeeded: this.phase === 'LOBBY' ? this.players.length : this.living().length,
       playerCount: this.players.length,
-      minPlayers: MIN_PLAYERS,
+      minPlayers: this.minPlayers,
       maxPlayers: MAX_PLAYERS,
     };
   }
@@ -773,12 +709,18 @@ export class GameRoom {
       resources: cloneResources(player.resources),
       edge: player.edge,
       accusationUsed: player.accusationUsed,
+      accusationResult: player.accusationResult,
+      accusationRound: player.accusationRound,
+      selectedAccusation: player.pendingAccusation,
+      selectedCraft: player.pendingCraft,
+      selectedMove: player.pendingMove,
+      selectedEncounter: player.encounterChoice,
+      selectedPoison: player.poisonTargetId,
       prompt: this.promptFor(player),
-      submittedMove: Boolean(player.pendingMove),
       submittedMystery: Boolean(player.mysteryChoice),
-      submittedEncounter: Boolean(player.encounterChoice),
       submittedPoison: player.poisonDecided,
       submittedMiniGame: player.miniGameSubmitted,
+      miniGameMissed: player.miniGameMissed,
     };
   }
 
@@ -796,7 +738,7 @@ export class GameRoom {
     if (!viewer) return state;
     const origin = { q: viewer.q, r: viewer.r };
     const inVision = (q: number | null, r: number | null) =>
-      q !== null && r !== null && hexDistance(origin, { q, r }) <= 2;
+      viewer.isAlive && q !== null && r !== null && hexDistance(origin, { q, r }) <= 2;
     return {
       ...state,
       players: state.players.map((p) =>
@@ -806,15 +748,10 @@ export class GameRoom {
         inVision(h.q, h.r) ? h : { ...h, revealed: false, tile: null, warning: false },
       ),
       encounters: state.encounters.filter((e) => inVision(e.hex.q, e.hex.r)),
-      miniGames: state.miniGames.map((g) =>
-        g.hex && inVision(g.hex.q, g.hex.r) ? g : { ...g, hex: null },
-      ),
+      miniGames: state.miniGames.filter((g) => g.hex && inVision(g.hex.q, g.hex.r)),
+      joinUrlOverride: null,
+      lanCandidates: [],
     };
-  }
-
-  resolvedJoinUrl(): string {
-    if (this.joinUrlOverride) return this.joinUrlOverride;
-    return this.joinUrl;
   }
 
   /** Test helper: force positions after start. */
@@ -833,31 +770,22 @@ export class GameRoom {
 
   private enterPhase(phase: Phase, now: number): void {
     this.phase = phase;
-    if (phase === 'MOVEMENT') this.beginMovement();
+    this.phaseId += 1;
+    if (phase === 'MOVEMENT') for (const p of this.players) p.moved = false;
     if (phase === 'REVEAL_AND_BOX') this.resolveMovementAndReveal();
     if (phase === 'ENCOUNTER_DECISION') this.beginEncounters();
-    if (phase === 'MINIGAMES_AND_BOXES') this.beginMinigames(now);
+    if (phase === 'MINIGAMES_AND_BOXES') this.beginMinigames();
     if (phase === 'ROUND_SUMMARY_AND_COLLAPSE') this.resolveSummary();
     if (phase === 'NEXT_ROUND_READY') {
       for (const p of this.players) p.ready = false;
     }
     this.resetPhaseInputs();
     this.phaseStartedAt = now;
-    if (phase === 'GAME_OVER') this.phaseEndsAt = null;
-    else if (phase === 'LOBBY') this.phaseEndsAt = null;
-    else this.phaseEndsAt = now + this.timerMs(phase);
-
-    if (phase === 'REVEAL_AND_BOX' && this.soloPlayers().length === 0) {
-      this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(1500 * this.timerScale) || 400);
-    }
-    if (phase === 'ENCOUNTER_DECISION' && !this.needsEncounterInput()) {
-      this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(1500 * this.timerScale) || 400);
-    }
-    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.length === 0) {
-      this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(1200 * this.timerScale) || 400);
-    }
-    if (phase === 'MOVEMENT' && this.round >= 7) {
-      this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(2500 * this.timerScale) || 400);
+    this.phaseEndsAt = phase === 'GAME_OVER' || phase === 'LOBBY' ? null : now + this.timerMs(phase);
+    if ((phase === 'REVEAL_AND_BOX' && !this.soloPlayers().length) ||
+      (phase === 'ENCOUNTER_DECISION' && !groupLivingByHex(this.living()).some((g) => g.playerIds.length >= 2)) ||
+      (phase === 'MINIGAMES_AND_BOXES' && !this.miniGames.length)) {
+      this.advancePhase(now);
     }
   }
 
@@ -870,32 +798,29 @@ export class GameRoom {
       p.poisonDecided = false;
       p.ready = this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY' || this.phase === 'LOBBY' ? p.ready : false;
       p.miniGameSubmitted = false;
-      p.miniGameScore = null;
-      p.usedEdgeThisGame = false;
+      p.miniGameMissed = false;
     }
     if (this.phase !== 'MINIGAMES_AND_BOXES') this.miniGames = [];
   }
 
-  private beginMovement(): void {
-    if (this.round >= 7) {
-      for (const p of this.living()) {
-        p.q = 0;
-        p.r = 0;
-        p.pendingMove = { q: 0, r: 0 };
-      }
-    }
-  }
-
   private resolveMovementAndReveal(): void {
     for (const p of this.living()) {
+      this.applyCraft(p);
+      if (p.pendingAccusation !== null) {
+        this.pendingAccusations.push({ accuserId: p.id, targetId: p.pendingAccusation });
+        p.accusationUsed = true;
+        p.pendingAccusation = null;
+      }
       const dest = p.pendingMove ?? { q: p.q, r: p.r };
       const legal = legalMovesFor({ q: p.q, r: p.r }, this.map, this.round);
       const chosen = legal.some((h) => sameHex(h, dest)) ? dest : { q: p.q, r: p.r };
+      p.moved = !sameHex(p, chosen);
       p.q = chosen.q;
       p.r = chosen.r;
     }
     const landed = new Map<string, InternalPlayer[]>();
     for (const p of this.living()) {
+      if (!p.moved) continue;
       const key = hexKey(p.q, p.r);
       const list = landed.get(key) ?? [];
       list.push(p);
@@ -907,9 +832,10 @@ export class GameRoom {
       if (!hex || hex.revealed) continue;
       hex.revealed = true;
       for (const p of group) {
-        if (hex.tile === 'wood') p.resources.wood += 1;
-        if (hex.tile === 'food') p.resources.food += 1;
+        if (hex.tile === 'wood') p.resources.wood += 2;
+        if (hex.tile === 'food') p.resources.food += 2;
         if (hex.tile === 'iron') p.resources.iron += 1;
+        if (hex.tile === 'safe') p.lives = Math.min(MAX_LIVES, p.lives + 1);
         if (hex.tile === 'trap') {
           this.pendingTraps.push(p.id);
         }
@@ -920,43 +846,42 @@ export class GameRoom {
   private beginEncounters(): void {
     for (const p of this.living()) {
       p.mysteryOutcome = null;
-      if (this.isSolo(p) && p.mysteryChoice === 'open') {
+      if (p.moved && this.isSolo(p) && p.mysteryChoice === 'open') {
         const roll = rollMysteryBox(this.rng);
         p.mysteryOutcome = roll;
         if (roll === 'resources') {
           grantRandomResources(p.resources, this.rng, 2);
         }
-      } else if (this.isSolo(p)) {
+      } else if (p.moved && this.isSolo(p)) {
         p.mysteryOutcome = 'skip';
       }
     }
   }
 
-  private beginMinigames(now: number): void {
+  private beginMinigames(): void {
     this.miniGames = [];
     const sudden = this.round >= 7;
     const groups = groupLivingByHex(this.living());
     for (const group of groups) {
       const kind = classifyGroup(group.playerIds.length, sudden && group.playerIds.length >= 2);
       if (kind === 'ffa' && group.playerIds.length >= 2) {
-        this.miniGames.push(this.createMiniGame(this.pickFfaKind(), 'ffa', group.playerIds, group.hex, now));
+        this.miniGames.push(this.createMiniGame('ffa', group.playerIds, group.hex));
       } else if (kind === 'pair') {
         const [aId, bId] = group.playerIds;
         const a = this.playerById(aId!)!;
         const b = this.playerById(bId!)!;
         if (pairFightTriggered(a.encounterChoice, b.encounterChoice)) {
-          this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', group.playerIds, group.hex, now));
+          this.miniGames.push(this.createMiniGame('1v1', group.playerIds, group.hex));
         }
       }
     }
     for (const p of this.living()) {
-      if (p.mysteryOutcome === 'challenge') {
-        const soloKind = pickSoloChallenge(this.rng);
-        this.miniGames.push(this.createMiniGame(soloKind, 'solo', [p.id], { q: p.q, r: p.r }, now));
+      if (!sudden && p.mysteryOutcome === 'challenge') {
+        this.miniGames.push(this.createMiniGame('solo', [p.id], { q: p.q, r: p.r }));
       }
     }
     const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
-    if (murderer?.isAlive && murderer.poisonTargetId && this.round >= this.poisonCooldownUntilRound) {
+    if (murderer?.isAlive && murderer.poisonTargetId && this.round < 6 && this.round >= this.poisonCooldownUntilRound) {
       this.pendingPoisons.push({
         murdererId: murderer.id,
         targetId: murderer.poisonTargetId,
@@ -970,6 +895,15 @@ export class GameRoom {
     const feed: DamageEvent[] = [];
     this.lastSummary = feed;
     const aliveBefore = this.living();
+    const sudden = this.round >= 7;
+
+    for (const accusation of this.pendingAccusations) {
+      const accuser = this.playerById(accusation.accuserId);
+      if (!accuser?.isAlive) continue;
+      accuser.accusationResult = accusation.targetId === this.murdererId ? 'correct' : 'wrong';
+      accuser.accusationRound = this.round;
+      if (accuser.accusationResult === 'correct') accuser.lives = Math.min(MAX_LIVES, accuser.lives + 1);
+    }
 
     for (const trapId of this.pendingTraps) {
       const trapped = this.playerById(trapId);
@@ -985,110 +919,66 @@ export class GameRoom {
         const pid = game.playerIds[0]!;
         const player = this.playerById(pid);
         if (!player?.isAlive) continue;
-        const passed = this.soloPassed(game, player);
+        const passed = (game.results[player.id] ?? NO_SHOW) > 0;
         if (passed) {
           if (player.edge < 1) player.edge = 1;
           feed.push(this.event('info', `${player.name} passed a solo challenge and earned an Edge token!`));
         } else {
           this.applyLifeLoss(player, 'mystery', `${player.name} failed a Mystery Box challenge. -1 life`, true, feed);
         }
-      } else if (game.mode === '1v1') {
-        const [aId, bId] = game.playerIds;
-        const a = this.playerById(aId!);
-        const b = this.playerById(bId!);
-        if (!a || !b) continue;
-        const sa = game.results[a.id] ?? -9999;
-        const sb = game.results[b.id] ?? -9999;
-        const winnerId = this.breakScoreTie(game, a.id, b.id, sa, sb);
-        if (!winnerId) {
-          feed.push(this.event('info', `${a.name} and ${b.name} tied their duel.`));
+      } else {
+        const score = (id: string) => game.results[id] ?? NO_SHOW;
+        const ranked = [...game.playerIds].sort((a, b) => score(a) - score(b) || this.compareTie(a, b));
+        if (sudden) {
+          for (const id of ranked.slice(0, Math.floor(ranked.length / 2))) this.playerById(id)!.lives = 0;
+        } else if (ranked.length >= 2 && score(ranked[0]!) !== score(ranked[1]!)) {
+          const loser = this.playerById(ranked[0]!)!;
+          this.applyLifeLoss(loser, game.mode === '1v1' ? 'duel' : 'ffa', `${loser.name} finished last. -1 life`, true, feed);
         } else {
-          const winner = winnerId === a.id ? a : b;
-          const loser = winnerId === a.id ? b : a;
-          feed.push(this.event('duel', `${winner.name} won the duel against ${loser.name}.`));
-          this.applyLifeLoss(loser, 'duel', `${loser.name} lost the duel. -1 life`, true, feed);
-        }
-      } else if (game.mode === 'ffa') {
-        const scored = game.playerIds
-          .map((id) => ({ player: this.playerById(id)!, score: game.results[id] ?? -9999 }))
-          .filter((x) => x.player?.isAlive);
-        if (scored.length === 0) continue;
-        const lowest = Math.min(...scored.map((s) => s.score));
-        const tied = scored.filter((s) => s.score === lowest);
-        const losers =
-          tied.length === 1
-            ? tied
-            : (() => {
-                const slowest = Math.max(...tied.map((s) => game.submittedAt[s.player.id] ?? 0));
-                const late = tied.filter((s) => (game.submittedAt[s.player.id] ?? 0) === slowest);
-                return late.length === tied.length ? [] : late;
-              })();
-        feed.push(this.event('ffa', `Free-for-all on a crowded hex! Lowest score loses a life.`));
-        if (losers.length === 0) {
-          feed.push(this.event('info', 'The free-for-all ended in a dead tie.'));
-        }
-        for (const loser of losers) {
-          this.applyLifeLoss(loser.player, 'ffa', `${loser.player.name} finished last in the free-for-all. -1 life`, true, feed);
+          feed.push(this.event('info', 'Tie. No lives lost.'));
         }
       }
-    }
-
-    for (const accusation of this.pendingAccusations) {
-      const accuser = this.playerById(accusation.accuserId);
-      const target = this.playerById(accusation.targetId);
-      if (!accuser || !target) continue;
-      if (target.id === this.murdererId) {
-        if (accuser.isAlive) {
-          accuser.lives = Math.min(MAX_LIVES, accuser.lives + 1);
-          feed.push(this.event('heal', `${accuser.name} correctly accused the Murderer! +1 life`));
-        }
-        if (target.isAlive) {
-          this.applyLifeLoss(target, 'accusation', `The accused Murderer, ${target.name}, loses 1 life!`, false, feed);
-        }
-      } else if (accuser.isAlive) {
-        this.applyLifeLoss(accuser, 'accusation', `${accuser.name} accused the wrong player. -1 life`, false, feed);
-      }
-    }
-    this.pendingAccusations = [];
-
-    if (this.round === 4 || this.round === 6) {
-      this.collapseOuterOrInner(feed);
     }
 
     const triggering = this.pendingPoisons.filter((p) => p.triggerRound === this.round);
-    this.pendingPoisons = this.pendingPoisons.filter((p) => p.triggerRound !== this.round);
+    this.pendingPoisons = this.pendingPoisons.filter((p) => p.triggerRound > this.round);
     for (const poison of triggering) {
       const target = this.playerById(poison.targetId);
       if (!target?.isAlive) continue;
       this.applyLifeLoss(target, 'poison', `A shadow caught up with ${target.name}... -1 life!`, true, feed);
     }
 
-    this.damageFeed.push(...feed);
-    this.checkWinner(aliveBefore.filter((p) => !p.isAlive));
-  }
-
-  private collapseOuterOrInner(feed: DamageEvent[]): void {
-    const collapseRing = this.round === 4 ? 2 : 1;
-    for (const hex of this.map) {
-      if (hex.ring === collapseRing) hex.collapsed = true;
-    }
-    const nextRound = this.round + 1;
-    for (const p of this.living()) {
-      const hex = this.map.find((h) => h.q === p.q && h.r === p.r);
-      if (hex && isHexActive(hex, nextRound)) continue;
+    const collapseRing = this.round === 4 ? 2 : this.round === 6 ? 1 : null;
+    const stranded = collapseRing === null ? [] : aliveBefore.filter((p) =>
+      this.map.some((h) => h.ring === collapseRing && sameHex(h, p)));
+    for (const p of stranded) {
       this.applyLifeLoss(p, 'collapse', `${p.name} was stranded as the arena collapsed. -1 life`, true, feed);
-      if (!p.isAlive) continue;
-      const dest = inwardPushTarget({ q: p.q, r: p.r }, this.map, nextRound);
-      p.q = dest.q;
-      p.r = dest.r;
-      feed.push(this.event('info', `${p.name} was pushed inward to safety.`));
     }
-    feed.push(
-      this.event(
-        'info',
-        collapseRing === 2 ? 'The Outer Ring collapsed into the flood!' : 'The Inner Ring collapsed! Only the Centre remains.',
-      ),
-    );
+
+    for (const { accuserId, targetId } of this.pendingAccusations) {
+      const penalized = this.playerById(targetId === this.murdererId ? targetId : accuserId);
+      if (penalized) this.applyLifeLoss(penalized, 'accusation', 'An accusation cost a life.', false, feed);
+    }
+    this.pendingAccusations = [];
+
+    const fallen = aliveBefore.filter((p) => p.lives === 0);
+    for (const p of fallen) {
+      p.isAlive = false;
+      p.eliminatedRound = this.round;
+      feed.push(this.event('elim', `${p.name} has been eliminated.`));
+    }
+    this.checkWinner(fallen);
+    if (this.winnerId) this.pendingPoisons = [];
+    if (collapseRing !== null && !this.winnerId) {
+      for (const hex of this.map) if (hex.ring === collapseRing) hex.collapsed = true;
+      for (const p of stranded.filter((player) => player.isAlive)) {
+        const { q, r } = inwardPushTarget(p, this.map, this.round + 1);
+        p.q = q;
+        p.r = r;
+      }
+      feed.push(this.event('info', collapseRing === 2 ? 'The Outer Ring collapsed!' : 'Only the Centre remains.'));
+    }
+    this.damageFeed.push(...feed);
   }
 
   private checkWinner(fallen: InternalPlayer[] = []): void {
@@ -1102,18 +992,14 @@ export class GameRoom {
         const ra = a.resources.wood + a.resources.food + a.resources.iron;
         const rb = b.resources.wood + b.resources.food + b.resources.iron;
         if (rb !== ra) return rb - ra;
-        return `${this.rngSeed}:${a.id}`.localeCompare(`${this.rngSeed}:${b.id}`);
+        return this.compareTie(a.id, b.id);
       });
       this.winnerId = ranked[0]!.id;
     }
   }
 
-  private breakScoreTie(game: MiniGameSession, aId: string, bId: string, sa: number, sb: number): string | null {
-    if (sa !== sb) return sa > sb ? aId : bId;
-    const ta = game.submittedAt[aId];
-    const tb = game.submittedAt[bId];
-    if (ta !== undefined && tb !== undefined && ta !== tb) return ta < tb ? aId : bId;
-    return null;
+  private compareTie(a: string, b: string): number {
+    return this.tieOrder.indexOf(a) - this.tieOrder.indexOf(b);
   }
 
   private maybeAdvance(now: number): void {
@@ -1123,23 +1009,8 @@ export class GameRoom {
 
   private allInputsIn(): boolean {
     const living = this.living();
-    if (this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY') return living.every((p) => p.ready);
-    if (this.phase === 'MOVEMENT') {
-      if (this.round >= 7) return true;
-      return living.every((p) => p.pendingMove);
-    }
+    if (this.phase === 'NEXT_ROUND_READY') return living.every((p) => p.ready);
     if (this.phase === 'REVEAL_AND_BOX') return this.soloPlayers().every((p) => p.mysteryChoice);
-    if (this.phase === 'ENCOUNTER_DECISION') {
-      const pairsReady = living.every((p) => !this.pairPartners(p) || p.encounterChoice);
-      const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
-      const poisonNeeded = Boolean(
-        murderer?.isAlive &&
-          this.round >= this.poisonCooldownUntilRound &&
-          this.coLocatedOthers(murderer).length > 0,
-      );
-      const poisonReady = !poisonNeeded || Boolean(murderer?.poisonDecided);
-      return pairsReady && poisonReady;
-    }
     if (this.phase === 'MINIGAMES_AND_BOXES') {
       return this.miniGames.every((g) => g.playerIds.every((id) => g.submitted[id]));
     }
@@ -1174,7 +1045,7 @@ export class GameRoom {
 
   private advancePhase(now: number): void {
     if (this.phase === 'ROLE_REVEAL') {
-      this.enterPhase('MOVEMENT', now);
+      this.enterPhase('NEXT_ROUND_READY', now);
       return;
     }
     if (this.phase === 'MOVEMENT') {
@@ -1204,13 +1075,13 @@ export class GameRoom {
       return;
     }
     if (this.phase === 'NEXT_ROUND_READY') {
-      this.enterPhase('MOVEMENT', now);
+      this.enterPhase(this.round >= 7 ? 'MINIGAMES_AND_BOXES' : 'MOVEMENT', now);
     }
   }
 
   private soloPlayers(): InternalPlayer[] {
     if (this.round >= 7) return [];
-    return this.living().filter((p) => this.isSolo(p));
+    return this.living().filter((p) => p.moved && this.isSolo(p));
   }
 
   private isSolo(player: InternalPlayer): boolean {
@@ -1228,17 +1099,6 @@ export class GameRoom {
     return this.living().filter((p) => p.id !== player.id && p.q === player.q && p.r === player.r);
   }
 
-  private needsEncounterInput(): boolean {
-    const living = this.living();
-    if (living.some((p) => this.pairPartners(p))) return true;
-    const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
-    return Boolean(
-      murderer?.isAlive &&
-        this.round >= this.poisonCooldownUntilRound &&
-        this.coLocatedOthers(murderer).length > 0,
-    );
-  }
-
   private publicEncounters() {
     if (!['REVEAL_AND_BOX', 'ENCOUNTER_DECISION', 'MINIGAMES_AND_BOXES'].includes(this.phase)) return [];
     return groupLivingByHex(this.living()).map((g) => ({
@@ -1252,7 +1112,7 @@ export class GameRoom {
     if (!player.isAlive && this.phase !== 'LOBBY' && this.phase !== 'GAME_OVER') {
       return { type: 'spectate', message: 'Eliminated' };
     }
-    if (this.phase === 'LOBBY') return { type: 'lobby', message: player.ready ? 'Ready' : 'Tap ready' };
+    if (this.phase === 'LOBBY') return { type: 'lobby', message: 'Waiting for the host' };
     if (this.phase === 'NEXT_ROUND_READY') return { type: 'ready', message: player.ready ? 'Ready' : 'Ready for next round' };
     if (this.phase === 'ROLE_REVEAL') {
       return {
@@ -1266,16 +1126,16 @@ export class GameRoom {
         type: 'move',
         legalMoves: legal,
         canStay: legal.some((h) => h.q === player.q && h.r === player.r),
-        canCraftShield: player.resources.wood >= 2 && player.resources.iron >= 1,
+        canCraftShield: player.shields === 0 && player.resources.wood >= 2 && player.resources.iron >= 1,
         canCraftMedkit: player.resources.food >= 2 && player.resources.wood >= 1 && player.lives < MAX_LIVES,
-        canAccuse: player.role === 'SURVIVOR' && !player.accusationUsed,
+        canAccuse: player.role === 'SURVIVOR' && !player.accusationUsed && this.living().some((p) => p.id === this.murdererId),
         accusationTargets: this.living()
           .filter((p) => p.id !== player.id)
           .map((p) => ({ id: p.id, name: p.name })),
       };
     }
     if (this.phase === 'REVEAL_AND_BOX') {
-      if (this.isSolo(player) && this.round < 7) {
+      if (player.moved && this.isSolo(player) && this.round < 7) {
         return { type: 'mystery', message: 'Mystery Box' };
       }
       return { type: 'wait', message: 'Revealing' };
@@ -1284,6 +1144,7 @@ export class GameRoom {
       const partners = this.pairPartners(player);
       const poisonReady =
         player.role === 'MURDERER' &&
+        this.round < 6 &&
         this.round >= this.poisonCooldownUntilRound &&
         this.coLocatedOthers(player).length > 0;
       if (partners) {
@@ -1314,8 +1175,7 @@ export class GameRoom {
           kind: game.kind,
           mode: game.mode,
           trivia: trivia ? { id: game.trivia!.id, prompt: trivia.prompt, options: trivia.options } : undefined,
-          reactionDelayMs: game.kind === 'reaction' ? game.reactionDelayMs : undefined,
-          edgeActive: player.usedEdgeThisGame,
+          edgeActive: this.round < 7 && player.edge > 0,
           durationMs: game.durationMs,
         },
       };
@@ -1327,110 +1187,59 @@ export class GameRoom {
   }
 
   private createMiniGame(
-    kind: MiniGameKind,
     mode: MiniGameMode,
     playerIds: string[],
     hex: Axial | null,
-    now: number,
   ): MiniGameSession {
-    const brackets = playerIds.map((id) => this.playerById(id)?.ageBracket ?? '19-35');
-    const trivia = kind === 'trivia' ? pickTrivia(this.rng, this.usedTriviaIds, brackets, mode === 'solo') : null;
-    if (trivia) this.usedTriviaIds.add(trivia.id);
+    const trivia = pickTrivia(this.rng, this.usedTriviaIds);
+    this.usedTriviaIds.add(trivia.id);
     const triviaView: MiniGameSession['triviaView'] = {};
     for (const id of playerIds) {
       const player = this.playerById(id)!;
-      const edgeActive = player.edge > 0;
-      if (edgeActive) {
-        player.edge = 0;
-        player.usedEdgeThisGame = true;
-      }
-      if (trivia) {
-        triviaView[id] = edgeActive
-          ? applyEdgeToTrivia(trivia, this.rng)
-          : { prompt: trivia.prompt, options: [...trivia.options], answer: trivia.answer };
-      }
+      triviaView[id] = this.round < 7 && player.edge > 0
+        ? applyEdgeToTrivia(trivia, this.rng)
+        : { prompt: trivia.prompt, options: [...trivia.options], answer: trivia.answer };
     }
-    const durationMs =
-      kind === 'precision' ? 8000 : kind === 'trivia' ? 12000 : kind === 'blind' ? 12000 : 9000;
     return {
       id: randomUUID(),
-      kind,
+      kind: 'trivia',
       mode,
       playerIds: [...playerIds].sort(),
       hex,
       trivia,
       triviaView,
-      reactionDelayMs: 2000 + this.rng.int(3000),
-      startedAt: now,
-      durationMs: Math.max(1500, Math.round(durationMs * Math.max(this.timerScale, 0.35))),
+      durationMs: this.timerMs('MINIGAMES_AND_BOXES'),
       results: {},
       submitted: {},
-      submittedAt: {},
     };
-  }
-
-  private pickDuelKind(): MiniGameKind {
-    return this.rng.pick(['precision', 'trivia', 'blind', 'reaction'] as MiniGameKind[]);
-  }
-
-  private pickFfaKind(): MiniGameKind {
-    return this.rng.pick(['precision', 'trivia', 'blind'] as MiniGameKind[]);
   }
 
   private scoreMinigame(
     game: MiniGameSession,
     player: InternalPlayer,
-    payload: {
-      precisionPos?: number;
-      triviaIndex?: number;
-      elapsedMs?: number;
-      reactionMs?: number;
-      falseStart?: boolean;
-    },
+    payload: { triviaIndex?: number; elapsedMs?: number },
   ): number {
-    if (game.kind === 'precision') {
-      const pos = clamp(payload.precisionPos ?? 0, 0, 1);
-      const dist = Math.abs(pos - 0.5);
-      return Math.round((1 - dist * 2) * 1000);
+    const view = game.triviaView[player.id]!;
+    const { triviaIndex: index, elapsedMs: elapsed } = payload;
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= view.options.length ||
+      typeof elapsed !== 'number' || !Number.isFinite(elapsed) || elapsed < 0 || elapsed > game.durationMs) {
+      throw new Error('Invalid trivia answer or time');
     }
-    if (game.kind === 'trivia') {
-      const view = game.triviaView[player.id];
-      const elapsed = clamp(payload.elapsedMs ?? 12000, 0, 20000);
-      if (!view || payload.triviaIndex !== view.answer) return 0;
-      return 100000 - elapsed;
-    }
-    if (game.kind === 'blind') {
-      const elapsed = clamp(payload.elapsedMs ?? 0, 0, 20000);
-      const buffer = player.usedEdgeThisGame ? 250 : 0;
-      const delta = Math.max(0, Math.abs(elapsed - 7000) - buffer);
-      return 10000 - delta;
-    }
-    if (payload.falseStart) return -1;
-    const reaction = clamp(payload.reactionMs ?? 5000, 0, 8000);
-    return 10000 - reaction;
+    return index === view.answer ? 1 + Math.floor(game.durationMs / 50) - Math.floor(elapsed / 50) : 0;
   }
 
-  private soloPassed(game: MiniGameSession, player: InternalPlayer): boolean {
-    const score = game.results[player.id] ?? -9999;
-    if (game.kind === 'trivia') return score > 0;
-    if (game.kind === 'precision') {
-      const threshold = player.usedEdgeThisGame ? 700 : 760;
-      return score >= threshold;
-    }
-    return score > 0;
+  private recordScore(game: MiniGameSession, player: InternalPlayer, score: number): void {
+    game.results[player.id] = score;
+    game.submitted[player.id] = true;
+    player.miniGameSubmitted = true;
+    player.miniGameMissed = score === NO_SHOW;
   }
 
   private finalizeMissingScores(game: MiniGameSession): void {
     for (const id of game.playerIds) {
       if (game.submitted[id]) continue;
-      game.results[id] = game.mode === 'solo' ? -9999 : -5000;
-      game.submitted[id] = true;
-      game.submittedAt[id] = Date.now();
       const player = this.playerById(id);
-      if (player) {
-        player.miniGameSubmitted = true;
-        player.miniGameScore = game.results[id]!;
-      }
+      if (player) this.recordScore(game, player, NO_SHOW);
     }
   }
 
@@ -1441,7 +1250,7 @@ export class GameRoom {
     shieldable: boolean,
     feed: DamageEvent[] = this.damageFeed,
   ): void {
-    if (!player.isAlive) return;
+    if (!player.isAlive || player.lives <= 0) return;
     if (shieldable && player.shields > 0) {
       player.shields -= 1;
       feed.push(this.event('shield', `A shield shattered! ${player.name} was protected.`));
@@ -1449,20 +1258,12 @@ export class GameRoom {
     }
     player.lives = Math.max(0, player.lives - 1);
     feed.push(this.event(kind, text));
-    if (player.lives <= 0) {
-      player.isAlive = false;
-      feed.push(this.event('elim', `${player.name} has been eliminated.`));
-    }
   }
 
   private event(kind: DamageEvent['kind'], text: string): DamageEvent {
     this.eventSeq += 1;
     return { id: `e${this.eventSeq}`, text, kind };
   }
-}
-
-function clamp(n: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, n));
 }
 
 export function generateRoomCode(existing: Set<string>): string {

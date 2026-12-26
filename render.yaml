@@ -11,3 +11,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: BIND_ADDRESS
+        value: "0.0.0.0"
+      - key: HEXFALL_HOST_KEY
+        generateValue: true
