@@ -206,9 +206,9 @@ describe('centre brawl', () => {
     active.expirePhase(active.phaseEndsAt!);
     expect(active.toPublicState().roundWashup?.clash).toBe(2);
     expect(active.toPublicState().roundWashup?.changes.every((row) => row.livesLost === 2)).toBe(true);
-    for (let i = 0; i < 10 && !active.winnerId; i++) {
+    for (let i = 0; i < 24 && !active.winnerId; i++) {
       active.continueRound(active.round);
-      readyAll(active);
+      if (active.phase === 'NEXT_ROUND_READY') readyAll(active);
       expect(active.phase).toBe('MINIGAMES_AND_BOXES');
       active.expirePhase(active.phaseEndsAt!);
     }

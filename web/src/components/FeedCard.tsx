@@ -1,7 +1,63 @@
-import type { DamageEvent } from '@shared/types';
+import type { DamageEvent, MiniGameKind } from '@shared/types';
+import AvatarView from './AvatarView';
+
+const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
+  precision: 'Stop',
+  trivia: 'Trivia',
+  blind: 'Clock',
+  reaction: 'Draw',
+  estimate: 'Estimate',
+  memory: 'Memory',
+  math: 'Math',
+  higher_lower: 'Higher/Lower',
+  tic_tac_toe: 'Tic-Tac-Toe',
+  split_or_steal: 'Split or Steal',
+  connect_four: 'Connect 4',
+  rps: 'RPS',
+};
 
 export default function FeedCard({ event, delayMs = 0 }: { event: DamageEvent; delayMs?: number }) {
   const murder = event.kind === 'murder' || event.severity === 'danger';
+  if (event.duel) {
+    const duel = event.duel;
+    return (
+      <div
+        className="event-card rounded-xl border border-zinc-200 px-3 py-2"
+        data-feed-kind="duel"
+        data-duel-card="true"
+        style={{ animationDelay: `${delayMs}ms` }}
+      >
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
+            {GAME_LABEL[duel.gameKind] ?? 'Duel'}
+          </span>
+          {duel.draw && <span className="chip" style={{ background: '#f4f4f5', color: '#3f3f46' }}>Draw</span>}
+        </div>
+        <div className="grid min-w-0 gap-2">
+          {duel.sides.map((side, index) => (
+            <div key={side.playerId} className="min-w-0">
+              {index === 1 && <div className="text-meta mb-1">vs</div>}
+              <div
+                className={`flex min-w-0 items-center gap-1.5 rounded-xl px-2 py-1 ${side.outcome === 'win' ? '' : 'opacity-55'}`}
+                style={{
+                  background: side.outcome === 'win' ? '#dcfce7' : '#f4f4f5',
+                  boxShadow: side.outcome === 'win' ? 'inset 0 0 0 2px #16a34a' : undefined,
+                }}
+              >
+                <AvatarView avatar={side.avatar} size={26} />
+                <div className="min-w-0">
+                  <div className="truncate text-body">{side.name}</div>
+                  <div className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
+                    {side.outcome === 'win' ? 'Winner' : side.outcome === 'shielded' ? 'Shielded' : side.outcome === 'draw' ? 'Draw' : '-1 ❤'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className="event-card rounded-xl px-3 py-2 text-body"

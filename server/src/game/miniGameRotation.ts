@@ -10,12 +10,20 @@ export const ALL_MINI_GAME_KINDS: MiniGameKind[] = [
   'math',
   'higher_lower',
   'tic_tac_toe',
+  'split_or_steal',
+  'connect_four',
+  'rps',
 ];
 
 export const DUEL_MINI_GAME_KINDS: MiniGameKind[] = [...ALL_MINI_GAME_KINDS];
 
 export const FFA_MINI_GAME_KINDS: MiniGameKind[] = ALL_MINI_GAME_KINDS.filter(
-  (kind) => kind !== 'reaction' && kind !== 'tic_tac_toe',
+  (kind) =>
+    kind !== 'reaction' &&
+    kind !== 'tic_tac_toe' &&
+    kind !== 'split_or_steal' &&
+    kind !== 'connect_four' &&
+    kind !== 'rps',
 );
 
 export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [

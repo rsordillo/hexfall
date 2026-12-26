@@ -142,19 +142,28 @@ try {
     player.lives = 1;
     player.shields = 0;
   }
-  for (let clash = 1; clash <= 2; clash++) {
-    await skip.click();
-    await waitForPhase(room, 'MINIGAMES_AND_BOXES');
-    await host.getByText(`Bottom half: ${clash} damage this clash.`, { exact: false }).waitFor();
-    await skip.click();
-    await washup.getByText('What changed', { exact: true }).waitFor();
-    assert.equal(await board.count(), 0);
-    assert.equal(room.phaseEndsAt, null);
+  await skip.click();
+  await waitForPhase(room, 'MINIGAMES_AND_BOXES');
+  await host.getByText('Bottom half: 1 damage this clash.', { exact: false }).waitFor();
+  await skip.click();
+  await washup.getByText('What changed', { exact: true }).waitFor();
+  assert.equal(await board.count(), 0);
+  assert.equal(room.phaseEndsAt, null);
+  await host.getByRole('button', { name: 'Continue', exact: true }).click();
+  await waitForPhase(room, 'MINIGAMES_AND_BOXES');
+  assert.equal(room.showdown, true);
+  assert.equal(room.living().length, 2);
+  await host.getByText('SHOWDOWN', { exact: true }).waitFor({ timeout: 3000 });
+  for (let i = 0; i < 16 && room.phase !== 'GAME_OVER'; i++) {
+    if (room.phase === 'MINIGAMES_AND_BOXES') await skip.click();
+    await washup.getByText('What changed', { exact: true }).waitFor({ timeout: 4000 });
     await host.getByRole('button', { name: 'Continue', exact: true }).click();
-    await waitForPhase(room, clash === 1 ? 'NEXT_ROUND_READY' : 'GAME_OVER');
+    if (room.winnerId) await waitForPhase(room, 'GAME_OVER');
+    else await waitForPhase(room, 'MINIGAMES_AND_BOXES');
   }
+  await waitForPhase(room, 'GAME_OVER');
   await host.getByRole('button', { name: 'Play again', exact: true }).waitFor();
-  console.log('Chromium: mobile Craft Key and safe Estimate reveal; ranked Quiz and Estimate; empty recap and final Centre wash-up.');
+  console.log('Chromium: mobile Craft Key and safe Estimate reveal; ranked Quiz and Estimate; empty recap, Centre Brawl, and Showdown wash-up.');
 } finally {
   phones.forEach(({ socket }) => socket.disconnect());
   await browser?.close();

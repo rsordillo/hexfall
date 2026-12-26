@@ -30,21 +30,21 @@ export default function CraftKey() {
             <ShieldIcon size={12} />
             Shield
           </span>
-          <CostPill count={2} fill="#FED7AA" ink="#9A3412" Icon={WoodIcon} />
-          <CostPill count={1} fill="#BFDBFE" ink="#1E3A8A" Icon={IronIcon} />
+          <CostPill count={2} fill="#BBF7D0" ink="#166534" Icon={WoodIcon} />
+          <CostPill count={1} fill="#BFDBFE" ink="#1E40AF" Icon={IronIcon} />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Blocks 1 hit</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#166534' }}>Extra Life</span>
-          <CostPill count={2} fill="#BBF7D0" ink="#166534" Icon={FoodIcon} />
-          <CostPill count={1} fill="#FED7AA" ink="#9A3412" Icon={WoodIcon} />
+          <CostPill count={2} fill="#FECDD3" ink="#991B1B" Icon={FoodIcon} />
+          <CostPill count={1} fill="#BBF7D0" ink="#166534" Icon={WoodIcon} />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>+1 Life (max 4)</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#5b21b6' }}>Double Move</span>
-          <CostPill count={1} fill="#FED7AA" ink="#9A3412" Icon={WoodIcon} />
-          <CostPill count={1} fill="#BBF7D0" ink="#166534" Icon={FoodIcon} />
-          <CostPill count={1} fill="#BFDBFE" ink="#1E3A8A" Icon={IronIcon} />
+          <CostPill count={1} fill="#BBF7D0" ink="#166534" Icon={WoodIcon} />
+          <CostPill count={1} fill="#FECDD3" ink="#991B1B" Icon={FoodIcon} />
+          <CostPill count={1} fill="#BFDBFE" ink="#1E40AF" Icon={IronIcon} />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Move 2 hexes</span>
         </div>
       </div>

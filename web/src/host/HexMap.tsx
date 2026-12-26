@@ -24,9 +24,9 @@ function sameHex(a: Axial | null | undefined, b: Axial | null | undefined) {
 }
 
 const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
-  wood: { fill: '#FED7AA', ink: '#9A3412' },
-  food: { fill: '#BBF7D0', ink: '#166534' },
-  iron: { fill: '#BFDBFE', ink: '#1E3A8A' },
+  wood: { fill: '#BBF7D0', ink: '#166534' },
+  food: { fill: '#FECDD3', ink: '#991B1B' },
+  iron: { fill: '#BFDBFE', ink: '#1E40AF' },
   safe: { fill: '#FEF08A', ink: '#713F12' },
   trap: { fill: '#F4F4F5', ink: '#71717A' },
 };
@@ -77,6 +77,7 @@ export default function HexMap({
   legalMoves = [],
   selected = null,
   onHexTap,
+  youId = null,
 }: {
   map: PublicHex[];
   players: PublicPlayer[];
@@ -87,6 +88,7 @@ export default function HexMap({
   legalMoves?: Axial[];
   selected?: Axial | null;
   onHexTap?: (hex: Axial) => void;
+  youId?: string | null;
 }) {
   const reactId = useId().replace(/:/g, '');
   const size = SIZE;
@@ -165,7 +167,8 @@ export default function HexMap({
                   : suddenDeath && hex.ring === 0
                     ? '#5B21B6'
                     : '#E4E4E7';
-        const strokeWidth = cracking ? 3.2 : isSelected ? 3.4 : danger ? 2.4 : isLegal && interactive ? 2.2 : 1.5;
+        const strokeWidth = cracking ? 3.2 : isSelected ? 3.4 : danger ? 3.5 : isLegal && interactive ? 2.2 : 1.5;
+        const unreachable = interactive && !hex.collapsed && !isLegal;
         return (
           <g
             key={`${hex.q},${hex.r}`}
@@ -174,7 +177,7 @@ export default function HexMap({
             data-danger={danger ? 'true' : undefined}
             data-here={showYou ? 'true' : undefined}
             className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
-            opacity={hex.collapsed ? 0.55 : 1}
+            opacity={hex.collapsed ? 0.55 : unreachable ? 0.6 : 1}
             role={canTap ? 'button' : undefined}
             tabIndex={canTap ? 0 : undefined}
             aria-label={canTap ? (isHere ? 'Stay on your hex' : `Move to hex ${hex.q},${hex.r}`) : undefined}
@@ -249,8 +252,8 @@ export default function HexMap({
                   aria-hidden
                 />
                 <g className="hex-you-pill" transform={`translate(${cx}, ${cy - size + 11})`} aria-hidden>
-                  <rect x="-13" y="-7" width="26" height="14" rx="7" fill="#16A34A" />
-                  <text textAnchor="middle" y="3.4" fontSize="8" fontWeight="700" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
+                  <rect x="-12" y="-6.5" width="24" height="13" rx="6.5" fill="#16A34A" />
+                  <text textAnchor="middle" y="3.2" fontSize="7.5" fontWeight="800" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
                     YOU
                   </text>
                 </g>
@@ -293,32 +296,40 @@ export default function HexMap({
         return (
           <g key={`${lead.q},${lead.r}`} pointerEvents="none">
             {visible.map((p, idx) => {
-              const oxOff = (idx - (visible.length - 1) / 2) * 13;
+              const isYou = Boolean(youId) && p.id === youId;
+              const scale = youId ? (isYou ? 1.5 : 0.78) : 1;
+              const radius = 11 * scale;
+              const oxOff = (idx - (visible.length - 1) / 2) * (13 * (youId ? 1.15 : 1));
               const clipId = `av-${reactId}-${p.id}`;
               return (
-                <g key={p.id} transform={`translate(${pos.x + oxOff}, ${pos.y + 10})`}>
+                <g
+                  key={p.id}
+                  data-you-avatar={isYou ? 'true' : undefined}
+                  transform={`translate(${pos.x + oxOff}, ${pos.y + 10})`}
+                  style={isYou ? { filter: 'drop-shadow(0 3px 5px rgba(22,163,74,0.45))' } : undefined}
+                >
                   {p.avatar.type === 'photo' ? (
                     <>
                       <defs>
                         <clipPath id={clipId}>
-                          <circle r="10" />
+                          <circle r={radius - 1} />
                         </clipPath>
                       </defs>
-                      <circle r="11" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
+                      <circle r={radius} fill="#FFFFFF" stroke={isYou ? '#16A34A' : '#18181B'} strokeWidth={isYou ? 3.4 : 1.5} />
                       <image
                         href={p.avatar.dataUrl}
-                        x="-10"
-                        y="-10"
-                        width="20"
-                        height="20"
+                        x={-(radius - 1)}
+                        y={-(radius - 1)}
+                        width={(radius - 1) * 2}
+                        height={(radius - 1) * 2}
                         clipPath={`url(#${clipId})`}
                         preserveAspectRatio="xMidYMid slice"
                       />
                     </>
                   ) : (
                     <>
-                      <circle r="11" fill="#FFFFFF" stroke="#18181B" strokeWidth="1.5" />
-                      <text textAnchor="middle" y="4" fontSize="11">
+                      <circle r={radius} fill="#FFFFFF" stroke={isYou ? '#16A34A' : '#18181B'} strokeWidth={isYou ? 3.4 : 1.5} />
+                      <text textAnchor="middle" y={4 * scale} fontSize={11 * scale}>
                         {p.avatar.value}
                       </text>
                     </>

@@ -25,14 +25,18 @@ export function readyAll(room: GameRoom, now = 2_000): void {
 }
 
 export function stayAll(room: GameRoom, now = 3_000): void {
-  for (const p of room.living()) room.submitMove(p.id, { q: p.q, r: p.r }, now);
+  if (room.phase !== 'MOVEMENT') return;
+  for (const p of room.living()) {
+    if (room.phase !== 'MOVEMENT') return;
+    room.submitMove(p.id, { q: p.q, r: p.r }, now);
+  }
 }
 
 export function skipSolos(room: GameRoom, now = 4_000): void {
   if (room.phase !== 'REVEAL_AND_BOX') return;
   for (const p of room.living()) {
     const alone = room.living().filter((o) => o.q === p.q && o.r === p.r).length === 1;
-    if (alone && !room.isSuddenDeath() && !p.mysteryChoice) room.submitMystery(p.id, 'skip', now);
+    if (alone && p.mysteryOffered && !room.isSuddenDeath() && !p.mysteryChoice) room.submitMystery(p.id, 'skip', now);
   }
   if (room.phase === 'REVEAL_AND_BOX') room.expirePhase(now + 20_000);
 }
@@ -75,7 +79,10 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
 }
 
 export function finishSummary(room: GameRoom, now = 7_000): void {
-  if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.expirePhase(now + 20_000);
+  if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
+    if (room.phaseEndsAt == null) room.continueRound(room.round, now);
+    else room.expirePhase(now + 20_000);
+  }
   if (room.phase === 'NEXT_ROUND_READY') {
     for (const p of room.living()) room.markReady(p.id, now);
     if (room.phase === 'NEXT_ROUND_READY') room.expirePhase(now + 40_000);

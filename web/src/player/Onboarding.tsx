@@ -7,9 +7,9 @@ const STEPS = [
     sentence: 'Move onto different hexes to collect Wood, Food, and Iron.',
     art: (
       <div className="flex items-center justify-center gap-3">
-        <span className="chip" style={{ background: '#fed7aa', color: '#9a3412' }}><WoodIcon size={18} /></span>
-        <span className="chip" style={{ background: '#bbf7d0', color: '#166534' }}><FoodIcon size={18} /></span>
-        <span className="chip" style={{ background: '#bfdbfe', color: '#1e3a8a' }}><IronIcon size={18} /></span>
+        <span className="chip" style={{ background: '#bbf7d0', color: '#166534' }}><WoodIcon size={18} /></span>
+        <span className="chip" style={{ background: '#fecdd3', color: '#991b1b' }}><FoodIcon size={18} /></span>
+        <span className="chip" style={{ background: '#bfdbfe', color: '#1e40af' }}><IronIcon size={18} /></span>
       </div>
     ),
   },

@@ -9,8 +9,12 @@ export function WoodIcon({ size = 16 }: { size?: number }) {
 export function FoodIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M12 21c4-4 7-7.2 7-11a7 7 0 1 0-14 0c0 3.8 3 7 7 11Z" fill="currentColor" />
-      <circle cx="12" cy="10" r="2.2" fill="#fff" />
+      <path d="M4.5 11.2c.4-3.4 3.5-6 7.5-6s7.1 2.6 7.5 6H4.5Z" fill="currentColor" />
+      <path d="M4 12.4h16v1.5c0 .5-.4.9-.9.9H4.9c-.5 0-.9-.4-.9-.9v-1.5Z" fill="currentColor" />
+      <path d="M5 16.2h14c.4 1.8-1.2 3.3-3.2 3.3H8.2C6.2 19.5 4.6 18 5 16.2Z" fill="currentColor" />
+      <circle cx="9" cy="8.4" r="0.7" fill="#fff" />
+      <circle cx="12.2" cy="7.6" r="0.7" fill="#fff" />
+      <circle cx="15.2" cy="8.5" r="0.7" fill="#fff" />
     </svg>
   );
 }
@@ -18,7 +22,12 @@ export function FoodIcon({ size = 16 }: { size?: number }) {
 export function IronIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M4 15h16l-2 4H6l-2-4Zm3-8h10l2 6H5l2-6Z" fill="currentColor" />
+      <path
+        d="M14.7 6.3a3.6 3.6 0 0 0-5 .4L8.4 8.1 6.2 5.9 4.8 7.3l2.2 2.2-1.3 1.3a3.6 3.6 0 0 0 5.1 5.1l6.4-6.4a3.6 3.6 0 0 0-2.5-3.2Z"
+        fill="currentColor"
+      />
+      <path d="M13.2 14.4 18.8 20l1.5-1.5-5.6-5.6-1.5 1.5Z" fill="currentColor" />
+      <circle cx="8.6" cy="12.2" r="1.15" fill="#fff" />
     </svg>
   );
 }

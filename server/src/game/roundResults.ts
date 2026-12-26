@@ -44,5 +44,13 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
       return score === -1 ? 'False start' : `${10000 - score} ms`;
     case 'tic_tac_toe':
       return game.ticTacToe?.draw ? 'Draw' : score > 0 ? 'Three in a row' : null;
+    case 'connect_four':
+      return game.connectFour?.draw ? 'Draw' : game.connectFour?.winnerId === id ? 'Four in a row' : null;
+    case 'split_or_steal': {
+      const choice = game.splitOrSteal?.choices[id];
+      return choice ? (choice === 'split' ? 'Split' : 'Steal') : null;
+    }
+    case 'rps':
+      return `${game.rps?.scores[id] ?? 0} round wins`;
   }
 }

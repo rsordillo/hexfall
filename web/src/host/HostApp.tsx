@@ -12,6 +12,9 @@ import FeedCard from '../components/FeedCard';
 import RoundWashup from './RoundWashup';
 import TileLegend from '../components/TileLegend';
 import CraftKey from '../components/CraftKey';
+import FallenRow from '../components/FallenRow';
+import CluesPanel from '../components/CluesPanel';
+import ShowdownBoard from './ShowdownBoard';
 
 const HOST_KEY = 'hexfall.host';
 
@@ -94,7 +97,7 @@ export default function HostApp() {
   const showingWashup = pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE';
 
   return (
-    <div className="min-h-screen px-4 py-3">
+    <div className="min-h-screen overflow-x-hidden px-3 py-3 lg:px-4">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-meta">Hexfall</p>
@@ -210,8 +213,8 @@ export default function HostApp() {
       ) : showingWashup ? (
         <RoundWashup state={pub} />
       ) : (
-        <div className="grid max-h-[calc(100vh-88px)] gap-3 xl:grid-cols-[minmax(240px,320px)_1fr_260px]">
-          <aside className={`grid content-start gap-2 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2' : ''}`}>
+        <div className="grid max-h-[calc(100vh-88px)] min-w-0 gap-3 lg:grid-cols-[minmax(160px,200px)_minmax(0,1fr)_minmax(200px,240px)]">
+          <aside className={`grid min-w-0 content-start gap-2 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : ''}`}>
             {pub.players.map((p) => (
               <div key={p.id} className={`card px-2 py-2 ${p.isAlive ? '' : 'opacity-45'}`}>
                 <div className="flex items-center gap-2">
@@ -223,7 +226,7 @@ export default function HostApp() {
                       {!p.isAlive ? ' · Out' : ''}
                     </div>
                     <div className="mt-1 flex items-center gap-2">
-                      <LifePips lives={p.lives} />
+                      <LifePips lives={p.lives} max={pub.maxLives} />
                       <ShieldBadge count={p.shields} />
                     </div>
                   </div>
@@ -232,29 +235,39 @@ export default function HostApp() {
             ))}
           </aside>
 
-          <section className="card p-4">
-            {pub.outerWarning && (
+          <section className="card min-w-0 p-4">
+            {pub.outerWarning && !pub.showdown && !pub.suddenDeath && (
               <div className="mb-3 rounded-xl px-4 py-2 text-center text-body ring-warn" style={{ background: '#fecaca', color: '#991b1b' }}>
                 Tiles cracking this round
               </div>
             )}
-            {pub.suddenDeath && (
-              <div className="mb-3 rounded-xl px-4 py-2 text-center text-body" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
-                <strong>Centre Brawl · Last player standing</strong>
-                {Boolean(pub.centreDamage) && <p>
-                  Bottom half: {pub.centreDamage} damage this clash. A shield absorbs one point.
-                  Damage increases each clash; ties at the cutoff are broken by the game.
-                </p>}
-              </div>
+            {pub.showdown ? (
+              <ShowdownBoard pub={pub} />
+            ) : (
+              <>
+                {pub.suddenDeath && (
+                  <div className="mb-3 rounded-xl px-4 py-2 text-center text-body" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
+                    <strong>Centre Brawl · Last player standing</strong>
+                    {Boolean(pub.centreDamage) && <p>
+                      Bottom half: {pub.centreDamage} damage this clash. A shield absorbs one point.
+                      Damage increases each clash; ties at the cutoff are broken by the game.
+                    </p>}
+                  </div>
+                )}
+                <div className="h-[min(58vh,540px)]">
+                  <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} />
+                </div>
+                <div className="mt-3 grid gap-2">
+                  <TileLegend />
+                  <CraftKey />
+                </div>
+              </>
             )}
-            <div className="h-[min(58vh,540px)]">
-              <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} />
-            </div>
             <div className="mt-3 grid gap-2">
-              <TileLegend />
-              <CraftKey />
+              <FallenRow players={pub.players} />
+              <CluesPanel clues={pub.clues ?? []} compact />
             </div>
-            {pub.miniGames.length > 0 && (
+            {pub.miniGames.length > 0 && !pub.showdown && !pub.suddenDeath && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {pub.miniGames.map((g) => (
                   <div key={g.id} className="rounded-xl border border-zinc-200 px-3 py-2 text-body">
@@ -288,13 +301,39 @@ export default function HostApp() {
                       </div>
                     )}
                     {g.ticTacToe?.draw && <p className="mt-2 text-body">Draw! Both survive</p>}
+                    {g.connectFour && (
+                      <div className="mt-2 grid w-36 grid-cols-5 gap-1">
+                        {[3, 2, 1, 0].flatMap((row) =>
+                          Array.from({ length: 5 }, (_, col) => {
+                            const cell = g.connectFour!.board[row * 5 + col];
+                            return (
+                              <div
+                                key={`${row}-${col}`}
+                                className="aspect-square rounded-full"
+                                style={{ background: cell === 'R' ? '#fb7185' : cell === 'Y' ? '#facc15' : '#f4f4f5' }}
+                              />
+                            );
+                          }),
+                        )}
+                      </div>
+                    )}
+                    {g.splitOrSteal?.revealed && (
+                      <p className="mt-2 text-body">
+                        {g.playerIds.map((id) => `${pub.players.find((p) => p.id === id)?.name}: ${g.splitOrSteal!.choices[id]}`).join(' · ')}
+                      </p>
+                    )}
+                    {g.rps && (
+                      <p className="mt-2 text-body">
+                        R{g.rps.round} · {g.playerIds.map((id) => `${pub.players.find((p) => p.id === id)?.name} ${g.rps!.scores[id] ?? 0}`).join(' · ')}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </section>
 
-          <aside className="card p-4">
+          <aside className="card min-w-0 overflow-x-hidden overflow-y-auto p-3 lg:p-4">
             <h2 className="text-heading mb-3">Feed</h2>
             <div className="space-y-2">
               {feed.slice().reverse().map((e, i) => (

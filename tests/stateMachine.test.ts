@@ -402,7 +402,8 @@ describe('Hexfall state machine', () => {
     resolveEncountersPeacefully(room);
     finishMinigamesWithScores(room, {});
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
-    room.expirePhase(20_000);
+    if (room.phaseEndsAt == null) room.continueRound(room.round);
+    else room.expirePhase(20_000);
     expect(room.phase).toBe('NEXT_ROUND_READY');
     expect(room.round).toBe(2);
     room.markReady(room.players[0]!.id);
@@ -459,13 +460,13 @@ describe('Hexfall state machine', () => {
     const solo = room.players[0]!;
     room.placePlayer(room.players[1]!.id, 1, 0);
     room.placePlayer(room.players[2]!.id, -1, 0);
-    room.placePlayer(solo.id, 0, 1);
+    room.placePlayer(solo.id, 0, 0);
     stayAll(room);
     expect(room.phase).toBe('REVEAL_AND_BOX');
     room.rng = sequenceRng([0.9, 0.1, 0.2, 0.3, 0.4]);
     room.submitMystery(solo.id, 'open');
-    room.submitMystery(room.players[1]!.id, 'skip');
-    room.submitMystery(room.players[2]!.id, 'skip');
+    if (room.players[1]!.mysteryOffered) room.submitMystery(room.players[1]!.id, 'skip');
+    if (room.players[2]!.mysteryOffered) room.submitMystery(room.players[2]!.id, 'skip');
     resolveEncountersPeacefully(room);
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     const soloGame = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));

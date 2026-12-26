@@ -11,6 +11,9 @@ const GAME_NAMES: Record<MiniGameKind, string> = {
   math: 'Math Sprint',
   higher_lower: 'Higher or Lower',
   tic_tac_toe: 'Tic-Tac-Toe',
+  split_or_steal: 'Split or Steal',
+  connect_four: 'Connect 4 Mini',
+  rps: 'Rock Paper Scissors',
 };
 
 const OUTCOMES: Record<ContestResult['players'][number]['outcome'], string> = {

@@ -171,6 +171,10 @@ export function onlyCentreRemains(map: MapHex[]): boolean {
   return active.length === 1 && active[0]!.q === 0 && active[0]!.r === 0;
 }
 
+export function onlyOneHexRemains(map: MapHex[]): boolean {
+  return activeHexes(map).length === 1;
+}
+
 export function crackingDropCount(startingPlayers: number, round: number, livingPlayers: number): number {
   if (startingPlayers <= 5) return round >= 2 ? 1 : 0;
   if (startingPlayers <= 10) return round >= 2 ? 3 : 0;
@@ -229,14 +233,18 @@ function activeNeighborCount(hex: MapHex, map: MapHex[], doomed: Set<string>): n
  */
 export function selectCrackingTiles(map: MapHex[], count: number, rng: Rng): MapHex[] {
   const selected: MapHex[] = [];
-  if (count <= 0 || onlyCentreRemains(map)) return selected;
+  const activeCount = activeHexes(map).length;
+  if (count <= 0 || activeCount <= 1) return selected;
+  const maxDrop = Math.min(count, activeCount - 1);
 
-  while (selected.length < count) {
+  while (selected.length < maxDrop) {
     const doomed = new Set(selected.map((h) => hexKey(h.q, h.r)));
+    if (activeCount - doomed.size <= 1) break;
     const candidates = map.filter((hex) => {
       if (!isPerimeterHex(hex, map, doomed)) return false;
       const nextDoomed = new Set(doomed);
       nextDoomed.add(hexKey(hex.q, hex.r));
+      if (activeCount - nextDoomed.size < 1) return false;
       return remainingConnectedFromCentre(map, nextDoomed);
     });
     if (candidates.length === 0) break;
