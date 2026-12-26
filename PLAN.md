@@ -159,6 +159,7 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 - **Animations, bars & infographics:** Use crisp, purposeful motion and clean visual bars/infographics so everyone can follow the action without reading walls of text (animated countdown bars and phase progress rings, smooth token glides between hexes, visual life/shield/resource bars on Host and phone, and animated round-summary cards).
 - **Expandable corner Map button (Phone):** Include a compact map icon button in the corner of the mobile UI that expands an overlay of the 19-hex board anytime.
 - **2-Hex Vision Radius (Phone Map):** On a player's phone map, only hex details and other players within **2 hexes** (axial distance `<= 2`) of their current hex are visible; tiles and players further away stay fogged out, enforced server-side in player state payloads.
+- **Mandatory Simple Onboarding Flow (`/join`):** Right after setting nickname, avatar, and age bracket, every player goes through a super simple, mandatory 4-card visual "How to Play" walkthrough before landing in the Lobby (1. Move & Gather pastel hexes, 2. Meet Others: Truce, Duel or FFA, 3. Craft Shields & Medkits / Spot the Murderer, 4. Map Shrinks to the Centre). Each card uses icons/infographics and 1 short plain sentence, with a fast `Next` button to step through (and `Let's Play` on the final card). Saved per player session so reconnects and `Play Again` do not repeat it, with a subtle `?` icon to reopen anytime.
 
 ---
 
