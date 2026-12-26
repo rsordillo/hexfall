@@ -14,6 +14,7 @@ import MiniGameView, { EstimateRevealBar } from '../minigames/MiniGameView';
 import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
+import MysteryCoin from './MysteryCoin';
 import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
@@ -447,22 +448,13 @@ export default function PlayerApp() {
 
       {prompt.type === 'mystery' && (
         <Card title="Mystery Box">
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              disabled={priv.submittedMystery}
-              onClick={() => socket.emit('player:mystery', { choice: 'open' })}
-              className="btn btn-primary"
-            >
-              Open
-            </button>
-            <button
-              disabled={priv.submittedMystery}
-              onClick={() => socket.emit('player:mystery', { choice: 'skip' })}
-              className="btn btn-ghost"
-            >
-              Skip
-            </button>
-          </div>
+          <MysteryCoin
+            submitted={priv.submittedMystery}
+            choice={priv.mysteryChoice}
+            outcome={priv.mysteryOutcome}
+            onFlip={() => socket.emit('player:mystery', { choice: 'flip' })}
+            onSkip={() => socket.emit('player:mystery', { choice: 'skip' })}
+          />
         </Card>
       )}
 

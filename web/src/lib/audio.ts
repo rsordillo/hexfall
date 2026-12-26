@@ -27,6 +27,11 @@ export const sfx = {
     setTimeout(() => beep(660, 0.16), 120);
   },
   warn: () => beep(180, 0.25, 'sawtooth', 0.04),
+  flip: () => {
+    beep(520, 0.08, 'triangle', 0.04);
+    setTimeout(() => beep(740, 0.1, 'triangle', 0.035), 90);
+    setTimeout(() => beep(420, 0.12, 'sine', 0.03), 220);
+  },
   win: () => {
     beep(523, 0.12);
     setTimeout(() => beep(659, 0.12), 120);

@@ -179,9 +179,11 @@ try {
   if (room.phase === 'REVEAL_AND_BOX') await skip.click();
   await washup.getByText('No contests this round.').waitFor({ timeout: 5000 });
   await washup.getByText(`${accuser.name} · Lost 1 life`, { exact: true }).waitFor();
-  assert.deepEqual(room.lastSummary, []);
+  assert.equal(room.lastSummary.some((event) => event.kind === 'accusation' || event.text.includes('Previous-round murder')), false);
+  assert.ok(room.lastSummary.some((event) => /skipped the Mystery Box/.test(event.text)));
   await phone.getByRole('heading', { name: 'Summary' }).waitFor();
   assert.equal(await phone.getByText('Previous-round murder on Centre', { exact: true }).count(), 0);
+  await phone.getByText(/skipped the Mystery Box/).waitFor();
   await host.getByLabel('1 seconds left', { exact: true }).waitFor({ timeout: 3000 });
   await board.waitFor({ timeout: 3000 });
 
