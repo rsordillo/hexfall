@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 export default function TimerBar({
   endsAt,
@@ -12,12 +12,12 @@ export default function TimerBar({
   compact?: boolean;
 }) {
   const [now, setNow] = useState(Date.now());
+  const skew = useMemo(() => Date.now() - serverNow, [serverNow]);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 120);
     return () => window.clearInterval(id);
   }, []);
   if (!endsAt) return null;
-  const skew = Date.now() - serverNow;
   const localNow = now - skew;
   const remain = Math.max(0, endsAt - localNow);
   const total = Math.max(1, endsAt - (startedAt ?? endsAt - 20000));

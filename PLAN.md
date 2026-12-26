@@ -101,7 +101,7 @@ Host and phone maps show cracking tiles with a pulsing dashed dark-red border an
 
 At `ROUND_SUMMARY_AND_COLLAPSE`, every cracking tile collapses and becomes inactive. A living player still standing on a fallen tile takes `1` shieldable damage and is pushed to a valid adjacent active hex closest to `(0,0)`. A forced move does not reveal the destination, pay out loot, or trigger an encounter that round.
 
-**Sudden Death** starts once only Centre Sanctuary `(0,0)` remains active. All living players are pulled onto `(0,0)` for Free-For-All sudden death rounds. Mandatory mini-game for all remaining players, including a final pair. Each contest eliminates the bottom half (rounded down), so 20 players finish within 5 contests. No movement, crafting, boxes, Truce, poison, or accusations.
+**Centre Brawl (Sudden Death)** starts once only Centre Sanctuary `(0,0)` remains active. All living players share one mandatory Free-For-All contest per clash, including the final pair. The bottom half (rounded down) take 1 damage in the first clash, 2 in the second, and so on until one player is left. A held shield absorbs one point; players only die when their lives reach zero. The server breaks ties at the damage cutoff with a match-seeded order, including if everyone times out. No movement, crafting, boxes, Truce, poison, or accusations. Discard unresolved traps, poison and accusations on entry.
 
 ### 3.3 Resources & Crafting (v1)
 Players can choose one craft per Movement phase using resources they already hold. At lock, apply valid crafts before moving and before awarding tile or box loot. Don't charge for crafting at the life or shield cap.
@@ -146,7 +146,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 | Order | Apply once |
 | ---: | :--- |
 | 1 | In normal rounds, apply correct-accusation heals. Medkits and camp heals have already applied. |
-| 2 | Apply damage in order: trap, failed box or lost contest, due poison, collapse, then accusation. A shield absorbs the first eligible point; accusation damage ignores it. Resolve all queued effects without eliminating anyone mid-batch. In Sudden Death, skip normal damage and eliminate the bottom half outright, using a server-only match-seeded order to resolve ties at the cutoff. |
+| 2 | Apply damage in order: trap, failed box or lost contest, due poison, collapse, then accusation. A shield absorbs the first eligible point; accusation damage ignores it. Resolve all queued effects without eliminating anyone mid-batch. In Centre Brawl, apply only the escalating contest damage. |
 | 3 | Eliminate players at zero lives. If everyone who entered the summary alive hits zero, choose the winner only from that group: most total resources after the round, then the match-seeded order. Otherwise the sole living player wins, if any. |
 | 4 | If the match continues, remove collapsed tiles and relocate surviving stranded players. Publish the outcome and a batched public feed without private choices or poison-source attribution. For non-winners, rank by latest elimination round; players eliminated together share a place. |
 
@@ -158,7 +158,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 
 **Quick-Fire Trivia (1v1, FFA, Solo).** Use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Solo Mystery Box trivia passes only on 2/2. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
 
-**Close Enough / Estimate (1v1, FFA, Solo).** Use a bank of 50+ real-world numeric questions with a verified answer, unit, and a generous ±tolerance of about 12–20% of the answer. Solo passes if `|guess - answer| <= tolerance`; Edge widens solo tolerance by 50%. In 1v1/FFA, closest absolute error wins and the furthest loses 1 life; ties break by faster submission. Edge reduces competitive error by 20% and can show a bracket hint. The phone uses a numeric input, unit badge, and an animated reveal bar.
+**Close Enough / Estimate (1v1, FFA, Solo).** Use a bank of 50+ real-world numeric questions with a verified answer, unit, and a generous ±tolerance of about 12–20% of the answer. Solo passes if `|guess - answer| <= tolerance`; Edge widens solo tolerance by 50%. In normal 1v1/FFA rounds, closest absolute error wins and the furthest loses 1 life. Equal adjusted errors share a rank; no-shows rank below every guess. Edge reduces competitive error by 20% and can show a bracket hint. The phone uses a numeric input, unit badge, and an animated reveal bar.
 
 **Shared rules:** The server validates participant, prompt, answer or score range, and deadline, and accepts only one result per player per prompt. Network arrival order never breaks ties. A reconnect can resume the same prompt within the grace window if its local timer is intact. If a reload or sleep discards or interrupts that timer, don't restart it; show a no-show for unanswered timed prompts and preserve any accepted result. Client timing reduces network bias but isn't proof of honest play; v1 assumes trusted friends.
 
@@ -174,7 +174,9 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 
 Rooms remember recent mini-game kinds so the same game does not repeat back-to-back. Solo Mystery Box challenges rotate across Trivia, Estimate, Memory Flash, Quick Math Sprint, Higher or Lower, Precision Stop, and Blind Clock, tracked per player.
 
-After each phone answer, the player immediately sees Correct/Wrong feedback, and Estimate shows the answer, their guess, and how far off they were.
+Solo Quiz retains instant Correct/Wrong feedback. Competitive Quiz holds answers until the round wash-up; Estimate reveals the answer, guess, and error on phones only after the contest locks.
+
+The host map is temporarily replaced by a wash-up after every round, including the last and rounds with no contests. Each contest shows players in result order, with Estimate guesses and errors, Quiz correctness and answer keys, and clear winner, loser, tie, or solo labels. The wash-up also shows life gains and losses, shields spent, deaths, and collapsed tiles without naming secret actors. Contest and final wash-ups stay open until the host presses Continue; other wash-ups auto-advance. The updated map returns for ready-up if the match continues.
 
 When delayed poison deals damage, the Host and phone summary feeds show a red murder alert naming the victim and the hex label.
 
@@ -219,6 +221,6 @@ For these timed games, a no-show ranks below a valid result, and equal scores ti
 
 ## 7. Phased Build Roadmap
 1. **Lobby & networking:** Serve `/host` and `/join`, emoji avatars, QR, and reconnect. Verify with a real phone on LAN and another session on cellular through the tunnel. Check host refresh, duplicate-tab takeover, denied or unsupported Wake Lock, invalid room codes, stale credentials after restart, and rejection of host actions from a player.
-2. **Playable match:** Ship the map, movement, both collapses, normal encounters, and mandatory Sudden Death with Trivia only. Start with state-machine tests for shared arrivals, spawn/Stay/forced-move rewards, both collapse boundaries, a final pair, all-wrong and all-no-show contests, and Skip racing expiry. Run a 20-client match through Play Again: check shared spawns, crowded-board legibility, the five-contest finale bound, and stale input rejection.
+2. **Playable match:** Ship the map, movement, both collapses, normal encounters, and the mandatory Centre Brawl. Start with state-machine tests for shared arrivals, spawn/Stay/forced-move rewards, both collapse boundaries, a final pair, all-wrong and all-no-show contests, and Skip racing expiry. Run a 20-client match through Play Again: check shared spawns, crowded-board legibility, that the brawl reaches a sole survivor, and stale input rejection.
 3. **Crafting, boxes & secret role:** Add Shields, Medkits, Mystery Boxes, Edge, poison, and accusations. Cover the four-life cap, simultaneous damage and the all-dead tiebreak, poison due after the Murderer leaves, shield ordering, one-shot input replay, and private payloads on join and reconnect. Refresh during an active contest and check that accepted results survive and an unanswered timer doesn't restart. Add the four-card onboarding; verify it gates the first Start but doesn't repeat on reconnect or Play Again. Playtest whether skipping boxes, farming easy revisits, or stockpiling resources for shields dominates exploring or fighting.
 4. **Polish after playtesting:** Keep a short setup and troubleshooting README for LAN and the tunnel. Check phone controls with reduced motion and without audio or colour cues. Add the optional timing games only if the first game is fun end to end. Defer photo uploads, age-banded trivia, and bots; use multiple browser clients for early solo development.

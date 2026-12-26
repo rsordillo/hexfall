@@ -151,10 +151,11 @@ describe('socket reconnect', () => {
     blair.socket.emit('player:move', { q: blairPos.q, r: blairPos.r });
 
     for (let i = 0; i < 10; i++) {
-      const phase = server.rooms.get(roomCode)!.phase;
+      const { phase, round } = server.rooms.get(roomCode)!;
       if (phase === 'NEXT_ROUND_READY') break;
       const next = waitForSync(alexAgain, (p) => p.public.phase !== phase, `skip ${phase}`);
-      host.emit('host:skipTimer', { roomCode, hostToken });
+      if (phase === 'ROUND_SUMMARY_AND_COLLAPSE') host.emit('host:continueRound', { roomCode, hostToken, round });
+      else host.emit('host:skipTimer', { roomCode, hostToken });
       await next;
     }
     expect(server.rooms.get(roomCode)!.phase).toBe('NEXT_ROUND_READY');
