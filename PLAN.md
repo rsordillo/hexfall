@@ -67,7 +67,7 @@ hexfall/
 
 ### 3.1 Players, Lives & Roles
 - **Player count:** 3 to 20 players (allow starting with 2 for quick testing).
-- **Starting state:** `3 lives` (max 3), `0 shields`, `1 Wood`, `1 Food`, `0 Edge tokens`.
+- **Starting state:** `3 lives` (max 4, allowing 1 bonus life), `0 shields`, `1 Wood`, `1 Food`, `0 Edge tokens`.
 - **Roles:** 1 secret `MURDERER`, all others `SURVIVOR` (private role modal on each phone at match start).
 - **Elimination (No Ghost Mode in v1):** Reaching `0 lives` eliminates the player (`isAlive: false`). Eliminated players see a clean spectator screen and watch the big screen until the match ends.
 - **Win condition:** Last living player standing wins.
@@ -93,7 +93,7 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 | Item | Recipe | Effect |
 | :--- | :--- | :--- |
 | **Shield** | `2 Wood + 1 Iron` | Blocks the next 1 life loss (from duels, FFA losses, Mystery Box fails, collapse, or Murderer poison). Emits a subtle "A shield shattered!" cue. |
-| **Medkit** | `2 Food + 1 Wood` | Restores `+1 life` (capped at 3). |
+| **Medkit** | `2 Food + 1 Wood` | Restores `+1 life` (capped at 4). |
 
 ### 3.4 Encounters & Mystery Boxes
 - **Solo player on a hex (Mystery Box):** Offered `Open` or `Skip` so solo players have zero downtime:
@@ -105,7 +105,7 @@ Three simple resources (`Wood`, `Food`, `Iron`), spendable from the phone Invent
 ### 3.5 Secret Murderer: Delayed Poison & Accusations
 - **Delayed Poison (Plausible Deniability):** When off cooldown (1-round cooldown) and sharing a hex with at least one other living player, the Murderer can secretly tag one co-located player with Poison. The `-1 life` damage does **not** trigger that round; it triggers at the end of the **next** round inside the batched damage feed with vague wording (e.g. "A shadow caught up with Alex... -1 life!"). This preserves plausible deniability even when the strike happened in a 2-person hex.
 - **One-Shot Accusation:** Each living Survivor gets **1 accusation per game** (used during the Movement phase):
-  - **Correct guess:** Accuser gains `+1 life` (capped at 3) and the **Murderer loses `-1 life`**.
+  - **Correct guess:** Accuser gains `+1 life` (capped at 4) and the **Murderer loses `-1 life`**.
   - **Wrong guess:** Accuser loses `-1 life`.
 
 ### 3.6 Round State Machine
