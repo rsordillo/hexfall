@@ -9,7 +9,7 @@ export default function AvatarView({ avatar, size = 40 }: { avatar: Avatar; size
         width={size}
         height={size}
         className="rounded-full object-cover"
-        style={{ width: size, height: size, border: '1px solid #e4e4e7' }}
+        style={{ width: size, height: size, border: '1px solid #e4e4e7', imageRendering: 'auto' }}
       />
     );
   }

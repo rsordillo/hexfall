@@ -102,7 +102,8 @@ export const START_LIVES = 3;
 export const MAX_LIVES = 4;
 export const SHOWDOWN_BONUS_LIVES = 2;
 export const SHOWDOWN_MAX_LIVES = 6;
-export const AVATAR_MAX_BYTES = 100 * 1024;
+export const AVATAR_MAX_BYTES = 160 * 1024;
+export const AVATAR_MAX_DATA_URL_CHARS = 240_000;
 export const DISCONNECT_GRACE_MS = 10_000;
 
 const BASE_TIMERS: Record<Phase, number> = {
@@ -306,6 +307,7 @@ export function isValidAvatar(avatar: Avatar): boolean {
     return typeof avatar.value === 'string' && avatar.value.length > 0 && avatar.value.length <= 8;
   }
   if (typeof avatar.dataUrl !== 'string' || !avatar.dataUrl.startsWith('data:image/')) return false;
+  if (avatar.dataUrl.length > AVATAR_MAX_DATA_URL_CHARS) return false;
   return avatarPayloadBytes(avatar) > 0 && avatarPayloadBytes(avatar) <= AVATAR_MAX_BYTES;
 }
 
