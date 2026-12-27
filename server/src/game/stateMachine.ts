@@ -160,7 +160,7 @@ import {
 } from './estimateBank.ts';
 import { createRng, type Rng } from './rng.ts';
 import { contestAnswers, contestScore } from './roundResults.ts';
-import { CAST_PRESENTATION_MS, FALLEN_PRESENTATION_MS, FALLEN_RECAP_MS } from '../../../shared/presentation.ts';
+import { castPresentationMs, fallenPresentationMs, FALLEN_RECAP_MS } from '../../../shared/presentation.ts';
 
 
 export const MIN_PLAYERS = 2;
@@ -404,6 +404,7 @@ export interface RoomSnapshot {
   roundWashup?: RoundWashup | null;
   estimateReveals?: Record<string, EstimateReveal>;
   roundChanges?: Record<string, RoundChange>;
+  presentationSkippedFor?: number | null;
   centreClash?: number;
   winnerId: string | null;
   usedTriviaIds: string[];
@@ -508,6 +509,7 @@ export class GameRoom {
   private roundWashup: RoundWashup | null = null;
   private estimateReveals: Record<string, EstimateReveal> = {};
   private roundChanges: Record<string, RoundChange> = {};
+  private presentationSkippedFor: number | null = null;
   private centreClash = 0;
   winnerId: string | null = null;
   usedTriviaIds = new Set<string>();
@@ -647,6 +649,7 @@ export class GameRoom {
     room.roundWashup = snap.roundWashup ?? null;
     room.estimateReveals = snap.estimateReveals ?? {};
     room.roundChanges = snap.roundChanges ?? {};
+    room.presentationSkippedFor = snap.presentationSkippedFor ?? null;
     room.centreClash = snap.centreClash ?? 0;
     room.winnerId = snap.winnerId;
     room.usedTriviaIds = new Set(snap.usedTriviaIds);
@@ -677,6 +680,7 @@ export class GameRoom {
       roundWashup: this.roundWashup,
       estimateReveals: this.estimateReveals,
       roundChanges: this.roundChanges,
+      presentationSkippedFor: this.presentationSkippedFor,
       centreClash: this.centreClash,
       winnerId: this.winnerId,
       usedTriviaIds: [...this.usedTriviaIds],
@@ -865,6 +869,15 @@ export class GameRoom {
 
   skipTimer(now = Date.now()): void {
     if (this.phase !== 'ROUND_SUMMARY_AND_COLLAPSE') this.expirePhase(now);
+  }
+
+  skipPresentation(now = Date.now()): void {
+    if ((this.phase !== 'ROLE_REVEAL' && this.phase !== 'ROUND_SUMMARY_AND_COLLAPSE') || this.phaseStartedAt === null) return;
+    this.presentationSkippedFor = this.phaseStartedAt;
+    if (this.phaseEndsAt !== null) {
+      this.phaseEndsAt = Math.min(this.phaseEndsAt, Math.max(now, this.phaseStartedAt + this.timerMs(this.phase)));
+    }
+    this.maybeAdvance(now);
   }
 
   continueRound(round: number, now = Date.now()): void {
@@ -2761,6 +2774,7 @@ export class GameRoom {
     }
     this.resetPhaseInputs();
     this.phaseStartedAt = now;
+    this.presentationSkippedFor = null;
     if (phase === 'GAME_OVER') this.phaseEndsAt = null;
     else if (phase === 'LOBBY') this.phaseEndsAt = null;
     else this.phaseEndsAt = now + this.timerMs(phase);
@@ -3278,7 +3292,7 @@ export class GameRoom {
   }
 
   private presentationEndsAt(): number {
-    if (!this.presentationPacing || this.phaseStartedAt === null) return 0;
+    if (!this.presentationPacing || this.phaseStartedAt === null || this.presentationSkippedFor === this.phaseStartedAt) return 0;
     const start = this.phaseStartedAt;
     if (this.phase === 'MINIGAMES_AND_BOXES') {
       return this.miniGames.reduce((end, game) => {
@@ -3291,10 +3305,10 @@ export class GameRoom {
     if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
       const fallen = this.players.filter((p) => !p.isAlive && this.roundChanges[p.id]?.livesLost);
       return fallen.length && (fallen.some((p) => !p.isBot) || this.living().some((p) => !p.isBot))
-        ? start + FALLEN_PRESENTATION_MS + FALLEN_RECAP_MS + 200 : 0;
+        ? start + fallenPresentationMs(fallen.length) + FALLEN_RECAP_MS + 200 : 0;
     }
     if (!this.living().some((p) => !p.isBot)) return 0;
-    if (this.phase === 'ROLE_REVEAL') return start + CAST_PRESENTATION_MS + 200;
+    if (this.phase === 'ROLE_REVEAL') return start + castPresentationMs(this.players.length) + 200;
     if (this.phase === 'REVEAL_AND_BOX') return start + 1800;
     if (this.phase === 'ENCOUNTER_DECISION') return start + 1200;
     return 0;

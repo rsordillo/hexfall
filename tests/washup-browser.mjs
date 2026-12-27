@@ -155,10 +155,21 @@ try {
     if (kind === 'precision') {
       const intro = host.getByRole('dialog', { name: 'Cast intro' });
       await intro.waitFor({ timeout: 2000 });
-      for (const name of ['Alex', 'Blair', 'Casey']) await intro.getByText(name, { exact: true }).waitFor();
+      await intro.getByRole('heading', { name: 'Meet the players', exact: true }).waitFor();
+      const castCount = room.players.length;
+      await intro.getByText(`Player 1 of ${castCount}`, { exact: true }).waitFor({ timeout: 4000 });
+      const slideNames = intro.getByRole('heading', { level: 2 });
+      assert.equal(await slideNames.count(), 1, 'The intro shows one player at a time');
+      const firstName = await slideNames.textContent();
+      await intro.getByRole('button', { name: 'Next', exact: true }).click();
+      await intro.getByText(`Player 2 of ${castCount}`, { exact: true }).waitFor({ timeout: 1000 });
+      assert.notEqual(await slideNames.textContent(), firstName);
       assert.equal(room.phase, 'ROLE_REVEAL');
       await phone.getByRole('button', { name: 'Ready — watch the host screen' }).waitFor({ timeout: 2000 });
-      await intro.waitFor({ state: 'hidden', timeout: 6000 });
+      await delay(300);
+      assert.equal(room.phase, 'ROLE_REVEAL', 'The server holds Role Reveal while the slideshow plays');
+      await intro.getByRole('button', { name: 'Skip Intro', exact: true }).click();
+      await intro.waitFor({ state: 'hidden', timeout: 2000 });
       await host.locator('#host-phase-heading:focus').waitFor({ timeout: 1000 });
     }
     await waitForPhase(room, 'MOVEMENT');
@@ -404,8 +415,8 @@ try {
   await host.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).waitFor({ timeout: 5000 });
   assert.equal(backend.rooms.size, 1);
   const [timedRoom] = backend.rooms.values();
-  await host.emulateMedia({ reducedMotion: 'no-preference' });
-  for (const name of ['Dana', 'Evan', 'Frankie', 'Gale']) {
+  await host.emulateMedia({ reducedMotion: 'reduce' });
+  for (const name of ['Dana', 'Evan', 'Frankie', 'Gale', 'Harper']) {
     const player = timedRoom.addPlayer(name, { type: 'emoji', value: '🦊' }, '19-35');
     timedRoom.completeOnboarding(player.id);
   }
@@ -425,10 +436,12 @@ try {
     });
     for (let i = 0; i < 6 && timedRoom.phase !== 'MINIGAMES_AND_BOXES'; i++) timedRoom.expirePhase(now);
     assert.equal(timedRoom.phase, 'MINIGAMES_AND_BOXES');
-    const [victim] = timedRoom.living();
-    victim.lives = 1;
-    const falling = timedRoom.map.find((hex) => hex.q === victim.q && hex.r === victim.r);
-    if (falling) falling.cracking = true;
+    const victims = timedRoom.living().slice(0, disconnect ? 1 : 2);
+    for (const victim of victims) {
+      victim.lives = 1;
+      const falling = timedRoom.map.find((hex) => hex.q === victim.q && hex.r === victim.r);
+      if (falling) falling.cracking = true;
+    }
     timedRoom.phaseEndsAt = Date.now();
     await tribute.waitFor({ timeout: 5000 });
     if (disconnect) {
@@ -439,7 +452,28 @@ try {
       assert.equal(await tribute.count(), 0, 'Reconnecting in the same tab cannot restart a tribute');
       await washup.waitFor({ timeout: 1000 });
     } else {
-      await tribute.waitFor({ state: 'hidden', timeout: 6000 });
+      await tribute.getByText('Fallen 1 of 2', { exact: true }).waitFor({ timeout: 3000 });
+      await tribute.getByText('has fallen', { exact: true }).waitFor();
+      assert.equal(await tribute.locator('.cinematic-frame').evaluate((el) => getComputedStyle(el).animationName), 'none',
+        'Reduced motion keeps the announcement but drops the movement');
+      const live = tribute.locator('[aria-live="polite"]');
+      await live.getByText(/^Fallen 1 of 2: .+ has fallen$/).waitFor();
+      await live.evaluate((el) => {
+        window.liveHistory = [];
+        new MutationObserver((records) => {
+          for (const record of records) {
+            if (record.type === 'characterData') window.liveHistory.push(record.oldValue);
+            record.addedNodes.forEach((node) => window.liveHistory.push(node.textContent));
+          }
+          window.liveHistory.push(el.textContent);
+        }).observe(el, { childList: true, characterData: true, characterDataOldValue: true, subtree: true });
+      });
+      await tribute.getByRole('button', { name: 'Next', exact: true }).click();
+      await live.getByText(/^Fallen 2 of 2: \S+$/).waitFor({ timeout: 1000 });
+      assert.ok(!(await host.evaluate(() => window.liveHistory)).some((text) => /^Fallen 2 of 2: .+ has fallen$/.test(text)),
+        'The next fallen slide must not inherit the previous slide\'s "has fallen"');
+      await live.getByText(/^Fallen 2 of 2: .+ has fallen$/).waitFor({ timeout: 3000 });
+      await tribute.waitFor({ state: 'hidden', timeout: 8000 });
       await host.locator('#host-continue:focus').waitFor({ timeout: 1000 });
       await washup.waitFor({ timeout: 1000 });
       const recapAt = performance.now();
@@ -463,11 +497,12 @@ try {
   }
   await narrowHost.reload();
   await narrowHost.getByRole('button', { name: /^Start/ }).click();
-  const lastPortrait = narrowHost.getByRole('dialog', { name: 'Cast intro' })
-    .getByText('Contestant 20', { exact: true });
-  await lastPortrait.waitFor({ timeout: 2000 });
-  const lastPortraitBox = await lastPortrait.boundingBox();
-  assert.ok(lastPortraitBox.y + lastPortraitBox.height <= 667, 'The full cast fits a narrow host screen without scrolling');
+  const narrowIntro = narrowHost.getByRole('dialog', { name: 'Cast intro' });
+  await narrowIntro.getByText('Player 1 of 20', { exact: true }).waitFor({ timeout: 4000 });
+  const slideName = await narrowIntro.getByRole('heading', { name: 'Contestant 1', exact: true }).boundingBox();
+  assert.ok(slideName.y + slideName.height <= 667, 'Each slide fits a narrow host screen without scrolling');
+  const skipBox = await narrowIntro.getByRole('button', { name: 'Skip Intro', exact: true }).boundingBox();
+  assert.ok(skipBox.x + skipBox.width <= 375, 'Skip stays reachable on a narrow host screen');
   console.log('Chromium: mobile Craft Key; ranked Brawl contests; recap, Centre Brawl, and Showdown wash-up.');
 } finally {
   phones.forEach(({ socket }) => socket.disconnect());

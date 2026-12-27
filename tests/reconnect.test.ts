@@ -133,6 +133,7 @@ describe('socket reconnect', () => {
     const moveWait = waitForSync(alex.socket, (p) => p.public.phase === 'MOVEMENT', 'movement');
     alex.socket.emit('player:ready');
     blair.socket.emit('player:ready');
+    host.emit('host:skipPresentation', { roomCode, hostToken });
     await moveWait;
 
     const firstId = alex.socket.id;
