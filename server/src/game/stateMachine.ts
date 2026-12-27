@@ -24,6 +24,7 @@ import type {
   PublicRoomState,
   ResourceKind,
   Resources,
+  ResourceGain,
   MatchStatCounters,
   RoundChange,
   RoundWashup,
@@ -44,6 +45,7 @@ import {
   roundsSurvivedFor,
 } from '../../../shared/playerStats.ts';
 import { roundMs } from '../../../shared/ms.ts';
+import { canAfford, CRAFT_COSTS, craftNeedMessage, spendResources } from '../../../shared/gameRules.ts';
 import {
   crackingDropCount,
   currentActiveRing,
@@ -1168,9 +1170,8 @@ export class GameRoom {
     const player = this.requireLiving(playerId);
     if (item === 'shield') {
       if (player.shields > 0 || player.shieldArmed) throw new Error('Already shielded');
-      if (player.resources.wood < 2 || player.resources.iron < 1) throw new Error('Need 2 Wood and 1 Iron');
-      player.resources.wood -= 2;
-      player.resources.iron -= 1;
+      if (!canAfford(player.resources, CRAFT_COSTS.shield)) throw new Error(craftNeedMessage(CRAFT_COSTS.shield));
+      spendResources(player.resources, CRAFT_COSTS.shield);
       player.shields = 1;
       player.shieldArmed = true;
       player.inventory.shield = 1;
@@ -1179,9 +1180,8 @@ export class GameRoom {
     }
     if (item === 'medkit') {
       if (player.lives >= MAX_LIVES) throw new Error('Already at max lives');
-      if (player.resources.food < 2 || player.resources.wood < 1) throw new Error('Need 2 Food and 1 Wood');
-      player.resources.food -= 2;
-      player.resources.wood -= 1;
+      if (!canAfford(player.resources, CRAFT_COSTS.extraLife)) throw new Error(craftNeedMessage(CRAFT_COSTS.extraLife));
+      spendResources(player.resources, CRAFT_COSTS.extraLife);
       player.matchStats.itemsCrafted += 1;
       this.restoreLife(player);
       return;
@@ -1201,8 +1201,8 @@ export class GameRoom {
         player.doubleMoveArmed = false;
         return;
       }
-      if (player.resources.wood < 1 || player.resources.food < 1 || player.resources.iron < 1) {
-        throw new Error('Need 1 Wood, 1 Food and 1 Iron');
+      if (!canAfford(player.resources, CRAFT_COSTS.doubleMove)) {
+        throw new Error(craftNeedMessage(CRAFT_COSTS.doubleMove));
       }
       player.doubleMoveArmed = true;
       return;
@@ -1269,7 +1269,9 @@ export class GameRoom {
     if (murderer.role !== 'MURDERER') throw new Error('Only the Murderer can poison');
     if (this.round < this.poisonCooldownUntilRound) throw new Error('Poison is on cooldown');
     const targets = this.coLocatedOthers(murderer);
-    if (!targets.some((p) => p.id === targetId)) throw new Error('Target is not on your hex');
+    const target = targets.find((p) => p.id === targetId);
+    if (!target) throw new Error('Target is not on your hex');
+    if (target.lives <= 1) throw new Error('Cannot poison a player with 1 life left');
     murderer.poisonTargetId = targetId;
     murderer.poisonDecided = true;
     murderer.matchStats.poisonsPlaced += 1;
@@ -2369,10 +2371,10 @@ export class GameRoom {
           this.markReady(bot.id, now);
           acted = true;
         } else if (this.phase === 'MOVEMENT' && !bot.pendingMove) {
-          if (bot.shields <= 0 && bot.resources.wood >= 2 && bot.resources.iron >= 1 && this.rng.next() < 0.45) this.craft(bot.id, 'shield');
-          else if (bot.resources.food >= 2 && bot.resources.wood >= 1 && bot.lives < MAX_LIVES && this.rng.next() < 0.5) {
+          if (bot.shields <= 0 && canAfford(bot.resources, CRAFT_COSTS.shield) && this.rng.next() < 0.45) this.craft(bot.id, 'shield');
+          else if (canAfford(bot.resources, CRAFT_COSTS.extraLife) && bot.lives < MAX_LIVES && this.rng.next() < 0.5) {
             this.craft(bot.id, 'medkit');
-          } else if (bot.resources.wood >= 1 && bot.resources.food >= 1 && bot.resources.iron >= 1 && this.rng.next() < 0.35) {
+          } else if (canAfford(bot.resources, CRAFT_COSTS.doubleMove) && this.rng.next() < 0.35) {
             this.usePower(bot.id, 'doubleMove');
           }
           const legal = legalMovesFor({ q: bot.q, r: bot.r }, this.map, bot.doubleMoveArmed ? 2 : 1);
@@ -2394,7 +2396,7 @@ export class GameRoom {
             acted = true;
           }
           if (bot.role === 'MURDERER' && !bot.poisonDecided) {
-            const targets = this.coLocatedOthers(bot);
+            const targets = this.eligiblePoisonTargets(bot);
             if (targets.length && this.round >= this.poisonCooldownUntilRound && this.rng.next() < 0.6) {
               this.submitPoison(bot.id, this.rng.pick(targets).id, now);
             } else {
@@ -2788,7 +2790,22 @@ export class GameRoom {
       submittedMiniGame: player.miniGameSubmitted,
       miniGameAnswerReceived: this.playerAnswerReceived(player),
       matchStats: this.toPrivateMatchStats(player),
+      ...(player.role === 'MURDERER' && this.phase !== 'LOBBY'
+        ? {
+            poisonCooldownUntilRound: this.poisonCooldownUntilRound,
+            poisonLockedTarget: this.poisonLockedTargetFor(player),
+          }
+        : {}),
     };
+  }
+
+  private poisonLockedTargetFor(player: InternalPlayer): { id: string; name: string } | null {
+    const currentId = player.poisonTargetId;
+    const pendingId = this.pendingPoisons.find((poison) => poison.murdererId === player.id)?.targetId ?? null;
+    const targetId = currentId ?? pendingId;
+    if (!targetId) return null;
+    const target = this.playerById(targetId);
+    return target ? { id: target.id, name: target.name } : { id: targetId, name: 'Unknown' };
   }
 
   private toPrivateMatchStats(player: InternalPlayer): PlayerMatchStats {
@@ -3111,10 +3128,8 @@ export class GameRoom {
       const legal = legalMovesFor({ q: p.q, r: p.r }, this.map, p.doubleMoveArmed ? 2 : 1);
       const chosen = legal.some((h) => sameHex(h, dest)) ? dest : { q: p.q, r: p.r };
       if (p.doubleMoveArmed && hexDistance({ q: p.q, r: p.r }, chosen) === 2) {
-        if (p.resources.wood >= 1 && p.resources.food >= 1 && p.resources.iron >= 1) {
-          p.resources.wood -= 1;
-          p.resources.food -= 1;
-          p.resources.iron -= 1;
+        if (canAfford(p.resources, CRAFT_COSTS.doubleMove)) {
+          spendResources(p.resources, CRAFT_COSTS.doubleMove);
           p.matchStats.itemsCrafted += 1;
         }
       }
@@ -3279,16 +3294,31 @@ export class GameRoom {
     for (const poison of triggering) {
       const target = this.playerById(poison.targetId);
       if (!target?.isAlive) continue;
-      this.applyMurder(target, poison.q, poison.r, feed);
+      const landed = this.applyMurder(target, poison.q, poison.r, feed);
       const murderer = this.playerById(poison.murdererId);
-      if (murderer) murderer.matchStats.poisonsLanded += 1;
+      if (landed && murderer) murderer.matchStats.poisonsLanded += 1;
     }
 
+    const resourceGains = this.grantRoundEndHexResources(feed);
     this.damageFeed.push(...feed);
     this.checkWinner(aliveBefore.filter((p) => !p.isAlive));
     this.maybeStartShowdown(feed);
     this.lastRoundResults = contests;
-    this.roundWashup = { clash, contests, collapsed, changes: Object.values(this.roundChanges) };
+    this.roundWashup = { clash, contests, collapsed, changes: Object.values(this.roundChanges), resourceGains };
+  }
+
+  private grantRoundEndHexResources(feed: DamageEvent[]): ResourceGain[] {
+    const gains: ResourceGain[] = [];
+    for (const player of this.living()) {
+      const hex = this.map.find((item) => item.q === player.q && item.r === player.r);
+      if (!hex || hex.collapsed || !isHexActive(hex) || !isPlayableTile(hex.tile)) continue;
+      player.resources[hex.tile] += 1;
+      player.matchStats.resourcesGathered[hex.tile] += 1;
+      gains.push({ id: player.id, kind: hex.tile });
+      const label = rewardLabel(hex.tile);
+      feed.push(this.event('info', `${player.name} finished the round on ${label} and earned +1 ${label}.`));
+    }
+    return gains;
   }
 
   private maybeStartShowdown(feed: DamageEvent[]): void {
@@ -3571,7 +3601,7 @@ export class GameRoom {
       const poisonNeeded = Boolean(
         murderer?.isAlive &&
           this.round >= this.poisonCooldownUntilRound &&
-          this.coLocatedOthers(murderer).length > 0,
+          this.eligiblePoisonTargets(murderer).length > 0,
       );
       const poisonReady = !poisonNeeded || Boolean(murderer?.poisonDecided);
       const solosReady = living.every((p) => {
@@ -3813,6 +3843,19 @@ export class GameRoom {
     return this.living().filter((p) => p.id !== player.id && p.q === player.q && p.r === player.r);
   }
 
+  private eligiblePoisonTargets(player: InternalPlayer): InternalPlayer[] {
+    return this.coLocatedOthers(player).filter((p) => p.lives > 1);
+  }
+
+  private poisonTargetViews(player: InternalPlayer): { id: string; name: string; lives: number; protected: boolean }[] {
+    return this.coLocatedOthers(player).map((p) => ({
+      id: p.id,
+      name: p.name,
+      lives: p.lives,
+      protected: p.lives <= 1,
+    }));
+  }
+
   private hasSharedHex(): boolean {
     return groupLivingByHex(this.living()).some((group) => group.playerIds.length >= 2);
   }
@@ -3825,7 +3868,7 @@ export class GameRoom {
     return Boolean(
       murderer?.isAlive &&
         this.round >= this.poisonCooldownUntilRound &&
-        this.coLocatedOthers(murderer).length > 0,
+        this.eligiblePoisonTargets(murderer).length > 0,
     );
   }
 
@@ -3851,7 +3894,7 @@ export class GameRoom {
       return {
         type: 'role',
         message: player.role === 'MURDERER'
-          ? 'You are the Murderer. Share a hex, then poison in secret. Damage lands next round.'
+          ? 'You are the Murderer. Share a hex, then poison in secret. Nothing is announced now — the hit lands next round. You cannot poison a player with 1 life left.'
           : 'You are a Survivor. One player is the secret Murderer. Watch Clues and use Accuse.',
       };
     }
@@ -3861,9 +3904,9 @@ export class GameRoom {
         type: 'move',
         legalMoves: legal,
         canStay: legal.some((h) => h.q === player.q && h.r === player.r),
-        canCraftShield: player.shields <= 0 && player.resources.wood >= 2 && player.resources.iron >= 1,
-        canCraftMedkit: player.lives < MAX_LIVES && player.resources.food >= 2 && player.resources.wood >= 1,
-        canCraftDoubleMove: player.doubleMoveArmed || (player.resources.wood >= 1 && player.resources.food >= 1 && player.resources.iron >= 1),
+        canCraftShield: player.shields <= 0 && canAfford(player.resources, CRAFT_COSTS.shield),
+        canCraftMedkit: player.lives < MAX_LIVES && canAfford(player.resources, CRAFT_COSTS.extraLife),
+        canCraftDoubleMove: player.doubleMoveArmed || canAfford(player.resources, CRAFT_COSTS.doubleMove),
         doubleMoveArmed: player.doubleMoveArmed,
         canAccuse: player.role === 'SURVIVOR' && !player.accusationUsed,
         accusationTargets: this.living()
@@ -3894,21 +3937,25 @@ export class GameRoom {
       const poisonReady =
         player.role === 'MURDERER' &&
         this.round >= this.poisonCooldownUntilRound &&
-        this.coLocatedOthers(player).length > 0;
+        this.eligiblePoisonTargets(player).length > 0;
+      const poisonTargets =
+        player.role === 'MURDERER' && this.round >= this.poisonCooldownUntilRound
+          ? this.poisonTargetViews(player)
+          : undefined;
       if (partners) {
         return {
           type: poisonReady ? 'poison' : 'wait',
-          message: poisonReady ? 'Poison, then the duel starts' : 'Duel starting',
+          message: poisonReady ? 'Poison in secret, then the duel starts. The hit is announced next round.' : 'Duel starting',
           encounterPartners: partners.map((p) => ({ id: p.id, name: p.name })),
           poisonReady,
-          poisonTargets: poisonReady ? this.coLocatedOthers(player).map((p) => ({ id: p.id, name: p.name })) : undefined,
+          poisonTargets: poisonTargets?.length ? poisonTargets : undefined,
         };
       }
       if (poisonReady) {
         return {
           type: 'poison',
           poisonReady: true,
-          poisonTargets: this.coLocatedOthers(player).map((p) => ({ id: p.id, name: p.name })),
+          poisonTargets,
         };
       }
       const incoming = this.incomingDuel(player.id);
@@ -4836,8 +4883,12 @@ export class GameRoom {
     return `${resource} hex (${label})`;
   }
 
-  private applyMurder(player: InternalPlayer, q: number, r: number, feed: DamageEvent[]): void {
-    if (!player.isAlive) return;
+  private applyMurder(player: InternalPlayer, q: number, r: number, feed: DamageEvent[]): boolean {
+    if (!player.isAlive) return false;
+    if (player.lives <= 1 && player.shields <= 0) {
+      feed.push(this.event('info', `${player.name} was too weak to finish — poison left them with 1 heart.`));
+      return false;
+    }
     const place = this.hexPlaceName(q, r);
     const hex = this.map.find((h) => h.q === q && h.r === r);
     this.clues.push({
@@ -4854,7 +4905,7 @@ export class GameRoom {
       player.inventory.shield = player.shields;
       feed.push(this.event('shield', `A shield shattered! ${player.name} was protected on ${place}.`));
       this.recordLifeNotice(player.id, 'Shield blocked', 'Shield blocked: Poisoned', 0, true);
-      return;
+      return true;
     }
     player.lives = Math.max(0, player.lives - 1);
     this.changeFor(player.id).livesLost += 1;
@@ -4869,6 +4920,7 @@ export class GameRoom {
       this.clearPlayerMystery(player);
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
+    return true;
   }
 
   private applyLifeLoss(

@@ -82,7 +82,7 @@ The board size and drop rate are locked from the **initial player count at match
 | 11–15 | Full 19-hex board. | Same as 6–10. | 2 random perimeter tiles per round, starting Round 2. |
 | 16–20 | Full 19-hex board. | Same as 6–10; 13–20 spread across non-centre hexes. | 2 random perimeter tiles per round from Round 3, then 3 per round once 10 or fewer living players remain. |
 
-Shuffle all 19 tiles each match, including the centre. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects.
+Shuffle all 19 tiles each match, including the centre. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no first-reveal tile effects. At the end of each round, every living player still standing on a playable Wood, Food, or Iron hex earns `+1` of that hex's resource. Eliminated players and Out hexes grant nothing. This round-end payout is in addition to first-reveal loot and Mystery Game rewards.
 
 | Tile | Count | First reveal effect per arriving player |
 | :--- | ---: | :--- |
@@ -107,8 +107,8 @@ Players accumulate Wood, Food, and Iron across rounds. The phone Move screen sho
 
 | Item | Recipe | Effect |
 | :--- | :--- | :--- |
-| **Shield** | `2 Wood + 1 Iron` | Spend immediately to activate Shield. Greyed out if already shielded or short on resources. Absorbs the next shieldable hit. |
-| **Extra Life** | `2 Food + 1 Wood` | Spend immediately to restore `1 life`. Greyed out at 4 lives or if short on resources. |
+| **Shield** | `2 Wood + 1 Iron + 1 Food` | Spend immediately to activate Shield. Greyed out if already shielded or short on resources. Absorbs the next shieldable hit. |
+| **Extra Life** | `2 Food + 1 Wood + 1 Iron` | Spend immediately to restore `1 life`. Greyed out at 4 lives or if short on resources. |
 | **Double Move** | `1 Wood + 1 Food + 1 Iron` | During Move, tap to highlight active hexes within 2 steps. Resources are spent only when a 2-step move locks in. Tap again to cancel without spending. |
 
 ### 3.4 Encounters & Mystery Games
@@ -117,7 +117,7 @@ Players accumulate Wood, Food, and Iron across rounds. The phone Move screen sho
 - **3+ players on a hex:** Automatically start a free-for-all mini-game. In either normal-round format, only a sole lowest-ranked player takes `1` damage. See section 4 for scores and no-shows.
 
 ### 3.5 Secret Murderer: Delayed Poison & Accusations
-- **Delayed Poison:** After movement, the Murderer may privately choose one other living player on the same hex. A strike in round N locks out round N+1 and deals shieldable damage in the N+1 summary, even if the Murderer has since died or been kicked. Discard it if the target is no longer alive or the match has ended. Don't offer poison once Sudden Death has begun, because no normal summary follows it. Delay obscures the source but doesn't guarantee secrecy when the TV showed who shared a hex.
+- **Delayed Poison:** After movement, the Murderer may privately choose one other living player on the same hex. Players with only 1 life left cannot be targeted. The strike stays secret in the current round: nothing is announced when it is chosen. A strike in round N locks out round N+1 and deals shieldable damage in the N+1 summary, even if the Murderer has since died or been kicked. If the target is down to 1 life when poison resolves, the hit fizzles and they stay at 1 heart. Discard it if the target is no longer alive or the match has ended. Don't offer poison once Sudden Death has begun, because no normal summary follows it. Delay obscures the source but doesn't guarantee secrecy when the TV showed who shared a hex.
 - **One-Shot Accusation:** During Movement, a living Survivor may nominate another living player if the Murderer is still alive. Spend the charge when a valid choice locks, not when it is selected. Resolve in the summary: a correct guess heals the accuser `1 life` (max 4) and damages the Murderer `1 life`; a wrong guess damages the accuser `1 life`. Accusation damage bypasses shields. Give the accuser the result privately; public life changes may still give players a clue. If the Murderer is eliminated, continue without offering new accusations or poison.
 
 ### 3.6 Round State Machine

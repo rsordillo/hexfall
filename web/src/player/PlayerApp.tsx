@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
+import { CRAFT_COSTS, formatCraftCost } from '@shared/gameRules';
 import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
 import { socket } from '../lib/socket';
@@ -17,6 +18,7 @@ import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
 import MysteryGamePrompt from './MysteryGamePrompt';
+import MurdererActionPanel from '../components/MurdererActionPanel';
 import LifeNoticeBanner from '../components/LifeNoticeBanner';
 import RoundResultCard from '../components/RoundResultCard';
 import FeedCard from '../components/FeedCard';
@@ -37,7 +39,6 @@ import {
   CraftCost,
   DuelStakeStrip,
   PhoneAttentionBanner,
-  PoisonStakeStrip,
   RolePoisonDiagram,
   RoundLoopDiagram,
   phoneNeedsAction,
@@ -498,35 +499,42 @@ export default function PlayerApp() {
           <button
             className="btn btn-ghost craft-btn spring-pop disabled:opacity-35"
             disabled={!prompt.canCraftShield}
-            aria-label="Shield"
+            aria-label={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
+            title={`Shield: ${formatCraftCost(CRAFT_COSTS.shield)}`}
             onClick={() => socket.emit('player:craft', { item: 'shield' })}
           >
             Shield
-            <CraftCost wood={2} iron={1} />
+            <CraftCost {...CRAFT_COSTS.shield} />
           </button>
           <button
             className="btn btn-ghost craft-btn spring-pop disabled:opacity-35"
             disabled={!prompt.canCraftMedkit}
-            aria-label="Extra Life"
+            aria-label={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
+            title={`Extra Life: ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
             onClick={() => socket.emit('player:craft', { item: 'medkit' })}
           >
             Extra Life
-            <CraftCost food={2} wood={1} />
+            <CraftCost {...CRAFT_COSTS.extraLife} />
           </button>
           <button
             className={`btn craft-btn spring-pop disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
             disabled={!prompt.canCraftDoubleMove}
-            aria-label={priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
+            aria-label={priv.doubleMoveArmed ? '2-step on' : `Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
+            title={`Double Move: ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
             onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
           >
             {priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
-            <CraftCost wood={1} food={1} iron={1} light={priv.doubleMoveArmed} />
+            <CraftCost {...CRAFT_COSTS.doubleMove} light={priv.doubleMoveArmed} />
           </button>
         </div>
       )}
 
       {statusBanner}
       <LifeNoticeBanner notices={priv.lifeNotices ?? []} />
+
+      {priv.role === 'MURDERER' && me?.isAlive && sync && (
+        <MurdererActionPanel sync={sync} />
+      )}
 
       {prompt.type === 'lobby' && (
         <Card title="Lobby">
@@ -561,7 +569,8 @@ export default function PlayerApp() {
           {priv.role === 'MURDERER' ? (
             <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
               <li>Share a hex with someone to poison them.</li>
-              <li>The hit lands next round, not now.</li>
+              <li>The strike stays secret now. It is announced and lands next round.</li>
+              <li>You cannot poison a player with 1 life left.</li>
               <li>Stay quiet. Survivors can Accuse once.</li>
             </ul>
           ) : (
@@ -684,8 +693,8 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {(prompt.type === 'encounter' || prompt.type === 'poison' || (prompt.type === 'wait' && prompt.encounterPartners?.length)) && (
-        <Card title={prompt.type === 'poison' ? 'Poison' : prompt.encounterPartners?.length ? 'Duel' : 'Wait'}>
+      {(prompt.type === 'encounter' || (prompt.encounterPartners?.length && (prompt.type === 'poison' || prompt.type === 'wait'))) && (
+        <Card title={prompt.encounterPartners?.length ? 'Duel' : 'Wait'}>
           {prompt.encounterPartners && prompt.encounterPartners.length > 1 ? (
             <EncounterBanner kind="brawl" count={1} />
           ) : prompt.encounterPartners?.length ? (
@@ -704,13 +713,7 @@ export default function PlayerApp() {
               })}
             </div>
           )}
-          {prompt.type !== 'poison' && <p className="text-body">{prompt.message ?? 'Game starting'}</p>}
-          {prompt.poisonTargets && prompt.poisonTargets.length > 0 && (
-            <>
-              <PoisonStakeStrip />
-              <PoisonChoices key={`${pub.round}:${prompt.type}`} targets={prompt.poisonTargets} submitted={priv.submittedPoison} />
-            </>
-          )}
+          <p className="text-body">{prompt.message ?? 'Game starting'}</p>
         </Card>
       )}
 
@@ -729,6 +732,10 @@ export default function PlayerApp() {
       {prompt.type === 'summary' && (
         <Card title="Summary">
           <div className="space-y-2">
+            <ResourceChips resources={priv.resources} />
+            {me && pub.lastSummary.filter((event) => event.text.startsWith(`${me.name} finished the round`)).map((event) => (
+              <p key={event.id} className="text-body font-bold">{event.text}</p>
+            ))}
             {pub.lastSummary.slice().reverse().map((event) => (
               <FeedCard key={event.id} event={event} players={pub.players} />
             ))}
@@ -757,28 +764,31 @@ export default function PlayerApp() {
               disabled={!prompt.canCraftShield}
               onClick={() => socket.emit('player:craft', { item: 'shield' })}
               className="btn btn-ghost mt-4 w-full disabled:opacity-40"
-              aria-label="Shield"
+              aria-label={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
+              title={`Shield: ${formatCraftCost(CRAFT_COSTS.shield)}`}
             >
               Shield
-              <CraftCost wood={2} iron={1} />
+              <CraftCost {...CRAFT_COSTS.shield} />
             </button>
             <button
               disabled={!prompt.canCraftMedkit}
               onClick={() => socket.emit('player:craft', { item: 'medkit' })}
               className="btn btn-ghost mt-2 w-full disabled:opacity-40"
-              aria-label="Extra Life"
+              aria-label={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
+              title={`Extra Life: ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
             >
               Extra Life
-              <CraftCost food={2} wood={1} />
+              <CraftCost {...CRAFT_COSTS.extraLife} />
             </button>
             <button
               disabled={!prompt.canCraftDoubleMove}
               onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
               className="btn btn-ghost mt-2 w-full disabled:opacity-40"
-              aria-label="Double Move"
+              aria-label={`Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
+              title={`Double Move: ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
             >
               Double Move
-              <CraftCost wood={1} food={1} iron={1} />
+              <CraftCost {...CRAFT_COSTS.doubleMove} />
             </button>
           </div>
         </div>
@@ -839,35 +849,6 @@ function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others'
       </button>
       <p role="status" className="sr-only">{status}</p>
     </>
-  );
-}
-
-function PoisonChoices({ targets, submitted }: { targets: { id: string; name: string }[]; submitted: boolean }) {
-  const [picked, setPicked] = useState<string | null | undefined>();
-  useUnlockUnconfirmed(submitted, () => {
-    if (!submitted) setPicked(undefined);
-  });
-  return (
-    <div className="mt-4 space-y-2">
-      {[...targets, { id: null, name: 'Skip' }].map(({ id, name }) => (
-        <button
-          key={id ?? 'skip'}
-          disabled={submitted || picked !== undefined}
-          aria-pressed={picked === id}
-          onClick={() => {
-            setPicked(id);
-            if (id === null) socket.emit('player:skipPoison');
-            else socket.emit('player:poison', { targetId: id });
-          }}
-          className={`btn btn-ghost w-full ${picked === id ? 'is-locked' : ''}`}
-        >
-          {name}
-        </button>
-      ))}
-      <p role="status" className={submitted || picked !== undefined ? 'text-body' : 'sr-only'}>
-        {submitted ? 'Locked in. Watch the host screen.' : picked !== undefined ? 'Sending…' : ''}
-      </p>
-    </div>
   );
 }
 

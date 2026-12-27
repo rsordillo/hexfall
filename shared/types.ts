@@ -177,11 +177,17 @@ export interface RoundChange {
   causes?: string[];
 }
 
+export interface ResourceGain {
+  id: string;
+  kind: ResourceKind;
+}
+
 export interface RoundWashup {
   clash: number | null;
   contests: ContestResult[];
   changes: RoundChange[];
   collapsed: string[];
+  resourceGains?: ResourceGain[];
 }
 
 export interface PublicMiniGame {
@@ -487,7 +493,7 @@ export interface PlayerPrompt {
   doubleMoveArmed?: boolean;
   canAccuse?: boolean;
   accusationTargets?: { id: string; name: string }[];
-  poisonTargets?: { id: string; name: string }[];
+  poisonTargets?: { id: string; name: string; lives: number; protected: boolean }[];
   poisonReady?: boolean;
   encounterPartners?: { id: string; name: string }[];
   duelTargets?: { id: string; name: string }[];
@@ -593,6 +599,9 @@ export interface PrivatePlayerState {
   submittedMiniGame: boolean;
   miniGameAnswerReceived: boolean;
   matchStats: PlayerMatchStats;
+  /** Murderer-only. Survivors never receive these fields. */
+  poisonCooldownUntilRound?: number;
+  poisonLockedTarget?: { id: string; name: string } | null;
 }
 
 export interface PublicRoomState {

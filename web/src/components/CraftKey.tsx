@@ -1,3 +1,5 @@
+import { CRAFT_COSTS } from '@shared/gameRules';
+import type { Resources } from '@shared/types';
 import { FoodIcon, IronIcon, ShieldIcon, WoodIcon } from './Icons';
 
 function CostPill({
@@ -11,12 +13,23 @@ function CostPill({
   ink: string;
   Icon: typeof WoodIcon;
 }) {
+  if (count <= 0) return null;
   return (
     <span className="chip" style={{ background: fill, color: ink, padding: '2px 7px' }}>
       <Icon size={11} />
       <span className="sr-only">{Icon === WoodIcon ? 'Wood' : Icon === FoodIcon ? 'Food' : 'Iron'} </span>
       {count}
     </span>
+  );
+}
+
+function CostPills({ cost }: { cost: Resources }) {
+  return (
+    <>
+      <CostPill count={cost.wood} fill="#BBF7D0" ink="#166534" Icon={WoodIcon} />
+      <CostPill count={cost.food} fill="#FEF08A" ink="#713F12" Icon={FoodIcon} />
+      <CostPill count={cost.iron} fill="#BFDBFE" ink="#1E40AF" Icon={IronIcon} />
+    </>
   );
 }
 
@@ -30,21 +43,17 @@ export default function CraftKey() {
             <ShieldIcon size={12} />
             Shield
           </span>
-          <CostPill count={2} fill="#BBF7D0" ink="#166534" Icon={WoodIcon} />
-          <CostPill count={1} fill="#BFDBFE" ink="#1E40AF" Icon={IronIcon} />
+          <CostPills cost={CRAFT_COSTS.shield} />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Blocks 1 hit</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#166534' }}>Extra Life</span>
-          <CostPill count={2} fill="#FEF08A" ink="#713F12" Icon={FoodIcon} />
-          <CostPill count={1} fill="#BBF7D0" ink="#166534" Icon={WoodIcon} />
+          <CostPills cost={CRAFT_COSTS.extraLife} />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>+1 Life (max 4)</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#5b21b6' }}>Double Move</span>
-          <CostPill count={1} fill="#BBF7D0" ink="#166534" Icon={WoodIcon} />
-          <CostPill count={1} fill="#FEF08A" ink="#713F12" Icon={FoodIcon} />
-          <CostPill count={1} fill="#BFDBFE" ink="#1E40AF" Icon={IronIcon} />
+          <CostPills cost={CRAFT_COSTS.doubleMove} />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Move 2 hexes</span>
         </div>
       </div>

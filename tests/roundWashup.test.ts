@@ -131,7 +131,7 @@ describe('host round wash-up', () => {
     room.placePlayer(other!.id, 0, 1);
     const cracked = room.map.find((hex) => hex.q === 0 && hex.r === 1)!;
     cracked.cracking = true;
-    accuser!.resources.food = 2;
+    accuser!.resources = { wood: 1, food: 2, iron: 1 };
     room.craft(accuser!.id, 'medkit');
     room.accuse(accuser!.id, murderer.id);
     stayAll(room);
