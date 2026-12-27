@@ -33,10 +33,13 @@ export default function MurdererActionPanel({
     if (!priv?.submittedPoison) setPendingId(undefined);
   });
 
-  if (!model || !priv || priv.role !== 'MURDERER') return null;
+  if (!priv || priv.role !== 'MURDERER') return null;
 
   const locked = Boolean(priv.submittedPoison) || pendingId !== undefined;
-  const canOpenPicker = model.buttonEnabled && !locked;
+  const canOpenPicker = Boolean(model?.buttonEnabled) && !locked;
+  const fellow = priv.fellowMurderers ?? [];
+  const recruitTargets = priv.recruitTargets ?? priv.prompt.recruitTargets ?? [];
+  const canRecruit = Boolean(priv.canRecruit || priv.prompt.canRecruit);
 
   const choose = (targetId: string | null) => {
     setPendingId(targetId);
@@ -54,26 +57,52 @@ export default function MurdererActionPanel({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-meta" style={{ color: '#991b1b' }}>Murderer</p>
-          <p className="text-body mt-1">{model.reminder}</p>
+          <p className="text-body mt-1">{model?.reminder ?? 'You are a Murderer.'}</p>
+          {fellow.length > 0 && (
+            <p className="text-body mt-1" data-fellow-murderers="true">
+              Partner{fellow.length === 1 ? '' : 's'}: {fellow.map((item) => item.name).join(', ')}
+            </p>
+          )}
         </div>
-        <span
-          className="shrink-0 rounded-full px-2 py-1 text-meta"
-          style={{
-            background: model.mode === 'ready' ? '#991b1b' : '#fecaca',
-            color: model.mode === 'ready' ? '#fff' : '#991b1b',
-            textTransform: 'none',
-            letterSpacing: 0,
-          }}
-        >
-          {model.statusBadge}
-        </span>
+        {model && (
+          <span
+            className="shrink-0 rounded-full px-2 py-1 text-meta"
+            style={{
+              background: model.mode === 'ready' ? '#991b1b' : '#fecaca',
+              color: model.mode === 'ready' ? '#fff' : '#991b1b',
+              textTransform: 'none',
+              letterSpacing: 0,
+            }}
+          >
+            {model.statusBadge}
+          </span>
+        )}
       </div>
 
-      {model.confirmation ? (
+      {canRecruit && recruitTargets.length > 0 && (
+        <div className="mt-3 rounded-xl px-3 py-2" style={{ background: '#fff' }} data-recruit-panel="true">
+          <p className="text-body font-bold">Recruit a partner</p>
+          <p className="text-body mt-1">Once per game. They will know you are the Murderer.</p>
+          <div className="mt-2 space-y-2">
+            {recruitTargets.map((target) => (
+              <button
+                key={target.id}
+                type="button"
+                className="btn btn-danger w-full"
+                onClick={() => socket.emit('player:recruit', { targetId: target.id })}
+              >
+                Recruit {target.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {model?.confirmation ? (
         <p className="mt-3 rounded-xl px-3 py-2 text-body font-bold" style={{ background: '#fecaca', color: '#991b1b' }} role="status">
           {model.confirmation}
         </p>
-      ) : (
+      ) : model ? (
         <div className="mt-3 flex gap-2">
           <button
             type="button"
@@ -96,17 +125,17 @@ export default function MurdererActionPanel({
             </button>
           )}
         </div>
-      )}
+      ) : null}
 
-      <p className="text-body mt-2" style={{ color: '#3f3f46' }}>{model.hint}</p>
+      {model && <p className="text-body mt-2" style={{ color: '#3f3f46' }}>{model.hint}</p>}
       {pendingId !== undefined && !priv.submittedPoison && (
         <p className="text-body mt-1" role="status">Sending…</p>
       )}
-      {priv.submittedPoison && pendingId === null && !model.confirmation && (
+      {priv.submittedPoison && pendingId === null && !model?.confirmation && (
         <p className="text-body mt-1" role="status">Locked in. Watch the host screen.</p>
       )}
 
-      {pickerOpen && (
+      {pickerOpen && model && (
         <div className="fixed inset-0 z-30 bg-black/30 p-4" onClick={() => setPickerOpen(false)}>
           <div
             className="card mx-auto mt-12 max-w-md p-4"

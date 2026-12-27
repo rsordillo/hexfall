@@ -566,6 +566,18 @@ export default function PlayerApp() {
         </button>
       )}
 
+      {pub.roundUpBanner && (
+        <div className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#ede9fe', color: '#5b21b6' }} role="status" data-round-up-banner="true">
+          {pub.roundUpBanner}
+        </div>
+      )}
+
+      {priv.recruitmentNotice && (
+        <div className="mb-3 rounded-xl px-3 py-2 text-body font-bold" style={{ background: '#fecaca', color: '#991b1b' }} role="status">
+          {priv.recruitmentNotice}
+        </div>
+      )}
+
       {priv.role === 'MURDERER' && me?.isAlive && sync && prompt.type !== 'minigame' && (
         <MurdererActionPanel sync={sync} />
       )}
@@ -607,12 +619,18 @@ export default function PlayerApp() {
               <li>The strike stays secret now. It is announced and lands next round.</li>
               <li>You cannot poison a player with 1 life left.</li>
               <li>Stay quiet. Survivors can Accuse once.</li>
+              {pub.playerCount >= 8 && <li>At 4 lives you can Recruit one Survivor, once.</li>}
             </ul>
-          ) : (
+          ) : pub.hasMurderer ? (
             <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
               <li>One player is secretly the Murderer.</li>
               <li>They poison people they share a hex with.</li>
               <li>Watch the Clues log and use Accuse.</li>
+            </ul>
+          ) : (
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
+              <li>There is no Murderer this match.</li>
+              <li>Last player standing wins.</li>
             </ul>
           )}
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Got it" readyLabel="Ready — watch the host screen" />
@@ -654,7 +672,7 @@ export default function PlayerApp() {
               </button>
               {prompt.canAccuse && <AccuseButton targets={prompt.accusationTargets ?? []} clues={pub.clues ?? []} players={pub.players} />}
             </div>
-            {prompt.canAccuse && <CluesPanel clues={pub.clues ?? []} players={pub.players} />}
+            {prompt.canAccuse && pub.hasMurderer && <CluesPanel clues={pub.clues ?? []} players={pub.players} />}
           </div>
         </>
       )}

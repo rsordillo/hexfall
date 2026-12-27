@@ -226,6 +226,7 @@ export function HexStateLegend({ compact = false, showMoveStates = false }: { co
     { label: 'Iron', look: TILE_LOOK.iron! },
     { label: 'Out', look: { fill: '#F4F4F5', stroke: '#E4E4E7', ink: '#A1A1AA' } },
     { label: 'Falls this round', look: { fill: '#F4F4F5', stroke: '#DC2626', strokeWidth: 2.4, crack: true }, wrapClass: 'hex-cracking' },
+    { label: 'Round-up', look: { fill: '#EDE9FE', stroke: '#7C3AED', strokeWidth: 2.2 } },
   ];
   if (showMoveStates) {
     items.push(
@@ -1002,8 +1003,9 @@ export function LobbyMurdererInfographic() {
   return (
     <div className="lobby-howto-panel" aria-label="Secret Murderer and poison">
       <div className="flex flex-wrap items-center justify-center gap-3">
-        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#fecaca', color: '#991b1b' }}>1 hidden Murderer</span>
+        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#fecaca', color: '#991b1b' }}>1 hidden Murderer · 4+ players</span>
         <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#bbf7d0', color: '#166534' }}>Everyone else Survivors</span>
+        <span className="rounded-2xl px-4 py-2 text-body font-extrabold" style={{ background: '#ede9fe', color: '#5b21b6' }}>8+ players: Recruit at 4 lives</span>
       </div>
       <svg viewBox="0 0 640 168" className="mx-auto mt-3 h-auto w-full max-w-[860px]" role="img" aria-label="Sharing a hex lets the Murderer poison a neighbour. Damage lands next round. Survivors get a clue.">
         <polygon points={hexPoints(78, 78, 46)} fill="#BBF7D0" stroke="#16A34A" strokeWidth="3" />
@@ -1056,6 +1058,19 @@ export function LobbyAccuseInfographic() {
           <p className="lobby-howto-stake-line" style={{ color: '#991b1b' }}>Shield cannot block</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function LobbyRoundUpInfographic() {
+  return (
+    <div className="lobby-howto-panel" aria-label="Round-up mystery boxes">
+      <p className="lobby-howto-caption text-center">Two Round-up boxes appear once each</p>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#ede9fe', color: '#5b21b6' }}>Round-up</span>
+        <span className="rounded-2xl px-4 py-2 text-body font-extrabold" style={{ background: '#fef08a', color: '#713f12' }}>Empty hex, not centre</span>
+      </div>
+      <p className="lobby-howto-caption mt-4 text-center">The player who steps on it stays out. Everyone else is pulled to the centre for a mass brawl.</p>
     </div>
   );
 }

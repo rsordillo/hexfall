@@ -73,6 +73,16 @@ import {
   MYSTERY_QUICK_DRAW_TAPS,
   rewardLabel,
 } from './mysteryBox.ts';
+import {
+  MURDERER_MIN_PLAYERS,
+  RECRUIT_LIVES,
+  RECRUIT_MIN_PLAYERS,
+  ROUND_UP_COUNT,
+  canSpawnRoundUp,
+  pickRoundUpHex,
+  scheduleRoundUpRounds,
+  type RoundUpBox,
+} from './roundUp.ts';
 import { applyEdgeToTrivia, isAgeBracket, pickTrivia, type TriviaQuestion } from './triviaBank.ts';
 import { pickHigherLower, type HigherLowerQuestion } from './higherLowerBank.ts';
 import { applyEdgeToMath, generateMathSprint, type MathQuestion } from './mathSprint.ts';
@@ -268,6 +278,9 @@ export interface InternalPlayer {
   duelResponded: boolean;
   poisonTargetId: string | null;
   poisonDecided: boolean;
+  poisonCooldownUntilRound: number;
+  recruitedById: string | null;
+  recruitmentNotice: string | null;
   ready: boolean;
   miniGameSubmitted: boolean;
   miniGameScore: number | null;
@@ -448,6 +461,13 @@ export interface RoomSnapshot {
   pendingPoisons: PendingPoison[];
   poisonCooldownUntilRound: number;
   pendingAccusations: PendingAccusation[];
+  recruitUsed?: boolean;
+  roundUpSpawnRounds?: number[];
+  roundUpSpawnedCount?: number;
+  roundUpTriggeredCount?: number;
+  activeRoundUp?: RoundUpBox | null;
+  roundUpBanner?: string | null;
+  roundUpRetry?: boolean;
   miniGames: MiniGameSession[];
   damageFeed: DamageEvent[];
   lastSummary: DamageEvent[];
@@ -621,6 +641,13 @@ export class GameRoom {
   pendingPoisons: PendingPoison[] = [];
   poisonCooldownUntilRound = 1;
   pendingAccusations: PendingAccusation[] = [];
+  recruitUsed = false;
+  roundUpSpawnRounds: number[] = [];
+  roundUpSpawnedCount = 0;
+  roundUpTriggeredCount = 0;
+  activeRoundUp: RoundUpBox | null = null;
+  roundUpBanner: string | null = null;
+  roundUpRetry = false;
   miniGames: MiniGameSession[] = [];
   damageFeed: DamageEvent[] = [];
   lastSummary: DamageEvent[] = [];
@@ -697,6 +724,9 @@ export class GameRoom {
       duelTargetId: p.duelTargetId ?? null,
       duelSkipped: Boolean(p.duelSkipped),
       duelResponded: Boolean(p.duelResponded),
+      poisonCooldownUntilRound: p.poisonCooldownUntilRound ?? snap.poisonCooldownUntilRound ?? 1,
+      recruitedById: p.recruitedById ?? null,
+      recruitmentNotice: p.recruitmentNotice ?? null,
       matchStats: normalizeMatchStatCounters(p.matchStats),
     }));
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
@@ -722,6 +752,13 @@ export class GameRoom {
     room.pendingPoisons = snap.pendingPoisons;
     room.poisonCooldownUntilRound = snap.poisonCooldownUntilRound;
     room.pendingAccusations = snap.pendingAccusations;
+    room.recruitUsed = Boolean(snap.recruitUsed);
+    room.roundUpSpawnRounds = [...(snap.roundUpSpawnRounds ?? [])];
+    room.roundUpSpawnedCount = snap.roundUpSpawnedCount ?? 0;
+    room.roundUpTriggeredCount = snap.roundUpTriggeredCount ?? 0;
+    room.activeRoundUp = snap.activeRoundUp ? { ...snap.activeRoundUp } : null;
+    room.roundUpBanner = snap.roundUpBanner ?? null;
+    room.roundUpRetry = Boolean(snap.roundUpRetry);
     room.miniGames = (snap.miniGames ?? []).map((game) => ({
       ...game,
       hexTap: game.hexTap
@@ -820,6 +857,13 @@ export class GameRoom {
       pendingPoisons: this.pendingPoisons,
       poisonCooldownUntilRound: this.poisonCooldownUntilRound,
       pendingAccusations: this.pendingAccusations,
+      recruitUsed: this.recruitUsed,
+      roundUpSpawnRounds: [...this.roundUpSpawnRounds],
+      roundUpSpawnedCount: this.roundUpSpawnedCount,
+      roundUpTriggeredCount: this.roundUpTriggeredCount,
+      activeRoundUp: this.activeRoundUp ? { ...this.activeRoundUp } : null,
+      roundUpBanner: this.roundUpBanner,
+      roundUpRetry: this.roundUpRetry,
       miniGames: this.miniGames,
       damageFeed: this.damageFeed,
       lastSummary: this.lastSummary,
@@ -935,6 +979,9 @@ export class GameRoom {
       duelResponded: false,
       poisonTargetId: null,
       poisonDecided: false,
+      poisonCooldownUntilRound: 1,
+      recruitedById: null,
+      recruitmentNotice: null,
       ready: false,
       miniGameSubmitted: false,
       miniGameScore: null,
@@ -1074,6 +1121,13 @@ export class GameRoom {
     this.pendingPoisons = [];
     this.poisonCooldownUntilRound = 1;
     this.pendingAccusations = [];
+    this.recruitUsed = false;
+    this.roundUpSpawnRounds = [];
+    this.roundUpSpawnedCount = 0;
+    this.roundUpTriggeredCount = 0;
+    this.activeRoundUp = null;
+    this.roundUpBanner = null;
+    this.roundUpRetry = false;
     this.miniGames = [];
     this.damageFeed = [];
     this.lastSummary = [];
@@ -1124,6 +1178,9 @@ export class GameRoom {
       duelResponded: false,
       poisonTargetId: null,
       poisonDecided: false,
+      poisonCooldownUntilRound: 1,
+      recruitedById: null,
+      recruitmentNotice: null,
       ready: false,
       miniGameSubmitted: false,
       miniGameScore: null,
@@ -1176,12 +1233,18 @@ export class GameRoom {
       p.accusationUsed = false;
       p.role = 'SURVIVOR';
       p.ready = false;
+      p.poisonCooldownUntilRound = 1;
+      p.recruitedById = null;
+      p.recruitmentNotice = null;
       p.matchStats = emptyMatchStatCounters();
     });
     this.matchId = randomUUID();
-    const murderer = this.rng.pick(this.players);
-    murderer.role = 'MURDERER';
-    this.murdererId = murderer.id;
+    this.murdererId = null;
+    if (this.players.length >= MURDERER_MIN_PLAYERS) {
+      const murderer = this.rng.pick(this.players);
+      murderer.role = 'MURDERER';
+      this.murdererId = murderer.id;
+    }
     this.lobbyCountdownExpired = false;
     this.round = 1;
     this.poisonCooldownUntilRound = 1;
@@ -1192,6 +1255,13 @@ export class GameRoom {
     this.showdown = false;
     this.showdownStarted = false;
     this.clues = [];
+    this.recruitUsed = false;
+    this.roundUpSpawnRounds = scheduleRoundUpRounds(this.rng);
+    this.roundUpSpawnedCount = 0;
+    this.roundUpTriggeredCount = 0;
+    this.activeRoundUp = null;
+    this.roundUpBanner = null;
+    this.roundUpRetry = false;
     this.enterPhase('ROLE_REVEAL', now);
   }
 
@@ -1336,6 +1406,7 @@ export class GameRoom {
     if (this.phase !== 'MOVEMENT') throw new Error('Accusations happen during Movement');
     const accuser = this.requireLiving(playerId);
     if (accuser.role !== 'SURVIVOR') throw new Error('Only Survivors can accuse');
+    if (!this.hasLivingMurderer()) throw new Error('There is no Murderer to accuse');
     if (accuser.accusationUsed) throw new Error('Accusation already used');
     const target = this.playerById(targetId);
     if (!target || !target.isAlive || target.id === accuser.id) throw new Error('Invalid accusation target');
@@ -1358,10 +1429,11 @@ export class GameRoom {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Poison is chosen during Encounters');
     const murderer = this.requireLiving(playerId);
     if (murderer.role !== 'MURDERER') throw new Error('Only the Murderer can poison');
-    if (this.round < this.poisonCooldownUntilRound) throw new Error('Poison is on cooldown');
+    if (this.round < murderer.poisonCooldownUntilRound) throw new Error('Poison is on cooldown');
     const targets = this.coLocatedOthers(murderer);
     const target = targets.find((p) => p.id === targetId);
     if (!target) throw new Error('Target is not on your hex');
+    if (target.role === 'MURDERER') throw new Error('Murderers cannot poison each other');
     if (target.lives <= 1) throw new Error('Cannot poison a player with 1 life left');
     murderer.poisonTargetId = targetId;
     murderer.poisonDecided = true;
@@ -1379,6 +1451,21 @@ export class GameRoom {
     }
     murderer.poisonTargetId = null;
     murderer.poisonDecided = true;
+    this.maybeAdvance(now);
+  }
+
+  recruit(playerId: string, targetId: string, now = Date.now()): void {
+    if (this.phase !== 'MOVEMENT') throw new Error('Recruit happens during Movement');
+    const murderer = this.requireLiving(playerId);
+    if (!this.canRecruit(murderer)) throw new Error('Recruit is not available');
+    const target = this.playerById(targetId);
+    if (!target || !target.isAlive || target.id === murderer.id) throw new Error('Invalid recruit target');
+    if (target.role === 'MURDERER') throw new Error('That player is already a Murderer');
+    target.role = 'MURDERER';
+    target.recruitedById = murderer.id;
+    target.recruitmentNotice = `You were recruited. ${murderer.name} is the Murderer.`;
+    target.poisonCooldownUntilRound = this.round;
+    this.recruitUsed = true;
     this.maybeAdvance(now);
   }
 
@@ -2661,6 +2748,10 @@ export class GameRoom {
             this.usePower(bot.id, 'doubleMove');
           }
           const legal = legalMovesFor({ q: bot.q, r: bot.r }, this.map, bot.doubleMoveArmed ? 2 : 1);
+          if (this.canRecruit(bot) && this.rng.next() < 0.75) {
+            const recruits = this.recruitTargets(bot);
+            if (recruits.length) this.recruit(bot.id, this.rng.pick(recruits).id, now);
+          }
           const dest = this.chooseBotMove(bot, legal);
           this.submitMove(bot.id, dest, now);
           acted = true;
@@ -2677,7 +2768,7 @@ export class GameRoom {
           }
           if (bot.role === 'MURDERER' && !bot.poisonDecided) {
             const targets = this.eligiblePoisonTargets(bot);
-            if (targets.length && this.round >= this.poisonCooldownUntilRound && this.rng.next() < 0.6) {
+            if (targets.length && this.round >= bot.poisonCooldownUntilRound && this.rng.next() < 0.6) {
               this.submitPoison(bot.id, this.rng.pick(targets).id, now);
             } else {
               this.skipPoison(bot.id, now);
@@ -2934,6 +3025,9 @@ export class GameRoom {
         cracking: Boolean(h.cracking && !h.collapsed),
         tile: h.tile,
         label: hexBoardLabel(h.q, h.r),
+        roundUp: Boolean(
+          this.activeRoundUp && this.activeRoundUp.q === h.q && this.activeRoundUp.r === h.r && !h.collapsed,
+        ),
       })),
       joinUrl: this.resolvedJoinUrl(),
       joinUrlOverride: this.joinUrlOverride,
@@ -3039,6 +3133,9 @@ export class GameRoom {
         this.phase === 'GAME_OVER' && this.murdererId
           ? { id: this.murdererId, name: this.playerById(this.murdererId)?.name ?? 'Unknown' }
           : null,
+      murdererReveals: this.phase === 'GAME_OVER' ? this.murdererRevealList() : [],
+      hasMurderer: Boolean(this.murdererId),
+      roundUpBanner: this.roundUpBanner,
       outerWarning,
       activeRing,
       collapseCountdown: crackingNow ? 1 : null,
@@ -3087,8 +3184,21 @@ export class GameRoom {
       matchStats: this.toPrivateMatchStats(player),
       ...(player.role === 'MURDERER' && this.phase !== 'LOBBY'
         ? {
-            poisonCooldownUntilRound: this.poisonCooldownUntilRound,
+            poisonCooldownUntilRound: player.poisonCooldownUntilRound,
             poisonLockedTarget: this.poisonLockedTargetFor(player),
+            fellowMurderers: this.fellowMurderersFor(player),
+            recruitedBy: player.recruitedById
+              ? {
+                  id: player.recruitedById,
+                  name: this.playerById(player.recruitedById)?.name ?? 'Unknown',
+                }
+              : null,
+            recruitmentNotice: player.recruitmentNotice,
+            canRecruit: this.canRecruit(player),
+            recruitUsed: this.recruitUsed,
+            recruitTargets: this.canRecruit(player)
+              ? this.recruitTargets(player).map((target) => ({ id: target.id, name: target.name }))
+              : [],
           }
         : {}),
     };
@@ -3260,6 +3370,7 @@ export class GameRoom {
     if (phase === 'MOVEMENT') this.beginMovement();
     if (phase === 'REVEAL_AND_BOX') {
       this.resolveMovementAndReveal();
+      this.resolveRoundUpTrigger();
     }
     if (phase === 'ENCOUNTER_DECISION') this.beginEncounters();
     if (phase === 'MINIGAMES_AND_BOXES') this.beginMinigames(now);
@@ -3385,6 +3496,15 @@ export class GameRoom {
       p.prevR = p.r;
     }
     this.markCrackingTiles();
+    if (this.activeRoundUp) {
+      const hex = this.map.find((item) => item.q === this.activeRoundUp!.q && item.r === this.activeRoundUp!.r);
+      this.roundUpBanner = hex && !hex.collapsed
+        ? `Round-up box on hex ${hexBoardLabel(hex.q, hex.r)}. Step on it to pull everyone else to the centre.`
+        : null;
+    } else {
+      this.roundUpBanner = null;
+    }
+    this.maybeSpawnRoundUp();
   }
 
   private markCrackingTiles(): void {
@@ -3484,16 +3604,18 @@ export class GameRoom {
       paired.add(b.id);
       this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', [a.id, b.id], { q: a.q, r: a.r }, now));
     }
-    const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
-    if (murderer?.isAlive && murderer.poisonTargetId && this.round >= this.poisonCooldownUntilRound) {
-      this.pendingPoisons.push({
-        murdererId: murderer.id,
-        targetId: murderer.poisonTargetId,
-        triggerRound: this.round + 1,
-        q: murderer.q,
-        r: murderer.r,
-      });
-      this.poisonCooldownUntilRound = this.round + 2;
+    for (const murderer of this.livingMurderers()) {
+      if (murderer.poisonTargetId && this.round >= murderer.poisonCooldownUntilRound) {
+        this.pendingPoisons.push({
+          murdererId: murderer.id,
+          targetId: murderer.poisonTargetId,
+          triggerRound: this.round + 1,
+          q: murderer.q,
+          r: murderer.r,
+        });
+        murderer.poisonCooldownUntilRound = this.round + 2;
+        if (murderer.id === this.murdererId) this.poisonCooldownUntilRound = murderer.poisonCooldownUntilRound;
+      }
     }
   }
 
@@ -3519,7 +3641,7 @@ export class GameRoom {
       const accuser = this.playerById(accusation.accuserId);
       const target = this.playerById(accusation.targetId);
       if (!accuser || !target) continue;
-      if (target.id === this.murdererId) {
+      if (target.role === 'MURDERER') {
         accuser.matchStats.accusation = 'correct';
         if (accuser.isAlive) this.restoreLife(accuser);
         if (target.isAlive) {
@@ -3535,6 +3657,7 @@ export class GameRoom {
     this.pendingAccusations = [];
 
     this.collapseCrackingTiles(feed);
+    this.clearRoundUpIfCollapsed();
 
     const triggering = this.pendingPoisons.filter((p) => p.triggerRound === this.round);
     this.pendingPoisons = this.pendingPoisons.filter((p) => p.triggerRound !== this.round);
@@ -3759,6 +3882,7 @@ export class GameRoom {
       }
       feed.push(this.event('info', 'Only one hex remains.'));
     }
+    if (this.isSuddenDeath() || this.showdown) this.clearActiveRoundUp(false);
   }
 
   private checkWinner(fallen: InternalPlayer[] = []): void {
@@ -3827,13 +3951,14 @@ export class GameRoom {
     if (this.phase === 'ENCOUNTER_DECISION') {
       // Shared hexes always wait out the encounter clock so timing cannot reveal the Murderer.
       if (this.hasSharedHex()) return false;
-      const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
-      const poisonNeeded = Boolean(
-        murderer?.isAlive &&
-          this.round >= this.poisonCooldownUntilRound &&
-          this.eligiblePoisonTargets(murderer).length > 0,
+      const murderers = this.livingMurderers();
+      const poisonNeeded = murderers.some((murderer) =>
+        this.round >= murderer.poisonCooldownUntilRound && this.eligiblePoisonTargets(murderer).length > 0,
       );
-      const poisonReady = !poisonNeeded || Boolean(murderer?.poisonDecided);
+      const poisonReady = murderers.every((murderer) => {
+        const needed = this.round >= murderer.poisonCooldownUntilRound && this.eligiblePoisonTargets(murderer).length > 0;
+        return !needed || murderer.poisonDecided;
+      });
       const solosReady = living.every((p) => {
         if (!this.isSolo(p) || this.isSuddenDeath() || this.showdown) return true;
         if (this.incomingDuel(p.id)) return p.duelResponded;
@@ -3886,8 +4011,9 @@ export class GameRoom {
         }
         if (target) target.duelResponded = true;
       }
-      const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
-      if (murderer?.isAlive && !murderer.poisonDecided) murderer.poisonDecided = true;
+      for (const murderer of this.livingMurderers()) {
+        if (!murderer.poisonDecided) murderer.poisonDecided = true;
+      }
     }
   }
 
@@ -3993,16 +4119,139 @@ export class GameRoom {
   }
 
   private eligiblePoisonTargets(player: InternalPlayer): InternalPlayer[] {
-    return this.coLocatedOthers(player).filter((p) => p.lives > 1);
+    return this.coLocatedOthers(player).filter((p) => p.lives > 1 && p.role !== 'MURDERER');
+  }
+
+  private livingMurderers(): InternalPlayer[] {
+    return this.living().filter((player) => player.role === 'MURDERER');
+  }
+
+  private hasLivingMurderer(): boolean {
+    return this.livingMurderers().length > 0;
+  }
+
+  private murdererRevealList(): { id: string; name: string }[] {
+    return this.players
+      .filter((player) => player.role === 'MURDERER')
+      .map((player) => ({ id: player.id, name: player.name }));
+  }
+
+  private fellowMurderersFor(player: InternalPlayer): { id: string; name: string }[] {
+    return this.players
+      .filter((other) => other.role === 'MURDERER' && other.id !== player.id)
+      .map((other) => ({ id: other.id, name: other.name }));
+  }
+
+  private recruitTargets(player: InternalPlayer): InternalPlayer[] {
+    return this.living().filter((other) => other.id !== player.id && other.role === 'SURVIVOR');
+  }
+
+  private canRecruit(player: InternalPlayer): boolean {
+    return Boolean(
+      this.murdererId &&
+        player.id === this.murdererId &&
+        player.isAlive &&
+        player.role === 'MURDERER' &&
+        this.startingPlayerCount >= RECRUIT_MIN_PLAYERS &&
+        player.lives >= RECRUIT_LIVES &&
+        !this.recruitUsed &&
+        this.recruitTargets(player).length > 0 &&
+        this.phase === 'MOVEMENT' &&
+        !this.isSuddenDeath() &&
+        !this.showdown,
+    );
+  }
+
+  private maybeSpawnRoundUp(): void {
+    if (this.isSuddenDeath() || this.showdown) {
+      this.clearActiveRoundUp(false);
+      return;
+    }
+    if (this.activeRoundUp) {
+      const hex = this.map.find((item) => item.q === this.activeRoundUp!.q && item.r === this.activeRoundUp!.r);
+      if (hex && !hex.collapsed && isHexActive(hex)) return;
+      this.clearActiveRoundUp(this.roundUpTriggeredCount < this.roundUpSpawnedCount);
+    }
+    if (this.living().length < 3) return;
+    const retrying = this.roundUpSpawnedCount > this.roundUpTriggeredCount;
+    if (!retrying && this.roundUpSpawnedCount >= ROUND_UP_COUNT) return;
+    const slot = retrying ? this.roundUpTriggeredCount : this.roundUpSpawnedCount;
+    const dueRound = this.roundUpSpawnRounds[slot] ?? Number.POSITIVE_INFINITY;
+    if (!retrying && this.round < dueRound) return;
+    if (!canSpawnRoundUp({
+      suddenDeath: this.isSuddenDeath(),
+      showdown: this.showdown,
+      livingCount: this.living().length,
+      activeBox: this.activeRoundUp,
+      spawnedCount: this.roundUpSpawnedCount,
+      triggeredCount: this.roundUpTriggeredCount,
+    }) && !retrying) {
+      return;
+    }
+    const occupied = this.living().map((player) => ({ q: player.q, r: player.r }));
+    const hex = pickRoundUpHex(this.map, occupied, this.rng);
+    if (!hex) {
+      this.roundUpRetry = true;
+      return;
+    }
+    this.activeRoundUp = { q: hex.q, r: hex.r, spawnIndex: slot };
+    if (!retrying) this.roundUpSpawnedCount += 1;
+    this.roundUpRetry = false;
+    const label = hexBoardLabel(hex.q, hex.r);
+    const text = `A Round-up box appeared on hex ${label}.`;
+    this.roundUpBanner = `Round-up box on hex ${label}. Step on it to pull everyone else to the centre.`;
+    this.damageFeed.push(this.event('mystery', text));
+  }
+
+  private resolveRoundUpTrigger(): void {
+    if (!this.activeRoundUp) return;
+    const { q, r } = this.activeRoundUp;
+    const landers = this.living().filter((player) => player.q === q && player.r === r);
+    if (landers.length === 0) return;
+    const triggerer = landers.length === 1 ? landers[0]! : this.rng.pick(landers);
+    this.activeRoundUp = null;
+    this.roundUpTriggeredCount += 1;
+    this.roundUpRetry = false;
+    for (const player of this.living()) {
+      if (player.id === triggerer.id) continue;
+      player.prevQ = player.q;
+      player.prevR = player.r;
+      player.q = 0;
+      player.r = 0;
+    }
+    const others = this.living().length - 1;
+    const clash = others >= 3 ? 'Centre Brawl' : others === 2 ? 'centre Duel' : 'the centre';
+    const text = `Round-up! ${triggerer.name} stayed out. Everyone else was pulled to the centre for a ${clash}.`;
+    this.roundUpBanner = text;
+    this.damageFeed.push(this.event('mystery', text));
+  }
+
+  private clearRoundUpIfCollapsed(): void {
+    if (!this.activeRoundUp) return;
+    const hex = this.map.find((item) => item.q === this.activeRoundUp!.q && item.r === this.activeRoundUp!.r);
+    if (hex && !hex.collapsed && isHexActive(hex)) return;
+    const untriggered = this.roundUpTriggeredCount < this.roundUpSpawnedCount;
+    this.clearActiveRoundUp(untriggered);
+    if (untriggered) {
+      this.damageFeed.push(this.event('info', 'The Round-up box vanished when its hex fell.'));
+    }
+  }
+
+  private clearActiveRoundUp(retry: boolean): void {
+    this.activeRoundUp = null;
+    this.roundUpBanner = null;
+    this.roundUpRetry = retry;
   }
 
   private poisonTargetViews(player: InternalPlayer): { id: string; name: string; lives: number; protected: boolean }[] {
-    return this.coLocatedOthers(player).map((p) => ({
-      id: p.id,
-      name: p.name,
-      lives: p.lives,
-      protected: p.lives <= 1,
-    }));
+    return this.coLocatedOthers(player)
+      .filter((p) => p.role !== 'MURDERER')
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        lives: p.lives,
+        protected: p.lives <= 1,
+      }));
   }
 
   private hasSharedHex(): boolean {
@@ -4013,11 +4262,8 @@ export class GameRoom {
     const living = this.living();
     if (this.hasSharedHex()) return true;
     if (!this.isSuddenDeath() && !this.showdown && living.some((p) => this.isSolo(p) && this.duelRequestTargets(p).length > 0)) return true;
-    const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
-    return Boolean(
-      murderer?.isAlive &&
-        this.round >= this.poisonCooldownUntilRound &&
-        this.eligiblePoisonTargets(murderer).length > 0,
+    return this.livingMurderers().some((murderer) =>
+      this.round >= murderer.poisonCooldownUntilRound && this.eligiblePoisonTargets(murderer).length > 0,
     );
   }
 
@@ -4044,7 +4290,9 @@ export class GameRoom {
         type: 'role',
         message: player.role === 'MURDERER'
           ? 'You are the Murderer. Share a hex, then poison in secret. Nothing is announced now — the hit lands next round. You cannot poison a player with 1 life left.'
-          : 'You are a Survivor. One player is the secret Murderer. Watch Clues and use Accuse.',
+          : this.murdererId
+            ? 'You are a Survivor. One player is the secret Murderer. Watch Clues and use Accuse.'
+            : 'You are a Survivor. There is no Murderer this match. Last player standing wins.',
       };
     }
     if (this.phase === 'MOVEMENT') {
@@ -4057,10 +4305,14 @@ export class GameRoom {
         canCraftMedkit: player.lives < MAX_LIVES && canAfford(player.resources, CRAFT_COSTS.extraLife),
         canCraftDoubleMove: player.doubleMoveArmed || canAfford(player.resources, CRAFT_COSTS.doubleMove),
         doubleMoveArmed: player.doubleMoveArmed,
-        canAccuse: player.role === 'SURVIVOR' && !player.accusationUsed,
+        canAccuse: player.role === 'SURVIVOR' && !player.accusationUsed && this.hasLivingMurderer(),
         accusationTargets: this.living()
           .filter((p) => p.id !== player.id)
           .map((p) => ({ id: p.id, name: p.name })),
+        canRecruit: this.canRecruit(player),
+        recruitTargets: this.canRecruit(player)
+          ? this.recruitTargets(player).map((target) => ({ id: target.id, name: target.name }))
+          : undefined,
       };
     }
     if (this.phase === 'REVEAL_AND_BOX') {
@@ -4070,10 +4322,10 @@ export class GameRoom {
       const partners = this.pairPartners(player);
       const poisonReady =
         player.role === 'MURDERER' &&
-        this.round >= this.poisonCooldownUntilRound &&
+        this.round >= player.poisonCooldownUntilRound &&
         this.eligiblePoisonTargets(player).length > 0;
       const poisonTargets =
-        player.role === 'MURDERER' && this.round >= this.poisonCooldownUntilRound
+        player.role === 'MURDERER' && this.round >= player.poisonCooldownUntilRound
           ? this.poisonTargetViews(player)
           : undefined;
       if (partners) {

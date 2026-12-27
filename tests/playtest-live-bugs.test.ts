@@ -64,7 +64,7 @@ describe('hot potato multi-pass', () => {
 
 describe('life loss causes', () => {
   it('attributes duel, collapse, poison, and accusation losses on phone and wash-up', () => {
-    const room = makeRoom(3, 21);
+    const room = makeRoom(4, 21);
     readyAll(room);
     const murderer = room.players.find((player) => player.role === 'MURDERER')!;
     const victim = room.players.find((player) => player.id !== murderer.id)!;
@@ -72,7 +72,10 @@ describe('life loss causes', () => {
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
     room.placePlayer(other.id, 1, 0);
+    const extra = room.players.find((player) => player.id !== murderer.id && player.id !== victim.id && player.id !== other.id);
+    if (extra) room.placePlayer(extra.id, -1, 0);
     stayAll(room);
+    room.recentMiniGameKinds = ['tic_tac_toe', 'connect_four', 'rps', 'split_or_steal', 'hot_potato'];
     skipSolos(room);
     room.submitPoison(murderer.id, victim.id);
     resolveEncountersPeacefully(room);

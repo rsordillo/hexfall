@@ -222,13 +222,15 @@ describe('showdown and collapse floor', () => {
 
 describe('clues, feed, and duel cards', () => {
   it('records a structured clue when poison triggers', () => {
-    const room = makeRoom(3, 91);
+    const room = makeRoom(4, 91);
     readyAll(room);
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     const victim = room.players.find((p) => p.id !== murderer.id)!;
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
-    room.placePlayer(room.players.find((p) => p.id !== murderer.id && p.id !== victim.id)!.id, 1, 0);
+    const others = room.players.filter((p) => p.id !== murderer.id && p.id !== victim.id);
+    room.placePlayer(others[0]!.id, 1, 0);
+    if (others[1]) room.placePlayer(others[1].id, -1, 0);
     stayAll(room);
     skipSolos(room);
     if (room.phase === 'ENCOUNTER_DECISION') {

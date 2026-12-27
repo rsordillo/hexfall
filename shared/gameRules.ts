@@ -36,6 +36,12 @@ export function formatCraftCost(cost: Resources): string {
   ].filter(Boolean).join(' + ');
 }
 
+export const MURDERER_MIN_PLAYERS = 4;
+export const RECRUIT_MIN_PLAYERS = 8;
+export const RECRUIT_LIVES = 4;
+export const ROUND_UP_COUNT = 2;
+export const ROUND_UP_MIN_ALIVE = 3;
+
 export const TAP_TO_START_MS = 18_000;
 export const DUEL_ACCEPT_MS = 12_000;
 export const HEX_TAP_MS = 12_000;

@@ -216,7 +216,8 @@ function HexMap({
             data-hex={`${hex.q},${hex.r}`}
             data-cracking={cracking ? 'true' : undefined}
             data-here={showYou ? 'true' : undefined}
-            className={`${cracking ? 'hex-cracking' : ''} ${fallingKeys.has(`${hex.q},${hex.r}`) ? 'hex-falling' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
+            data-round-up={hex.roundUp && !hex.collapsed ? 'true' : undefined}
+            className={`${cracking ? 'hex-cracking' : ''} ${hex.roundUp && !hex.collapsed ? 'hex-roundup' : ''} ${fallingKeys.has(`${hex.q},${hex.r}`) ? 'hex-falling' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
             opacity={hex.collapsed ? 0.55 : unreachable ? 0.6 : 1}
             role={canTap ? 'button' : undefined}
             tabIndex={canTap ? 0 : undefined}
@@ -272,6 +273,14 @@ function HexMap({
               <g transform={`translate(${cx + 13}, ${cy - 15})`} pointerEvents="none" aria-hidden>
                 <circle r="8" fill="#FEF2F2" stroke="#DC2626" strokeWidth="1.4" />
                 <path d="M-2.6 -3.2 0.2 -0.4 -1.6 0.6 2.4 3.4" fill="none" stroke="#DC2626" strokeWidth="1.5" strokeLinecap="round" />
+              </g>
+            )}
+            {hex.roundUp && !hex.collapsed && (
+              <g className="hex-roundup-mark" transform={`translate(${cx}, ${cy - 2})`} pointerEvents="none" data-round-up="true">
+                <rect x="-22" y="-18" width="44" height="16" rx="8" fill="#7c3aed" />
+                <text textAnchor="middle" y="-6.5" fontSize="7.5" fontWeight="800" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
+                  Round-up
+                </text>
               </g>
             )}
             {isSelected && (
@@ -439,6 +448,7 @@ function hexMapPropsEqual(
       a.q !== b.q || a.r !== b.r || a.collapsed !== b.collapsed || a.cracking !== b.cracking
       || a.warning !== b.warning || a.tile !== b.tile
       || a.label !== b.label
+      || Boolean(a.roundUp) !== Boolean(b.roundUp)
     ) {
       return false;
     }

@@ -50,7 +50,7 @@ function forceMemoryDuel() {
 
 function forceMemoryBrawl() {
   for (let seed = 10; seed < 180; seed++) {
-    const room = makeRoom(3, seed);
+    const room = makeRoom(4, seed);
     readyAll(room);
     for (const player of room.players) room.placePlayer(player.id, 0, 0);
     stayAll(room);

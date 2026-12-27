@@ -6,7 +6,7 @@ import { MiniHex, RolePoisonDiagram, RoundLoopDiagram } from '../components/Game
 const STEPS = [
   {
     title: 'The Murderer',
-    sentence: 'One player is secretly the Murderer. They can poison someone on their hex; nothing is announced now, and the hit lands next round. They cannot poison a player with 1 life left. Survivors watch Clues and can Accuse once.',
+    sentence: 'With 4 or more players, one player is secretly the Murderer. They can poison someone on their hex; the hit lands next round. With 8 or more players, a Murderer on 4 lives can Recruit once. Matches with 2 or 3 players have no Murderer.',
     art: (
       <div className="space-y-3">
         <div className="flex items-center justify-center gap-2">
@@ -54,7 +54,7 @@ const STEPS = [
   },
   {
     title: 'Stay Inside',
-    sentence: 'A solid red border means that hex falls next round. Stay on Wood, Food, or Iron; last player standing wins.',
+    sentence: 'A solid red border means that hex falls next round. Twice a match, a Round-up box appears: step on it to pull everyone else to the centre. Last player standing wins.',
     art: (
       <div className="flex items-center justify-center gap-3">
         <span className="inline-flex items-center gap-1.5">

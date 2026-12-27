@@ -122,13 +122,15 @@ describe('host round wash-up', () => {
   });
 
   it('recaps a round with no contests, including life and tile changes but not who accused whom', () => {
-    const room = makeRoom(3, 5);
+    const room = makeRoom(4, 5);
     readyAll(room);
     const murderer = room.players.find((p) => p.id === room.murdererId)!;
     const [accuser, other] = room.players.filter((p) => p.id !== murderer.id);
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(accuser!.id, 1, 0);
     room.placePlayer(other!.id, 0, 1);
+    const extra = room.players.find((p) => p.id !== murderer.id && p.id !== accuser!.id && p.id !== other!.id);
+    if (extra) room.placePlayer(extra.id, -1, 0);
     const cracked = room.map.find((hex) => hex.q === 0 && hex.r === 1)!;
     cracked.cracking = true;
     accuser!.resources = { wood: 1, food: 2, iron: 1 };

@@ -108,6 +108,14 @@ describe('cracking collapse and connectivity', () => {
 
     const victim = room.players[0]!;
     room.placePlayer(victim.id, cracking.q, cracking.r);
+    for (const player of room.players.slice(1)) {
+      const park = room.map.find((hex) => !hex.collapsed && !(hex.q === cracking.q && hex.r === cracking.r) && !(hex.q === player.q && hex.r === player.r && room.living().filter((other) => other.q === hex.q && other.r === hex.r).length > 1));
+      if (player.q === cracking.q && player.r === cracking.r) {
+        const safe = room.map.find((hex) => !hex.collapsed && !(hex.q === cracking.q && hex.r === cracking.r))!;
+        room.placePlayer(player.id, safe.q, safe.r);
+      }
+      void park;
+    }
     const lives = victim.lives;
     playPeacefulRound(room);
 
@@ -128,6 +136,12 @@ describe('cracking collapse and connectivity', () => {
     victim.shields = 1;
     victim.shieldArmed = true;
     room.placePlayer(victim.id, cracking.q, cracking.r);
+    for (const player of room.players.slice(1)) {
+      if (player.q === cracking.q && player.r === cracking.r) {
+        const safe = room.map.find((hex) => !hex.collapsed && !(hex.q === cracking.q && hex.r === cracking.r))!;
+        room.placePlayer(player.id, safe.q, safe.r);
+      }
+    }
     playPeacefulRound(room);
     expect(victim.lives).toBe(3);
     expect(victim.shields).toBe(0);

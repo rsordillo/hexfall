@@ -3,7 +3,7 @@ import type { Avatar } from '../shared/types.ts';
 
 const emoji = (value: string): Avatar => ({ type: 'emoji', value });
 
-export function makeRoom(playerCount = 3, seed = 42): GameRoom {
+export function makeRoom(playerCount = 4, seed = 42): GameRoom {
   const room = new GameRoom({ roomCode: 'TEST', seed, timerScale: 1, presentationPacing: false });
   const names = ['Alex', 'Blair', 'Casey', 'Drew', 'Eden', 'Fran', 'Gus', 'Hope', 'Ivan', 'Jade', 'Kira', 'Luke', 'Mira', 'Nate', 'Omar', 'Pia', 'Quin', 'Rae', 'Seth', 'Tess'];
   const faces = ['🦊', '🐻', '🐼', '🦁', '🐸', '🐵', '🦄', '🐲', '🐺', '🐯', '🐨', '🐰', '🦉', '🐙', '🦋', '🐢', '🦈', '🐧', '🐝', '🦖'];
@@ -38,12 +38,13 @@ export function skipSolos(room: GameRoom, now = 4_000): void {
 export function resolveEncountersPeacefully(room: GameRoom, now = 5_000): void {
   if (room.phase === 'REVEAL_AND_BOX') room.expirePhase(now);
   if (room.phase !== 'ENCOUNTER_DECISION') return;
-  const murderer = room.players.find((p) => p.role === 'MURDERER' && p.isAlive);
-  if (murderer && room.phase === 'ENCOUNTER_DECISION' && !murderer.poisonDecided) {
-    try {
-      room.skipPoison(murderer.id, now);
-    } catch {
-      // Poison may not be available.
+  for (const murderer of room.players.filter((p) => p.role === 'MURDERER' && p.isAlive)) {
+    if (room.phase === 'ENCOUNTER_DECISION' && !murderer.poisonDecided) {
+      try {
+        room.skipPoison(murderer.id, now);
+      } catch {
+        // Poison may not be available.
+      }
     }
   }
   if (room.phase === 'ENCOUNTER_DECISION') {

@@ -39,6 +39,8 @@ Open the printed `https://….trycloudflare.com/host` URL on the TV or laptop. T
 2. Players scan the QR code or visit `/?room=ABCD`.
 3. Start with 2 players for a quick test, or 3–20 for a full match. In the lobby, choose how many bots to add, and turn Trivia on if you want quiz rounds. Trivia stays off unless the host enables it. If the room is full, a new human player takes a bot seat.
 4. Each round: move, craft, optionally accuse, play a game whenever two or more players share a hex, ready up, then watch the delayed damage feed. Finish a round on a Wood, Food, or Iron hex to earn that resource.
+5. Twice a match, a Round-up box appears on an empty hex. The player who steps on it stays out; everyone else is pulled to the centre for a mass brawl.
+6. A Murderer is assigned only with 4 or more players. With 8 or more players, the original Murderer can Recruit one Survivor once after reaching 4 lives. The recruited player becomes a Murderer and learns who recruited them.
 
 See [PLAN.md](./PLAN.md) for the locked v1 rules.
 

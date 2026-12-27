@@ -85,7 +85,7 @@ describe('map generation', () => {
 
 describe('Hexfall state machine', () => {
   it('never leaks murdererId or pending poison targets in public host state', () => {
-    const room = makeRoom(3);
+    const room = makeRoom(4);
     readyAll(room);
     const pub = room.toPublicState();
     const json = JSON.stringify(pub);
@@ -182,7 +182,7 @@ describe('Hexfall state machine', () => {
   });
 
   it('applies delayed poison at the end of the next round with vague wording', () => {
-    const room = makeRoom(3, 7);
+    const room = makeRoom(4, 7);
     readyAll(room);
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     const victim = room.players.find((p) => p.id !== murderer.id)!;
@@ -190,6 +190,8 @@ describe('Hexfall state machine', () => {
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
     room.placePlayer(other.id, 1, 0);
+    const extra = room.players.find((p) => p.id !== murderer.id && p.id !== victim.id && p.id !== other.id);
+    if (extra) room.placePlayer(extra.id, -1, 0);
 
     stayAll(room);
     skipSolos(room);
@@ -211,7 +213,7 @@ describe('Hexfall state machine', () => {
   });
 
   it('rewards a correct accusation and punishes a wrong one', () => {
-    const room = makeRoom(3, 11);
+    const room = makeRoom(4, 11);
     readyAll(room);
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     const accuser = room.players.find((p) => p.role === 'SURVIVOR')!;
@@ -238,7 +240,7 @@ describe('Hexfall state machine', () => {
   });
 
   it('caps bonus lives at 4 from a correct accusation or Medkit', () => {
-    const room = makeRoom(3, 71);
+    const room = makeRoom(4, 71);
     readyAll(room);
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     const accuser = room.players.find((p) => p.role === 'SURVIVOR')!;
@@ -261,7 +263,7 @@ describe('Hexfall state machine', () => {
   });
 
   it('lets a shield block poison, duel, FFA, mystery fail, and collapse damage', () => {
-    const room = makeRoom(3, 19);
+    const room = makeRoom(4, 19);
     readyAll(room);
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     const victim = room.players.find((p) => p.id !== murderer.id)!;
@@ -272,6 +274,8 @@ describe('Hexfall state machine', () => {
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
     room.placePlayer(other.id, 0, 0);
+    const extra = room.players.find((p) => p.id !== murderer.id && p.id !== victim.id && p.id !== other.id);
+    if (extra) room.placePlayer(extra.id, 1, 0);
     stayAll(room);
     skipSolos(room);
     room.submitPoison(murderer.id, victim.id);
@@ -328,6 +332,7 @@ describe('Hexfall state machine', () => {
     room.placePlayer(room.players[0]!.id, 0, 0);
     room.placePlayer(room.players[1]!.id, 0, 0);
     stayAll(room);
+    room.recentMiniGameKinds = ['tic_tac_toe', 'connect_four', 'rps', 'split_or_steal', 'hot_potato'];
     skipSolos(room);
     room.submitEncounter(room.players[0]!.id, 'fight');
     room.submitEncounter(room.players[1]!.id, 'fight');
@@ -353,7 +358,7 @@ describe('Hexfall state machine', () => {
   });
 
   it('continues after the Murderer is eliminated', () => {
-    const room = makeRoom(3, 43);
+    const room = makeRoom(4, 43);
     readyAll(room);
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     murderer.lives = 1;
@@ -364,7 +369,7 @@ describe('Hexfall state machine', () => {
     resolveEncountersPeacefully(room);
     finishMinigamesWithScores(room, {});
     expect(murderer.isAlive).toBe(false);
-    expect(room.living().length).toBe(2);
+    expect(room.living().length).toBe(3);
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
     finishSummary(room);
     expect(room.phase).toBe('MOVEMENT');

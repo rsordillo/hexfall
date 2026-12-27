@@ -31,9 +31,11 @@ export default function WinnerCelebration({
   variant?: 'host' | 'phone';
 }) {
   const winner = pub.players.find((player) => player.id === pub.winnerId);
-  const murderer = pub.murdererReveal
-    ? pub.players.find((player) => player.id === pub.murdererReveal?.id)
-    : undefined;
+  const murdererReveals = pub.murdererReveals?.length
+    ? pub.murdererReveals
+    : pub.murdererReveal
+      ? [pub.murdererReveal]
+      : [];
   const [dancing, setDancing] = useState(true);
   const reduced = prefersReducedMotion();
   const youWon = Boolean(youId && winner && youId === winner.id);
@@ -75,12 +77,19 @@ export default function WinnerCelebration({
       {variant === 'phone' && (
         <p className="winner-you">{youWon ? 'You won the match!' : winner ? `${winner.name} wins!` : 'Match over'}</p>
       )}
-      {pub.murdererReveal && (
-        <p className="winner-murderer">
-          Murderer:
-          {murderer ? <AvatarView avatar={murderer.avatar} size={variant === 'host' ? 28 : 22} /> : null}
-          <span>{pub.murdererReveal.name}</span>
-        </p>
+      {murdererReveals.length > 0 && (
+        <div className="winner-murderer">
+          {murdererReveals.length > 1 ? 'Murderers:' : 'Murderer:'}
+          {murdererReveals.map((reveal) => {
+            const murderer = pub.players.find((player) => player.id === reveal.id);
+            return (
+              <span key={reveal.id} className="inline-flex items-center gap-1">
+                {murderer ? <AvatarView avatar={murderer.avatar} size={variant === 'host' ? 28 : 22} /> : null}
+                <span>{reveal.name}</span>
+              </span>
+            );
+          })}
+        </div>
       )}
       <ul className="winner-highlights">
         {highlights.map((line) => (

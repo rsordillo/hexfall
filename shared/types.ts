@@ -93,6 +93,7 @@ export interface PublicHex {
   cracking: boolean;
   tile: TileKind | null;
   label: string;
+  roundUp?: boolean;
 }
 
 export interface PublicPlayer {
@@ -518,6 +519,8 @@ export interface PlayerPrompt {
   doubleMoveArmed?: boolean;
   canAccuse?: boolean;
   accusationTargets?: { id: string; name: string }[];
+  canRecruit?: boolean;
+  recruitTargets?: { id: string; name: string }[];
   poisonTargets?: { id: string; name: string; lives: number; protected: boolean }[];
   poisonReady?: boolean;
   encounterPartners?: { id: string; name: string }[];
@@ -621,6 +624,12 @@ export interface PrivatePlayerState {
   /** Murderer-only. Survivors never receive these fields. */
   poisonCooldownUntilRound?: number;
   poisonLockedTarget?: { id: string; name: string } | null;
+  fellowMurderers?: { id: string; name: string }[];
+  recruitedBy?: { id: string; name: string } | null;
+  recruitmentNotice?: string | null;
+  canRecruit?: boolean;
+  recruitUsed?: boolean;
+  recruitTargets?: { id: string; name: string }[];
 }
 
 export interface PublicRoomState {
@@ -642,6 +651,9 @@ export interface PublicRoomState {
   miniGames: PublicMiniGame[];
   winnerId: string | null;
   murdererReveal: { id: string; name: string } | null;
+  murdererReveals: { id: string; name: string }[];
+  hasMurderer: boolean;
+  roundUpBanner: string | null;
   outerWarning: boolean;
   activeRing: 0 | 1 | 2;
   collapseCountdown: number | null;
