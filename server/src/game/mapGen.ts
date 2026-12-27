@@ -15,7 +15,6 @@ export interface MapHex {
   r: number;
   ring: 0 | 1 | 2;
   tile: TileKind;
-  danger: boolean;
   revealed: boolean;
   collapsed: boolean;
   cracking: boolean;
@@ -150,31 +149,28 @@ export function spawnPositions(count: number, rng: Rng, activeKeys?: Set<string>
   return positions;
 }
 
-/** Balanced pool for the 18 inner + outer hexes. Centre Sanctuary is fixed separately. */
-export const RING_TILE_BAG: TileKind[] = [
-  'wood', 'wood', 'wood', 'wood',
-  'food', 'food', 'food', 'food',
-  'iron', 'iron', 'iron',
-  'safe', 'safe', 'safe',
-  'trap', 'trap', 'trap', 'trap',
+/** Balanced pool for all 19 hexes, including the centre. */
+export const TILE_BAG: TileKind[] = [
+  'wood', 'wood', 'wood', 'wood', 'wood', 'wood', 'wood',
+  'food', 'food', 'food', 'food', 'food', 'food',
+  'iron', 'iron', 'iron', 'iron', 'iron', 'iron',
 ];
+
+export function isPlayableTile(tile: string | null | undefined): tile is TileKind {
+  return tile === 'wood' || tile === 'food' || tile === 'iron';
+}
 
 export function generateMap(rng: Rng, playerCount = 6): MapHex[] {
   const coords = generateAxialGrid(2);
-  const ringCoords = coords.filter((c) => !(c.q === 0 && c.r === 0));
-  const tiles = rng.shuffle(RING_TILE_BAG);
-  const tileByKey = new Map(ringCoords.map((c, i) => [hexKey(c.q, c.r), tiles[i]!]));
+  const tiles = rng.shuffle(TILE_BAG);
+  const tileByKey = new Map(coords.map((c, i) => [hexKey(c.q, c.r), tiles[i]!]));
   const activeKeys = selectStartingActiveKeys(playerCount, rng);
-  const dangerResources: TileKind[] = ['wood', 'food', 'iron'];
   return coords.map((c) => {
-    const raw = c.q === 0 && c.r === 0 ? 'safe' : tileByKey.get(hexKey(c.q, c.r))!;
-    const danger = raw === 'trap';
     return {
       q: c.q,
       r: c.r,
       ring: hexRing(c.q, c.r) as 0 | 1 | 2,
-      tile: danger ? rng.pick(dangerResources) : raw,
-      danger,
+      tile: tileByKey.get(hexKey(c.q, c.r))!,
       revealed: false,
       collapsed: !activeKeys.has(hexKey(c.q, c.r)),
       cracking: false,

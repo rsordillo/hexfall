@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CampIcon, FoodIcon, HeartIcon, IronIcon, ShieldIcon, TrapIcon, WoodIcon } from '../components/Icons';
-import { RolePoisonDiagram, RoundLoopDiagram } from '../components/GameVisuals';
+import { FoodIcon, HeartIcon, IronIcon, ShieldIcon, WoodIcon } from '../components/Icons';
+import { MiniHex, RolePoisonDiagram, RoundLoopDiagram } from '../components/GameVisuals';
 
 const STEPS = [
   {
@@ -24,7 +24,7 @@ const STEPS = [
         <RoundLoopDiagram compact />
         <div className="flex items-center justify-center gap-3">
           <span className="chip" style={{ background: '#bbf7d0', color: '#166534' }}><WoodIcon size={18} /></span>
-          <span className="chip" style={{ background: '#fecdd3', color: '#991b1b' }}><FoodIcon size={18} /></span>
+          <span className="chip" style={{ background: '#fef08a', color: '#713f12' }}><FoodIcon size={18} /></span>
           <span className="chip" style={{ background: '#bfdbfe', color: '#1e40af' }}><IronIcon size={18} /></span>
         </div>
       </div>
@@ -54,11 +54,17 @@ const STEPS = [
   },
   {
     title: 'Stay Inside',
-    sentence: 'Tiles crack and fall each round. Stay on safe ground; last player standing wins.',
+    sentence: 'A solid red border means that hex falls next round. Stay on Wood, Food, or Iron; last player standing wins.',
     art: (
       <div className="flex items-center justify-center gap-3">
-        <span className="chip" style={{ background: '#fecaca', color: '#991b1b', outline: '2px solid #7f1d1d' }}><TrapIcon size={18} /> Crack</span>
-        <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}><CampIcon size={18} /> Centre</span>
+        <span className="inline-flex items-center gap-1.5">
+          <MiniHex look={{ fill: '#BBF7D0', stroke: '#DC2626', strokeWidth: 2.4, ink: '#166534', glyph: 'wood', crack: true }} size={16} title="Falls this round" />
+          <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Falls</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <MiniHex look={{ fill: '#F4F4F5', stroke: '#E4E4E7', ink: '#A1A1AA' }} size={16} title="Out" />
+          <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Out</span>
+        </span>
       </div>
     ),
   },

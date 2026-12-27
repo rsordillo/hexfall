@@ -23,6 +23,15 @@ function placeApart(room: ReturnType<typeof makeRoom>) {
   if (room.players[2]) room.placePlayer(room.players[2]!.id, -1, 0);
 }
 
+function keepApartHexes(room: ReturnType<typeof makeRoom>) {
+  for (const hex of room.map) {
+    if ((hex.q === 0 && hex.r === 0) || (hex.q === 1 && hex.r === 0) || (hex.q === -1 && hex.r === 0)) {
+      hex.collapsed = false;
+      hex.cracking = false;
+    }
+  }
+}
+
 function offerSoloGame(seed = 31) {
   const room = makeRoom(3, seed);
   readyAll(room);
@@ -157,6 +166,7 @@ describe('mystery game play and skip', () => {
     finishMinigamesWithScores(room, {});
     finishSummary(room);
     readyAll(room, 8_000);
+    keepApartHexes(room);
     placeApart(room);
     stayAll(room, 9_000);
     expect(room.round).toBe(2);
@@ -167,6 +177,7 @@ describe('mystery game play and skip', () => {
     finishMinigamesWithScores(room, {});
     finishSummary(room, 12_000);
     readyAll(room, 13_000);
+    keepApartHexes(room);
     placeApart(room);
     stayAll(room, 14_000);
     expect(room.round).toBe(3);
@@ -177,6 +188,7 @@ describe('mystery game play and skip', () => {
     finishMinigamesWithScores(room, {});
     finishSummary(room, 17_000);
     readyAll(room, 18_000);
+    keepApartHexes(room);
     placeApart(room);
     stayAll(room, 19_000);
     expect(room.round).toBe(4);

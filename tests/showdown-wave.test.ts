@@ -284,36 +284,25 @@ describe('mystery game pacing and contested hexes', () => {
     expect(room.syncFor(solo.id, false).private?.prompt.type).toBe('mystery');
   });
 
-  it('offers a Mystery Game on Sanctuary, resource hexes, and Danger when the player is alone', () => {
-    const sanctuary = makeRoom(3, 13);
-    readyAll(sanctuary);
-    sanctuary.placePlayer(sanctuary.players[0]!.id, 0, 0);
-    sanctuary.placePlayer(sanctuary.players[1]!.id, 1, 0);
-    sanctuary.placePlayer(sanctuary.players[2]!.id, -1, 0);
-    stayAll(sanctuary);
-    expect(sanctuary.players[0]!.mysteryOffered).toBe(true);
+  it('offers a Mystery Game on the centre and resource hexes when the player is alone', () => {
+    const centre = makeRoom(3, 13);
+    readyAll(centre);
+    centre.placePlayer(centre.players[0]!.id, 0, 0);
+    centre.placePlayer(centre.players[1]!.id, 1, 0);
+    centre.placePlayer(centre.players[2]!.id, -1, 0);
+    stayAll(centre);
+    expect(centre.players[0]!.mysteryOffered).toBe(true);
 
     const looted = makeRoom(3, 14);
     readyAll(looted);
     const hex = looted.map.find((h) => h.q === 1 && h.r === -1)!;
     hex.tile = 'wood';
-    hex.danger = false;
     hex.revealed = true;
     looted.placePlayer(looted.players[0]!.id, 1, -1);
     looted.placePlayer(looted.players[1]!.id, 0, 1);
     looted.placePlayer(looted.players[2]!.id, -1, 0);
     stayAll(looted);
     expect(looted.players[0]!.mysteryOffered).toBe(true);
-
-    const danger = makeRoom(3, 21);
-    readyAll(danger);
-    const trap = danger.map.find((h) => h.q === 1 && h.r === -1)!;
-    trap.danger = true;
-    danger.placePlayer(danger.players[0]!.id, 1, -1);
-    danger.placePlayer(danger.players[1]!.id, 0, 1);
-    danger.placePlayer(danger.players[2]!.id, -1, 0);
-    stayAll(danger);
-    expect(danger.players[0]!.mysteryOffered).toBe(true);
   });
 
   it('never sends a contested hex into a Mystery Game', () => {

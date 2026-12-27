@@ -134,7 +134,7 @@ describe('cracking collapse and connectivity', () => {
     expect(room.lastSummary.some((e) => e.kind === 'shield')).toBe(true);
   });
 
-  it('never marks the Centre Sanctuary and keeps remaining tiles connected across 120 seeds', () => {
+  it('never marks the centre hex and keeps remaining tiles connected across 120 seeds', () => {
     for (let seed = 1; seed <= 120; seed++) {
       const map = generateMap(createRng(seed), seed % 2 === 0 ? 4 : 9);
       const rng = createRng(seed + 99);
@@ -154,7 +154,7 @@ describe('cracking collapse and connectivity', () => {
     }
   });
 
-  it('enters Sudden Death when only the Centre Sanctuary remains', () => {
+  it('enters Sudden Death when only the centre hex remains', () => {
     const room = makeRoom(3, 81);
     readyAll(room);
     for (const player of room.players) room.placePlayer(player.id, 0, 0);

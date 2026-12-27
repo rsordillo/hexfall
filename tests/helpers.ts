@@ -13,8 +13,7 @@ export function makeRoom(playerCount = 3, seed = 42): GameRoom {
   }
   room.startGame(1_000);
   for (const hex of room.map) {
-    hex.tile = 'safe';
-    hex.danger = false;
+    hex.tile = 'wood';
     hex.revealed = true;
   }
   return room;

@@ -196,7 +196,7 @@ describe('murder feed alerts', () => {
     expect(murder!.text).toContain(victim.name);
     expect(murder!.text).toContain('was murdered on');
     expect(murder!.text).toContain(`(${hexBoardLabel(0, 0)})`);
-    expect(murder!.text.toLowerCase()).toMatch(/centre|safe|wood|food|iron/);
+    expect(murder!.text.toLowerCase()).toMatch(/wood|food|iron/);
     expect(room.toPublicState().map.find((h) => h.q === 0 && h.r === 0)?.label).toBe(hexBoardLabel(0, 0));
   });
 });

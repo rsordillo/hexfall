@@ -50,7 +50,7 @@ export function grantRandomResources(resources: Resources, rng: Rng, count = 1):
   return gained;
 }
 
-export function hexMysteryRewardKind(tile: TileKind | null | undefined, _danger = false): ResourceKind | null {
+export function hexMysteryRewardKind(tile: TileKind | null | undefined): ResourceKind | null {
   if (tile === 'wood' || tile === 'food' || tile === 'iron') return tile;
   return null;
 }

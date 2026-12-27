@@ -71,6 +71,9 @@ try {
   await host.goto(`${web.resolvedUrls.local[0]}host`);
   const roomCode = await host.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).innerText({ timeout: 5000 });
   const room = backend.rooms.get(roomCode);
+  const nodeSocketIds = () => new Set(phones.filter((entry) => entry.socket.connected).map((entry) => entry.socket.id));
+  const refreshHostSocketId = () => [...backend.io.sockets.sockets.keys()].find((id) => !nodeSocketIds().has(id));
+  let hostSocketId = refreshHostSocketId();
   assert.ok(await host.evaluate(() => JSON.parse(sessionStorage.getItem('hexfall.host')).hostToken));
   assert.equal(backend.rooms.size, 1);
   if (production) {
@@ -78,6 +81,7 @@ try {
     await host.reload();
     await host.getByRole('heading', { name: roomCode, exact: true }).waitFor({ timeout: 5000 });
     assert.equal(backend.rooms.size, 1);
+    hostSocketId = refreshHostSocketId();
   }
   let token;
   for (const name of ['Alex', 'Blair', 'Casey']) {
@@ -99,6 +103,7 @@ try {
   await host.getByText('Host disconnected. Reconnecting…', { exact: true }).waitFor({ timeout: 5000 });
   await host.getByText('Host disconnected. Reconnecting…', { exact: true }).waitFor({ state: 'hidden', timeout: 10000 });
   assert.equal(backend.rooms.size, 1, 'Host recovery must not create another room');
+  hostSocketId = refreshHostSocketId();
   const phone = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true });
   const phoneSync = await bufferStateSync(phone);
   await phone.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
@@ -125,7 +130,13 @@ try {
   for (const kind of ['precision', 'speed_tap', 'quick_draw']) {
     let latePhone, lateSync;
     if (kind === 'speed_tap') {
-      const phoneSockets = [...backend.io.sockets.sockets.values()].filter((s) => s.handshake.auth.playerToken === token);
+      const sockets = [...backend.io.sockets.sockets.values()];
+      const authed = sockets.filter((s) => s.handshake.auth.playerToken === token);
+      const nodeIds = new Set(phones.filter((entry) => entry.socket.connected).map((entry) => entry.socket.id));
+      hostSocketId = refreshHostSocketId() ?? hostSocketId;
+      const phoneSockets = authed.length > 0
+        ? authed
+        : sockets.filter((s) => s.id !== hostSocketId && !nodeIds.has(s.id));
       assert.equal(phoneSockets.length, 1);
       await phone.context().setOffline(true);
       phoneSockets[0].conn.close();
@@ -295,8 +306,7 @@ try {
   await skip.click();
   await waitForPhase(room, 'MOVEMENT');
   for (const tile of room.map) {
-    tile.tile = 'safe';
-    tile.danger = false;
+    tile.tile = 'wood';
     tile.cracking = false;
   }
   room.damageFeed.push({ id: 'previous-murder', kind: 'murder', text: 'Previous-round murder on Centre' });
@@ -405,16 +415,20 @@ try {
     timedRoom.expirePhase(now);
     assert.equal(timedRoom.phase, 'MOVEMENT');
     for (const tile of timedRoom.map) {
-      tile.tile = 'safe';
-      tile.danger = false;
+      tile.tile = 'wood';
       tile.cracking = false;
     }
-    timedRoom.living().forEach((player, index) => timedRoom.placePlayer(player.id, index - 1, 0));
+    const active = timedRoom.map.filter((hex) => !hex.collapsed);
+    timedRoom.living().forEach((player, index) => {
+      const hex = active[index] ?? active[0];
+      timedRoom.placePlayer(player.id, hex.q, hex.r);
+    });
     for (let i = 0; i < 6 && timedRoom.phase !== 'MINIGAMES_AND_BOXES'; i++) timedRoom.expirePhase(now);
     assert.equal(timedRoom.phase, 'MINIGAMES_AND_BOXES');
     const [victim] = timedRoom.living();
     victim.lives = 1;
-    timedRoom.pendingTraps = [victim.id];
+    const falling = timedRoom.map.find((hex) => hex.q === victim.q && hex.r === victim.r);
+    if (falling) falling.cracking = true;
     timedRoom.phaseEndsAt = Date.now();
     await tribute.waitFor({ timeout: 5000 });
     if (disconnect) {

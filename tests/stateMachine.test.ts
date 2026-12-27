@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateAxialGrid, generateMap, hexDistance, hexRing, RING_TILE_BAG, spawnPositions } from '../server/src/game/mapGen.ts';
+import { generateAxialGrid, generateMap, hexDistance, hexRing, TILE_BAG, spawnPositions } from '../server/src/game/mapGen.ts';
 import { createRng } from '../server/src/game/rng.ts';
 import { questionsForMatch, TRIVIA_BANK } from '../server/src/game/triviaBank.ts';
 import { AVATAR_MAX_BYTES, GameRoom, isValidAvatar } from '../server/src/game/stateMachine.ts';
@@ -37,28 +37,22 @@ describe('map generation', () => {
     expect(same.some((q) => q.tags.includes('36-60'))).toBe(true);
   });
 
-  it('keeps the Centre Sanctuary fixed and shuffles the other 18 tiles', () => {
-    expect(RING_TILE_BAG).toHaveLength(18);
+  it('shuffles Wood, Food, and Iron across all 19 hexes, including the centre', () => {
+    expect(TILE_BAG).toHaveLength(19);
     const a = generateMap(createRng(1));
     const b = generateMap(createRng(2));
-    expect(a.find((h) => h.q === 0 && h.r === 0)?.tile).toBe('safe');
-    expect(b.find((h) => h.q === 0 && h.r === 0)?.tile).toBe('safe');
-    const key = (map: typeof a) =>
-      map
-        .filter((h) => !(h.q === 0 && h.r === 0))
-        .map((h) => `${h.q},${h.r}:${h.tile}`)
-        .join('|');
+    expect(['wood', 'food', 'iron']).toContain(a.find((h) => h.q === 0 && h.r === 0)?.tile);
+    expect(['wood', 'food', 'iron']).toContain(b.find((h) => h.q === 0 && h.r === 0)?.tile);
+    const key = (map: typeof a) => map.map((h) => `${h.q},${h.r}:${h.tile}`).join('|');
     expect(key(a)).not.toBe(key(b));
-    const danger = a.filter((h) => h.danger);
-    expect(danger).toHaveLength(4);
-    expect(danger.every((h) => h.tile === 'wood' || h.tile === 'food' || h.tile === 'iron')).toBe(true);
-    expect(a.every((h) => h.tile !== 'trap')).toBe(true);
+    expect(a.every((h) => h.tile === 'wood' || h.tile === 'food' || h.tile === 'iron')).toBe(true);
     const counts = a.reduce<Record<string, number>>((acc, h) => {
-      if (h.q === 0 && h.r === 0) return acc;
       acc[h.tile] = (acc[h.tile] ?? 0) + 1;
       return acc;
     }, {});
-    expect((counts.wood ?? 0) + (counts.food ?? 0) + (counts.iron ?? 0) + (counts.safe ?? 0)).toBe(18);
+    expect(counts.wood).toBe(7);
+    expect(counts.food).toBe(6);
+    expect(counts.iron).toBe(6);
   });
 
   it('randomizes spawn positions for small and full boards', () => {
@@ -73,7 +67,7 @@ describe('map generation', () => {
     }
   });
 
-  it('spreads 13 to 20 players across non-sanctuary hexes', () => {
+  it('spreads 13 to 20 players across non-centre hexes', () => {
     for (const count of [13, 16, 20]) {
       const spots = spawnPositions(count, createRng(count + 3));
       expect(spots).toHaveLength(count);
@@ -159,14 +153,13 @@ describe('Hexfall state machine', () => {
 
     const host = room.toPublicState();
     expect(host.map.every((h) => h.tile !== null)).toBe(true);
-    expect(host.map.find((h) => h.q === 0 && h.r === 0)?.tile).toBe('safe');
+    expect(['wood', 'food', 'iron']).toContain(host.map.find((h) => h.q === 0 && h.r === 0)?.tile);
 
     const phone = room.syncFor(viewer.id, false).public;
     expect(phone.map).toEqual(host.map);
     const farHex = phone.map.find((h) => h.q === -2 && h.r === 2);
     expect(farHex?.tile).toBeTruthy();
     expect(farHex?.revealed).toBe(true);
-    expect(phone.map.some((h) => h.danger)).toBe(host.map.some((h) => h.danger));
     expect(phone.players.find((p) => p.id === room.players[2]!.id)?.q).toBe(-2);
   });
 
@@ -385,7 +378,10 @@ describe('Hexfall state machine', () => {
     room.players[1]!.lives = 1;
     room.players[0]!.resources = { wood: 3, food: 0, iron: 0 };
     room.players[1]!.resources = { wood: 0, food: 1, iron: 0 };
-    room.pendingTraps = [room.players[0]!.id, room.players[1]!.id];
+    room.placePlayer(room.players[0]!.id, 1, 0);
+    room.placePlayer(room.players[1]!.id, -1, 0);
+    room.map.find((h) => h.q === 1 && h.r === 0)!.cracking = true;
+    room.map.find((h) => h.q === -1 && h.r === 0)!.cracking = true;
     stayAll(room);
     skipSolos(room);
     resolveEncountersPeacefully(room);
@@ -487,7 +483,7 @@ describe('Hexfall state machine', () => {
     const soloGame = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
     expect(soloGame).toBeTruthy();
     const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
-    hex.tile = 'safe';
+    hex.tile = 'wood';
     const before = solo.resources.wood + solo.resources.food + solo.resources.iron;
     room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 }, soloGame!.playStartsAt + 40);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);

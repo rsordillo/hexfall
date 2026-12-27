@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { MiniGameKind, Phase, PlayerPrompt, PublicHex, SplitOrStealChoice } from '@shared/types';
-import { CampIcon, FoodIcon, HeartIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from './Icons';
+import { FoodIcon, HeartIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from './Icons';
 
 const FONT = 'Plus Jakarta Sans, sans-serif';
 
@@ -142,14 +142,13 @@ type HexLook = {
   fill: string;
   stroke: string;
   strokeWidth?: number;
-  dash?: string;
   ink?: string;
   you?: boolean;
   picked?: boolean;
   pulse?: boolean;
   crack?: boolean;
   mystery?: boolean;
-  glyph?: 'wood' | 'food' | 'iron' | 'safe' | 'trap' | 'star' | 'none';
+  glyph?: 'wood' | 'food' | 'iron' | 'star' | 'none';
 };
 
 export function MiniHex({
@@ -169,10 +168,8 @@ export function MiniHex({
     look.glyph === 'wood' ? WoodIcon
       : look.glyph === 'food' ? FoodIcon
         : look.glyph === 'iron' ? IronIcon
-          : look.glyph === 'safe' ? CampIcon
-            : look.glyph === 'trap' ? TrapIcon
-              : look.glyph === 'star' ? StarIcon
-                : null;
+          : look.glyph === 'star' ? StarIcon
+            : null;
   return (
     <svg width={box} height={box} viewBox={`0 0 ${box} ${box}`} aria-hidden={title ? undefined : true} role={title ? 'img' : undefined} aria-label={title}>
       <polygon
@@ -181,7 +178,6 @@ export function MiniHex({
         fill={look.fill}
         stroke={look.stroke}
         strokeWidth={look.strokeWidth ?? 1.6}
-        strokeDasharray={look.dash}
         strokeLinejoin="round"
       />
       {look.you && (
@@ -200,8 +196,8 @@ export function MiniHex({
       )}
       {look.crack && (
         <g transform={`translate(${cx + 8}, ${cy - 8})`}>
-          <circle r="5.2" fill="#FEF2F2" stroke="#7F1D1D" strokeWidth="1.1" />
-          <path d="M-1.8 -2.2 0.2 -0.2 -1.1 0.5 1.7 2.4" fill="none" stroke="#7F1D1D" strokeWidth="1.2" strokeLinecap="round" />
+          <circle r="5.2" fill="#FEF2F2" stroke="#DC2626" strokeWidth="1.1" />
+          <path d="M-1.8 -2.2 0.2 -0.2 -1.1 0.5 1.7 2.4" fill="none" stroke="#DC2626" strokeWidth="1.2" strokeLinecap="round" />
         </g>
       )}
       {look.mystery && (
@@ -222,10 +218,8 @@ export function MiniHex({
 
 const TILE_LOOK: Record<string, HexLook> = {
   wood: { fill: '#BBF7D0', stroke: '#E4E4E7', ink: '#166534', glyph: 'wood' },
-  food: { fill: '#FECDD3', stroke: '#E4E4E7', ink: '#991B1B', glyph: 'food' },
+  food: { fill: '#FEF08A', stroke: '#E4E4E7', ink: '#713F12', glyph: 'food' },
   iron: { fill: '#BFDBFE', stroke: '#E4E4E7', ink: '#1E40AF', glyph: 'iron' },
-  safe: { fill: '#FEF08A', stroke: '#E4E4E7', ink: '#713F12', glyph: 'safe' },
-  centre: { fill: '#E9D5FF', stroke: '#E4E4E7', ink: '#5B21B6', glyph: 'star' },
 };
 
 export function HexStateLegend({ compact = false, showMoveStates = false }: { compact?: boolean; showMoveStates?: boolean }) {
@@ -233,11 +227,9 @@ export function HexStateLegend({ compact = false, showMoveStates = false }: { co
     { label: 'Wood', look: TILE_LOOK.wood! },
     { label: 'Food', look: TILE_LOOK.food! },
     { label: 'Iron', look: TILE_LOOK.iron! },
-    { label: 'Safe', look: TILE_LOOK.safe! },
-    { label: 'Centre', look: TILE_LOOK.centre! },
-    { label: 'Mystery', look: { fill: '#F4F4F5', stroke: '#E4E4E7', mystery: true } },
-    { label: 'Trap -1', look: { fill: '#F4F4F5', stroke: '#DC2626', strokeWidth: 2.4, ink: '#71717A', glyph: 'trap' } },
-    { label: 'Falls this round', look: { fill: '#F4F4F5', stroke: '#7F1D1D', strokeWidth: 2.4, dash: '5 3', crack: true }, wrapClass: 'hex-cracking' },
+    { label: 'Out', look: { fill: '#F4F4F5', stroke: '#E4E4E7', ink: '#A1A1AA' } },
+    { label: 'Mystery', look: { fill: '#FEF08A', stroke: '#E4E4E7', mystery: true } },
+    { label: 'Falls this round', look: { fill: '#F4F4F5', stroke: '#DC2626', strokeWidth: 2.4, crack: true }, wrapClass: 'hex-cracking' },
   ];
   if (showMoveStates) {
     items.push(
@@ -738,7 +730,7 @@ export function RoundLoopDiagram({ compact = false }: { compact?: boolean }) {
               <g transform={`translate(${step.x + 29}, 26)`} color="#18181b"><PhoneIcon size={26} /></g>
             )}
             {i === 3 && (
-              <polygon className="hex-face" points={hexPoints(step.x + 41, 42, 18)} fill="#F4F4F5" stroke="#7F1D1D" strokeWidth="2.2" strokeDasharray="5 3" />
+              <polygon className="hex-face" points={hexPoints(step.x + 41, 42, 18)} fill="#F4F4F5" stroke="#DC2626" strokeWidth="2.4" />
             )}
             <text x={step.x + 41} y="90" textAnchor="middle" fontSize={labelSize} fontWeight="800" fill="#18181b" fontFamily={FONT}>{step.label}</text>
             {i < 3 && (
@@ -812,12 +804,11 @@ export function WashupHexMap({ map, collapsed }: { map: PublicHex[]; collapsed: 
             <polygon
               points={hexPoints(x, y, size - 1.5)}
               fill={justFell ? '#fecaca' : collapsedNow ? '#F4F4F5' : '#BBF7D0'}
-              stroke={justFell ? '#7F1D1D' : collapsedNow ? '#E4E4E7' : '#86efac'}
+              stroke={justFell ? '#DC2626' : collapsedNow ? '#E4E4E7' : '#86efac'}
               strokeWidth={justFell ? 2.4 : 1.2}
-              strokeDasharray={justFell ? '4 3' : undefined}
               opacity={collapsedNow && !justFell ? 0.45 : 1}
             />
-            <text x={x} y={y + 3} textAnchor="middle" fontSize="7" fontWeight="700" fill={justFell ? '#7F1D1D' : '#3F3F46'} fontFamily={FONT}>
+            <text x={x} y={y + 3} textAnchor="middle" fontSize="7" fontWeight="700" fill={justFell ? '#DC2626' : '#3F3F46'} fontFamily={FONT}>
               {hex.label}
             </text>
           </g>
@@ -839,7 +830,7 @@ export function CraftCost({
   light?: boolean;
 }) {
   const woodInk = light ? '#dcfce7' : '#166534';
-  const foodInk = light ? '#fecdd3' : '#991b1b';
+  const foodInk = light ? '#fef08a' : '#713f12';
   const ironInk = light ? '#dbeafe' : '#1e40af';
   return (
     <span className="mt-0.5 inline-flex items-center justify-center gap-1" aria-hidden>

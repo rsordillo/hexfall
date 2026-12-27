@@ -119,7 +119,8 @@ describe('human pacing', () => {
     while (room.phase !== 'MINIGAMES_AND_BOXES') room.expirePhase(8000);
     const victim = room.players[0]!;
     victim.lives = 1;
-    room.pendingTraps = [victim.id];
+    const falling = room.map.find((hex) => hex.q === victim.q && hex.r === victim.r);
+    if (falling) falling.cracking = true;
     if (room.miniGames.length > 0) {
       for (const game of room.miniGames) {
         for (const id of game.playerIds) {

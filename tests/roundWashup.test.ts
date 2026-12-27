@@ -73,12 +73,12 @@ describe('host round wash-up', () => {
     expect(room.toPublicState().roundWashup!.contests[0]?.kind).toBe('precision');
   });
 
-  it('does not damage the only contestant still alive after traps', () => {
+  it('does not damage the only contestant still alive after the others are eliminated', () => {
     const { room } = openGroupContest('precision');
-    const [survivor, ...trapped] = room.players;
-    for (const player of trapped) {
-      player.lives = 1;
-      room.pendingTraps.push(player.id);
+    const [survivor, ...fallen] = room.players;
+    for (const player of fallen) {
+      player.lives = 0;
+      player.isAlive = false;
     }
     room.expirePhase(room.phaseEndsAt!);
     expect(room.toPublicState().roundWashup?.changes.some(({ id }) => id === survivor!.id)).toBe(false);
