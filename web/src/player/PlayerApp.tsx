@@ -509,6 +509,40 @@ export default function PlayerApp() {
         </section>
       )}
 
+      {prompt.type === 'duel_request' && (
+        <Card title="Challenge a Duel">
+          <p className="text-body mb-3">You are alone. Request a duel with another player, or skip and play a solo game.</p>
+          <div className="space-y-2">
+            {(prompt.duelTargets ?? []).map((target) => (
+              <button
+                key={target.id}
+                className="btn btn-danger w-full"
+                onClick={() => socket.emit('player:duelRequest', { targetId: target.id })}
+              >
+                Challenge {target.name}
+              </button>
+            ))}
+            <button className="btn btn-ghost w-full" onClick={() => socket.emit('player:duelSkip')}>
+              Skip
+            </button>
+          </div>
+        </Card>
+      )}
+
+      {prompt.type === 'duel_challenge' && (
+        <Card title="Duel Challenge">
+          <p className="text-body mb-3">{prompt.message}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn btn-primary" onClick={() => socket.emit('player:duelRespond', { accept: true })}>
+              Accept
+            </button>
+            <button className="btn btn-ghost" onClick={() => socket.emit('player:duelRespond', { accept: false })}>
+              Decline
+            </button>
+          </div>
+        </Card>
+      )}
+
       {(prompt.type === 'encounter' || prompt.type === 'poison' || (prompt.type === 'wait' && prompt.encounterPartners?.length)) && (
         <Card title={prompt.type === 'poison' ? 'Poison' : prompt.encounterPartners?.length ? 'Duel' : 'Wait'}>
           {prompt.encounterPartners && prompt.encounterPartners.length > 0 && (
@@ -549,8 +583,8 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && <Card title="Locked">Waiting</Card>}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} />}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && <Card title="Locked">Waiting</Card>}
       {prompt.type === 'wait' && !prompt.encounterPartners?.length && <Card title="Wait">{prompt.message}</Card>}
       {prompt.type === 'summary' && prompt.estimateReveal && <EstimateRevealBar reveal={prompt.estimateReveal} />}
       {prompt.type === 'summary' && (

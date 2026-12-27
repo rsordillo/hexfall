@@ -102,17 +102,46 @@ export function innerRingOrdered(): Axial[] {
 }
 
 export function usesSmallBoard(playerCount: number): boolean {
-  return playerCount >= 2 && playerCount <= 5;
+  return startingActiveHexCount(playerCount) <= 7;
 }
 
-export function spawnPositions(count: number, rng: Rng): Axial[] {
-  const pool = usesSmallBoard(count)
-    ? innerRingOrdered()
-    : count <= 12
-      ? outerRingOrdered()
-      : generateAxialGrid(2).filter((h) => !(h.q === 0 && h.r === 0));
-  const offset = rng.int(pool.length);
-  const rotated = pool.map((_, i) => pool[(i + offset) % pool.length]!);
+export function startingActiveHexCount(playerCount: number): number {
+  return Math.min(19, Math.max(3, playerCount + 4));
+}
+
+export function startingBlankHexCount(playerCount: number): number {
+  return 19 - startingActiveHexCount(playerCount);
+}
+
+export function selectStartingActiveKeys(playerCount: number, rng: Rng): Set<string> {
+  const target = startingActiveHexCount(playerCount);
+  const active = new Set<string>(['0,0']);
+  while (active.size < target) {
+    const frontier: Axial[] = [];
+    for (const key of active) {
+      const [q, r] = key.split(',').map(Number);
+      for (const next of neighbors(q!, r!)) {
+        if (hexRing(next.q, next.r) > 2) continue;
+        if (active.has(hexKey(next.q, next.r))) continue;
+        if (!frontier.some((hex) => sameHex(hex, next))) frontier.push(next);
+      }
+    }
+    if (frontier.length === 0) break;
+    const minRing = Math.min(...frontier.map((hex) => hexRing(hex.q, hex.r)));
+    const inner = frontier.filter((hex) => hexRing(hex.q, hex.r) === minRing);
+    const pick = rng.pick(inner.length > 0 ? inner : frontier);
+    active.add(hexKey(pick.q, pick.r));
+  }
+  return active;
+}
+
+export function spawnPositions(count: number, rng: Rng, activeKeys?: Set<string>): Axial[] {
+  const allowed = activeKeys ?? selectStartingActiveKeys(count, rng);
+  const active = generateAxialGrid(2).filter((hex) => allowed.has(hexKey(hex.q, hex.r)) && !(hex.q === 0 && hex.r === 0));
+  const pool = active.length > 0 ? active : innerRingOrdered().filter((hex) => allowed.has(hexKey(hex.q, hex.r)));
+  const ordered = pool.length > 0 ? pool : [{ q: 0, r: 0 }];
+  const offset = rng.int(ordered.length);
+  const rotated = ordered.map((_, i) => ordered[(i + offset) % ordered.length]!);
   const positions: Axial[] = [];
   for (let i = 0; i < count; i++) {
     positions.push(rotated[i % rotated.length]!);
@@ -134,7 +163,7 @@ export function generateMap(rng: Rng, playerCount = 6): MapHex[] {
   const ringCoords = coords.filter((c) => !(c.q === 0 && c.r === 0));
   const tiles = rng.shuffle(RING_TILE_BAG);
   const tileByKey = new Map(ringCoords.map((c, i) => [hexKey(c.q, c.r), tiles[i]!]));
-  const smallBoard = usesSmallBoard(playerCount);
+  const activeKeys = selectStartingActiveKeys(playerCount, rng);
   const dangerResources: TileKind[] = ['wood', 'food', 'iron'];
   return coords.map((c) => {
     const raw = c.q === 0 && c.r === 0 ? 'safe' : tileByKey.get(hexKey(c.q, c.r))!;
@@ -146,7 +175,7 @@ export function generateMap(rng: Rng, playerCount = 6): MapHex[] {
       tile: danger ? rng.pick(dangerResources) : raw,
       danger,
       revealed: false,
-      collapsed: smallBoard && hexRing(c.q, c.r) === 2,
+      collapsed: !activeKeys.has(hexKey(c.q, c.r)),
       cracking: false,
     };
   });

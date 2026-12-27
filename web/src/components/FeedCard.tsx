@@ -17,6 +17,9 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   rps: 'RPS',
   hex_tap: 'Hex Tap',
   quick_draw: 'Quick Draw',
+  hot_potato: 'Hot Potato',
+  speed_tap: 'Speed Tap',
+  card_higher_lower: 'Cards',
 };
 
 export default function FeedCard({

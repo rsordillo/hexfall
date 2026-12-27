@@ -52,6 +52,17 @@ export function resolveEncountersPeacefully(room: GameRoom, now = 5_000): void {
       // Poison may not be available.
     }
   }
+  if (room.phase === 'ENCOUNTER_DECISION') {
+    for (const p of room.living()) {
+      const alone = room.living().filter((o) => o.q === p.q && o.r === p.r).length === 1;
+      if (!alone) continue;
+      try {
+        if (!p.duelSkipped && !p.duelTargetId) room.skipDuelRequest(p.id, now);
+      } catch {
+        // Challenge prompts resolve on timeout.
+      }
+    }
+  }
   if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(Math.max(now + 20_000, Date.now()));
 }
 
@@ -61,7 +72,18 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
   for (const game of room.miniGames) {
     for (const id of game.playerIds) {
       if (game.submitted[id]) continue;
-      game.results[id] = scores[id] ?? 800;
+      game.results[id] = scores[id] ?? (game.mode === 'solo' ? 1000 : 800);
+      if (game.mode === 'solo') {
+        if (game.kind === 'memory') {
+          const sequence = game.memorySequences[id] ?? game.memorySequence;
+          game.memoryCorrect[id] = sequence.length;
+          game.memoryTaps[id] = [...sequence];
+        }
+        if (game.kind === 'hex_tap' && game.hexTap) game.hexTap.scores[id] = 10;
+        if (game.kind === 'precision') game.results[id] = 1000;
+        if (game.kind === 'blind') game.results[id] = 10000;
+        if (game.kind === 'reaction') game.results[id] = 9000;
+      }
       game.submitted[id] = true;
       game.submittedAt[id] = now;
       const player = room.playerById(id);

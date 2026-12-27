@@ -502,6 +502,30 @@ export default function HostApp() {
                         {g.quickDraw.phase === 'draw' ? 'DRAW!' : g.quickDraw.phase === 'wait' ? 'Wait' : 'Quick Draw'} · R{g.quickDraw.round}
                       </p>
                     )}
+                    {g.hotPotato && (
+                      <p className="mt-2 text-body hot-potato-bomb rounded-xl px-3 py-2">
+                        Bomb: {g.hotPotato.holderName}{g.hotPotato.exploding ? ' · BOOM!' : ''}
+                      </p>
+                    )}
+                    {g.speedTap && (
+                      <p className="mt-2 text-body">
+                        {g.playerIds.map((id) => {
+                          const player = pub.players.find((p) => p.id === id);
+                          return (
+                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+                              {player && <AvatarView avatar={player.avatar} size={20} />}
+                              {player?.name} {g.speedTap!.scores[id] ?? 0}
+                            </span>
+                          );
+                        })}
+                      </p>
+                    )}
+                    {g.cardHigherLower && (
+                      <p className="mt-2 text-body">Face card {g.cardHigherLower.face.label}</p>
+                    )}
+                    {(g.mode === 'brawl' || g.mode === 'ffa') && (
+                      <p className="mt-1 text-meta">Brawl</p>
+                    )}
                   </div>
                 ))}
               </div>

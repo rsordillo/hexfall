@@ -1,6 +1,6 @@
 export type RpsThrow = 'rock' | 'paper' | 'scissors';
 
-export const RPS_THROW_MS = 5000;
+export const RPS_THROW_MS = 12_000;
 export const RPS_WIN_TARGET = 2;
 export const RPS_MAX_ROUNDS = 5;
 

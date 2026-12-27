@@ -3,7 +3,7 @@ export type ConnectFourCell = ConnectFourDisc | null;
 
 export const CONNECT_FOUR_COLS = 5;
 export const CONNECT_FOUR_ROWS = 4;
-export const CONNECT_FOUR_TURN_MS = 7000;
+export const CONNECT_FOUR_TURN_MS = 15_000;
 export const CONNECT_FOUR_SIZE = CONNECT_FOUR_COLS * CONNECT_FOUR_ROWS;
 
 export function emptyConnectFourBoard(): ConnectFourCell[] {

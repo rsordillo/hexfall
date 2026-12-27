@@ -26,11 +26,14 @@ export type MiniGameKind =
   | 'connect_four'
   | 'rps'
   | 'hex_tap'
-  | 'quick_draw';
+  | 'quick_draw'
+  | 'hot_potato'
+  | 'speed_tap'
+  | 'card_higher_lower';
 export type SplitOrStealChoice = 'split' | 'steal';
 export type RpsThrow = 'rock' | 'paper' | 'scissors';
 export type ConnectFourDisc = 'R' | 'Y';
-export type MiniGameMode = '1v1' | 'ffa' | 'solo';
+export type MiniGameMode = '1v1' | 'ffa' | 'brawl' | 'solo';
 export type EncounterChoice = 'truce' | 'fight';
 export type MysteryChoice = 'flip' | 'skip' | 'open';
 export type MysteryOutcome = 'resources' | 'challenge' | 'skip';
@@ -123,7 +126,7 @@ export interface DuelCard {
 export interface DamageEvent {
   id: string;
   text: string;
-  kind: 'duel' | 'ffa' | 'mystery' | 'accusation' | 'collapse' | 'poison' | 'murder' | 'trap' | 'shield' | 'heal' | 'elim' | 'info';
+  kind: 'duel' | 'ffa' | 'brawl' | 'mystery' | 'accusation' | 'collapse' | 'poison' | 'murder' | 'trap' | 'shield' | 'heal' | 'elim' | 'info';
   severity?: 'danger';
   duel?: DuelCard;
 }
@@ -205,6 +208,21 @@ export interface PublicMiniGame {
     winnerId: string | null;
     draw: boolean;
   };
+  hotPotato?: {
+    holderId: string;
+    holderName: string;
+    exploding: boolean;
+    loserId: string | null;
+  };
+  speedTap?: {
+    scores: Record<string, number>;
+    endsAt: number;
+  };
+  cardHigherLower?: {
+    face: { rank: number; suit: string; label: string };
+    turnPlayerId: string | null;
+    loserId: string | null;
+  };
   prompt?: string;
   progress?: string;
 }
@@ -212,7 +230,7 @@ export interface PublicMiniGame {
 export interface PublicEncounter {
   hex: Axial;
   playerIds: string[];
-  kind: 'solo' | 'pair' | 'ffa';
+  kind: 'solo' | 'pair' | 'ffa' | 'brawl';
 }
 
 export interface TriviaPublic {
@@ -326,6 +344,36 @@ export interface HexTapPublic {
   startedAt: number;
 }
 
+export interface HotPotatoPublic {
+  holderId: string;
+  holderName: string;
+  youHold: boolean;
+  targets: { id: string; name: string }[];
+  canPass: boolean;
+  exploding: boolean;
+  loserId: string | null;
+  endsAt: number;
+}
+
+export interface SpeedTapPublic {
+  taps: number;
+  endsAt: number;
+  durationMs: number;
+  locked: boolean;
+}
+
+export interface CardHigherLowerPublic {
+  face: { rank: number; suit: string; label: string };
+  next?: { rank: number; suit: string; label: string } | null;
+  turnPlayerId: string | null;
+  yourTurn: boolean;
+  turnEndsAt: number | null;
+  lastGuess: 'higher' | 'lower' | null;
+  lastResult: 'win' | 'lose' | 'push' | null;
+  loserId: string | null;
+  resultMessage?: string;
+}
+
 export interface QuickDrawPublic {
   round: number;
   maxRounds: number;
@@ -360,6 +408,8 @@ export interface PlayerPrompt {
     | 'move'
     | 'mystery'
     | 'encounter'
+    | 'duel_request'
+    | 'duel_challenge'
     | 'poison'
     | 'minigame'
     | 'wait'
@@ -380,6 +430,9 @@ export interface PlayerPrompt {
   poisonTargets?: { id: string; name: string }[];
   poisonReady?: boolean;
   encounterPartners?: { id: string; name: string }[];
+  duelTargets?: { id: string; name: string }[];
+  duelFrom?: { id: string; name: string };
+  duelEndsAt?: number | null;
   miniGame?: {
     id: string;
     kind: MiniGameKind;
@@ -396,12 +449,20 @@ export interface PlayerPrompt {
     rps?: RpsPublic;
     hexTap?: HexTapPublic;
     quickDraw?: QuickDrawPublic;
+    hotPotato?: HotPotatoPublic;
+    speedTap?: SpeedTapPublic;
+    cardHigherLower?: CardHigherLowerPublic;
     answerFeedback?: AnswerFeedback;
     locked?: boolean;
     reactionDelayMs?: number;
     edgeActive: boolean;
     durationMs: number;
     remainingMs: number;
+    readyMs: number;
+    readyEndsAt: number;
+    playStartsAt: number;
+    rules: string;
+    title: string;
   };
 }
 

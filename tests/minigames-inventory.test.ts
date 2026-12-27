@@ -43,72 +43,12 @@ describe('trivia and estimate banks', () => {
   });
 });
 
-describe('two-question trivia and estimate scoring', () => {
-  it('requires 2/2 trivia answers to pass a solo challenge', () => {
-    const { room, solo, game } = forceSoloChallenge(200, 'trivia');
-    const first = game.triviaViews[solo.id]![0]!;
-    room.submitMinigame(solo.id, { gameId: game.id, triviaIndex: first.answer, elapsedMs: 300 }, game.startedAt + 300);
-    expect(solo.miniGameSubmitted).toBe(false);
-    expect(room.syncFor(solo.id, false).private?.prompt.miniGame?.trivia?.questionNumber).toBe(2);
-    const second = game.triviaViews[solo.id]![1]!;
-    room.submitMinigame(solo.id, {
-      gameId: game.id,
-      triviaIndex: (second.answer + 1) % second.options.length,
-      elapsedMs: 300,
-    }, game.startedAt + 600);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    expect(solo.edge).toBe(0);
-    expect(solo.lives).toBe(2);
-  });
-
-  it('scores competitive trivia by correct count then total time', () => {
-    let room = makeRoom(2, 102);
-    let game = undefined as (typeof room.miniGames)[0] | undefined;
-    for (let seed = 102; seed < 180; seed++) {
-      room = makeRoom(2, seed);
-      readyAll(room);
-      room.placePlayer(room.players[0]!.id, 0, 0);
-      room.placePlayer(room.players[1]!.id, 0, 0);
-      stayAll(room);
-      room.recentMiniGameKinds = DUEL_MINI_GAME_KINDS.filter((item) => item !== 'trivia');
-      skipSolos(room);
-      room.submitEncounter(room.players[0]!.id, 'fight');
-      room.submitEncounter(room.players[1]!.id, 'fight');
-      const murderer = room.players.find((p) => p.role === 'MURDERER' && p.isAlive);
-      if (murderer && room.phase === 'ENCOUNTER_DECISION') {
-        try { room.skipPoison(murderer.id); } catch { /* optional */ }
-      }
-      if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
-      if (room.miniGames[0]?.kind === 'trivia') {
-        game = room.miniGames[0];
-        break;
-      }
-    }
-    expect(game?.kind).toBe('trivia');
-    const a = room.players[0]!;
-    const b = room.players[1]!;
-    for (let i = 0; i < 2; i++) {
-      room.submitMinigame(a.id, { gameId: game!.id, triviaIndex: game!.triviaViews[a.id]![i]!.answer, elapsedMs: 800 });
-      const view = game!.triviaViews[b.id]![i]!;
-      const choice = i === 0 ? view.answer : (view.answer + 1) % view.options.length;
-      room.submitMinigame(b.id, { gameId: game!.id, triviaIndex: choice, elapsedMs: 200 });
-    }
-    expect(game!.triviaCorrect[a.id]).toBe(2);
-    expect(game!.triviaCorrect[b.id]).toBe(1);
-    expect(game!.results[a.id]!).toBeGreaterThan(game!.results[b.id]!);
-  });
-
-  it('passes solo estimate inside tolerance and widens it with Edge', () => {
-    const question = ESTIMATE_BANK[0]!;
-    expect(estimateSoloTolerance(question, false)).toBe(120);
-    expect(estimateSoloTolerance(question, true)).toBe(180);
-    expect(estimateEffectiveError(900, 840, true)).toBeCloseTo(48);
-    const { room, solo, game } = forceSoloChallenge(300, 'estimate');
-    const answer = game.estimate!.answer;
-    room.submitMinigame(solo.id, { gameId: game.id, estimateGuess: answer }, game.startedAt + 300);
-    expect(game.estimateGuesses[solo.id]).toBe(answer);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    expect(solo.edge).toBe(1);
+describe('quiz rounds stay out of live play', () => {
+  it('never rolls trivia or estimate as a solo Mystery Box challenge', () => {
+    expect(() => forceSoloChallenge(200, 'trivia')).toThrow(/Could not roll/);
+    expect(() => forceSoloChallenge(300, 'estimate')).toThrow(/Could not roll/);
+    expect(SOLO_MINI_GAME_KINDS).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
+    expect(DUEL_MINI_GAME_KINDS).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
   });
 });
 

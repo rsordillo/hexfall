@@ -48,6 +48,12 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     }
     case 'hex_tap':
       return `${score} taps`;
+    case 'speed_tap':
+      return `${score} taps`;
+    case 'hot_potato':
+      return game.hotPotato?.loserId === id ? 'Held the bomb' : 'Safe';
+    case 'card_higher_lower':
+      return game.cardHigherLower?.loserId === id ? 'Wrong guess' : 'Safe';
     case 'tic_tac_toe':
       return game.ticTacToe?.draw ? 'Draw' : score > 0 ? 'Three in a row' : null;
     case 'connect_four':

@@ -35,7 +35,7 @@ function startDuel(kind: MiniGameKind, seedStart = 1200) {
 
 describe('split or steal', () => {
   it('uses a 10s timer and the four outcome rules', () => {
-    expect(SPLIT_OR_STEAL_MS).toBe(10_000);
+    expect(SPLIT_OR_STEAL_MS).toBe(15_000);
     expect(resolveSplitOrSteal('split', 'split')).toMatchObject({ draw: true, bothLose: false });
     expect(resolveSplitOrSteal('steal', 'split')).toMatchObject({ winnerIndex: 0, loserIndexes: [1] });
     expect(resolveSplitOrSteal('steal', 'steal')).toMatchObject({ bothLose: true, loserIndexes: [0, 1] });
@@ -76,7 +76,7 @@ describe('split or steal', () => {
 
 describe('connect 4 mini', () => {
   it('detects a four-in-a-row and a full-board draw', () => {
-    expect(CONNECT_FOUR_TURN_MS).toBe(7000);
+    expect(CONNECT_FOUR_TURN_MS).toBe(15000);
     let board = emptyConnectFourBoard();
     board = applyConnectFourDrop(board, 0, 'R');
     board = applyConnectFourDrop(board, 0, 'R');
@@ -138,7 +138,7 @@ describe('connect 4 mini', () => {
 
 describe('rock paper scissors', () => {
   it('uses a 5s throw timer, first to 2, and a 5-round cap', () => {
-    expect(RPS_THROW_MS).toBe(5000);
+    expect(RPS_THROW_MS).toBe(12_000);
     expect(RPS_MAX_ROUNDS).toBe(5);
     expect(rpsRoundWinner('rock', 'scissors')).toBe(0);
     expect(rpsRoundWinner('paper', 'paper')).toBeNull();

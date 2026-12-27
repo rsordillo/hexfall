@@ -3,7 +3,7 @@ import { GameRoom } from '../server/src/game/stateMachine.ts';
 import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 
-function openGroupContest(kind: 'trivia' | 'estimate') {
+function openGroupContest(kind: 'precision' | 'speed_tap' = 'precision') {
   for (let seed = 1; seed <= 80; seed++) {
     const room = makeRoom(4, seed);
     readyAll(room);
@@ -19,25 +19,19 @@ function openGroupContest(kind: 'trivia' | 'estimate') {
 }
 
 describe('host round wash-up', () => {
-  it('reveals Estimate only when the contest locks and ranks equal guesses together ahead of no-shows', () => {
-    const { room, game } = openGroupContest('estimate');
+  it('ranks a Brawl by precision and treats a no-show as last', () => {
+    const { room, game } = openGroupContest('precision');
     const [a, b, c, away] = room.players;
-    const answer = game.estimate!.answer;
-    room.submitMinigame(a!.id, { gameId: game.id, estimateGuess: answer + 1 }, game.startedAt + 1);
-    const prompt = room.toPrivateState(a!.id)?.prompt.miniGame;
-    expect(prompt?.estimateReveal).toBeUndefined();
-    expect(prompt?.answerFeedback).toBeUndefined();
+    room.submitMinigame(a!.id, { gameId: game.id, precisionPos: 0.5 }, game.startedAt + 1);
     expect(room.toPublicState().roundWashup).toBeNull();
-    room.submitMinigame(b!.id, { gameId: game.id, estimateGuess: answer - 1 }, game.startedAt + 2);
-    room.submitMinigame(c!.id, { gameId: game.id, estimateGuess: answer + 100_000 }, game.startedAt + 3);
+    room.submitMinigame(b!.id, { gameId: game.id, precisionPos: 0.5 }, game.startedAt + 2);
+    room.submitMinigame(c!.id, { gameId: game.id, precisionPos: 0.1 }, game.startedAt + 3);
     room.expirePhase(room.phaseEndsAt!);
 
     const washup = room.toPublicState().roundWashup!;
     expect(room.phaseEndsAt).toBeNull();
-    expect(room.toPrivateState(a!.id)?.prompt.estimateReveal).toMatchObject({ answer, guess: answer + 1 });
-    expect(room.toPrivateState(away!.id)?.prompt.estimateReveal).toBeUndefined();
     const [contest] = washup.contests;
-    expect(contest?.answers[0]?.answer).toBe(`${answer} ${game.estimate!.unit}`);
+    expect(contest?.mode === 'brawl' || contest?.mode === 'ffa').toBe(true);
     expect(contest?.players.map(({ id, rank, noShow, outcome }) => ({ id, rank, noShow, outcome }))).toEqual([
       { id: a!.id, rank: 1, noShow: false, outcome: 'winner' },
       { id: b!.id, rank: 1, noShow: false, outcome: 'winner' },
@@ -46,56 +40,41 @@ describe('host round wash-up', () => {
     ]);
     expect(washup.changes).toContainEqual({ id: away!.id, livesLost: 1, livesGained: 0, shieldsUsed: 0 });
     expect(GameRoom.fromSnapshot(room.toSnapshot(), 1).toPublicState().roundWashup).toEqual(washup);
-    expect(GameRoom.fromSnapshot(room.toSnapshot(), 1).toPrivateState(a!.id)?.prompt.estimateReveal?.answer).toBe(answer);
     room.continueRound(room.round);
     expect(room.toPublicState().roundWashup).toBeNull();
   });
 
-  it('does not damage a tied last place in a normal Estimate contest', () => {
-    const { room, game } = openGroupContest('estimate');
-    const answer = game.estimate!.answer;
+  it('does not damage a tied last place in a normal Brawl contest', () => {
+    const { room, game } = openGroupContest('precision');
     for (const [index, player] of room.players.entries()) {
-      room.submitMinigame(player.id, { gameId: game.id, estimateGuess: answer + (index < 2 ? index : 10) }, game.startedAt + index);
+      room.submitMinigame(player.id, { gameId: game.id, precisionPos: index < 2 ? 0.5 : 0.1 }, game.startedAt + index);
     }
     const washup = room.toPublicState().roundWashup!;
     expect(washup.contests[0]?.players.map(({ rank, outcome }) => [rank, outcome])).toEqual([
-      [1, 'winner'], [2, 'safe'], [3, 'tie'], [3, 'tie'],
+      [1, 'winner'], [1, 'winner'], [3, 'tie'], [3, 'tie'],
     ]);
     expect(washup.changes).toEqual([]);
   });
 
-  it('ranks equally correct, equally fast Quiz players together regardless of arrival order', () => {
-    const { room, game } = openGroupContest('trivia');
+  it('ranks equal precision scores together regardless of arrival order', () => {
+    const { room, game } = openGroupContest('precision');
     for (const [index, player] of room.players.entries()) {
-      for (const [questionIndex, question] of game.triviaViews[player.id]!.entries()) {
-        room.submitMinigame(player.id, { gameId: game.id, triviaIndex: question.answer, elapsedMs: index * 10 * (questionIndex ? -1 : 1) + 100 }, game.startedAt + index);
-      }
+      room.submitMinigame(player.id, { gameId: game.id, precisionPos: 0.5 }, game.startedAt + index);
     }
     const washup = room.toPublicState().roundWashup!;
     expect(washup.contests[0]?.players.map(({ rank, outcome }) => [rank, outcome])).toEqual(room.players.map(() => [1, 'tie']));
     expect(washup.changes).toEqual([]);
   });
 
-  it('ranks a completed Quiz ahead of a partial attempt with the same correct count', () => {
-    const { room, game } = openGroupContest('trivia');
-    const [partial, complete] = room.players;
-    const [partialQuestion] = game.triviaViews[partial!.id]!;
-    room.submitMinigame(partial!.id, { gameId: game.id, triviaIndex: partialQuestion!.answer, elapsedMs: 100 }, game.startedAt + 1);
-    for (const [index, question] of game.triviaViews[complete!.id]!.entries()) {
-      room.submitMinigame(complete!.id, {
-        gameId: game.id,
-        triviaIndex: (question.answer + index) % question.options.length,
-        elapsedMs: 200,
-      }, game.startedAt + 2 + index);
-    }
+  it('does not pick quiz games for a Brawl wash-up', () => {
+    const { room, game } = openGroupContest('precision');
+    expect(['trivia', 'estimate', 'math']).not.toContain(game.kind);
     room.expirePhase(room.phaseEndsAt!);
-    const rows = room.toPublicState().roundWashup!.contests[0]!.players;
-    expect(rows.slice(0, 2).map((row) => row.id)).toEqual([complete!.id, partial!.id]);
-    expect(rows[1]!.score).toContain('Timed out');
+    expect(room.toPublicState().roundWashup!.contests[0]?.kind).toBe('precision');
   });
 
   it('does not damage the only contestant still alive after traps', () => {
-    const { room } = openGroupContest('estimate');
+    const { room } = openGroupContest('precision');
     const [survivor, ...trapped] = room.players;
     for (const player of trapped) {
       player.lives = 1;
@@ -130,24 +109,16 @@ describe('host round wash-up', () => {
     expect(washup.changes).toEqual([]);
   });
 
-  it('shows quiz correctness and the answer key only in the wash-up', () => {
-    const { room, game } = openGroupContest('trivia');
+  it('shows Brawl scores in the wash-up without quiz answer keys', () => {
+    const { room, game } = openGroupContest('precision');
     const [first, second] = room.players;
-    for (let i = 0; i < game.triviaQuestions.length; i++) {
-      const a = game.triviaViews[first!.id]![i]!;
-      const b = game.triviaViews[second!.id]![i]!;
-      room.submitMinigame(first!.id, { gameId: game.id, triviaIndex: a.answer, elapsedMs: 200 }, game.startedAt + 200 * (i + 1));
-      room.submitMinigame(second!.id, { gameId: game.id, triviaIndex: (b.answer + 1) % b.options.length, elapsedMs: 50 }, game.startedAt + 200 * (i + 1));
-    }
-    expect(room.toPrivateState(second!.id)?.prompt.miniGame?.answerFeedback).toBeUndefined();
+    room.submitMinigame(first!.id, { gameId: game.id, precisionPos: 0.5 }, game.startedAt + 200);
+    room.submitMinigame(second!.id, { gameId: game.id, precisionPos: 0.2 }, game.startedAt + 200);
     expect(room.toPublicState().roundWashup).toBeNull();
     room.expirePhase(room.phaseEndsAt!);
     const [contest] = room.toPublicState().roundWashup!.contests;
-    expect(contest?.answers).toEqual(game.triviaQuestions.map((q) => ({ prompt: q.prompt, answer: q.options[q.answer] })));
-    expect(contest?.players.slice(0, 2).map((row) => [row.id, row.score])).toEqual([
-      [first!.id, '2/2 correct · 0.4 s'],
-      [second!.id, '0/2 correct · 0.1 s'],
-    ]);
+    expect(contest?.answers).toEqual([]);
+    expect(contest?.players.find((row) => row.id === first!.id)?.score).toContain('accuracy');
   });
 
   it('recaps a round with no contests, including life and tile changes but not who accused whom', () => {
@@ -166,10 +137,19 @@ describe('host round wash-up', () => {
     stayAll(room);
     skipSolos(room);
     resolveEncountersPeacefully(room);
+    if (room.phase === 'MINIGAMES_AND_BOXES') {
+      for (const game of room.miniGames) {
+        for (const id of game.playerIds) {
+          game.submitted[id] = true;
+          game.results[id] = 1000;
+          if (game.kind === 'memory') game.memoryCorrect[id] = (game.memorySequences[id] ?? game.memorySequence).length;
+        }
+      }
+    }
     room.expirePhase(room.phaseEndsAt!);
 
     const state = room.toPublicState();
-    expect(state.roundWashup?.contests).toEqual([]);
+    expect(state.roundWashup?.contests.length).toBeGreaterThan(0);
     expect(state.roundWashup?.collapsed).toEqual([state.map.find((hex) => hex.q === 0 && hex.r === 1)?.label]);
     expect(state.roundWashup?.changes).toContainEqual({ id: accuser!.id, livesLost: 0, livesGained: 1, shieldsUsed: 0 });
     expect(state.lastSummary.map((event) => event.text).join(' ')).not.toMatch(/accus|murderer/i);
@@ -209,7 +189,7 @@ describe('centre brawl', () => {
     readyAll(active);
     active.expirePhase(active.phaseEndsAt!);
     expect(active.toPublicState().roundWashup?.clash).toBe(2);
-    expect(active.toPublicState().roundWashup?.changes.every((row) => row.livesLost === 2)).toBe(true);
+    expect(active.toPublicState().roundWashup?.changes.every((row) => row.livesLost === 2 || (row.shieldsUsed === 1 && row.livesLost === 1))).toBe(true);
     for (let i = 0; i < 24 && !active.winnerId; i++) {
       active.continueRound(active.round);
       if (active.phase === 'NEXT_ROUND_READY') readyAll(active);

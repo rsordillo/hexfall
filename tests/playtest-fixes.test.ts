@@ -33,7 +33,7 @@ describe('playtest fixes', () => {
     }
   });
 
-  it('starts a free-for-all every time three living players share a hex', () => {
+  it('starts a Brawl every time three living players share a hex', () => {
     const room = makeRoom(3, 78);
     readyAll(room);
     for (const player of room.players) room.placePlayer(player.id, 0, 0);
@@ -41,7 +41,7 @@ describe('playtest fixes', () => {
     skipSolos(room);
     if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
-    expect(room.miniGames[0]?.mode).toBe('ffa');
+    expect(room.miniGames[0]?.mode).toBe('brawl');
     expect(room.miniGames[0]?.playerIds).toHaveLength(3);
   });
 
@@ -160,7 +160,7 @@ describe('playtest fixes', () => {
     stayAll(solo);
     skipSolos(solo);
     if (solo.phase === 'ENCOUNTER_DECISION') {
-      expect(solo.phaseEndsAt! - solo.phaseStartedAt!).toBeLessThan(sharedEnds! - shared.phaseStartedAt!);
+      expect(solo.syncFor(solo.players[0]!.id, false).private?.prompt.type).toBe('duel_request');
     }
   });
 

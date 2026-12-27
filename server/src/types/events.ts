@@ -76,6 +76,19 @@ export interface MiniGameSubmitPayload {
   hexTap?: number;
   hexTapDone?: boolean;
   quickDrawTap?: boolean;
+  tapToStart?: boolean;
+  hotPotatoPass?: string;
+  speedTap?: boolean;
+  speedTapDone?: boolean;
+  cardGuess?: 'higher' | 'lower';
+}
+
+export interface PlayerDuelRequestPayload {
+  targetId: string;
+}
+
+export interface PlayerDuelRespondPayload {
+  accept: boolean;
 }
 
 export interface ServerToClientEvents {
@@ -109,6 +122,9 @@ export interface ClientToServerEvents {
   'player:poison': (payload: PlayerPoisonPayload) => void;
   'player:skipPoison': () => void;
   'player:minigame': (payload: MiniGameSubmitPayload) => void;
+  'player:duelRequest': (payload: PlayerDuelRequestPayload) => void;
+  'player:duelSkip': () => void;
+  'player:duelRespond': (payload: PlayerDuelRespondPayload) => void;
 }
 
 export interface HostAck {
