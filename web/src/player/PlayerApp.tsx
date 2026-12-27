@@ -9,6 +9,7 @@ import { useWakeLock } from '../lib/wakeLock';
 import AvatarView from '../components/AvatarView';
 import CraftKey from '../components/CraftKey';
 import TimerBar from '../components/TimerBar';
+import LobbyCountdown from '../components/LobbyCountdown';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
 import MiniGameView, { EstimateRevealBar } from '../minigames/MiniGameView';
 import HexMap from '../host/HexMap';
@@ -330,13 +331,15 @@ export default function PlayerApp() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <TimerBar
-            compact
-            endsAt={pub.phaseEndsAt}
-            startedAt={pub.phaseStartedAt}
-            serverNow={pub.serverNow}
-            tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
-          />
+          {pub.phase !== 'LOBBY' && (
+            <TimerBar
+              compact
+              endsAt={pub.phaseEndsAt}
+              startedAt={pub.phaseStartedAt}
+              serverNow={pub.serverNow}
+              tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
+            />
+          )}
           <MuteButton compact muted={muted} onToggle={toggleMute} />
           <button
             aria-label="How to play"
@@ -413,7 +416,12 @@ export default function PlayerApp() {
 
       {prompt.type === 'lobby' && (
         <Card title="Lobby">
-          <p className="text-body">{pub.readyCount}/{pub.readyNeeded} ready</p>
+          <LobbyCountdown
+            endsAt={pub.phaseEndsAt}
+            serverNow={pub.serverNow}
+            waitingForPlayers={pub.lobbyWaitingForPlayers}
+          />
+          <p className="text-body mt-3">{pub.readyCount}/{pub.readyNeeded} ready</p>
           <button
             disabled={Boolean(pub.players.find((p) => p.id === priv.playerId)?.ready)}
             onClick={() => socket.emit('player:ready')}

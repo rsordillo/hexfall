@@ -7,6 +7,7 @@ import { socket } from '../lib/socket';
 import AvatarView from '../components/AvatarView';
 import MuteButton from '../components/MuteButton';
 import TimerBar from '../components/TimerBar';
+import LobbyCountdown from '../components/LobbyCountdown';
 import { useHostGameAudio } from '../hooks/useGameAudio';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
 import HexMap from './HexMap';
@@ -281,12 +282,14 @@ export default function HostApp() {
             {pub.round > 0 ? ` · ${pub.round}` : ''}
             {(pub.phase === 'LOBBY' || pub.phase === 'NEXT_ROUND_READY') ? ` · ${pub.readyCount}/${pub.readyNeeded}` : ''}
           </h2>
-          <TimerBar
-            endsAt={pub.phaseEndsAt}
-            startedAt={pub.phaseStartedAt}
-            serverNow={pub.serverNow}
-            tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
-          />
+          {pub.phase !== 'LOBBY' && (
+            <TimerBar
+              endsAt={pub.phaseEndsAt}
+              startedAt={pub.phaseStartedAt}
+              serverNow={pub.serverNow}
+              tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
+            />
+          )}
           <MuteButton muted={muted} onToggle={toggleMute} />
         </div>
       </header>
@@ -353,6 +356,12 @@ export default function HostApp() {
                 Set
               </button>
             </div>
+            <LobbyCountdown
+              large
+              endsAt={pub.phaseEndsAt}
+              serverNow={pub.serverNow}
+              waitingForPlayers={pub.lobbyWaitingForPlayers}
+            />
             <button
               disabled={pub.playerCount < pub.minPlayers}
               onClick={() => {
@@ -362,6 +371,12 @@ export default function HostApp() {
               className="btn btn-primary mt-5 w-full disabled:opacity-40"
             >
               {pub.playerCount < pub.minPlayers ? 'Start' : `Start · ${pub.playerCount} players`}
+            </button>
+            <button
+              onClick={() => hostAuth && socket.emit('host:addLobbyTime', hostAuth)}
+              className="btn btn-ghost mt-2 w-full"
+            >
+              Add Time
             </button>
             <BotCountControl
               botCount={pub.botCount}

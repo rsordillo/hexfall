@@ -103,6 +103,7 @@ export interface ClientToServerEvents {
   'host:create': (payload: HostCreatePayload, ack?: (res: HostAck) => void) => void;
   'host:resume': (payload: { roomCode: string; hostToken: string }, ack?: (res: HostAck) => void) => void;
   'host:start': (payload: HostStartPayload) => void;
+  'host:addLobbyTime': (payload: HostStartPayload) => void;
   'host:setJoinUrl': (payload: HostSetJoinUrlPayload) => void;
   'host:fillBots': (payload: HostStartPayload) => void;
   'host:setBotCount': (payload: HostStartPayload & { count: number }) => void;
