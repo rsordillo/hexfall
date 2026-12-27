@@ -43,8 +43,9 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     case 'reaction':
       return score === -1 ? 'False start' : `${10000 - score} ms`;
     case 'quick_draw': {
-      const tap = game.quickDraw?.taps[id];
-      return tap == null ? 'No tap' : tap < 0 ? 'False start' : `${tap} ms`;
+      const taps = game.quickDraw?.taps[id] ?? score;
+      const penalties = game.quickDraw?.penalties[id] ?? 0;
+      return penalties > 0 ? `${taps} taps · ${penalties}s penalty` : `${taps} taps`;
     }
     case 'hex_tap':
       return `${score} taps`;

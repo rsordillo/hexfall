@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { PublicPlayer, StateSyncPayload } from '@shared/types';
+import type { PublicMiniGame, PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
 import { FALLEN_PRESENTATION_MS, FALLEN_RECAP_MS } from '@shared/presentation';
 import { socket } from '../lib/socket';
@@ -39,6 +39,53 @@ function readHostSession(): HostAuth | null {
     sessionStorage.removeItem(HOST_KEY);
   }
   return null;
+}
+
+function QuickDrawHostProgress({
+  game,
+  players,
+  serverNow,
+}: {
+  game: PublicMiniGame;
+  players: PublicPlayer[];
+  serverNow: number;
+}) {
+  const clock = useRef({ serverNow, at: performance.now() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const [now, setNow] = useState(serverNow);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    return () => window.clearInterval(id);
+  }, []);
+  const state = game.quickDraw!;
+  const waiting = now < state.goAt;
+  const over = state.phase === 'done' || now >= state.endsAt;
+  const remain = Math.max(0, state.endsAt - now);
+  return (
+    <div className="mt-2 space-y-2">
+      <p
+        className="rounded-xl px-3 py-2 text-center text-heading"
+        style={{
+          background: over ? '#e4e4e7' : waiting ? '#fecaca' : '#bbf7d0',
+          color: over ? '#3f3f46' : waiting ? '#991b1b' : '#166534',
+        }}
+      >
+        {over ? 'Quick Draw over' : waiting ? 'WAIT...' : `TAP! · ${(remain / 1000).toFixed(1)}s`}
+      </p>
+      {state.target != null && <p className="text-meta">Win target: {state.target} taps</p>}
+      <p className="text-body">
+        {game.playerIds.map((id) => {
+          const player = players.find((p) => p.id === id);
+          return (
+            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+              {player && <AvatarView avatar={player.avatar} size={20} />}
+              {player?.name} {state.scores[id] ?? 0}
+            </span>
+          );
+        })}
+      </p>
+    </div>
+  );
 }
 
 export default function HostApp() {
@@ -498,9 +545,7 @@ export default function HostApp() {
                       </p>
                     )}
                     {g.quickDraw && (
-                      <p className="mt-2 text-body">
-                        {g.quickDraw.phase === 'draw' ? 'DRAW!' : g.quickDraw.phase === 'wait' ? 'Wait' : 'Quick Draw'} · R{g.quickDraw.round}
-                      </p>
+                      <QuickDrawHostProgress game={g} players={pub.players} serverNow={pub.serverNow} />
                     )}
                     {g.hotPotato && (
                       <p className="mt-2 text-body hot-potato-bomb rounded-xl px-3 py-2">

@@ -1,5 +1,6 @@
 import type { MiniGameKind, MysteryChoice, ResourceKind, Resources, TileKind } from '../../../shared/types.ts';
 import { HEX_TAP_SOLO_PASS } from './hexTap.ts';
+import { QUICK_DRAW_SOLO_TARGET } from './quickDraw.ts';
 import { pickRotatingKind, SOLO_MINI_GAME_KINDS } from './miniGameRotation.ts';
 import type { Rng } from './rng.ts';
 
@@ -8,7 +9,7 @@ export type NormalizedMysteryChoice = 'play' | 'skip';
 export const MYSTERY_COMPUTER_ID = 'computer';
 export const MYSTERY_COOLDOWN_ROUNDS = 2;
 export const MYSTERY_CARD_STREAK = 3;
-export const MYSTERY_QUICK_DRAW_MS = 500;
+export const MYSTERY_QUICK_DRAW_TAPS = QUICK_DRAW_SOLO_TARGET;
 export const MYSTERY_BLIND_WINDOW_MS = 800;
 export const MYSTERY_PRECISION_PASS = 760;
 
@@ -94,7 +95,7 @@ export function mysteryWinCondition(kind: MiniGameKind, reward: string): string 
     case 'hex_tap':
       return `Hit ${HEX_TAP_SOLO_PASS} to win ${reward}!`;
     case 'quick_draw':
-      return `Draw under ${MYSTERY_QUICK_DRAW_MS}ms to win ${reward}!`;
+      return `Wait for TAP!, then tap as fast as you can for 10 seconds. Reach ${MYSTERY_QUICK_DRAW_TAPS} taps to win ${reward}! Tapping early adds a 1s penalty!`;
     case 'blind':
       return `Stop within ${MYSTERY_BLIND_WINDOW_MS / 1000}s of 7 seconds to win ${reward}!`;
     default:

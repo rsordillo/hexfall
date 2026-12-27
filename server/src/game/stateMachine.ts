@@ -61,7 +61,7 @@ import {
   MYSTERY_CARD_STREAK,
   MYSTERY_COMPUTER_ID,
   MYSTERY_PRECISION_PASS,
-  MYSTERY_QUICK_DRAW_MS,
+  MYSTERY_QUICK_DRAW_TAPS,
   mysteryWinCondition,
   normalizeMysteryChoice,
   pickMysteryGame,
@@ -128,12 +128,16 @@ import {
   type HexTapBeat,
 } from './hexTap.ts';
 import {
-  QUICK_DRAW_DUEL_ROUNDS,
-  QUICK_DRAW_TAP_WINDOW_MS,
+  QUICK_DRAW_DURATION_MS,
+  QUICK_DRAW_PENALTY_MS,
+  QUICK_DRAW_SOLO_TARGET,
+  QUICK_DRAW_SPRINT_MS,
   quickDrawDelayMs,
-  quickDrawMatchOver,
-  quickDrawMatchWinner,
-  quickDrawRoundWinner,
+  quickDrawSoloPassed,
+  quickDrawTapCounts,
+  quickDrawTapIsEarly,
+  quickDrawUnlockAt,
+  quickDrawWinner,
 } from './quickDraw.ts';
 import {
   estimateEffectiveError,
@@ -297,14 +301,12 @@ export interface MiniGameSession {
     tapped: Record<string, number[]>;
   } | null;
   quickDraw: {
-    round: number;
-    maxRounds: number;
-    scores: Record<string, number>;
     delayMs: number;
-    drawAt: number;
-    taps: Record<string, number | null>;
-    fouls: Record<string, boolean>;
-    revealed: boolean;
+    goAt: number;
+    endsAt: number;
+    taps: Record<string, number>;
+    penalties: Record<string, number>;
+    finished: boolean;
     winnerId: string | null;
     draw: boolean;
     revealUntil: number | null;
@@ -528,7 +530,26 @@ export class GameRoom {
     room.miniGames = (snap.miniGames ?? []).map((game) => ({
       ...game,
       hexTap: game.hexTap ?? null,
-      quickDraw: game.quickDraw ?? null,
+      quickDraw: game.quickDraw
+        ? {
+            delayMs: game.quickDraw.delayMs ?? 2000,
+            goAt: game.quickDraw.goAt ?? (game.quickDraw as { drawAt?: number }).drawAt ?? game.playStartsAt ?? game.startedAt,
+            endsAt: game.quickDraw.endsAt
+              ?? ((game.quickDraw.goAt ?? (game.quickDraw as { drawAt?: number }).drawAt ?? game.startedAt) + 10_000),
+            taps: Object.fromEntries(game.playerIds.map((id) => {
+              const value = game.quickDraw!.taps?.[id];
+              return [id, typeof value === 'number' && value > 0 ? value : 0];
+            })),
+            penalties: Object.fromEntries(game.playerIds.map((id) => [
+              id,
+              Number(game.quickDraw!.penalties?.[id] ?? ((game.quickDraw as { fouls?: Record<string, boolean> }).fouls?.[id] ? 1 : 0)) || 0,
+            ])),
+            finished: Boolean(game.quickDraw.finished ?? (game.quickDraw as { revealed?: boolean }).revealed),
+            winnerId: game.quickDraw.winnerId ?? null,
+            draw: Boolean(game.quickDraw.draw),
+            revealUntil: game.quickDraw.revealUntil ?? null,
+          }
+        : null,
       hotPotato: game.hotPotato ?? null,
       speedTap: game.speedTap ?? null,
       cardHigherLower: game.cardHigherLower
@@ -1096,6 +1117,7 @@ export class GameRoom {
       hexTap?: number;
       hexTapDone?: boolean;
       quickDrawTap?: boolean;
+      quickDrawDone?: boolean;
       tapToStart?: boolean;
       hotPotatoPass?: string;
       speedTap?: boolean;
@@ -1113,6 +1135,12 @@ export class GameRoom {
       return;
     }
     if (now < game.playStartsAt) throw new Error('Tap to Start first');
+    if (game.kind === 'quick_draw' && game.quickDraw && now >= this.quickDrawDeadline(game.quickDraw)) {
+      this.finishQuickDraw(game, now);
+      this.maybeAdvance(now);
+      if (payload.quickDrawDone) return;
+      throw new Error('Time is up');
+    }
     if (game.submitted[playerId]) return;
     const quickDrawDeadline = game.quickDraw ? this.quickDrawDeadline(game.quickDraw) : Infinity;
     const deadline = Math.min(this.phaseEndsAt ?? Infinity, quickDrawDeadline,
@@ -1561,50 +1589,50 @@ export class GameRoom {
   private submitQuickDraw(
     game: MiniGameSession,
     player: InternalPlayer,
-    payload: { quickDrawTap?: boolean; falseStart?: boolean; reactionMs?: number },
+    payload: { quickDrawTap?: boolean; quickDrawDone?: boolean; falseStart?: boolean },
     now: number,
   ): void {
     const state = game.quickDraw;
-    if (!state || state.winnerId || state.draw) throw new Error('Quick Draw is over');
-    if (state.revealed) throw new Error('Wait for the next draw');
-    if (state.taps[player.id] != null || state.fouls[player.id]) return;
-    const early = Boolean(payload.falseStart) || now < state.drawAt;
-    if (early) {
-      state.fouls[player.id] = true;
-      state.taps[player.id] = -1;
-    } else {
-      const reaction = clamp(payload.reactionMs ?? now - state.drawAt, 0, QUICK_DRAW_TAP_WINDOW_MS + 400);
-      state.taps[player.id] = reaction;
+    if (!state || state.finished) throw new Error('Quick Draw is over');
+    if (payload.quickDrawDone) {
+      if (now >= state.endsAt) this.finishQuickDraw(game, now);
+      return;
     }
-    this.maybeRevealQuickDraw(game, now);
+    if (!payload.quickDrawTap) return;
+    if (quickDrawTapIsEarly(now, state.goAt)) {
+      state.penalties[player.id] = (state.penalties[player.id] ?? 0) + 1;
+      return;
+    }
+    const unlockAt = quickDrawUnlockAt(state.goAt, state.penalties[player.id] ?? 0, this.scaledMs(QUICK_DRAW_PENALTY_MS));
+    if (!quickDrawTapCounts(now, state.goAt, state.endsAt, unlockAt)) return;
+    state.taps[player.id] = (state.taps[player.id] ?? 0) + 1;
+    player.miniGameScore = state.taps[player.id]!;
   }
 
   private quickDrawDeadline(state: NonNullable<MiniGameSession['quickDraw']>): number {
-    return Math.min(this.phaseEndsAt ?? Infinity, state.drawAt + QUICK_DRAW_TAP_WINDOW_MS);
+    return Math.min(this.phaseEndsAt ?? Infinity, state.endsAt);
   }
 
-  private maybeRevealQuickDraw(game: MiniGameSession, now: number, timedOut = false): void {
+  private finishQuickDraw(game: MiniGameSession, now: number): void {
     const state = game.quickDraw;
-    if (!state || state.revealed) return;
-    if (!timedOut && !game.playerIds.every((id) => state.taps[id] != null || state.fouls[id])) return;
-    state.revealed = true;
-    const winner = quickDrawRoundWinner(state.taps, state.fouls, game.playerIds);
-    if (winner) state.scores[winner] = (state.scores[winner] ?? 0) + 1;
+    if (!state || state.finished) return;
+    state.finished = true;
+    const winner = game.mode === 'solo'
+      ? (quickDrawSoloPassed(state.taps[game.playerIds[0]!] ?? 0) ? game.playerIds[0]! : null)
+      : quickDrawWinner(state.taps, game.playerIds);
+    state.winnerId = winner;
+    state.draw = game.mode !== 'solo' && winner === null;
     state.revealUntil = now + this.revealMs(game);
-    if (quickDrawMatchOver(state.scores, game.playerIds, state.round, state.maxRounds)) {
-      const matchWinner = state.maxRounds === 1 ? winner : quickDrawMatchWinner(state.scores, game.playerIds);
-      state.draw = matchWinner === null;
-      state.winnerId = matchWinner;
-      for (const id of game.playerIds) {
-        const tap = state.taps[id];
-        if (state.maxRounds === 1 && tap == null) {
-          this.finalizeMissingScore(game, id, now);
-          continue;
-        }
-        const score = tap == null || tap < 0 ? -1 : 10000 - tap;
-        const seated = this.playerById(id);
-        if (seated) this.lockMiniGame(game, seated, score, now);
+    for (const id of game.playerIds) {
+      if (game.submitted[id]) continue;
+      const taps = state.taps[id] ?? 0;
+      const attempted = taps > 0 || (state.penalties[id] ?? 0) > 0;
+      if (!attempted) {
+        this.finalizeMissingScore(game, id, now);
+        continue;
       }
+      const seated = this.playerById(id);
+      if (seated) this.lockMiniGame(game, seated, taps, now);
     }
   }
 
@@ -1629,21 +1657,9 @@ export class GameRoom {
           changed = true;
         }
       }
-      if (game.kind === 'quick_draw' && game.quickDraw) {
-        const state = game.quickDraw;
-        if (!state.revealed && now >= state.drawAt + QUICK_DRAW_TAP_WINDOW_MS) {
-          this.maybeRevealQuickDraw(game, now, true);
-          changed = true;
-        } else if (state.revealed && !state.winnerId && !state.draw && state.revealUntil && now >= state.revealUntil) {
-          state.round += 1;
-          state.revealed = false;
-          state.delayMs = quickDrawDelayMs(this.rng);
-          state.drawAt = now + this.scaledMs(state.delayMs);
-          state.taps = Object.fromEntries(game.playerIds.map((id) => [id, null]));
-          state.fouls = Object.fromEntries(game.playerIds.map((id) => [id, false]));
-          state.revealUntil = null;
-          changed = true;
-        }
+      if (game.kind === 'quick_draw' && game.quickDraw && !game.quickDraw.finished && now >= game.quickDraw.endsAt) {
+        this.finishQuickDraw(game, now);
+        changed = true;
       }
       if (game.kind === 'hot_potato' && game.hotPotato && !game.hotPotato.exploding && now >= game.playStartsAt && now >= game.hotPotato.explodeAt && !game.playerIds.every((id) => game.submitted[id])) {
         this.explodeHotPotato(game, now);
@@ -1689,7 +1705,10 @@ export class GameRoom {
     if (game.connectFour) game.connectFour.turnEndsAt = startAt + this.scaledMs(CONNECT_FOUR_TURN_MS);
     if (game.splitOrSteal) game.splitOrSteal.endsAt = startAt + this.scaledMs(SPLIT_OR_STEAL_MS);
     if (game.rps) game.rps.endsAt = startAt + this.scaledMs(RPS_THROW_MS);
-    if (game.quickDraw) game.quickDraw.drawAt = startAt + this.scaledMs(game.quickDraw.delayMs);
+    if (game.quickDraw) {
+      game.quickDraw.goAt = startAt + this.scaledMs(game.quickDraw.delayMs);
+      game.quickDraw.endsAt = game.quickDraw.goAt + this.scaledMs(QUICK_DRAW_SPRINT_MS);
+    }
     if (game.hotPotato) {
       game.hotPotato.explodeAt = startAt + this.scaledMs(game.hotPotato.fuseMs);
       game.hotPotato.lastPassAt = startAt - this.scaledMs(HOT_POTATO_PASS_COOLDOWN_MS);
@@ -2079,12 +2098,7 @@ export class GameRoom {
               this.submitBotMinigame(bot, game, now);
               acted = true;
             }
-          } else if (game?.kind === 'quick_draw') {
-            if (game.quickDraw && !game.quickDraw.revealed && game.quickDraw.taps[bot.id] == null && !game.quickDraw.fouls[bot.id] && now >= game.quickDraw.drawAt) {
-              this.submitBotMinigame(bot, game, now);
-              acted = true;
-            }
-          } else if (game?.kind === 'hex_tap' || game?.kind === 'hot_potato' || game?.kind === 'speed_tap' || game?.kind === 'card_higher_lower') {
+          } else if (game?.kind === 'quick_draw' || game?.kind === 'hex_tap' || game?.kind === 'hot_potato' || game?.kind === 'speed_tap' || game?.kind === 'card_higher_lower') {
             if (!game.ready[bot.id]) {
               this.tapToStart(bot.id, game.id, now);
               acted = true;
@@ -2187,9 +2201,22 @@ export class GameRoom {
       return;
     }
     if (game.kind === 'quick_draw' && game.quickDraw) {
-      if (now < game.quickDraw.drawAt) return;
-      const falseStart = this.rng.next() < 0.06;
-      this.submitMinigame(bot.id, { gameId: game.id, quickDrawTap: true, falseStart, reactionMs: 170 + this.rng.int(260) }, now);
+      const state = game.quickDraw;
+      if (state.finished || now >= state.endsAt) {
+        this.submitMinigame(bot.id, { gameId: game.id, quickDrawDone: true }, now);
+        return;
+      }
+      if (now < state.goAt) {
+        if ((state.penalties[bot.id] ?? 0) === 0 && this.rng.next() < 0.08) {
+          this.submitMinigame(bot.id, { gameId: game.id, quickDrawTap: true, falseStart: true }, now);
+        }
+        return;
+      }
+      const unlockAt = quickDrawUnlockAt(state.goAt, state.penalties[bot.id] ?? 0, this.scaledMs(QUICK_DRAW_PENALTY_MS));
+      if (now < unlockAt) return;
+      if (this.rng.next() < 0.74) {
+        this.submitMinigame(bot.id, { gameId: game.id, quickDrawTap: true }, now);
+      }
       return;
     }
     if (game.kind === 'hot_potato' && game.hotPotato) {
@@ -2350,20 +2377,18 @@ export class GameRoom {
           : undefined,
         quickDraw: g.quickDraw
           ? {
-              round: g.quickDraw.round,
-              maxRounds: g.quickDraw.maxRounds,
-              scores: { ...g.quickDraw.scores },
-              drawAt: g.quickDraw.drawAt,
+              scores: { ...g.quickDraw.taps },
+              goAt: g.quickDraw.goAt,
+              endsAt: g.quickDraw.endsAt,
               startedAt: g.startedAt,
-              phase: g.quickDraw.winnerId || g.quickDraw.draw
+              phase: g.quickDraw.finished || Date.now() >= g.quickDraw.endsAt
                 ? 'done'
-                : g.quickDraw.revealed
-                  ? 'reveal'
-                  : Date.now() >= g.quickDraw.drawAt
-                    ? 'draw'
-                    : 'wait',
+                : Date.now() >= g.quickDraw.goAt
+                  ? 'tap'
+                  : 'wait',
               winnerId: g.quickDraw.winnerId,
               draw: g.quickDraw.draw,
+              target: g.mode === 'solo' ? QUICK_DRAW_SOLO_TARGET : null,
             }
           : undefined,
         prompt: this.publicMiniGamePrompt(g),
@@ -2800,7 +2825,7 @@ export class GameRoom {
     const noShow = (id: string) => game.noShows?.includes(id) ?? false;
     const invalidReaction = (id: string) => noShow(id) || game.results[id] === -1;
     const compare = (a: string, b: string) => {
-      if ((game.kind === 'reaction' || game.kind === 'quick_draw') && (invalidReaction(a) || invalidReaction(b))) {
+      if (game.kind === 'reaction' && (invalidReaction(a) || invalidReaction(b))) {
         return Number(invalidReaction(a)) - Number(invalidReaction(b));
       }
       const attendance = Number(noShow(a)) - Number(noShow(b));
@@ -3043,7 +3068,7 @@ export class GameRoom {
         if (g.kind === 'split_or_steal' && g.splitOrSteal?.revealUntil && now < g.splitOrSteal.revealUntil) return false;
         if (g.kind === 'rps' && g.rps && !g.rps.winnerId && !g.rps.draw) return false;
         if (g.kind === 'rps' && g.rps?.revealUntil && now < g.rps.revealUntil) return false;
-        if (g.kind === 'quick_draw' && g.quickDraw && !g.quickDraw.winnerId && !g.quickDraw.draw) return false;
+        if (g.kind === 'quick_draw' && g.quickDraw && !g.quickDraw.finished) return false;
         if (g.kind === 'quick_draw' && g.quickDraw?.revealUntil && now < g.quickDraw.revealUntil) return false;
         return g.playerIds.every((id) => g.submitted[id]);
       });
@@ -3541,32 +3566,40 @@ export class GameRoom {
             : undefined,
           quickDraw: game.quickDraw
             ? {
-                round: game.quickDraw.round,
-                maxRounds: game.quickDraw.maxRounds,
-                scores: { ...game.quickDraw.scores },
-                youScore: game.quickDraw.scores[player.id] ?? 0,
-                drawAt: game.quickDraw.drawAt,
-                tapEndsAt: this.quickDrawDeadline(game.quickDraw),
+                scores: { ...game.quickDraw.taps },
+                youScore: game.quickDraw.taps[player.id] ?? 0,
+                taps: game.quickDraw.taps[player.id] ?? 0,
+                goAt: game.quickDraw.goAt,
+                endsAt: game.quickDraw.endsAt,
+                unlockAt: quickDrawUnlockAt(
+                  game.quickDraw.goAt,
+                  game.quickDraw.penalties[player.id] ?? 0,
+                  this.scaledMs(QUICK_DRAW_PENALTY_MS),
+                ),
                 startedAt: game.startedAt,
-                phase: game.quickDraw.winnerId || game.quickDraw.draw
+                phase: game.quickDraw.finished || Date.now() >= game.quickDraw.endsAt
                   ? 'done'
-                  : game.quickDraw.revealed
-                    ? 'reveal'
-                    : Date.now() >= game.quickDraw.drawAt
-                      ? 'draw'
-                      : 'wait',
-                youTapped: game.quickDraw.taps[player.id] != null || Boolean(game.quickDraw.fouls[player.id]),
+                  : Date.now() >= game.quickDraw.goAt
+                    ? 'tap'
+                    : 'wait',
+                penaltyCount: game.quickDraw.penalties[player.id] ?? 0,
+                target: game.mode === 'solo' ? QUICK_DRAW_SOLO_TARGET : null,
+                locked: Boolean(game.submitted[player.id]),
                 winnerId: game.quickDraw.winnerId,
                 draw: game.quickDraw.draw,
-                resultMessage: game.quickDraw.fouls[player.id]
-                  ? 'False start!'
-                  : game.quickDraw.winnerId
-                    ? game.quickDraw.winnerId === player.id
-                      ? 'You drew first!'
-                      : 'Too slow'
-                    : game.quickDraw.revealed
-                      ? 'Round over'
-                      : undefined,
+                resultMessage: game.quickDraw.finished
+                  ? game.mode === 'solo'
+                    ? quickDrawSoloPassed(game.quickDraw.taps[player.id] ?? 0)
+                      ? `You hit ${game.quickDraw.taps[player.id] ?? 0} taps!`
+                      : `Need ${QUICK_DRAW_SOLO_TARGET} taps`
+                    : game.quickDraw.draw
+                      ? 'Tie!'
+                      : game.quickDraw.winnerId === player.id
+                        ? 'You won the sprint!'
+                        : 'Sprint over'
+                  : (game.quickDraw.penalties[player.id] ?? 0) > 0 && Date.now() < game.quickDraw.goAt
+                    ? 'Too early! +1s penalty'
+                    : undefined,
               }
             : undefined,
           reactionDelayMs: game.kind === 'reaction' ? game.reactionDelayMs : undefined,
@@ -3665,7 +3698,7 @@ export class GameRoom {
                         : kind === 'rps' ? (RPS_THROW_MS + 1600) * RPS_MAX_ROUNDS
                           : kind === 'reaction' ? 16000
                             : kind === 'hex_tap' ? HEX_TAP_MS + 2500
-                              : kind === 'quick_draw' ? (mode === '1v1' ? 32000 : 16000)
+                              : kind === 'quick_draw' ? QUICK_DRAW_DURATION_MS
                                 : kind === 'hot_potato' ? 20000
                                   : kind === 'speed_tap' ? SPEED_TAP_MS + 1500
                                     : 12000;
@@ -3707,7 +3740,7 @@ export class GameRoom {
       connectFour: kind === 'connect_four' ? this.createConnectFourState(mode === 'solo' ? [...seatedIds, MYSTERY_COMPUTER_ID] : seatedIds, readyEndsAt) : null,
       rps: kind === 'rps' ? this.createRpsState(seatedIds, readyEndsAt) : null,
       hexTap: kind === 'hex_tap' ? this.createHexTapState(seatedIds) : null,
-      quickDraw: kind === 'quick_draw' ? this.createQuickDrawState(seatedIds, mode, readyEndsAt) : null,
+      quickDraw: kind === 'quick_draw' ? this.createQuickDrawState(seatedIds, readyEndsAt) : null,
       hotPotato: kind === 'hot_potato' ? this.createHotPotatoState(seatedIds, readyEndsAt) : null,
       speedTap: kind === 'speed_tap' ? this.createSpeedTapState(seatedIds, readyEndsAt) : null,
       cardHigherLower: kind === 'card_higher_lower' ? this.createCardHigherLowerState(seatedIds, readyEndsAt, mode) : null,
@@ -3815,17 +3848,16 @@ export class GameRoom {
     };
   }
 
-  private createQuickDrawState(playerIds: string[], mode: MiniGameMode, now: number): NonNullable<MiniGameSession['quickDraw']> {
+  private createQuickDrawState(playerIds: string[], now: number): NonNullable<MiniGameSession['quickDraw']> {
     const delayMs = quickDrawDelayMs(this.rng);
+    const goAt = now + this.scaledMs(delayMs);
     return {
-      round: 1,
-      maxRounds: mode === '1v1' ? QUICK_DRAW_DUEL_ROUNDS : 1,
-      scores: Object.fromEntries(playerIds.map((id) => [id, 0])),
       delayMs,
-      drawAt: now + this.scaledMs(delayMs),
-      taps: Object.fromEntries(playerIds.map((id) => [id, null])),
-      fouls: Object.fromEntries(playerIds.map((id) => [id, false])),
-      revealed: false,
+      goAt,
+      endsAt: goAt + this.scaledMs(QUICK_DRAW_SPRINT_MS),
+      taps: Object.fromEntries(playerIds.map((id) => [id, 0])),
+      penalties: Object.fromEntries(playerIds.map((id) => [id, 0])),
+      finished: false,
       winnerId: null,
       draw: false,
       revealUntil: null,
@@ -3856,7 +3888,7 @@ export class GameRoom {
     if (game.kind === 'connect_four') return 'Connect 4 Mini';
     if (game.kind === 'tic_tac_toe') return 'Tic-Tac-Toe';
     if (game.kind === 'hex_tap') return 'Hex Tap';
-    if (game.kind === 'quick_draw') return game.quickDraw && Date.now() >= game.quickDraw.drawAt ? 'DRAW!' : 'Quick Draw';
+    if (game.kind === 'quick_draw') return game.quickDraw && Date.now() >= game.quickDraw.goAt ? 'TAP!' : 'WAIT...';
     if (game.kind === 'hot_potato') {
       const holder = game.hotPotato ? this.playerById(game.hotPotato.holderId)?.name : null;
       return holder ? `Hot Potato · ${holder} holds the bomb` : 'Hot Potato Bomb';
@@ -3873,6 +3905,9 @@ export class GameRoom {
     }
     if (game.kind === 'rps' && game.rps) {
       return game.playerIds.map((id) => `${this.playerById(id)?.name ?? 'Player'} ${game.rps!.scores[id] ?? 0}`).join(' · ');
+    }
+    if (game.kind === 'quick_draw' && game.quickDraw) {
+      return game.playerIds.map((id) => `${this.playerById(id)?.name ?? 'Player'} ${game.quickDraw!.taps[id] ?? 0}`).join(' · ');
     }
     if (game.kind === 'split_or_steal' && game.splitOrSteal?.revealed) {
       return game.playerIds
@@ -3972,8 +4007,7 @@ export class GameRoom {
     if (game.kind === 'connect_four') return game.connectFour?.winnerId === player.id;
     if (game.kind === 'card_higher_lower') return (game.cardHigherLower?.streak ?? 0) >= (game.cardHigherLower?.target ?? MYSTERY_CARD_STREAK);
     if (game.kind === 'quick_draw') {
-      const tap = game.quickDraw?.taps[player.id];
-      return typeof tap === 'number' && tap >= 0 && tap <= MYSTERY_QUICK_DRAW_MS && !game.quickDraw?.fouls[player.id];
+      return quickDrawSoloPassed(game.quickDraw?.taps[player.id] ?? score, MYSTERY_QUICK_DRAW_TAPS);
     }
     if (game.kind === 'blind') return score >= 10000 - MYSTERY_BLIND_WINDOW_MS;
     if (game.kind === 'estimate') {
@@ -4020,28 +4054,8 @@ export class GameRoom {
       }
       this.maybeRevealSplitOrSteal(game, now);
     }
-    if (game.kind === 'quick_draw' && game.quickDraw && !game.quickDraw.winnerId && !game.quickDraw.draw) {
-      let guard = 0;
-      while (!game.quickDraw.winnerId && !game.quickDraw.draw && guard < game.quickDraw.maxRounds + 1) {
-        guard += 1;
-        if (!game.quickDraw.revealed) {
-          this.maybeRevealQuickDraw(game, now, true);
-        }
-        if (!game.quickDraw.winnerId && !game.quickDraw.draw) {
-          game.quickDraw.round += 1;
-          game.quickDraw.revealed = false;
-          game.quickDraw.taps = Object.fromEntries(game.playerIds.map((id) => [id, null]));
-          game.quickDraw.fouls = Object.fromEntries(game.playerIds.map((id) => [id, false]));
-          game.quickDraw.revealUntil = null;
-        }
-      }
-      if (!game.quickDraw.winnerId && !game.quickDraw.draw) {
-        game.quickDraw.draw = true;
-        for (const id of game.playerIds) {
-          const player = this.playerById(id);
-          if (player) this.lockMiniGame(game, player, 0, now);
-        }
-      }
+    if (game.kind === 'quick_draw' && game.quickDraw && !game.quickDraw.finished) {
+      this.finishQuickDraw(game, now);
     }
     if (game.kind === 'hot_potato' && game.hotPotato && !game.hotPotato.exploding && !game.playerIds.every((id) => game.submitted[id])) {
       this.explodeHotPotato(game, now);
@@ -4104,7 +4118,7 @@ export class GameRoom {
   }
 
   private finalizeMissingScore(game: MiniGameSession, id: string, now: number): void {
-    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id] || game.hexTap?.tapped[id]?.length || game.quickDraw?.taps[id] != null;
+    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id] || game.hexTap?.tapped[id]?.length || (game.quickDraw && ((game.quickDraw.taps[id] ?? 0) > 0 || (game.quickDraw.penalties[id] ?? 0) > 0));
     if (!attempted) (game.noShows ??= []).push(id);
     if (game.kind === 'trivia') {
       game.results[id] = (game.triviaCorrect[id] ?? 0) * 1_000_000 - (game.triviaElapsed[id] ?? 20000);
@@ -4118,7 +4132,7 @@ export class GameRoom {
     } else if (game.kind === 'hex_tap') {
       game.results[id] = game.hexTap?.scores[id] ?? (game.mode === 'solo' ? -9999 : -5000);
     } else if (game.kind === 'quick_draw') {
-      game.results[id] = -1;
+      game.results[id] = game.quickDraw?.taps[id] ?? 0;
     } else if (game.kind === 'speed_tap') {
       game.results[id] = speedTapScore(game.speedTap?.taps[id] ?? 0);
     } else if (game.kind === 'hot_potato') {

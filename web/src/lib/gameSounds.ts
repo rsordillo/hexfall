@@ -296,6 +296,18 @@ export const gameSounds = {
     cannon(0);
   },
 
+  quickDrawGo(): void {
+    playTone(880, 0.09, 'square', 0.05, 0, 0.18);
+    playTone(1320, 0.14, 'triangle', 0.04, 0.04, 0.22);
+    playTone(1760, 0.12, 'sine', 0.03, 0.08, 0.24);
+  },
+
+  quickDrawPenalty(): void {
+    playTone(140, 0.16, 'sawtooth', 0.07, 0, 0.18, -18);
+    playTone(110, 0.2, 'square', 0.045, 0.04, 0.16);
+    playNoise(0.14, 0.08, 'bandpass', 420, 0, 0.16, 180);
+  },
+
   crackingWarn(): void {
     playNoise(0.55, 0.1, 'lowpass', 420, 0, 0.3, 90);
     playTone(62, 0.5, 'sine', 0.1, 0, 0.18);

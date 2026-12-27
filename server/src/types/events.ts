@@ -76,6 +76,7 @@ export interface MiniGameSubmitPayload {
   hexTap?: number;
   hexTapDone?: boolean;
   quickDrawTap?: boolean;
+  quickDrawDone?: boolean;
   tapToStart?: boolean;
   hotPotatoPass?: string;
   speedTap?: boolean;

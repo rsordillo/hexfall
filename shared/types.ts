@@ -200,14 +200,14 @@ export interface PublicMiniGame {
     scores: Record<string, number>;
   };
   quickDraw?: {
-    round: number;
-    maxRounds: number;
     scores: Record<string, number>;
-    drawAt: number;
+    goAt: number;
+    endsAt: number;
     startedAt: number;
-    phase: 'wait' | 'draw' | 'reveal' | 'done';
+    phase: 'wait' | 'tap' | 'done';
     winnerId: string | null;
     draw: boolean;
+    target: number | null;
   };
   hotPotato?: {
     holderId: string;
@@ -383,15 +383,17 @@ export interface CardHigherLowerPublic {
 }
 
 export interface QuickDrawPublic {
-  round: number;
-  maxRounds: number;
   scores: Record<string, number>;
   youScore: number;
-  drawAt: number;
-  tapEndsAt: number;
+  taps: number;
+  goAt: number;
+  endsAt: number;
+  unlockAt: number;
   startedAt: number;
-  phase: 'wait' | 'draw' | 'reveal' | 'done';
-  youTapped: boolean;
+  phase: 'wait' | 'tap' | 'done';
+  penaltyCount: number;
+  target: number | null;
+  locked: boolean;
   winnerId: string | null;
   draw: boolean;
   resultMessage?: string;

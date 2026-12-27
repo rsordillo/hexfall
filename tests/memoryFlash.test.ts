@@ -49,6 +49,7 @@ function forceMemorySolo() {
     room.placePlayer(room.players[2]!.id, -1, 0);
     stayAll(room);
     room.recentSoloKinds[solo.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== 'memory');
+    solo.mysteryKind = 'memory';
     room.submitMystery(solo.id, 'open');
     skipSolos(room);
     resolveEncountersPeacefully(room);
