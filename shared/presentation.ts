@@ -5,6 +5,7 @@ export const FALLEN_SLIDE_MS = 4000;
 export const FALLEN_RECAP_MS = 4000;
 export const VICTORY_DANCE_MS = 20_000;
 export const VICTORY_FANFARE_SEC = 20;
+export const FIGHTER_LINEUP_MS = 3000;
 
 export const castPresentationMs = (players: number) => CAST_TITLE_MS + players * CAST_SLIDE_MS;
 export const fallenPresentationMs = (fallen: number) => FALLEN_TITLE_MS + fallen * FALLEN_SLIDE_MS;

@@ -29,6 +29,7 @@ import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import HotPotatoStage from '../components/HotPotatoStage';
 import WinnerCelebration from '../components/WinnerCelebration';
 import { hostCenterStage } from './hostStage';
+import FighterLineup from './FighterLineup';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 
 type CinematicState = {
@@ -484,6 +485,10 @@ export default function HostApp() {
             )}
             {hostCenterStage(pub) === 'winner' ? (
               <WinnerCelebration pub={pub} muted={muted} variant="host" />
+            ) : hostCenterStage(pub) === 'lineup' ? (
+              <div className="flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden">
+                <FighterLineup games={pub.miniGames} players={pub.players} />
+              </div>
             ) : hostCenterStage(pub) === 'showdown' ? (
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <ShowdownBoard pub={pub} />
@@ -523,7 +528,7 @@ export default function HostApp() {
                 {pub.hasMurderer && <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />}
               </div>
             )}
-            {pub.miniGames.length > 0 && !pub.showdown && pub.phase !== 'GAME_OVER' && (
+            {pub.miniGames.length > 0 && !pub.showdown && pub.phase !== 'GAME_OVER' && hostCenterStage(pub) !== 'lineup' && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {pub.miniGames.filter((g) => g.kind !== 'blind').map((g) => (
                   <div key={g.id} className="rounded-xl border border-zinc-200 px-3 py-2 text-body">

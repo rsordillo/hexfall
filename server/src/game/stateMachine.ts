@@ -199,7 +199,7 @@ import {
 } from './guessNearestBank.ts';
 import { createRng, type Rng } from './rng.ts';
 import { contestAnswers, contestMargin, contestRankLabel, contestScore } from './roundResults.ts';
-import { castPresentationMs, fallenPresentationMs, FALLEN_RECAP_MS } from '../../../shared/presentation.ts';
+import { castPresentationMs, fallenPresentationMs, FALLEN_RECAP_MS, FIGHTER_LINEUP_MS } from '../../../shared/presentation.ts';
 
 
 export const MIN_PLAYERS = 2;
@@ -2333,11 +2333,18 @@ export class GameRoom {
     return changed;
   }
 
+  private contestLineupUntil(game: MiniGameSession): number {
+    if (!this.presentationPacing || game.mode === 'solo') return game.startedAt;
+    return game.startedAt + this.scaledMs(FIGHTER_LINEUP_MS);
+  }
+
   private beginMiniGamePlay(game: MiniGameSession, now: number, force = false): void {
     if (game.playStarted) return;
     const allReady = game.playerIds.every((id) => game.ready[id] || this.playerById(id)?.isBot);
     if (!force && now < game.readyEndsAt && !allReady) return;
-    const startAt = Math.min(Math.max(now, game.startedAt), game.readyEndsAt);
+    const lineupUntil = this.contestLineupUntil(game);
+    if (now < lineupUntil) return;
+    const startAt = Math.min(Math.max(now, game.startedAt, lineupUntil), game.readyEndsAt);
     game.playStarted = true;
     game.playStartsAt = startAt;
     if (game.ticTacToe) game.ticTacToe.turnEndsAt = startAt + this.turnMs();
@@ -2373,7 +2380,7 @@ export class GameRoom {
       if (game.playStarted) continue;
       if (now >= game.readyEndsAt || game.playerIds.every((id) => game.ready[id] || this.playerById(id)?.isBot)) {
         this.beginMiniGamePlay(game, Math.min(now, game.readyEndsAt), true);
-        changed = true;
+        if (game.playStarted) changed = true;
       }
     }
     return changed;
@@ -3042,7 +3049,9 @@ export class GameRoom {
         mode: g.mode,
         playerIds: g.playerIds,
         hex: g.hex,
-        status: g.playerIds.every((id) => g.submitted[id]) ? 'done' : 'running',
+        status: g.playerIds.every((id) => g.submitted[id]) ? 'done' : g.playStarted ? 'running' : 'waiting',
+        playStartsAt: g.playStartsAt,
+        playStarted: g.playStarted,
         ticTacToe: g.ticTacToe
           ? {
               board: g.ticTacToe.board,
@@ -3924,7 +3933,7 @@ export class GameRoom {
       return this.miniGames.reduce((end, game) => {
         if (!this.hasHumanContestant(game)) return end;
         const lockedAt = Math.max(game.startedAt, ...Object.values(game.submittedAt));
-        return Math.max(end, game.startedAt + 2500, lockedAt + 1200,
+        return Math.max(end, game.playStartsAt + 2500, lockedAt + 1200,
           game.rps?.revealUntil ?? 0, game.splitOrSteal?.revealUntil ?? 0, game.quickDraw?.revealUntil ?? 0);
       }, 0);
     }

@@ -155,6 +155,19 @@
 .encounter-banner.is-brawl { background: #fee2e2; color: #991b1b; }
 .encounter-banner.is-mystery { background: #f5f3ff; color: #6d28d9; }
 
+.fighter-lineup {
+  animation: encounter-banner-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.fighter-vs {
+  animation: fighter-vs-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fighter-vs-pop {
+  0% { transform: scale(0.72); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
 .mystery-panel,
 .mystery-reveal {
   animation: mystery-wobble-pop 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -398,6 +411,8 @@
   .hex-tappable:active .hex-face,
   .float-badge,
   .encounter-banner,
+  .fighter-lineup,
+  .fighter-vs,
   .mystery-panel,
   .mystery-reveal,
   .confetti-burst span,

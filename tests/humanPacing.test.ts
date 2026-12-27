@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
 import { BRAWL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
-import { castPresentationMs } from '../shared/presentation.ts';
+import { castPresentationMs, FIGHTER_LINEUP_MS } from '../shared/presentation.ts';
 
 function makeMatch(names = ['Alex', 'Blair', 'Casey'], timerScale = 1) {
   const room = new GameRoom({ roomCode: 'PACE', seed: 33, timerScale });
@@ -29,6 +29,7 @@ function startCentreContest(botOnly = false) {
   for (const player of room.players.filter((p) => p.isAlive)) {
     room.tapToStart(player.id, game!.id, 8100);
   }
+  room.tick(Math.max(8100, game!.startedAt + FIGHTER_LINEUP_MS));
   return { room, game: game! };
 }
 
@@ -69,11 +70,7 @@ describe('human pacing', () => {
   });
 
   it('allows bot-only games to finish immediately even with a human spectator', () => {
-    const { room, game } = startCentreContest(true);
-    const playAt = game.playStartsAt + 10;
-    for (const id of game.playerIds) {
-      room.submitMinigame(id, { gameId: game.id, precisionPos: 0.5 }, playAt);
-    }
+    const { room } = startCentreContest(true);
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
   });
 
