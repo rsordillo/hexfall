@@ -5,6 +5,7 @@ import { hexTapBeatAt, hexTapPlayElapsed } from '@shared/tap';
 import { BombIcon, StarIcon } from '../components/Icons';
 import { socket } from '../lib/socket';
 import { tapPressHandlers } from './tapPress';
+import { MinigameDiagram } from '../components/GameVisuals';
 
 const HEX_TAP_PLAY_MS = 10_000;
 
@@ -119,6 +120,7 @@ export default function HexTapGame({
     return (
       <section className="card space-y-4 p-5">
         <h2 className="text-heading">Hex Tap</h2>
+        <MinigameDiagram kind="hex_tap" />
         <HexTapStartRules soloTarget={soloTarget} />
         <button type="button" className="btn btn-primary tap-target w-full" {...tapPressHandlers(begin)}>
           Tap to Start

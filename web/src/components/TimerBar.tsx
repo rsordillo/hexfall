@@ -47,12 +47,12 @@ export default function TimerBar({
           <div className="h-full rounded-full bg-zinc-900 transition-[width] duration-150" style={{ width: `${pct * 100}%` }} />
         </div>
       )}
-      <div className="relative inline-flex h-10 w-10 items-center justify-center" aria-label={`${seconds} seconds left`}>
-        <svg width="40" height="40" className="-rotate-90">
-          <circle cx="20" cy="20" r={r} fill="none" stroke="#e4e4e7" strokeWidth="3" />
+      <div className={`relative inline-flex items-center justify-center ${compact ? 'h-11 w-11' : 'h-10 w-10'}`} aria-label={`${seconds} seconds left`}>
+        <svg width={compact ? 44 : 40} height={compact ? 44 : 40} className="-rotate-90">
+          <circle cx={compact ? 22 : 20} cy={compact ? 22 : 20} r={r} fill="none" stroke="#e4e4e7" strokeWidth="3" />
           <circle
-            cx="20"
-            cy="20"
+            cx={compact ? 22 : 20}
+            cy={compact ? 22 : 20}
             r={r}
             fill="none"
             stroke="#18181b"

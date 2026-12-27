@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { CampIcon, FoodIcon, HeartIcon, IronIcon, ShieldIcon, TrapIcon, WoodIcon } from '../components/Icons';
+import { RolePoisonDiagram, RoundLoopDiagram } from '../components/GameVisuals';
 
 const STEPS = [
   {
     title: 'The Murderer',
     sentence: 'One player is secretly the Murderer. They can poison someone on their hex; damage lands next round. Survivors watch Clues and can Accuse once.',
     art: (
-      <div className="flex items-center justify-center gap-2">
-        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>Murderer</span>
-        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#bbf7d0', color: '#166534' }}>Survivors</span>
+      <div className="space-y-3">
+        <div className="flex items-center justify-center gap-2">
+          <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>Murderer</span>
+          <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#bbf7d0', color: '#166534' }}>Survivors</span>
+        </div>
+        <RolePoisonDiagram role="SURVIVOR" />
       </div>
     ),
   },
@@ -16,10 +20,13 @@ const STEPS = [
     title: 'Move & Gather',
     sentence: 'Move onto different hexes to collect Wood, Food, and Iron.',
     art: (
-      <div className="flex items-center justify-center gap-3">
-        <span className="chip" style={{ background: '#bbf7d0', color: '#166534' }}><WoodIcon size={18} /></span>
-        <span className="chip" style={{ background: '#fecdd3', color: '#991b1b' }}><FoodIcon size={18} /></span>
-        <span className="chip" style={{ background: '#bfdbfe', color: '#1e40af' }}><IronIcon size={18} /></span>
+      <div className="space-y-3">
+        <RoundLoopDiagram compact />
+        <div className="flex items-center justify-center gap-3">
+          <span className="chip" style={{ background: '#bbf7d0', color: '#166534' }}><WoodIcon size={18} /></span>
+          <span className="chip" style={{ background: '#fecdd3', color: '#991b1b' }}><FoodIcon size={18} /></span>
+          <span className="chip" style={{ background: '#bfdbfe', color: '#1e40af' }}><IronIcon size={18} /></span>
+        </div>
       </div>
     ),
   },

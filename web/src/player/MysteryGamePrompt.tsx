@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { MiniGameKind, MysteryChoice, MysteryOutcome } from '@shared/types';
 import { GAME_TITLES } from '@shared/gameRules';
+import { MysteryOutcomeTiles } from '../components/GameVisuals';
 
 export default function MysteryGamePrompt({
   submitted,
@@ -35,7 +36,8 @@ export default function MysteryGamePrompt({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-meta">{title}</p>
-      <p className="text-body">{winCondition}</p>
+      <p className="text-body whitespace-pre-line">{winCondition}</p>
+      <MysteryOutcomeTiles />
       <p className="text-body" aria-live="polite">{status}</p>
       <div className="grid gap-2">
         <button
