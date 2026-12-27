@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { PublicMiniGame, PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
-import { fallenPresentationMs, FALLEN_RECAP_MS } from '@shared/presentation';
+import { tributeFits } from '@shared/presentation';
 import { socket } from '../lib/socket';
 import AvatarView from '../components/AvatarView';
 import MuteButton from '../components/MuteButton';
@@ -244,9 +244,7 @@ export default function HostApp() {
       const newlyFallen = pub.players.filter((player) => !player.isAlive &&
         pub.roundWashup?.changes.some((change) => change.id === player.id && change.livesLost > 0));
       const humanInRound = pub.players.some((player) => !player.isBot && (player.isAlive || newlyFallen.includes(player)));
-      const timeToWatch = pub.phaseEndsAt === null ||
-        pub.phaseEndsAt - pub.serverNow >= fallenPresentationMs(newlyFallen.length) + FALLEN_RECAP_MS;
-      if (newlyFallen.length && humanInRound && timeToWatch) {
+      if (newlyFallen.length && humanInRound && tributeFits(pub.phaseEndsAt, pub.serverNow, newlyFallen.length)) {
         setCinematic({ kind: 'fallen', players: newlyFallen, round: pub.round });
       }
     }

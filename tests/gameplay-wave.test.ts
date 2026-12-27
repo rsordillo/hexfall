@@ -9,7 +9,7 @@ import { createRng } from '../server/src/game/rng.ts';
 import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 import type { MiniGameKind } from '../shared/types.ts';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
-import { castPresentationMs } from '../shared/presentation.ts';
+import { castPresentationMs, fallenPresentationMs, FALLEN_RECAP_MS, tributeFits } from '../shared/presentation.ts';
 
 function forceBrawl(kind: MiniGameKind) {
   for (let seed = 10; seed < 180; seed++) {
@@ -321,5 +321,13 @@ describe('gameplay wave', () => {
     expect(room.phase).toBe('ROLE_REVEAL');
     expect(room.phaseEndsAt).toBeLessThanOrEqual(1000 + 10_000);
     expect(room.phaseEndsAt).toBeGreaterThan(1500);
+  });
+
+  it('still plays the tribute when the first wash-up sync arrives a little late', () => {
+    const start = 10_000;
+    const endsAt = start + fallenPresentationMs(2) + FALLEN_RECAP_MS + 200;
+    expect(tributeFits(endsAt, start + 600, 2)).toBe(true);
+    expect(tributeFits(Date.now() + 5500, Date.now(), 1)).toBe(false);
+    expect(tributeFits(null, start, 3)).toBe(true);
   });
 });
