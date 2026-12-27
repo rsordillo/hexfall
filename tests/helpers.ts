@@ -32,11 +32,6 @@ export function stayAll(room: GameRoom, now = 3_000): void {
 }
 
 export function skipSolos(room: GameRoom, now = 4_000): void {
-  if (room.phase !== 'REVEAL_AND_BOX') return;
-  for (const p of room.living()) {
-    const alone = room.living().filter((o) => o.q === p.q && o.r === p.r).length === 1;
-    if (alone && p.mysteryOffered && !room.isSuddenDeath() && !p.mysteryChoice) room.submitMystery(p.id, 'skip', now);
-  }
   if (room.phase === 'REVEAL_AND_BOX') room.expirePhase(now + 20_000);
 }
 

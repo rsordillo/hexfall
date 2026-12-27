@@ -38,7 +38,7 @@ Open the printed `https://….trycloudflare.com/host` URL on the TV or laptop. T
 1. Open `/host` on the big screen.
 2. Players scan the QR code or visit `/?room=ABCD`.
 3. Start with 2 players for a quick test, or 3–20 for a full match. In the lobby, choose how many bots to add, and turn Trivia on if you want quiz rounds. Trivia stays off unless the host enables it. If the room is full, a new human player takes a bot seat.
-4. Each round: move, craft, optionally accuse, play a game whenever two or more players share a hex, ready up, then watch the delayed damage feed. Finish a round on a Wood, Food, or Iron hex to earn that resource. Mystery Games appear on hexes when you land alone. The phone shows the reward first — that hex’s resource or an Extra Life — then you Play or Skip. Played boxes regenerate two rounds later.
+4. Each round: move, craft, optionally accuse, play a game whenever two or more players share a hex, ready up, then watch the delayed damage feed. Finish a round on a Wood, Food, or Iron hex to earn that resource.
 
 See [PLAN.md](./PLAN.md) for the locked v1 rules.
 

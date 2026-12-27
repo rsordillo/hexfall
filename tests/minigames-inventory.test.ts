@@ -2,27 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ESTIMATE_BANK, estimateEffectiveError, estimateSoloTolerance } from '../server/src/game/estimateBank.ts';
 import { TRIVIA_BANK } from '../server/src/game/triviaBank.ts';
 import { hexDistance, legalMovesFor } from '../server/src/game/mapGen.ts';
-import { DUEL_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
-
-function forceSoloChallenge(seedStart: number, kind: 'trivia' | 'estimate') {
-  for (let seed = seedStart; seed < seedStart + 80; seed++) {
-    const room = makeRoom(3, seed);
-    readyAll(room);
-    const solo = room.players[0]!;
-    room.placePlayer(solo.id, 0, 0);
-    room.placePlayer(room.players[1]!.id, 1, 0);
-    room.placePlayer(room.players[2]!.id, -1, 0);
-    stayAll(room);
-    room.recentSoloKinds[solo.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== kind);
-    room.submitMystery(solo.id, 'play');
-    skipSolos(room);
-    resolveEncountersPeacefully(room);
-    const game = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
-    if (game?.kind === kind) return { room, solo, game };
-  }
-  throw new Error(`Could not roll a solo ${kind} challenge`);
-}
 
 describe('trivia and estimate banks', () => {
   it('keeps a harder trivia bank without trivially easy prompts', () => {
@@ -44,10 +25,7 @@ describe('trivia and estimate banks', () => {
 });
 
 describe('quiz rounds stay out of live play', () => {
-  it('never rolls trivia or estimate as a solo Mystery Game', () => {
-    expect(() => forceSoloChallenge(200, 'trivia')).toThrow(/Could not roll/);
-    expect(() => forceSoloChallenge(300, 'estimate')).toThrow(/Could not roll/);
-    expect(SOLO_MINI_GAME_KINDS).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
+  it('keeps trivia and estimate out of live duel pools', () => {
     expect(DUEL_MINI_GAME_KINDS).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
   });
 });

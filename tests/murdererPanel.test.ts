@@ -3,7 +3,7 @@ import { murdererPanelModel, MURDERER_ROLE_REMINDER } from '../shared/murdererAc
 import type { PublicHex, PublicPlayer } from '../shared/types.ts';
 
 const map: PublicHex[] = [
-  { q: 0, r: 0, ring: 0, revealed: true, collapsed: false, warning: false, cracking: false, tile: 'wood', label: 'C', mysteryAvailable: false },
+  { q: 0, r: 0, ring: 0, revealed: true, collapsed: false, warning: false, cracking: false, tile: 'wood', label: 'C' },
 ];
 
 function person(id: string, name: string, lives: number, q = 0, r = 0): PublicPlayer {

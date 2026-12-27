@@ -29,15 +29,13 @@ export type MiniGameKind =
   | 'quick_draw'
   | 'hot_potato'
   | 'speed_tap'
-  | 'card_higher_lower';
+  | 'card_higher_lower'
+  | 'guess_nearest';
 export type SplitOrStealChoice = 'split' | 'steal';
 export type RpsThrow = 'rock' | 'paper' | 'scissors';
 export type ConnectFourDisc = 'R' | 'Y';
 export type MiniGameMode = '1v1' | 'ffa' | 'brawl' | 'solo';
 export type EncounterChoice = 'truce' | 'fight';
-export type MysteryChoice = 'play' | 'skip' | 'flip' | 'open';
-export type MysteryOutcome = 'play' | 'win' | 'lose' | 'skip';
-export type MysteryPrize = ResourceKind | 'life';
 export type CraftItem = 'shield' | 'medkit' | 'doubleMove';
 export type PowerItem = 'shield' | 'extraLife' | 'doubleMove';
 
@@ -95,7 +93,6 @@ export interface PublicHex {
   cracking: boolean;
   tile: TileKind | null;
   label: string;
-  mysteryAvailable: boolean;
 }
 
 export interface PublicPlayer {
@@ -274,6 +271,7 @@ export interface PublicMiniGame {
     target?: number | null;
   };
   blindClock?: BlindClockPublic;
+  guessNearest?: GuessNearestPublic;
   prompt?: string;
   progress?: string;
 }
@@ -298,6 +296,7 @@ export interface EstimatePublic {
   unit: string;
   tolerance: number;
   hint?: { low: number; high: number };
+  integer?: boolean;
 }
 
 export interface EstimateReveal {
@@ -305,7 +304,18 @@ export interface EstimateReveal {
   unit: string;
   tolerance: number;
   guess: number;
-  markers: { id: string; name: string; guess: number }[];
+  markers: { id: string; name: string; guess: number; offBy?: number; rank?: number; winner?: boolean }[];
+  prompt?: string;
+}
+
+export interface GuessNearestPublic {
+  prompt: string;
+  unit: string;
+  submittedCount: number;
+  playerCount: number;
+  revealed: boolean;
+  answer?: number;
+  rows?: { id: string; name: string; guess: number | null; offBy: number | null; rank: number | null; winner: boolean }[];
 }
 
 export interface MemoryPublic {
@@ -482,7 +492,6 @@ export interface PlayerPrompt {
   type:
     | 'role'
     | 'move'
-    | 'mystery'
     | 'encounter'
     | 'duel_request'
     | 'duel_challenge'
@@ -494,10 +503,6 @@ export interface PlayerPrompt {
     | 'lobby'
     | 'ready';
   message?: string;
-  mysteryKind?: MiniGameKind;
-  mysteryReward?: string;
-  mysteryPlayable?: boolean;
-  mysteryReason?: string;
   estimateReveal?: EstimateReveal;
   legalMoves?: Axial[];
   canStay?: boolean;
@@ -520,6 +525,8 @@ export interface PlayerPrompt {
     trivia?: TriviaPublic;
     estimate?: EstimatePublic;
     estimateReveal?: EstimateReveal;
+    guessNearestLocked?: boolean;
+    guessNearestGuess?: number;
     memory?: MemoryPublic;
     math?: MathPublic;
     higherLower?: HigherLowerPublic;
@@ -558,7 +565,6 @@ export interface EncounterCount {
 export interface MatchStatCounters {
   duels: EncounterCount;
   brawls: EncounterCount;
-  mystery: EncounterCount;
   resourcesGathered: Resources;
   itemsCrafted: number;
   accusation: AccusationStat;
@@ -577,7 +583,6 @@ export interface PlayerMatchStats {
   encountersWon: number;
   duels: EncounterCount;
   brawls: EncounterCount;
-  mystery: EncounterCount;
   resourcesGathered: Resources;
   itemsCrafted: number;
   accusation: AccusationStat;
@@ -599,13 +604,6 @@ export interface PrivatePlayerState {
   prompt: PlayerPrompt;
   submittedMove: boolean;
   pendingMove: Axial | null;
-  submittedMystery: boolean;
-  mysteryChoice: MysteryChoice | null;
-  mysteryOutcome: MysteryOutcome | null;
-  mysteryKind: MiniGameKind | null;
-  mysteryReward: string | null;
-  mysteryPlayable: boolean;
-  mysteryReason: string | null;
   lifeNotices: LifeNotice[];
   roundResults: ContestResult[];
   submittedEncounter: boolean;

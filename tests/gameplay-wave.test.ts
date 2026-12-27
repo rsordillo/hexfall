@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compareGuess, shuffleDeck } from '../server/src/game/cardHigherLower.ts';
-import { BRAWL_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { BRAWL_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { DUEL_ACCEPT_MS, TAP_TO_START_MS } from '../shared/gameRules.ts';
 import { TIC_TAC_TOE_TURN_MS } from '../server/src/game/ticTacToe.ts';
 import { CONNECT_FOUR_TURN_MS } from '../server/src/game/connectFour.ts';
@@ -65,8 +65,8 @@ function loneTrio(seed = 21) {
 }
 
 describe('gameplay wave', () => {
-  it('never selects quiz rounds in solo, duel, or Brawl pools', () => {
-    for (const pool of [SOLO_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS, BRAWL_MINI_GAME_KINDS]) {
+  it('never selects quiz rounds in duel or Brawl pools', () => {
+    for (const pool of [DUEL_MINI_GAME_KINDS, BRAWL_MINI_GAME_KINDS]) {
       expect(pool).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
     }
   });

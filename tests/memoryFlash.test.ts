@@ -63,23 +63,6 @@ function forceMemoryBrawl() {
   throw new Error('Could not roll a Memory Flash brawl');
 }
 
-function forceMemoryMystery() {
-  const room = makeRoom(3, 91);
-  readyAll(room);
-  const solo = room.players[0]!;
-  room.placePlayer(solo.id, 0, 0);
-  room.placePlayer(room.players[1]!.id, 1, 0);
-  room.placePlayer(room.players[2]!.id, -1, 0);
-  stayAll(room);
-  solo.mysteryKind = 'memory';
-  room.submitMystery(solo.id, 'play');
-  skipSolos(room);
-  resolveEncountersPeacefully(room);
-  const game = room.miniGames.find((item) => item.mode === 'solo' && item.playerIds.includes(solo.id));
-  if (game?.kind !== 'memory') throw new Error('Could not start a Mystery Game Memory Flash');
-  return { room, solo, game };
-}
-
 function forceMemoryShowdown() {
   for (let seed = 200; seed < 360; seed++) {
     const room = makeRoom(2, seed);
@@ -182,14 +165,6 @@ describe('memory flash pacing', () => {
     expect(room.phaseEndsAt! - game.playStartsAt).toBeGreaterThanOrEqual(game.durationMs);
   });
 
-  it('uses the same 7-box chain and timer for Mystery Game Memory Flash', () => {
-    const { room, solo, game } = forceMemoryMystery();
-    expect(game.mode).toBe('solo');
-    expect(game.memorySequences[solo.id]).toHaveLength(7);
-    expect(game.durationMs - MEMORY_FLASH_MS).toBeGreaterThanOrEqual(15_000);
-    expect(room.syncFor(solo.id, false).private?.prompt.miniGame?.memory?.sequence).toHaveLength(7);
-  });
-
   it('keeps bot Memory Flash taps waiting until the intro and 7-box playback finish', () => {
     const { room, game } = forceMemoryDuel();
     const bot = room.players[0]!;
@@ -236,7 +211,7 @@ describe('memory flash tap lock-in', () => {
     expect(prompt?.answerFeedback?.expectedTap).toBe(sequence[0]);
   });
 
-  it('records seven Memory Flash taps in Brawl, Showdown, and Mystery Game without locking on tap 1', () => {
+  it('records seven Memory Flash taps in Brawl and Showdown without locking on tap 1', () => {
     const brawl = forceMemoryBrawl();
     expect(brawl.game.mode).toBe('brawl');
     const brawlPlayer = brawl.room.players[0]!;
@@ -245,14 +220,6 @@ describe('memory flash tap lock-in', () => {
     expectMemoryStillOpen(brawl.room, brawlPlayer.id, 1);
     tapSequence(brawl.room, brawlPlayer.id, brawl.game, brawlSeq.slice(1), 840);
     expect(brawl.game.memoryTaps[brawlPlayer.id]).toEqual(brawlSeq);
-
-    const mystery = forceMemoryMystery();
-    const mysterySeq = mystery.game.memorySequences[mystery.solo.id] ?? mystery.game.memorySequence;
-    mystery.room.submitMinigame(mystery.solo.id, { gameId: mystery.game.id, memoryTap: mysterySeq[0]!, elapsedMs: 800 }, mystery.game.playStartsAt + 800);
-    expectMemoryStillOpen(mystery.room, mystery.solo.id, 1);
-    tapSequence(mystery.room, mystery.solo.id, mystery.game, mysterySeq.slice(1), 840);
-    expect(mystery.game.memoryTaps[mystery.solo.id]).toEqual(mysterySeq);
-    expect(mystery.game.submitted[mystery.solo.id]).toBe(true);
 
     const showdown = forceMemoryShowdown();
     expect(showdown.room.showdown).toBe(true);

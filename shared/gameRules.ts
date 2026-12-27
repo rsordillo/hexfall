@@ -41,7 +41,6 @@ export const DUEL_ACCEPT_MS = 12_000;
 export const HEX_TAP_MS = 12_000;
 export const QUICK_DRAW_SPRINT_MS = 12_000;
 export const SPEED_TAP_MS = 10_000;
-export const MYSTERY_COOLDOWN_ROUNDS = 2;
 export const LOBBY_COUNTDOWN_MS = 120_000;
 export const LOBBY_ADD_TIME_MS = 60_000;
 export const LOBBY_WAITING_FOR_PLAYERS = 'Waiting for more players to join...';
@@ -75,6 +74,7 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
   hot_potato: 'Hot Potato Bomb',
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Card Higher or Lower',
+  guess_nearest: 'Guess the Nearest',
 };
 
 export const GAME_RULES: Record<MiniGameKind, string> = {
@@ -95,4 +95,5 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   hot_potato: 'If you hold the bomb, tap another player to pass it. If it blows in your hands, you lose a life.',
   speed_tap: `Tap the big button as many times as you can in ${wholeSeconds(SPEED_TAP_MS)} seconds. Fewest taps loses.`,
   card_higher_lower: 'On your turn, guess if the next card is Higher or Lower. A tie is safe. A wrong guess loses.',
+  guess_nearest: 'Type a number and submit. Closest guess wins.',
 };

@@ -20,6 +20,7 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   hot_potato: 'Hot Potato',
   speed_tap: 'Speed Tap',
   card_higher_lower: 'Cards',
+  guess_nearest: 'Nearest',
 };
 
 export default function FeedCard({

@@ -24,6 +24,7 @@ const GAME_LABEL: Record<string, string> = {
   hot_potato: 'Hot Potato Bomb',
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Card Higher or Lower',
+  guess_nearest: 'Guess the Nearest',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -171,6 +172,36 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
       <div className="rounded-[28px] border border-zinc-200 bg-white px-6 py-10 text-center">
         <p className="text-meta">Face card</p>
         <p className="text-display mt-3">{game.cardHigherLower.face.label}</p>
+      </div>
+    );
+  }
+  if (game.kind === 'guess_nearest' && game.guessNearest) {
+    return (
+      <div className="rounded-[28px] border border-zinc-200 bg-white px-6 py-8 text-center">
+        <p className="text-heading">{game.guessNearest.prompt}</p>
+        {!game.guessNearest.revealed && (
+          <p className="text-meta mt-4">{game.guessNearest.submittedCount}/{game.guessNearest.playerCount} locked in</p>
+        )}
+        {game.guessNearest.revealed && (
+          <div className="mt-4 space-y-3">
+            <p className="text-display">{game.guessNearest.answer} {game.guessNearest.unit}</p>
+            <div className="grid gap-2 md:grid-cols-2">
+              {(game.guessNearest.rows ?? []).map((row) => (
+                <div
+                  key={row.id}
+                  className="rounded-2xl px-4 py-3"
+                  style={{ background: row.winner ? '#fef08a' : '#f4f4f5' }}
+                >
+                  <div className="text-heading">{row.rank != null ? `#${row.rank} ` : ''}{row.name}</div>
+                  <div className="text-body mt-1">
+                    {row.guess ?? '—'} {game.guessNearest!.unit}
+                    {row.offBy != null ? ` · off by ${row.offBy}` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

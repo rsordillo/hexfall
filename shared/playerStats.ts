@@ -19,7 +19,6 @@ export function emptyMatchStatCounters(): MatchStatCounters {
   return {
     duels: emptyEncounterCount(),
     brawls: emptyEncounterCount(),
-    mystery: emptyEncounterCount(),
     resourcesGathered: emptyResources(),
     itemsCrafted: 0,
     accusation: 'unused',
@@ -52,7 +51,6 @@ export function normalizeMatchStatCounters(value: Partial<MatchStatCounters> | u
   return {
     duels: cloneEncounterCount(value?.duels),
     brawls: cloneEncounterCount(value?.brawls),
-    mystery: cloneEncounterCount(value?.mystery),
     resourcesGathered: cloneResources(value?.resourcesGathered),
     itemsCrafted: Number(value?.itemsCrafted) || 0,
     accusation,
@@ -62,10 +60,10 @@ export function normalizeMatchStatCounters(value: Partial<MatchStatCounters> | u
   };
 }
 
-export function encounterTotals(stats: Pick<MatchStatCounters, 'duels' | 'brawls' | 'mystery'>): EncounterCount {
+export function encounterTotals(stats: Pick<MatchStatCounters, 'duels' | 'brawls'>): EncounterCount {
   return {
-    played: stats.duels.played + stats.brawls.played + stats.mystery.played,
-    won: stats.duels.won + stats.brawls.won + stats.mystery.won,
+    played: stats.duels.played + stats.brawls.played,
+    won: stats.duels.won + stats.brawls.won,
   };
 }
 
@@ -102,7 +100,6 @@ export function emptyPlayerMatchStats(maxLives = 4): PlayerMatchStats {
     encountersWon: 0,
     duels: emptyEncounterCount(),
     brawls: emptyEncounterCount(),
-    mystery: emptyEncounterCount(),
     resourcesGathered: emptyResources(),
     itemsCrafted: 0,
     accusation: 'unused',

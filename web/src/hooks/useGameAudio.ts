@@ -54,10 +54,6 @@ function playFeedCue(event: DamageEvent, role: AudioRole, playerId?: string): vo
     gameSounds.loss();
     return;
   }
-  if (event.text.includes('Mystery Game') && event.text.includes('earned')) {
-    if (role === 'host') gameSounds.mysteryReward();
-    return;
-  }
   if (event.text.startsWith('Showdown')) {
     gameSounds.showdown();
   }
@@ -155,7 +151,6 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
     const previousPhase = lastPhase.current;
     if (pub.phase !== lastPhase.current) {
       if (pub.phase === 'MOVEMENT') gameSounds.roundStart();
-      if (pub.phase === 'REVEAL_AND_BOX') gameSounds.mysteryOpen();
       if (pub.phase === 'ENCOUNTER_DECISION' || pub.phase === 'MINIGAMES_AND_BOXES') gameSounds.clash();
       if (pub.phase === 'GAME_OVER') gameSounds.victory();
       lastPhase.current = pub.phase;
@@ -307,7 +302,6 @@ export function usePhoneGameAudio(
     }
 
     if (priv.prompt.type !== lastPrompt.current) {
-      if (priv.prompt.type === 'mystery') gameSounds.mysteryOpen();
       if (priv.prompt.type === 'encounter' || priv.prompt.type === 'minigame') gameSounds.clash();
       lastPrompt.current = priv.prompt.type;
     }

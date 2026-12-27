@@ -2,7 +2,7 @@
 
 A zero-cost, local-first couch-party elimination game for family and friends. The TV or laptop runs the big-screen board, and players join on their phones by scanning a QR code.
 
-It combines Jackbox-style QR phone lobbies, Catan-style 19-hex exploration, a Hunger Games shrinking arena (3 lives, Mystery Games), and an Among Us secret Murderer with delayed poison and a one-shot accusation mechanic.
+It combines Jackbox-style QR phone lobbies, Catan-style 19-hex exploration, a Hunger Games shrinking arena (3 lives), and an Among Us secret Murderer with delayed poison and a one-shot accusation mechanic.
 
 ---
 
@@ -10,7 +10,7 @@ It combines Jackbox-style QR phone lobbies, Catan-style 19-hex exploration, a Hu
 
 ### Surfaces
 - **Host Screen (`/host`):** Big-screen landscape view for a TV or laptop. Displays the QR code lobby, animated 19-hex map, collapse warnings, encounter spotlights, delayed end-of-round damage feed, and final standings.
-- **Player Controllers (`/join/:roomCode` and `/?room=ABCD`):** Zero-install mobile web UI. Players scan the QR code, enter a name, pick a preset emoji avatar, receive private role/inventory prompts, choose movement, craft items, play or skip Mystery Games, play mini-games, and optionally accuse the Murderer.
+- **Player Controllers (`/join/:roomCode` and `/?room=ABCD`):** Zero-install mobile web UI. Players scan the QR code, enter a name, pick a preset emoji avatar, receive private role/inventory prompts, choose movement, craft items, play mini-games, and optionally accuse the Murderer.
 - **Landing Page (`/`):** Quick entry with "Host a Game" and "Join with Room Code".
 
 ### Running Locally at $0 (with 5G Fallback)
@@ -44,7 +44,7 @@ hexfall/
 │   │   │   ├── stateMachine.ts   # Phase transitions, authoritative timers, turn resolution
 │   │   │   ├── mapGen.ts         # 19-hex axial grid, rings, resources, collapse
 │   │   │   ├── encounters.ts     # 2-player Truce/Fight, 3+ player FFA, delayed Murderer poison
-│   │   │   ├── mysteryBox.ts     # Solo Mystery Games, per-hex regeneration, win rewards
+│   │   │   ├── guessNearestBank.ts # Guess the Nearest estimation questions
 │   │   │   └── triviaBank.ts     # Bundled offline general knowledge question bank
 │   │   └── types/events.ts       # Shared client <-> server socket payloads
 ├── web/
@@ -82,7 +82,7 @@ The board size and drop rate are locked from the **initial player count at match
 | 11–15 | Full 19-hex board. | Same as 6–10. | 2 random perimeter tiles per round, starting Round 2. |
 | 16–20 | Full 19-hex board. | Same as 6–10; 13–20 spread across non-centre hexes. | 2 random perimeter tiles per round from Round 3, then 3 per round once 10 or fewer living players remain. |
 
-Shuffle all 19 tiles each match, including the centre. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no first-reveal tile effects. At the end of each round, every living player still standing on a playable Wood, Food, or Iron hex earns `+1` of that hex's resource. Eliminated players and Out hexes grant nothing. This round-end payout is in addition to first-reveal loot and Mystery Game rewards.
+Shuffle all 19 tiles each match, including the centre. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no first-reveal tile effects. At the end of each round, every living player still standing on a playable Wood, Food, or Iron hex earns `+1` of that hex's resource. Eliminated players and Out hexes grant nothing. This round-end payout is in addition to first-reveal loot.
 
 | Tile | Count | First reveal effect per arriving player |
 | :--- | ---: | :--- |
@@ -90,7 +90,7 @@ Shuffle all 19 tiles each match, including the centre. Reveal spawn tiles withou
 | Food Fields | 6 | `+1 Food` |
 | Iron Mountains | 6 | `+1 Iron` |
 
-Playable hexes are Wood, Food, or Iron. Collapsed hexes are Out and render muted grey. Mystery Games are an overlay on a playable hex, not a separate hex type.
+Playable hexes are Wood, Food, or Iron. Collapsed hexes are Out and render muted grey.
 
 At the start of each eligible round, before Movement, the server marks up to `N` random **outermost active perimeter** tiles as `cracking` (1-round warning). The centre hex `(0,0)` is never selected. Selection uses the match RNG and a BFS connectivity guardrail: tiles are chosen one by one so that after every currently marked cracking tile falls, every remaining active tile is still reachable from `(0,0)`. Prefer outer-ring tiles before inner-ring tiles, then perimeter tiles with fewer active neighbours, while keeping the pick varied.
 
@@ -111,8 +111,8 @@ Players accumulate Wood, Food, and Iron across rounds. The phone Move screen sho
 | **Extra Life** | `2 Food + 1 Wood + 1 Iron` | Spend immediately to restore `1 life`. Greyed out at 4 lives or if short on resources. |
 | **Double Move** | `1 Wood + 1 Food + 1 Iron` | During Move, tap to highlight active hexes within 2 steps. Resources are spent only when a 2-step move locks in. Tap again to cancel without spending. |
 
-### 3.4 Encounters & Mystery Games
-- **Solo arrival (Mystery Game):** Offer a Mystery Game only when a player is alone on a hex that currently has one available. If 2+ players share the hex, they play the normal Duel or Brawl instead. Every eligible tile starts with a Mystery Game. Playing it in round `R` hides it for rounds `R+1` and `R+2`; it regenerates on round `R+3`. The phone shows **Play Mystery Game** or **Skip** on one screen, with the win condition up front. Skip leaves the hex Mystery Game available. Play consumes it and launches a hands-on side game: Tic-Tac-Toe or Connect 4 Mini vs the computer, or a target game (Precision Stop, Card Higher or Lower streak, Hex Tap, Quick Draw, Blind Clock). A win awards the hex resource, or a bonus resource if the hex has none. A loss gives no extra reward and no life penalty.
+### 3.4 Encounters
+- **Solo arrival:** A player alone on a hex waits through reveal. No solo minigame starts.
 - **2 players on a hex:** Always start a 1v1 mini-game. There is no Truce skip.
 - **3+ players on a hex:** Automatically start a free-for-all mini-game. In either normal-round format, only a sole lowest-ranked player takes `1` damage. See section 4 for scores and no-shows.
 
@@ -128,7 +128,7 @@ Players accumulate Wood, Food, and Iron across rounds. The phone Move screen sho
 | `ROLE_REVEAL` | 5s, then ready-up for Round 1. Role remains available privately if the player misses the modal. |
 | `NEXT_ROUND_READY` | 30s max. Start on unanimous living-player Ready, host Skip, or expiry. Disconnected players don't block expiry. Both screens show the countdown and ready count. |
 | `MOVEMENT` | 20s. Latest valid choices lock at expiry; move one adjacent active hex or Stay. Defaults: Stay, no craft, and no accusation. Apply crafts, then simultaneous moves. |
-| `REVEAL_AND_BOX` | Apply tile effects and offer boxes. 8s max; default Skip. |
+| `REVEAL_AND_BOX` | Apply tile effects. Short reveal window, then encounters. |
 | `ENCOUNTER_DECISION` | If any hex is shared, wait the full 8s regardless of poison eligibility or submissions, so timing doesn't reveal the role. Lock the latest valid choices; default Truce and no poison. |
 | `MINIGAMES_AND_BOXES` | Run contests concurrently, max 15s. Close each on all results or timeout; absent results are no-shows. |
 | `ROUND_SUMMARY_AND_COLLAPSE` | Resolve once on entry (see section 3.7). Show the feed for 5s, then go to standings or ready-up. |
@@ -141,7 +141,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 | Order | Apply once |
 | ---: | :--- |
 | 1 | In normal rounds, apply correct-accusation heals. Medkits and camp heals have already applied. |
-| 2 | Apply damage in order: failed box or lost contest, due poison, collapse, then accusation. A shield absorbs the first eligible point; accusation damage ignores it. Resolve all queued effects without eliminating anyone mid-batch. In Centre Brawl, apply only the escalating contest damage. |
+| 2 | Apply damage in order: lost contest, due poison, collapse, then accusation. A shield absorbs the first eligible point; accusation damage ignores it. Resolve all queued effects without eliminating anyone mid-batch. In Centre Brawl, apply only the escalating contest damage. |
 | 3 | Eliminate players at zero lives. If everyone who entered the summary alive hits zero, choose the winner only from that group: most total resources after the round, then the match-seeded order. Otherwise the sole living player wins, if any. |
 | 4 | If the match continues, remove collapsed tiles and relocate surviving stranded players. Publish the outcome and a batched public feed without private choices or poison-source attribution. For non-winners, rank by latest elimination round; players eliminated together share a place. |
 
@@ -151,7 +151,9 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 
 ## 4. Mini-Games (Latency-Tolerant, Not Cheat-Proof)
 
-**Quick-Fire Trivia (1v1, Brawl, Solo).** Hosts can turn Trivia **On** or **Off** in the lobby. The default is **Off**, and Trivia never enters Mystery, Duel, Brawl, or Showdown pools while it is off. When it is on, use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Solo Mystery Trivia passes only if both answers are correct. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
+**Quick-Fire Trivia (1v1, Brawl).** Hosts can turn Trivia **On** or **Off** in the lobby. The default is **Off**, and Trivia never enters Duel, Brawl, or Showdown pools while it is off. When it is on, use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
+
+**Guess the Nearest (Duel, Brawl, Showdown).** Use a bank of 35+ verified numeric questions. Players type a guess. Closest absolute error wins; equal margins break by earlier submit time. No-shows rank last.
 
 **Close Enough / Estimate (1v1, FFA, Solo).** Use a bank of 50+ real-world numeric questions with a verified answer, unit, and a generous ±tolerance of about 12–20% of the answer. Solo passes if `|guess - answer| <= tolerance`; Edge widens solo tolerance by 50%. In normal 1v1/FFA rounds, closest absolute error wins and the furthest loses 1 life. Equal adjusted errors share a rank; no-shows rank below every guess. Edge reduces competitive error by 20% and can show a bracket hint. The phone uses a numeric input, unit badge, and an animated reveal bar.
 
@@ -167,7 +169,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 - **Higher or Lower (1v1, FFA, Solo):** Four two-button comparison questions from a 40+ pair bank. Rank by correct count, then local time. Edge shows a hint.
 - **Tic-Tac-Toe (1v1 only):** Live 3×3 board. `X` goes first; Edge takes `X`. Each turn lasts 7s, then a random open square is auto-placed. Three in a row wins and the opponent loses 1 life. A full board with no winner is a draw and nobody loses a life.
 
-Rooms remember recent mini-game kinds so the same game does not repeat back-to-back. Solo Mystery Games rotate across Tic-Tac-Toe and Connect 4 Mini vs the computer, plus Precision Stop, Card Higher or Lower, Hex Tap, Quick Draw, and Blind Clock, tracked per player.
+Rooms remember recent mini-game kinds so the same game does not repeat back-to-back. Tap and mashing games are weighted down and cannot run back-to-back when another game is available. Duels and Showdowns favour Tic-Tac-Toe and Connect 4. Guess the Nearest has a strong weight in Duel, Brawl, and Showdown.
 
 Solo Quiz retains instant Correct/Wrong feedback. Competitive Quiz holds answers until the round wash-up; Estimate reveals the answer, guess, and error on phones only after the contest locks.
 
@@ -196,7 +198,6 @@ For these timed games, a no-show ranks below a valid result, and equal scores ti
   - **Food:** Pastel buttercup (`#FEF08A` fill, `#713F12` ink and food icon).
   - **Iron:** Pastel powder blue / periwinkle (`#BFDBFE` fill, `#1E40AF` ink and ore icon).
   - **Out / Collapse Warning:** Muted grey fill for Out hexes. A pulsing solid red border (`#DC2626`) marks a hex that falls this round.
-  - **Mystery:** A `?` badge overlay on a playable hex.
 - **Animations, bars & infographics:** Use crisp, purposeful motion and clean visual bars/infographics so everyone can follow the action without reading walls of text (animated countdown bars and phase progress rings, smooth token glides between hexes, visual life and shield bars on Host, private resource bars on each phone, and animated round-summary cards).
 - **Hidden Host resources:** The shared `/host` screen lists each player with avatar, name, lives, shield, alive/eliminated, and ready status. Do not show Wood, Food, or Iron counts on Host or in the public state payload, so the living-room TV cannot reveal who is close to crafting a power. Each player still sees their own resources on `/join`.
 - **Expandable corner Map button (Phone):** Include a compact map icon button in the corner of the mobile UI that expands an overlay of the 19-hex board anytime.
@@ -217,5 +218,5 @@ For these timed games, a no-show ranks below a valid result, and equal scores ti
 ## 7. Phased Build Roadmap
 1. **Lobby & networking:** Serve `/host` and `/join`, emoji avatars, QR, and reconnect. Verify with a real phone on LAN and another session on cellular through the tunnel. Check host refresh, duplicate-tab takeover, denied or unsupported Wake Lock, invalid room codes, stale credentials after restart, and rejection of host actions from a player.
 2. **Playable match:** Ship the map, movement, both collapses, normal encounters, and the mandatory Centre Brawl. Start with state-machine tests for shared arrivals, spawn/Stay/forced-move rewards, both collapse boundaries, a final pair, all-wrong and all-no-show contests, and Skip racing expiry. Run a 20-client match through Play Again: check shared spawns, crowded-board legibility, that the brawl reaches a sole survivor, and stale input rejection.
-3. **Crafting, boxes & secret role:** Add Shields, Medkits, Mystery Games, Edge, poison, and accusations. Cover the four-life cap, simultaneous damage and the all-dead tiebreak, poison due after the Murderer leaves, shield ordering, one-shot input replay, and private payloads on join and reconnect. Refresh during an active contest and check that accepted results survive and an unanswered timer doesn't restart. Add the four-card onboarding; verify it gates the first Start but doesn't repeat on reconnect or Play Again. Playtest whether skipping boxes, farming easy revisits, or stockpiling resources for shields dominates exploring or fighting.
+3. **Crafting & secret role:** Add Shields, Medkits, Edge, poison, and accusations. Cover the four-life cap, simultaneous damage and the all-dead tiebreak, poison due after the Murderer leaves, shield ordering, one-shot input replay, and private payloads on join and reconnect. Refresh during an active contest and check that accepted results survive and an unanswered timer doesn't restart. Add the four-card onboarding; verify it gates the first Start but doesn't repeat on reconnect or Play Again. Playtest whether farming easy revisits or stockpiling resources for shields dominates exploring or fighting.
 4. **Polish after playtesting:** Keep a short setup and troubleshooting README for LAN and the tunnel. Check phone controls with reduced motion and without audio or colour cues. Add the optional timing games only if the first game is fun end to end. Defer photo uploads, age-banded trivia, and bots; use multiple browser clients for early solo development.

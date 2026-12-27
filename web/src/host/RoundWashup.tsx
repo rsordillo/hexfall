@@ -41,6 +41,7 @@ const GAME_NAMES: Record<MiniGameKind, string> = {
   hot_potato: 'Hot Potato Bomb',
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Card Higher or Lower',
+  guess_nearest: 'Guess the Nearest',
 };
 
 export default function RoundWashup({ state }: { state: PublicRoomState }) {
@@ -169,7 +170,7 @@ function ContestCard({ contest, name, players }: { contest: ContestResult; name:
   return (
     <article className="min-w-0 max-w-full rounded-2xl border border-zinc-200 p-4">
       <h3 className="text-heading">{title}</h3>
-      {contest.kind === 'estimate' && contest.answers[0] && (
+      {(contest.kind === 'estimate' || contest.kind === 'guess_nearest') && contest.answers[0] && (
         <p className="mt-1">{contest.answers[0].prompt} <strong>Correct answer</strong>: {contest.answers[0].answer}</p>
       )}
       <div className="mt-2 w-full min-w-0">

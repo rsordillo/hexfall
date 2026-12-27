@@ -19,6 +19,7 @@ const GAME_NAMES: Record<string, string> = {
   hot_potato: 'Hot Potato Bomb',
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Card Higher or Lower',
+  guess_nearest: 'Guess the Nearest',
 };
 
 export default function RoundResultCard({
@@ -36,6 +37,9 @@ export default function RoundResultCard({
   return (
     <article className="min-w-0 max-w-full rounded-2xl border border-zinc-200 p-4" data-round-result={contest.id}>
       <h3 className="text-heading">{title}</h3>
+      {(contest.kind === 'guess_nearest' || contest.kind === 'estimate') && contest.answers[0] && (
+        <p className="mt-1 text-body">{contest.answers[0].prompt} <strong>Correct answer</strong>: {contest.answers[0].answer}</p>
+      )}
       {you && (
         <p className="mt-2 rounded-xl px-3 py-2 text-body" style={{ background: '#f4f4f5' }} data-your-result="true">
           <strong>{you.rankLabel ?? (you.rank != null ? `#${you.rank}` : 'Result')}</strong>

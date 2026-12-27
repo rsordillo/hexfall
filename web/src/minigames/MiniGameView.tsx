@@ -61,7 +61,7 @@ export default function MiniGameView({ prompt, serverNow, players = [] }: { prom
     if (!feedbackSeq || feedbackSeq === seenSeq.current) return;
     seenSeq.current = feedbackSeq;
     setHoldFeedback(true);
-    if (game?.kind === 'estimate' || game?.kind === 'blind' || game?.kind === 'memory') return;
+    if (game?.kind === 'estimate' || game?.kind === 'guess_nearest' || game?.kind === 'blind' || game?.kind === 'memory') return;
     const t = window.setTimeout(() => setHoldFeedback(false), FEEDBACK_MS);
     return () => window.clearTimeout(t);
   }, [feedbackSeq, game?.kind]);
@@ -121,7 +121,7 @@ export default function MiniGameView({ prompt, serverNow, players = [] }: { prom
       </section>
     );
   }
-  if (feedback && game.kind !== 'estimate' && game.kind !== 'blind' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
+  if (feedback && game.kind !== 'estimate' && game.kind !== 'guess_nearest' && game.kind !== 'blind' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
   if (game.kind === 'precision') return <PrecisionStop key={game.id} gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
@@ -141,7 +141,7 @@ export default function MiniGameView({ prompt, serverNow, players = [] }: { prom
       />
     );
   }
-  if (game.kind === 'estimate') {
+  if (game.kind === 'estimate' || game.kind === 'guess_nearest') {
     return <EstimateGame gameId={game.id} game={game} />;
   }
   if (game.kind === 'blind') {
@@ -940,23 +940,42 @@ function EstimateGame({
 }) {
   const estimate = game.estimate!;
   const reveal = game.estimateReveal;
-  const [value, setValue] = useState('');
+  const nearest = game.kind === 'guess_nearest';
+  const locked = Boolean(game.guessNearestLocked || game.locked);
+  const [value, setValue] = useState(game.guessNearestGuess != null ? String(game.guessNearestGuess) : '');
+  const [pending, setPending] = useState(false);
+  const allowsDecimal = !nearest || estimate.integer === false;
   const submit = () => {
     const guess = Number(value);
-    if (!Number.isFinite(guess)) return;
-    socket.emit('player:minigame', { gameId, estimateGuess: guess });
+    if (!Number.isFinite(guess) || locked || pending) return;
+    setPending(true);
+    gameSounds.pickup();
+    if (nearest) socket.emit('player:minigame', { gameId, guessNearestGuess: guess, estimateGuess: guess });
+    else socket.emit('player:minigame', { gameId, estimateGuess: guess });
   };
   if (reveal) {
-    return <EstimateRevealBar reveal={reveal} feedback={game.answerFeedback} />;
+    return <EstimateRevealBar reveal={reveal} feedback={game.answerFeedback} title={nearest ? 'Guess the Nearest' : 'Close Enough'} />;
+  }
+  if (locked) {
+    return (
+      <section className="card space-y-4 p-5">
+        <h2 className="text-heading">{nearest ? 'Guess the Nearest' : 'Close Enough'}</h2>
+        <p className="text-body">{estimate.prompt}</p>
+        <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#dcfce7', color: '#166534' }} role="status">
+          Locked in: {game.guessNearestGuess ?? value} {estimate.unit === 'year' ? '' : estimate.unit}
+        </p>
+        <LockedNote locked />
+      </section>
+    );
   }
   return (
     <section className="card space-y-4 p-5">
-      <h2 className="text-heading">Close Enough</h2>
-      <GameRule text={GAME_RULES.estimate} />
+      <h2 className="text-heading">{nearest ? 'Guess the Nearest' : 'Close Enough'}</h2>
+      <GameRule text={nearest ? GAME_RULES.guess_nearest : GAME_RULES.estimate} />
       <p className="text-body">{estimate.prompt}</p>
       {game.mode === 'solo' && (
         <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
-          Within ±{estimate.tolerance} {estimate.unit}
+          Within ±{estimate.tolerance} {estimate.unit === 'year' ? 'years' : estimate.unit}
         </p>
       )}
       {estimate.hint && (
@@ -968,17 +987,21 @@ function EstimateGame({
         <span className="text-meta">Your guess</span>
         <div className="mt-2 flex items-center gap-2">
           <input
-            inputMode="decimal"
+            inputMode={allowsDecimal ? 'decimal' : 'numeric'}
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submit();
+            }}
             className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3"
-            aria-label="Estimate guess"
+            aria-label={nearest ? 'Guess the nearest number' : 'Estimate guess'}
+            disabled={pending}
           />
-          <span className="chip shrink-0" style={{ background: '#f4f4f5', color: '#18181b' }}>{estimate.unit}</span>
+          <span className="chip shrink-0" style={{ background: '#f4f4f5', color: '#18181b' }}>{estimate.unit === 'year' ? 'year' : estimate.unit}</span>
         </div>
       </label>
-      <button onClick={submit} className="btn btn-primary w-full">
-        Submit
+      <button onClick={submit} className="btn btn-primary w-full" disabled={pending || !Number.isFinite(Number(value)) || value.trim() === ''}>
+        {pending ? 'Submitting…' : 'Submit'}
       </button>
     </section>
   );
@@ -987,9 +1010,11 @@ function EstimateGame({
 export function EstimateRevealBar({
   reveal,
   feedback,
+  title = 'Close Enough',
 }: {
   reveal: NonNullable<NonNullable<PlayerPrompt['miniGame']>['estimateReveal']>;
   feedback?: AnswerFeedback;
+  title?: string;
 }) {
   const guesses = reveal.markers.map((m) => m.guess);
   const min = Math.min(reveal.answer - reveal.tolerance * 3, ...guesses, reveal.answer);
@@ -998,12 +1023,19 @@ export function EstimateRevealBar({
   const pct = (n: number) => `${((n - min) / span) * 100}%`;
   const offBy = Math.abs(reveal.guess - reveal.answer);
   const tone = feedback?.tone ?? (offBy <= reveal.tolerance ? 'good' : offBy <= reveal.tolerance * 2 ? 'close' : 'bad');
+  const winners = reveal.markers.filter((marker) => marker.winner);
   return (
     <section className="card space-y-4 p-5">
-      <h2 className="text-heading">Close Enough</h2>
+      <h2 className="text-heading">{title}</h2>
+      {reveal.prompt && <p className="text-body">{reveal.prompt}</p>}
       <span className="chip" style={toneStyle(tone)}>
         {feedback?.message ?? `Answer: ${reveal.answer} ${reveal.unit} — You guessed ${reveal.guess} ${reveal.unit} (off by ${Number(offBy.toFixed(3))} ${reveal.unit})`}
       </span>
+      {winners.length > 0 && (
+        <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#fef08a', color: '#713f12' }}>
+          Closest: {winners.map((winner) => winner.name).join(' & ')}
+        </p>
+      )}
       <div className="estimate-bar relative h-12 rounded-full bg-zinc-100">
         <div
           className="absolute top-2 h-8 rounded-full"
@@ -1025,9 +1057,18 @@ export function EstimateRevealBar({
           </div>
         ))}
       </div>
-      <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
-        You guessed {reveal.guess} {reveal.unit}
-      </p>
+      <ul className="grid gap-2">
+        {reveal.markers.map((marker) => (
+          <li
+            key={marker.id}
+            className="rounded-xl px-3 py-2 text-body"
+            style={{ background: marker.winner ? '#fef08a' : '#f4f4f5', color: '#18181b' }}
+          >
+            <strong>{marker.rank != null ? `#${marker.rank} ` : ''}{marker.name}</strong>
+            {` · ${marker.guess} ${reveal.unit} · off by ${Number((marker.offBy ?? Math.abs(marker.guess - reveal.answer)).toFixed(3))} ${reveal.unit}`}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

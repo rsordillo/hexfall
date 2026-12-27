@@ -465,7 +465,7 @@ describe('Hexfall state machine', () => {
     expect(room.phase).toBe('MOVEMENT');
   });
 
-  it('awards the hex resource for winning a Mystery Game', () => {
+  it('does not start a solo minigame when a player lands alone', () => {
     const room = makeRoom(3, 31);
     readyAll(room);
     const solo = room.players[0]!;
@@ -474,19 +474,9 @@ describe('Hexfall state machine', () => {
     room.placePlayer(solo.id, 0, 0);
     stayAll(room);
     expect(room.phase).toBe('REVEAL_AND_BOX');
-    solo.mysteryKind = 'precision';
-    room.submitMystery(solo.id, 'play');
-    if (room.players[1]!.mysteryOffered) room.submitMystery(room.players[1]!.id, 'skip');
-    if (room.players[2]!.mysteryOffered) room.submitMystery(room.players[2]!.id, 'skip');
+    expect(room.syncFor(solo.id, false).private?.prompt.type).not.toBe('mystery');
+    skipSolos(room);
     resolveEncountersPeacefully(room);
-    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
-    const soloGame = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
-    expect(soloGame).toBeTruthy();
-    solo.mysteryReward = 'wood';
-    const before = solo.resources.wood + solo.resources.food + solo.resources.iron;
-    room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 }, soloGame!.playStartsAt + 40);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    expect(solo.resources.wood + solo.resources.food + solo.resources.iron).toBe(before + 2);
-    expect(solo.lives).toBe(3);
+    expect(room.miniGames.some((game) => game.mode === 'solo')).toBe(false);
   });
 });

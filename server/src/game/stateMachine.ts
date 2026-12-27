@@ -14,9 +14,6 @@ import type {
   MiniGameKind,
   MiniGameMode,
   MurderClue,
-  MysteryChoice,
-  MysteryOutcome,
-  MysteryPrize,
   Phase,
   PlayerPrompt,
   PowerItem,
@@ -70,21 +67,11 @@ import {
 } from './mapGen.ts';
 import { classifyGroup, groupLivingByHex } from './encounters.ts';
 import {
-  consumeHexMystery,
-  grantMysteryPrize,
-  hexMysteryAvailable,
-  isMysteryPlay,
-  mysteryRewardPreview,
-  rollMysteryPrize,
-  mysteryUnavailableReason,
   MYSTERY_BLIND_WINDOW_MS,
   MYSTERY_CARD_STREAK,
   MYSTERY_COMPUTER_ID,
   MYSTERY_PRECISION_PASS,
   MYSTERY_QUICK_DRAW_TAPS,
-  mysteryWinCondition,
-  normalizeMysteryChoice,
-  pickMysteryGame,
   rewardLabel,
 } from './mysteryBox.ts';
 import { applyEdgeToTrivia, isAgeBracket, pickTrivia, type TriviaQuestion } from './triviaBank.ts';
@@ -106,9 +93,9 @@ import {
 import {
   brawlMiniGameKinds,
   duelMiniGameKinds,
+  miniGameWeightsFor,
   pickRotatingKind,
   rememberMiniGameKind,
-  soloMiniGameKinds,
 } from './miniGameRotation.ts';
 import { CARD_HL_TURN_MS, cardLabel, compareGuess, shuffleDeck, type PlayingCard } from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, hotPotatoPassReadyAt, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
@@ -176,6 +163,15 @@ import {
   pickEstimate,
   type EstimateQuestion,
 } from './estimateBank.ts';
+import {
+  botGuessNearest,
+  guessNearestEffectiveError,
+  guessNearestHint,
+  guessNearestPassed,
+  guessNearestSoloTolerance,
+  pickGuessNearest,
+  type GuessNearestQuestion,
+} from './guessNearestBank.ts';
 import { createRng, type Rng } from './rng.ts';
 import { contestAnswers, contestMargin, contestRankLabel, contestScore } from './roundResults.ts';
 import { castPresentationMs, fallenPresentationMs, FALLEN_RECAP_MS } from '../../../shared/presentation.ts';
@@ -207,6 +203,7 @@ export const TRADE_OFFER_WINDOW_LIMIT = 6;
 export const PRECISION_MS = 20_000;
 export const TRIVIA_MS = 25_000;
 export const ESTIMATE_MS = 18_000;
+export const GUESS_NEAREST_MS = 24_000;
 export const MATH_MS = 22_000;
 export const MATH_EDGE_MS = 26_000;
 export const HIGHER_LOWER_MS = 20_000;
@@ -249,12 +246,6 @@ export interface InternalPlayer {
   prevR: number;
   accusationUsed: boolean;
   pendingMove: Axial | null;
-  mysteryChoice: MysteryChoice | null;
-  mysteryOutcome: MysteryOutcome | null;
-  mysteryOffered: boolean;
-  mysteryKind: MiniGameKind | null;
-  mysteryReward: MysteryPrize | null;
-  mysteryNote: string | null;
   encounterChoice: EncounterChoice | null;
   duelTargetId: string | null;
   duelSkipped: boolean;
@@ -300,6 +291,8 @@ export interface MiniGameSession {
   triviaElapsed: Record<string, number>;
   estimate: EstimateQuestion | null;
   estimateGuesses: Record<string, number>;
+  guessNearest: GuessNearestQuestion | null;
+  guessNearestBotAt: Record<string, number>;
   usedEstimateIds?: string[];
   memorySequence: number[];
   memorySequences: Record<string, number[]>;
@@ -449,9 +442,9 @@ export interface RoomSnapshot {
   winnerId: string | null;
   usedTriviaIds: string[];
   usedEstimateIds: string[];
+  usedGuessNearestIds: string[];
   usedHigherLowerIds: string[];
   recentMiniGameKinds: MiniGameKind[];
-  recentSoloKinds: Record<string, MiniGameKind[]>;
   pendingDuels?: PendingDuel[];
   tradeOffers?: InternalTradeOffer[];
   rngSeed: number;
@@ -622,9 +615,9 @@ export class GameRoom {
   winnerId: string | null = null;
   usedTriviaIds = new Set<string>();
   usedEstimateIds = new Set<string>();
+  usedGuessNearestIds = new Set<string>();
   usedHigherLowerIds = new Set<string>();
   recentMiniGameKinds: MiniGameKind[] = [];
-  recentSoloKinds: Record<string, MiniGameKind[]> = {};
   pendingDuels: PendingDuel[] = [];
   tradeOffers: InternalTradeOffer[] = [];
   private tradeNotices: { playerIds: string[] | 'room'; message: string }[] = [];
@@ -680,10 +673,6 @@ export class GameRoom {
       inventory: p.inventory ?? { shield: p.shields ?? 0, extraLife: 0, doubleMove: 0 },
       shieldArmed: p.shieldArmed ?? (p.shields ?? 0) > 0,
       doubleMoveArmed: Boolean(p.doubleMoveArmed),
-      mysteryOffered: Boolean(p.mysteryOffered),
-      mysteryKind: p.mysteryKind ?? null,
-      mysteryReward: p.mysteryReward ?? null,
-      mysteryNote: p.mysteryNote ?? null,
       prevQ: p.prevQ ?? p.q,
       prevR: p.prevR ?? p.r,
       duelTargetId: p.duelTargetId ?? null,
@@ -692,9 +681,9 @@ export class GameRoom {
       matchStats: normalizeMatchStatCounters(p.matchStats),
     }));
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
+    room.usedGuessNearestIds = new Set(snap.usedGuessNearestIds ?? []);
     room.usedHigherLowerIds = new Set(snap.usedHigherLowerIds ?? []);
     room.recentMiniGameKinds = [...(snap.recentMiniGameKinds ?? [])];
-    room.recentSoloKinds = { ...(snap.recentSoloKinds ?? {}) };
     room.map = (snap.map ?? []).map((h) => ({
       q: h.q,
       r: h.r,
@@ -703,7 +692,6 @@ export class GameRoom {
       revealed: Boolean(h.revealed),
       collapsed: Boolean(h.collapsed),
       cracking: Boolean(h.cracking),
-      mysteryAvailableAtRound: h.mysteryAvailableAtRound ?? 1,
     }));
     room.startingPlayerCount = snap.startingPlayerCount ?? snap.players.length;
     room.showdown = Boolean(snap.showdown);
@@ -752,6 +740,8 @@ export class GameRoom {
       cardHigherLower: game.cardHigherLower
         ? { ...game.cardHigherLower, streak: game.cardHigherLower.streak ?? 0, target: game.cardHigherLower.target ?? null }
         : null,
+      guessNearest: game.guessNearest ?? null,
+      guessNearestBotAt: game.guessNearestBotAt ?? {},
       readyMs: game.readyMs ?? 0,
       readyEndsAt: game.readyEndsAt ?? game.startedAt,
       playStartsAt: game.playStartsAt ?? game.startedAt,
@@ -813,9 +803,9 @@ export class GameRoom {
       winnerId: this.winnerId,
       usedTriviaIds: [...this.usedTriviaIds],
       usedEstimateIds: [...this.usedEstimateIds],
+      usedGuessNearestIds: [...this.usedGuessNearestIds],
       usedHigherLowerIds: [...this.usedHigherLowerIds],
       recentMiniGameKinds: [...this.recentMiniGameKinds],
-      recentSoloKinds: { ...this.recentSoloKinds },
       pendingDuels: [...this.pendingDuels],
       tradeOffers: this.tradeOffers.map((offer) => ({
         ...offer,
@@ -909,12 +899,6 @@ export class GameRoom {
       prevR: 0,
       accusationUsed: false,
       pendingMove: null,
-      mysteryChoice: null,
-      mysteryOutcome: null,
-      mysteryOffered: false,
-      mysteryKind: null,
-      mysteryReward: null,
-      mysteryNote: null,
       encounterChoice: null,
       duelTargetId: null,
       duelSkipped: false,
@@ -981,10 +965,6 @@ export class GameRoom {
     this.includeTrivia = includeTrivia;
   }
 
-  private soloPool(): MiniGameKind[] {
-    return soloMiniGameKinds(this.includeTrivia);
-  }
-
   private duelPool(): MiniGameKind[] {
     return duelMiniGameKinds(this.includeTrivia);
   }
@@ -1015,7 +995,6 @@ export class GameRoom {
     player.lives = 0;
     player.connected = false;
     player.matchStats.eliminatedRound = this.round;
-    this.clearPlayerMystery(player);
     this.pruneTradeOffers();
   }
 
@@ -1074,9 +1053,9 @@ export class GameRoom {
     this.matchId = null;
     this.usedTriviaIds = new Set();
     this.usedEstimateIds = new Set();
+    this.usedGuessNearestIds = new Set();
     this.usedHigherLowerIds = new Set();
     this.recentMiniGameKinds = [];
-    this.recentSoloKinds = {};
     this.pendingDuels = [];
     this.tradeOffers = [];
     this.tradeOfferTimes = {};
@@ -1105,12 +1084,6 @@ export class GameRoom {
       prevR: 0,
       accusationUsed: false,
       pendingMove: null,
-      mysteryChoice: null,
-      mysteryOutcome: null,
-      mysteryOffered: false,
-      mysteryKind: null,
-      mysteryReward: null,
-      mysteryNote: null,
       encounterChoice: null,
       duelTargetId: null,
       duelSkipped: false,
@@ -1169,12 +1142,6 @@ export class GameRoom {
       p.accusationUsed = false;
       p.role = 'SURVIVOR';
       p.ready = false;
-      p.mysteryOffered = false;
-      p.mysteryChoice = null;
-      p.mysteryOutcome = null;
-      p.mysteryKind = null;
-      p.mysteryReward = null;
-      p.mysteryNote = null;
       p.matchStats = emptyMatchStatCounters();
     });
     this.matchId = randomUUID();
@@ -1341,29 +1308,6 @@ export class GameRoom {
     accuser.accusationUsed = true;
     accuser.matchStats.accusation = 'pending';
     this.pendingAccusations.push({ accuserId: accuser.id, targetId: target.id });
-    this.maybeAdvance(now);
-  }
-
-  submitMystery(playerId: string, choice: MysteryChoice, now = Date.now()): void {
-    if (this.phase !== 'REVEAL_AND_BOX') throw new Error('No Mystery Game right now');
-    const player = this.requireLiving(playerId);
-    if (!player.mysteryOffered) {
-      throw new Error(this.mysteryStatusFor(player).reason ?? 'Mystery Game is only for solo hexes');
-    }
-    const normalized = normalizeMysteryChoice(choice);
-    if (!normalized) throw new Error('Choose Play or Skip');
-    if (player.mysteryChoice) {
-      this.maybeAdvance(now);
-      return;
-    }
-    player.mysteryChoice = normalized;
-    if (normalized === 'play') {
-      player.mysteryOutcome = 'play';
-      const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
-      if (hex) consumeHexMystery(hex, this.round);
-    } else {
-      player.mysteryOutcome = 'skip';
-    }
     this.maybeAdvance(now);
   }
 
@@ -1632,6 +1576,7 @@ export class GameRoom {
       reactionMs?: number;
       falseStart?: boolean;
       estimateGuess?: number;
+      guessNearestGuess?: number;
       memoryTap?: number;
       mathIndex?: number;
       higherLowerPick?: 'left' | 'right';
@@ -1755,17 +1700,21 @@ export class GameRoom {
       const goAt = game.blindClock?.goAt ?? game.playStartsAt;
       if (now + BLIND_EARLY_GRACE_MS < goAt) throw new Error('Wait for GO');
     }
+    const numericGuess = game.kind === 'guess_nearest'
+      ? (payload.guessNearestGuess ?? payload.estimateGuess)
+      : payload.estimateGuess;
+    if (game.kind === 'guess_nearest') payload.estimateGuess = numericGuess;
     const score = this.scoreMinigame(game, player, payload);
-    if (game.kind === 'estimate' && (!Number.isFinite(payload.estimateGuess) || !Number.isFinite(score))) {
-      throw new Error('Enter a valid estimate');
+    if ((game.kind === 'estimate' || game.kind === 'guess_nearest') && (!Number.isFinite(numericGuess) || !Number.isFinite(score))) {
+      throw new Error(game.kind === 'guess_nearest' ? 'Enter a valid guess' : 'Enter a valid estimate');
     }
     game.results[playerId] = score;
     game.submitted[playerId] = true;
     game.submittedAt[playerId] = now;
     player.miniGameSubmitted = true;
     player.miniGameScore = score;
-    if (game.kind === 'estimate' && typeof payload.estimateGuess === 'number') {
-      game.estimateGuesses[playerId] = payload.estimateGuess;
+    if ((game.kind === 'estimate' || game.kind === 'guess_nearest') && typeof numericGuess === 'number') {
+      game.estimateGuesses[playerId] = numericGuess;
     }
     if (game.kind === 'blind') {
       this.setBlindFeedback(game, player, payload.elapsedMs ?? 0);
@@ -2652,9 +2601,6 @@ export class GameRoom {
           const dest = this.chooseBotMove(bot, legal);
           this.submitMove(bot.id, dest, now);
           acted = true;
-        } else if (this.phase === 'REVEAL_AND_BOX' && bot.mysteryOffered && !bot.mysteryChoice) {
-          this.submitMystery(bot.id, this.rng.next() < 0.7 ? 'play' : 'skip', now);
-          acted = true;
         } else if (this.phase === 'ENCOUNTER_DECISION') {
           const incoming = this.incomingDuel(bot.id);
           if (incoming && !bot.duelResponded) {
@@ -2712,6 +2658,12 @@ export class GameRoom {
               this.submitBotMinigame(bot, game, now);
               acted = true;
             }
+          } else if (game?.kind === 'guess_nearest') {
+            const readyAt = game.guessNearestBotAt[bot.id] ?? (game.playStartsAt + 2800);
+            if (now >= readyAt) {
+              this.submitBotMinigame(bot, game, now);
+              acted = true;
+            }
           } else if (game) {
             this.submitBotMinigame(bot, game, now);
             acted = true;
@@ -2742,6 +2694,11 @@ export class GameRoom {
     if (game.kind === 'estimate' && game.estimate) {
       const wobble = (this.rng.next() - 0.5) * game.estimate.tolerance * 2.4;
       this.submitMinigame(bot.id, { gameId: game.id, estimateGuess: game.estimate.answer + wobble, elapsedMs: 900 + this.rng.int(2200) }, now);
+      return;
+    }
+    if (game.kind === 'guess_nearest' && game.guessNearest) {
+      const guess = botGuessNearest(this.rng, game.guessNearest);
+      this.submitMinigame(bot.id, { gameId: game.id, guessNearestGuess: guess, elapsedMs: Math.max(0, now - game.playStartsAt) }, now);
       return;
     }
     if (game.kind === 'memory') {
@@ -2909,7 +2866,6 @@ export class GameRoom {
         cracking: Boolean(h.cracking && !h.collapsed),
         tile: h.tile,
         label: hexBoardLabel(h.q, h.r),
-        mysteryAvailable: hexMysteryAvailable(h, this.round) && !this.isSuddenDeath() && !this.showdown,
       })),
       joinUrl: this.resolvedJoinUrl(),
       joinUrlOverride: this.joinUrlOverride,
@@ -2985,6 +2941,7 @@ export class GameRoom {
               target: g.cardHigherLower.target ?? null,
             }
           : undefined,
+        guessNearest: this.publicGuessNearest(g),
         quickDraw: g.quickDraw
           ? {
               scores: { ...g.quickDraw.taps },
@@ -3035,7 +2992,6 @@ export class GameRoom {
   toPrivateState(playerId: string, now = Date.now()): PrivatePlayerState | null {
     const player = this.playerById(playerId);
     if (!player) return null;
-    const mystery = this.mysteryStatusFor(player);
     return {
       playerId: player.id,
       role: this.phase === 'LOBBY' ? null : player.role,
@@ -3048,13 +3004,6 @@ export class GameRoom {
       prompt: this.promptFor(player, now),
       submittedMove: Boolean(player.pendingMove),
       pendingMove: player.pendingMove ? { q: player.pendingMove.q, r: player.pendingMove.r } : null,
-      submittedMystery: Boolean(player.mysteryChoice),
-      mysteryChoice: player.isAlive ? player.mysteryChoice : null,
-      mysteryOutcome: player.isAlive ? player.mysteryOutcome : null,
-      mysteryKind: player.isAlive ? player.mysteryKind : null,
-      mysteryReward: player.isAlive && player.mysteryReward ? mysteryRewardPreview(player.mysteryReward) : player.isAlive && player.mysteryOffered ? mysteryRewardPreview(null) : null,
-      mysteryPlayable: mystery.playable,
-      mysteryReason: mystery.reason,
       lifeNotices: this.lifeNoticesFor(player.id),
       roundResults: this.lastRoundResults,
       submittedEncounter: Boolean(player.encounterChoice),
@@ -3100,7 +3049,6 @@ export class GameRoom {
       encountersWon: totals.won,
       duels: { ...counters.duels },
       brawls: { ...counters.brawls },
-      mystery: { ...counters.mystery },
       resourcesGathered: { ...counters.resourcesGathered },
       itemsCrafted: counters.itemsCrafted,
       accusation: counters.accusation,
@@ -3161,13 +3109,7 @@ export class GameRoom {
       noShow: (id: string) => boolean;
     },
   ): void {
-    if (game.mode === 'solo') {
-      const solo = result.solo;
-      if (!solo) return;
-      solo.matchStats.mystery.played += 1;
-      if (result.passed) solo.matchStats.mystery.won += 1;
-      return;
-    }
+    if (game.mode === 'solo') return;
     const bucket = game.mode === '1v1' ? 'duels' : 'brawls';
     for (const player of result.eligible) {
       player.matchStats[bucket].played += 1;
@@ -3245,7 +3187,6 @@ export class GameRoom {
     if (phase === 'MOVEMENT') this.beginMovement();
     if (phase === 'REVEAL_AND_BOX') {
       this.resolveMovementAndReveal();
-      this.offerMysteryBoxes();
     }
     if (phase === 'ENCOUNTER_DECISION') this.beginEncounters();
     if (phase === 'MINIGAMES_AND_BOXES') this.beginMinigames(now);
@@ -3263,7 +3204,7 @@ export class GameRoom {
     else if (phase === 'LOBBY') this.phaseEndsAt = null;
     else this.phaseEndsAt = now + this.timerMs(phase);
 
-    if (phase === 'REVEAL_AND_BOX' && this.soloPlayers().length === 0) {
+    if (phase === 'REVEAL_AND_BOX') {
       this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(1500 * this.timerScale) || 400);
     }
     if (phase === 'ENCOUNTER_DECISION' && !this.needsEncounterInput()) {
@@ -3302,11 +3243,6 @@ export class GameRoom {
   private resetPhaseInputs(): void {
     for (const p of this.players) {
       if (this.phase !== 'MOVEMENT') p.pendingMove = null;
-      if (this.phase !== 'REVEAL_AND_BOX') {
-        p.mysteryChoice = this.phase === 'ENCOUNTER_DECISION' || this.phase === 'MINIGAMES_AND_BOXES' ? p.mysteryChoice : null;
-        p.mysteryOffered = false;
-      }
-      if (!p.isAlive) this.clearPlayerMystery(p);
       p.encounterChoice = null;
       p.duelTargetId = null;
       p.duelSkipped = false;
@@ -3330,25 +3266,12 @@ export class GameRoom {
     return this.showdown ? SHOWDOWN_MAX_LIVES : MAX_LIVES;
   }
 
-  private clearMysteryOutcomes(): void {
-    for (const player of this.players) this.clearPlayerMystery(player);
-  }
-
-  private clearPlayerMystery(player: InternalPlayer): void {
-    player.mysteryChoice = null;
-    player.mysteryOutcome = null;
-    player.mysteryOffered = false;
-    player.mysteryKind = null;
-    player.mysteryReward = null;
-    player.mysteryNote = null;
-  }
 
   private beginRound(now: number): void {
     this.roundChanges = {};
     this.lifeNotices = {};
     this.lastRoundResults = [];
     this.estimateReveals = {};
-    this.clearMysteryOutcomes();
     if (onlyOneHexRemains(this.map) && this.living().length === 2) {
       this.maybeStartShowdown([]);
       for (const p of this.living()) {
@@ -3450,14 +3373,6 @@ export class GameRoom {
       p.duelTargetId = null;
       p.duelSkipped = false;
       p.duelResponded = false;
-      if (this.isSolo(p) && isMysteryPlay(p.mysteryChoice)) {
-        p.mysteryOutcome = 'play';
-      } else if (p.mysteryOffered && this.isSolo(p)) {
-        p.mysteryChoice = p.mysteryChoice ?? 'skip';
-        p.mysteryOutcome = 'skip';
-      } else if (!isMysteryPlay(p.mysteryChoice)) {
-        p.mysteryOutcome = p.mysteryOutcome === 'skip' ? 'skip' : null;
-      }
     }
   }
 
@@ -3492,24 +3407,6 @@ export class GameRoom {
       paired.add(b.id);
       this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', [a.id, b.id], { q: a.q, r: a.r }, now));
     }
-    for (const p of this.living()) {
-      if (paired.has(p.id) || this.miniGames.some((game) => game.playerIds.includes(p.id))) {
-        this.refundUnplayedMystery(p, 'Mystery Game cancelled: you joined a duel');
-        continue;
-      }
-      if (p.mysteryOutcome === 'play' && this.isSolo(p) && !this.isSuddenDeath() && !this.showdown) {
-        const recent = this.recentSoloKinds[p.id] ?? [];
-        let soloKind = p.mysteryKind ?? pickMysteryGame(this.rng, recent, this.includeTrivia);
-        if (soloKind === 'trivia' && !this.includeTrivia) {
-          soloKind = pickMysteryGame(this.rng, recent, false);
-        }
-        p.mysteryKind = soloKind;
-        this.recentSoloKinds[p.id] = rememberMiniGameKind(recent, soloKind, this.soloPool().length);
-        this.miniGames.push(this.createMiniGame(soloKind, 'solo', [p.id], { q: p.q, r: p.r }, now));
-      } else if (p.mysteryOutcome === 'play') {
-        this.refundUnplayedMystery(p, 'Mystery Game cancelled');
-      }
-    }
     const murderer = this.murdererId ? this.playerById(this.murdererId) : undefined;
     if (murderer?.isAlive && murderer.poisonTargetId && this.round >= this.poisonCooldownUntilRound) {
       this.pendingPoisons.push({
@@ -3530,15 +3427,9 @@ export class GameRoom {
     const clash = this.centreClash > 0 && this.isSuddenDeath() && !this.showdown ? this.centreClash : null;
     const collapsed = this.map.filter((h) => h.cracking && !h.collapsed).map((h) => hexBoardLabel(h.q, h.r));
 
-    for (const player of this.players) {
-      if (player.mysteryOutcome === 'skip') {
-        feed.push(this.event('info', `${player.name} skipped the Mystery Game.`));
-      }
-    }
-
     const contests = this.miniGames.map((game) => {
       this.finalizeMissingScores(game, now);
-      if (game.estimate) {
+      if (game.estimate || game.guessNearest) {
         for (const id of game.playerIds) {
           const reveal = this.estimateRevealFor(game, id);
           if (reveal) this.estimateReveals[id] = reveal;
@@ -3631,7 +3522,9 @@ export class GameRoom {
         const completion = Number(complete(b)) - Number(complete(a));
         if (correctness || completion) return correctness || completion;
       }
-      return (game.results[b] ?? 0) - (game.results[a] ?? 0);
+      const scoreDiff = (game.results[b] ?? 0) - (game.results[a] ?? 0);
+      if (scoreDiff || (game.kind !== 'guess_nearest' && game.kind !== 'estimate')) return scoreDiff;
+      return (game.submittedAt[a] ?? Number.POSITIVE_INFINITY) - (game.submittedAt[b] ?? Number.POSITIVE_INFINITY);
     };
     const order = clash === null ? this.players.map((p) => p.id) :
       createRng(this.rngSeed).shuffle(this.players.map((p) => p.id));
@@ -3675,24 +3568,7 @@ export class GameRoom {
     const solo = game.mode === 'solo' ? ranked[0] : undefined;
     const passed = solo ? this.soloPassed(game, solo) : false;
 
-    if (solo?.isAlive) {
-      if (passed) {
-        const prize = solo.mysteryReward ?? rollMysteryPrize(
-          this.map.find((h) => h.q === solo.q && h.r === solo.r)?.tile ?? null,
-          solo.lives,
-          this.lifeCap(),
-          this.rng,
-        );
-        grantMysteryPrize(solo, prize, this.lifeCap(), () => this.restoreLife(solo));
-        if (prize !== 'life') solo.matchStats.resourcesGathered[prize] += 1;
-        solo.mysteryOutcome = 'win';
-        solo.mysteryReward = prize;
-        feed.push(this.event('info', `${solo.name} won a Mystery Game and earned ${rewardLabel(prize)}.`));
-      } else {
-        solo.mysteryOutcome = 'lose';
-        feed.push(this.event('info', `${solo.name} lost a Mystery Game.`));
-      }
-    } else if (game.mode !== 'solo') {
+    if (game.mode !== 'solo') {
       if (clash !== null) {
         feed.push(this.event('brawl', `Centre clash ${clash}: the bottom half take ${clash} damage.`));
       } else if (drawn) {
@@ -3872,7 +3748,7 @@ export class GameRoom {
       if (this.isSuddenDeath() || this.showdown) return true;
       return living.every((p) => p.pendingMove);
     }
-    if (this.phase === 'REVEAL_AND_BOX') return this.soloPlayers().every((p) => p.mysteryChoice);
+    if (this.phase === 'REVEAL_AND_BOX') return false;
     if (this.phase === 'ENCOUNTER_DECISION') {
       // Shared hexes always wait out the encounter clock so timing cannot reveal the Murderer.
       if (this.hasSharedHex()) return false;
@@ -3914,14 +3790,6 @@ export class GameRoom {
     if (this.phase === 'MOVEMENT') {
       for (const p of this.living()) {
         if (!p.pendingMove) p.pendingMove = { q: p.q, r: p.r };
-      }
-    }
-    if (this.phase === 'REVEAL_AND_BOX') {
-      for (const p of this.soloPlayers()) {
-        if (!p.mysteryChoice) {
-          p.mysteryChoice = 'skip';
-          p.mysteryOutcome = 'skip';
-        }
       }
     }
     if (this.phase === 'ENCOUNTER_DECISION') {
@@ -3985,84 +3853,6 @@ export class GameRoom {
     if (this.phase === 'NEXT_ROUND_READY') {
       this.beginRound(now);
     }
-  }
-
-  private soloPlayers(): InternalPlayer[] {
-    if (this.isSuddenDeath() || this.showdown) return [];
-    return this.living().filter((p) => p.mysteryOffered && this.isSolo(p));
-  }
-
-  private offerMysteryBoxes(): void {
-    for (const player of this.living()) {
-      player.mysteryChoice = null;
-      player.mysteryOutcome = null;
-      player.mysteryKind = null;
-      player.mysteryReward = null;
-      player.mysteryNote = null;
-      player.mysteryOffered = this.shouldOfferMysteryGame(player);
-      if (!player.mysteryOffered) continue;
-      const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
-      const recent = this.recentSoloKinds[player.id] ?? [];
-      player.mysteryKind = pickMysteryGame(this.rng, recent, this.includeTrivia);
-      player.mysteryReward = rollMysteryPrize(hex?.tile ?? null, player.lives, this.lifeCap(), this.rng);
-    }
-  }
-
-  private shouldOfferMysteryGame(player: InternalPlayer): boolean {
-    if (!this.isSolo(player) || this.isSuddenDeath() || this.showdown) return false;
-    const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
-    if (!hex || hex.collapsed) return false;
-    return hexMysteryAvailable(hex, this.round);
-  }
-
-  private mysteryStatusFor(player: InternalPlayer): { playable: boolean; reason: string | null } {
-    if (!player.isAlive) return { playable: false, reason: null };
-    if (player.mysteryNote) return { playable: false, reason: player.mysteryNote };
-    const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
-    const hexAvailable = Boolean(hex && !hex.collapsed && hexMysteryAvailable(hex, this.round) && !this.isSuddenDeath() && !this.showdown);
-    const solo = this.isSolo(player);
-    if (this.phase === 'MOVEMENT') {
-      if (this.isSuddenDeath() || this.showdown) return { playable: false, reason: 'Not during Centre Brawl' };
-      if (!hexAvailable) {
-        const claimed = Boolean(hex && (hex.mysteryAvailableAtRound ?? 1) > this.round);
-        return { playable: false, reason: claimed ? 'Already claimed' : 'Not on a ? hex' };
-      }
-      return {
-        playable: false,
-        reason: solo ? 'Stay alone on this ? hex to play after everyone moves' : 'Only when alone on a ? hex',
-      };
-    }
-    if (this.phase === 'REVEAL_AND_BOX') {
-      if (player.mysteryChoice) {
-        return {
-          playable: false,
-          reason: player.mysteryChoice === 'skip' || player.mysteryOutcome === 'skip' ? 'Skipped' : 'Starting Mystery Game…',
-        };
-      }
-      if (player.mysteryOffered && solo && !this.isSuddenDeath()) {
-        return { playable: true, reason: 'You can play: alone on a ? hex' };
-      }
-      return {
-        playable: false,
-        reason: mysteryUnavailableReason({
-          suddenDeath: this.isSuddenDeath(),
-          showdown: this.showdown,
-          solo,
-          hexAvailable,
-          offered: player.mysteryOffered,
-        }),
-      };
-    }
-    if (player.mysteryOutcome === 'play') return { playable: false, reason: 'Starting Mystery Game…' };
-    return { playable: false, reason: null };
-  }
-
-  private refundUnplayedMystery(player: InternalPlayer, note: string): void {
-    if (player.mysteryOutcome !== 'play' && !isMysteryPlay(player.mysteryChoice)) return;
-    const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
-    if (hex) hex.mysteryAvailableAtRound = this.round;
-    player.mysteryOutcome = 'skip';
-    player.mysteryNote = note;
   }
 
   private unlockHotPotatoPasses(now: number): boolean {
@@ -4194,22 +3984,7 @@ export class GameRoom {
       };
     }
     if (this.phase === 'REVEAL_AND_BOX') {
-      if (player.mysteryOffered && this.isSolo(player) && !this.isSuddenDeath()) {
-        const reward = rewardLabel(player.mysteryReward);
-        const kind = player.mysteryKind ?? 'hex_tap';
-        return {
-          type: 'mystery',
-          message: mysteryWinCondition(kind, reward),
-          mysteryKind: kind,
-          mysteryReward: mysteryRewardPreview(player.mysteryReward),
-          mysteryPlayable: !player.mysteryChoice,
-          mysteryReason: player.mysteryChoice
-            ? (player.mysteryChoice === 'skip' ? 'Skipped' : 'Starting Mystery Game…')
-            : 'You can play: alone on a ? hex',
-        };
-      }
-      const mystery = this.mysteryStatusFor(player);
-      return { type: 'wait', message: mystery.reason ?? 'Revealing', mysteryPlayable: false, mysteryReason: mystery.reason ?? undefined };
+      return { type: 'wait', message: 'Revealing the board' };
     }
     if (this.phase === 'ENCOUNTER_DECISION') {
       const partners = this.pairPartners(player);
@@ -4268,6 +4043,9 @@ export class GameRoom {
       const question = game.triviaQuestions[Math.min(progress, 1)];
       const estimate = game.estimate;
       const submitted = Boolean(game.submitted[player.id]);
+      const guessNearestReveal = game.kind === 'guess_nearest' && game.playerIds.every((id) => game.submitted[id])
+        ? this.estimateRevealFor(game, player.id)
+        : undefined;
       return {
         type: 'minigame',
         miniGame: {
@@ -4288,11 +4066,22 @@ export class GameRoom {
                 id: estimate.id,
                 prompt: estimate.prompt,
                 unit: estimate.unit,
-                tolerance: game.mode === 'solo' ? estimateSoloTolerance(estimate, player.usedEdgeThisGame) : estimate.tolerance,
-                hint: player.usedEdgeThisGame ? estimateHint(estimate) : undefined,
+                tolerance: game.mode === 'solo'
+                  ? (game.kind === 'guess_nearest' && game.guessNearest
+                    ? guessNearestSoloTolerance(game.guessNearest, player.usedEdgeThisGame)
+                    : estimateSoloTolerance(estimate, player.usedEdgeThisGame))
+                  : estimate.tolerance,
+                hint: player.usedEdgeThisGame
+                  ? (game.kind === 'guess_nearest' && game.guessNearest ? guessNearestHint(game.guessNearest) : estimateHint(estimate))
+                  : undefined,
+                integer: game.guessNearest?.integer,
               }
             : undefined,
-          estimateReveal: game.playerIds.every((id) => game.submitted[id]) ? this.estimateRevealFor(game, player.id) : undefined,
+          estimateReveal: game.kind === 'guess_nearest'
+            ? guessNearestReveal
+            : game.playerIds.every((id) => game.submitted[id]) ? this.estimateRevealFor(game, player.id) : undefined,
+          guessNearestLocked: game.kind === 'guess_nearest' ? submitted : undefined,
+          guessNearestGuess: game.kind === 'guess_nearest' ? game.estimateGuesses[player.id] : undefined,
           memory: game.kind === 'memory'
             ? {
                 sequence: game.memorySequences[player.id] ?? game.memorySequence,
@@ -4550,9 +4339,7 @@ export class GameRoom {
           readyMs: game.readyMs,
           readyEndsAt: game.readyEndsAt,
           playStartsAt: game.playStartsAt,
-          rules: game.mode === 'solo' && player.mysteryKind
-            ? `${mysteryRewardPreview(player.mysteryReward)}\n${mysteryWinCondition(game.kind, rewardLabel(player.mysteryReward))}`
-            : GAME_RULES[game.kind],
+          rules: GAME_RULES[game.kind],
           title: GAME_TITLES[game.kind],
         },
       };
@@ -4578,6 +4365,8 @@ export class GameRoom {
     }
     const estimate = kind === 'estimate' ? pickEstimate(this.rng, this.usedEstimateIds) : null;
     if (estimate) this.usedEstimateIds.add(estimate.id);
+    const guessNearest = kind === 'guess_nearest' ? pickGuessNearest(this.rng, this.usedGuessNearestIds) : null;
+    if (guessNearest) this.usedGuessNearestIds.add(guessNearest.id);
     const mathQuestions = kind === 'math' ? generateMathSprint(this.rng, 3) : [];
     const higherLowerQuestions: HigherLowerQuestion[] = [];
     if (kind === 'higher_lower') {
@@ -4624,12 +4413,13 @@ export class GameRoom {
     this.recentMiniGameKinds = rememberMiniGameKind(
       this.recentMiniGameKinds,
       kind,
-      mode === 'solo' ? this.soloPool().length : mode === 'brawl' || mode === 'ffa' ? this.brawlPool().length : this.duelPool().length,
+      mode === 'brawl' || mode === 'ffa' ? this.brawlPool().length : this.duelPool().length,
     );
     const durationMs =
       kind === 'precision' ? PRECISION_MS
         : kind === 'trivia' ? TRIVIA_MS
           : kind === 'estimate' ? ESTIMATE_MS
+            : kind === 'guess_nearest' ? GUESS_NEAREST_MS
             : kind === 'blind' ? BLIND_DURATION_MS
               : kind === 'memory' ? MEMORY_DURATION_MS
                 : kind === 'math' ? (anyEdge ? MATH_EDGE_MS : MATH_MS)
@@ -4660,8 +4450,16 @@ export class GameRoom {
       triviaProgress: {},
       triviaCorrect: {},
       triviaElapsed: {},
-      estimate,
+      estimate: estimate ?? (guessNearest
+        ? { id: guessNearest.id, prompt: guessNearest.prompt, answer: guessNearest.answer, unit: guessNearest.unit, tolerance: guessNearest.tolerance }
+        : null),
       estimateGuesses: {},
+      guessNearest,
+      guessNearestBotAt: Object.fromEntries(
+        playerIds
+          .filter((id) => this.playerById(id)?.isBot)
+          .map((id) => [id, readyEndsAt + 2400 + this.rng.int(5200)]),
+      ),
       memorySequence,
       memorySequences,
       memoryTaps: {},
@@ -4863,7 +4661,7 @@ export class GameRoom {
 
   private publicMiniGamePrompt(game: MiniGameSession): string | undefined {
     if (game.kind === 'trivia') return game.triviaQuestions[0]?.prompt;
-    if (game.kind === 'estimate') return game.estimate?.prompt;
+    if (game.kind === 'estimate' || game.kind === 'guess_nearest') return game.estimate?.prompt ?? game.guessNearest?.prompt;
     if (game.kind === 'math') return game.mathQuestions[0]?.prompt;
     if (game.kind === 'higher_lower') return game.higherLowerQuestions[0]?.prompt;
     if (game.kind === 'split_or_steal') return game.splitOrSteal?.revealed ? 'Split or Steal reveal' : 'Split or Steal';
@@ -4946,11 +4744,11 @@ export class GameRoom {
   }
 
   private pickDuelKind(): MiniGameKind {
-    return pickRotatingKind(this.rng, this.duelPool(), this.recentMiniGameKinds);
+    return pickRotatingKind(this.rng, this.duelPool(), this.recentMiniGameKinds, miniGameWeightsFor('duel'));
   }
 
   private pickBrawlKind(): MiniGameKind {
-    return pickRotatingKind(this.rng, this.brawlPool(), this.recentMiniGameKinds);
+    return pickRotatingKind(this.rng, this.brawlPool(), this.recentMiniGameKinds, miniGameWeightsFor('brawl'));
   }
 
   private scoreMinigame(
@@ -4963,6 +4761,7 @@ export class GameRoom {
       reactionMs?: number;
       falseStart?: boolean;
       estimateGuess?: number;
+      guessNearestGuess?: number;
     },
   ): number {
     if (game.kind === 'precision') {
@@ -4973,6 +4772,12 @@ export class GameRoom {
     if (game.kind === 'estimate') {
       if (!game.estimate || typeof payload.estimateGuess !== 'number' || !Number.isFinite(payload.estimateGuess)) return -9999;
       const error = estimateEffectiveError(payload.estimateGuess, game.estimate.answer, player.usedEdgeThisGame);
+      return Math.round(1_000_000 - error * 1000);
+    }
+    if (game.kind === 'guess_nearest') {
+      const guess = payload.guessNearestGuess ?? payload.estimateGuess;
+      if (!game.guessNearest || typeof guess !== 'number' || !Number.isFinite(guess)) return -9999;
+      const error = guessNearestEffectiveError(guess, game.guessNearest.answer, player.usedEdgeThisGame);
       return Math.round(1_000_000 - error * 1000);
     }
     if (game.kind === 'trivia') {
@@ -5016,6 +4821,12 @@ export class GameRoom {
       const guess = game.estimateGuesses[player.id];
       if (guess === undefined) return false;
       return Math.abs(guess - game.estimate.answer) <= estimateSoloTolerance(game.estimate, player.usedEdgeThisGame);
+    }
+    if (game.kind === 'guess_nearest') {
+      if (!game.guessNearest) return false;
+      const guess = game.estimateGuesses[player.id];
+      if (guess === undefined) return false;
+      return guessNearestPassed(guess, game.guessNearest, player.usedEdgeThisGame);
     }
     if (game.kind === 'precision') {
       const threshold = player.usedEdgeThisGame ? 700 : MYSTERY_PRECISION_PASS;
@@ -5104,20 +4915,97 @@ export class GameRoom {
     }
   }
 
-  private estimateRevealFor(game: MiniGameSession, id: string): EstimateReveal | undefined {
-    const { estimate, estimateGuesses } = game;
-    const guess = estimateGuesses[id];
-    if (!estimate || guess === undefined) return undefined;
+  private numericQuestion(game: MiniGameSession): { answer: number; unit: string; tolerance: number; prompt: string } | null {
+    if (game.guessNearest) return game.guessNearest;
+    if (game.estimate) return game.estimate;
+    return null;
+  }
+
+  private rankedGuessRows(game: MiniGameSession): { id: string; name: string; guess: number; offBy: number; rank: number; winner: boolean }[] {
+    const question = this.numericQuestion(game);
+    if (!question) return [];
+    const rows = game.playerIds.flatMap((playerId) => {
+      const guess = game.estimateGuesses[playerId];
+      if (guess === undefined) return [];
+      return [{
+        id: playerId,
+        name: this.playerById(playerId)?.name ?? 'Player',
+        guess,
+        offBy: Math.abs(guess - question.answer),
+        submittedAt: game.submittedAt[playerId] ?? Number.POSITIVE_INFINITY,
+      }];
+    }).sort((a, b) => a.offBy - b.offBy || a.submittedAt - b.submittedAt || a.id.localeCompare(b.id));
+    const best = rows[0]?.offBy;
+    let rank = 0;
+    let seen = 0;
+    let lastOff: number | null = null;
+    let lastAt: number | null = null;
+    return rows.map((row) => {
+      seen += 1;
+      if (lastOff === null || row.offBy !== lastOff || row.submittedAt !== lastAt) rank = seen;
+      lastOff = row.offBy;
+      lastAt = row.submittedAt;
+      return {
+        id: row.id,
+        name: row.name,
+        guess: row.guess,
+        offBy: row.offBy,
+        rank,
+        winner: best !== undefined && row.offBy === best && row.submittedAt === rows[0]!.submittedAt,
+      };
+    });
+  }
+
+  private publicGuessNearest(game: MiniGameSession): PublicRoomState['miniGames'][number]['guessNearest'] {
+    if (game.kind !== 'guess_nearest' || !game.guessNearest) return undefined;
+    const revealed = game.playerIds.every((id) => game.submitted[id]);
+    const ranked = revealed ? this.rankedGuessRows(game) : [];
     return {
-      answer: estimate.answer,
-      unit: estimate.unit,
-      tolerance: game.mode === 'solo' ? estimateSoloTolerance(estimate, this.playerById(id)?.usedEdgeThisGame ?? false) : estimate.tolerance,
+      prompt: game.guessNearest.prompt,
+      unit: game.guessNearest.unit,
+      submittedCount: game.playerIds.filter((id) => game.submitted[id]).length,
+      playerCount: game.playerIds.length,
+      revealed,
+      answer: revealed ? game.guessNearest.answer : undefined,
+      rows: revealed
+        ? game.playerIds.map((id) => {
+            const row = ranked.find((item) => item.id === id);
+            return {
+              id,
+              name: this.playerById(id)?.name ?? 'Player',
+              guess: row?.guess ?? null,
+              offBy: row?.offBy ?? null,
+              rank: row?.rank ?? null,
+              winner: Boolean(row?.winner),
+            };
+          })
+        : undefined,
+    };
+  }
+
+  private estimateRevealFor(game: MiniGameSession, id: string): EstimateReveal | undefined {
+    const question = this.numericQuestion(game);
+    const guess = game.estimateGuesses[id];
+    if (!question || guess === undefined) return undefined;
+    const ranked = this.rankedGuessRows(game);
+    return {
+      answer: question.answer,
+      unit: question.unit,
+      tolerance: game.mode === 'solo'
+        ? (game.guessNearest
+          ? guessNearestSoloTolerance(game.guessNearest, this.playerById(id)?.usedEdgeThisGame ?? false)
+          : estimateSoloTolerance(question as EstimateQuestion, this.playerById(id)?.usedEdgeThisGame ?? false))
+        : question.tolerance,
       guess,
-      markers: game.playerIds.flatMap((id) => estimateGuesses[id] === undefined ? [] : [{
-        id,
-        name: this.playerById(id)?.name ?? 'Player',
-        guess: estimateGuesses[id]!,
-      }]),
+      prompt: question.prompt,
+      markers: ranked.map((row) => ({
+        id: row.id,
+        name: row.name,
+        guess: row.guess,
+        offBy: row.offBy,
+        rank: row.rank,
+        winner: row.winner,
+      })),
     };
   }
 
@@ -5196,7 +5084,6 @@ export class GameRoom {
     if (player.lives <= 0) {
       player.isAlive = false;
       player.matchStats.eliminatedRound = this.round;
-      this.clearPlayerMystery(player);
       this.pruneTradeOffers();
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
@@ -5231,7 +5118,6 @@ export class GameRoom {
     if (player.lives <= 0) {
       player.isAlive = false;
       player.matchStats.eliminatedRound = this.round;
-      this.clearPlayerMystery(player);
       this.pruneTradeOffers();
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }

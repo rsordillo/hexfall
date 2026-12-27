@@ -269,8 +269,8 @@ describe('clues, feed, and duel cards', () => {
   });
 });
 
-describe('mystery game pacing and contested hexes', () => {
-  it('offers a Mystery Game to a lone player even if they hold Edge', () => {
+describe('lone players and contested hexes', () => {
+  it('does not start a Mystery Game for a lone player', () => {
     const room = makeRoom(3, 12);
     readyAll(room);
     const solo = room.players[0]!;
@@ -280,40 +280,16 @@ describe('mystery game pacing and contested hexes', () => {
     room.placePlayer(room.players[2]!.id, -1, 0);
     stayAll(room);
     expect(room.phase).toBe('REVEAL_AND_BOX');
-    expect(solo.mysteryOffered).toBe(true);
-    expect(room.syncFor(solo.id, false).private?.prompt.type).toBe('mystery');
+    expect(room.syncFor(solo.id, false).private?.prompt.type).not.toBe('mystery');
   });
 
-  it('offers a Mystery Game on the centre and resource hexes when the player is alone', () => {
-    const centre = makeRoom(3, 13);
-    readyAll(centre);
-    centre.placePlayer(centre.players[0]!.id, 0, 0);
-    centre.placePlayer(centre.players[1]!.id, 1, 0);
-    centre.placePlayer(centre.players[2]!.id, -1, 0);
-    stayAll(centre);
-    expect(centre.players[0]!.mysteryOffered).toBe(true);
-
-    const looted = makeRoom(3, 14);
-    readyAll(looted);
-    const hex = looted.map.find((h) => h.q === 1 && h.r === -1)!;
-    hex.tile = 'wood';
-    hex.revealed = true;
-    looted.placePlayer(looted.players[0]!.id, 1, -1);
-    looted.placePlayer(looted.players[1]!.id, 0, 1);
-    looted.placePlayer(looted.players[2]!.id, -1, 0);
-    stayAll(looted);
-    expect(looted.players[0]!.mysteryOffered).toBe(true);
-  });
-
-  it('never sends a contested hex into a Mystery Game', () => {
+  it('starts a duel on a contested hex', () => {
     const room = makeRoom(3, 33);
     readyAll(room);
     room.placePlayer(room.players[0]!.id, 0, 0);
     room.placePlayer(room.players[1]!.id, 0, 0);
     room.placePlayer(room.players[2]!.id, 1, 0);
     stayAll(room);
-    expect(room.players[0]!.mysteryOffered).toBe(false);
-    expect(room.players[1]!.mysteryOffered).toBe(false);
     expect(room.syncFor(room.players[0]!.id, false).private?.prompt.type).not.toBe('mystery');
     skipSolos(room);
     expect(room.phase).toBe('ENCOUNTER_DECISION');
