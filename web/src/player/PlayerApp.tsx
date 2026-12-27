@@ -4,7 +4,7 @@ import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@s
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
 import { socket } from '../lib/socket';
 import { downscaleAvatar } from '../lib/avatar';
-import { isJoinFirstError, loadPlayerToken, savePlayerSession } from '../lib/session';
+import { clearPlayerSession, isJoinFirstError, loadPlayerToken, savePlayerSession } from '../lib/session';
 import { useWakeLock } from '../lib/wakeLock';
 import { useUnlockUnconfirmed } from '../lib/useUnlockOnError';
 import AvatarView from '../components/AvatarView';
@@ -45,6 +45,8 @@ export default function PlayerApp() {
   const [mysteryDismissed, setMysteryDismissed] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const ageOptions = useRef<HTMLDivElement>(null);
+  const handshakeAuth = useRef(false);
+  const seated = useRef(false);
   const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
 
   useWakeLock(joined);
@@ -52,6 +54,7 @@ export default function PlayerApp() {
   useEffect(() => {
     socket.auth = (cb) => {
       const playerToken = loadPlayerToken(code);
+      handshakeAuth.current = Boolean(playerToken);
       cb(playerToken ? { roomCode: code, playerToken } : {});
     };
     return () => {
@@ -98,6 +101,7 @@ export default function PlayerApp() {
           setJoined(true);
           setError(null);
         } else if (ack.message) {
+          if (ack.message === 'Session expired') clearPlayerSession();
           setError(ack.message);
         }
       },
@@ -112,6 +116,8 @@ export default function PlayerApp() {
 
   useEffect(() => {
     const onSync = (payload: StateSyncPayload) => {
+      if (payload.private?.playerId) seated.current = true;
+      setConnected(true);
       setSync(payload);
       setJoined(true);
       setError(null);
@@ -133,13 +139,22 @@ export default function PlayerApp() {
         setSessionEnded('This seat opened in another tab.');
         return;
       }
+      if (payload.reason === 'kicked') clearPlayerSession();
       setSessionEnded(payload.reason === 'kicked' ? 'You were removed from the room.' : 'Room ended. Ask the host for a new code.');
     };
     const onConnect = () => {
       setConnected(true);
-      if (loadPlayerToken(code)) rejoin();
+      if (!loadPlayerToken(code)) return;
+      if (!handshakeAuth.current) {
+        rejoin();
+        return;
+      }
+      window.setTimeout(() => {
+        if (!seated.current) rejoin();
+      }, 250);
     };
     const onDisconnect = () => setConnected(false);
+    setConnected(socket.connected);
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       if (!socket.connected) socket.connect();
@@ -153,7 +168,12 @@ export default function PlayerApp() {
     socket.on('disconnect', onDisconnect);
     document.addEventListener('visibilitychange', onVisible);
 
-    if (socket.connected && loadPlayerToken(code)) rejoin();
+    if (socket.connected && loadPlayerToken(code) && !handshakeAuth.current) rejoin();
+    else if (socket.connected && loadPlayerToken(code) && handshakeAuth.current) {
+      window.setTimeout(() => {
+        if (!seated.current) rejoin();
+      }, 250);
+    }
 
     return () => {
       socket.off('state:sync', onSync);

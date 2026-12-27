@@ -13,6 +13,11 @@ export function savePlayerSession(roomCode: string, token: string): void {
   localStorage.setItem(ROOM_KEY, roomCode.toUpperCase());
 }
 
+export function clearPlayerSession(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(ROOM_KEY);
+}
+
 export function isJoinFirstError(message: string | null | undefined): boolean {
   if (!message) return false;
   const normalized = message.trim().toLowerCase();

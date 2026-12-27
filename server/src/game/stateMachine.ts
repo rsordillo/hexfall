@@ -126,6 +126,7 @@ import {
   HEX_TAP_COUNT,
   HEX_TAP_MS,
   HEX_TAP_SOLO_PASS,
+  hexTapBrawlMessage,
   hexTapSoloPassed,
   hexTapWinner,
   type HexTapBeat,
@@ -460,6 +461,31 @@ export function isValidAvatar(avatar: Avatar): boolean {
   return avatarPayloadBytes(avatar) > 0 && avatarPayloadBytes(avatar) <= AVATAR_MAX_BYTES;
 }
 
+export function avatarVersion(dataUrl: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < dataUrl.length; i++) {
+    hash ^= dataUrl.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+export function publicAvatarUrl(roomCode: string, playerId: string, dataUrl: string): string {
+  return `/api/rooms/${encodeURIComponent(roomCode)}/avatars/${encodeURIComponent(playerId)}?v=${avatarVersion(dataUrl)}`;
+}
+
+export function toPublicAvatar(roomCode: string, playerId: string, avatar: Avatar): Avatar {
+  if (avatar.type !== 'photo') return avatar;
+  if (!avatar.dataUrl.startsWith('data:')) return avatar;
+  return { type: 'photo', dataUrl: publicAvatarUrl(roomCode, playerId, avatar.dataUrl) };
+}
+
+export function decodePhotoAvatar(dataUrl: string): { mime: string; bytes: Buffer } | null {
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/]+=*)$/.exec(dataUrl);
+  if (!match) return null;
+  return { mime: match[1]!, bytes: Buffer.from(match[2]!, 'base64') };
+}
+
 export class GameRoom {
   private readonly presentationPacing: boolean;
   roomCode: string;
@@ -502,6 +528,7 @@ export class GameRoom {
   clues: MurderClue[] = [];
   joinUrl = '';
   lanCandidates: string[] = [];
+  lastActivityAt = Date.now();
 
   constructor(opts: GameRoomOptions) {
     this.presentationPacing = opts.presentationPacing ?? true;
@@ -510,7 +537,12 @@ export class GameRoom {
     this.rngSeed = opts.seed ?? Math.floor(Math.random() * 1_000_000_000);
     this.rng = createRng(this.rngSeed);
     this.timerScale = opts.timerScale ?? Number(process.env.HEXFALL_TIMER_SCALE ?? '1');
+    this.lastActivityAt = opts.now ?? Date.now();
     this.startLobbyCountdown(opts.now ?? Date.now());
+  }
+
+  touch(now = Date.now()): void {
+    this.lastActivityAt = now;
   }
 
   static fromSnapshot(snap: RoomSnapshot, timerScale?: number): GameRoom {
@@ -618,6 +650,7 @@ export class GameRoom {
     room.winnerId = snap.winnerId;
     room.usedTriviaIds = new Set(snap.usedTriviaIds);
     room.eventSeq = snap.eventSeq;
+    room.lastActivityAt = Date.now();
     return room;
   }
 
@@ -1770,7 +1803,7 @@ export class GameRoom {
       state.draw = false;
     } else {
       state.winnerId = hexTapWinner(state.scores, game.playerIds);
-      state.draw = game.mode === '1v1' && state.winnerId === null;
+      state.draw = state.winnerId === null;
     }
     state.revealUntil = now + this.revealMs(game);
   }
@@ -2499,7 +2532,7 @@ export class GameRoom {
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
-        avatar: p.avatar,
+        avatar: toPublicAvatar(this.roomCode, p.id, p.avatar),
         lives: p.lives,
         shields: p.shields,
         isAlive: p.isAlive,
@@ -2529,8 +2562,8 @@ export class GameRoom {
       joinUrl: this.resolvedJoinUrl(),
       joinUrlOverride: this.joinUrlOverride,
       lanCandidates: this.lanCandidates,
-      damageFeed: this.damageFeed.slice(-12),
-      lastSummary: this.lastSummary,
+      damageFeed: this.damageFeed.slice(-12).map((event) => this.publicDamageEvent(event)),
+      lastSummary: this.lastSummary.map((event) => this.publicDamageEvent(event)),
       encounters: this.publicEncounters(),
       roundWashup: this.phase === 'ROUND_SUMMARY_AND_COLLAPSE' ? this.roundWashup : null,
       miniGames: this.miniGames.map((g) => ({
@@ -2681,6 +2714,20 @@ export class GameRoom {
   resolvedJoinUrl(): string {
     if (this.joinUrlOverride) return this.joinUrlOverride;
     return this.joinUrl;
+  }
+
+  private publicDamageEvent(event: DamageEvent): DamageEvent {
+    if (!event.duel) return event;
+    return {
+      ...event,
+      duel: {
+        ...event.duel,
+        sides: event.duel.sides.map((side) => ({
+          ...side,
+          avatar: toPublicAvatar(this.roomCode, side.playerId, side.avatar),
+        })),
+      },
+    };
   }
 
   /** Test helper: force positions after start. */
@@ -3744,11 +3791,13 @@ export class GameRoom {
                     ? hexTapSoloPassed(game.hexTap.scores[player.id] ?? 0)
                       ? `You hit ${game.hexTap.scores[player.id] ?? 0}!`
                       : `Need ${HEX_TAP_SOLO_PASS} taps`
-                    : game.hexTap.draw
-                      ? 'Draw! Both survive'
-                      : game.hexTap.winnerId === player.id
-                        ? 'You won!'
-                        : 'You lose'
+                    : game.mode === 'brawl' || game.mode === 'ffa'
+                      ? hexTapBrawlMessage(game.hexTap.scores, game.playerIds, player.id)
+                      : game.hexTap.draw
+                        ? 'Draw! Both survive'
+                        : game.hexTap.winnerId === player.id
+                          ? 'You won!'
+                          : 'You lose'
                   : undefined,
               }
             : undefined,

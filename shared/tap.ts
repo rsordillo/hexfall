@@ -18,7 +18,10 @@ export function hexTapBeatAt<T extends { hex: number; startMs: number; endMs: nu
   graceMs = HEX_TAP_HIT_GRACE_MS,
 ): T | undefined {
   const elapsed = roundMs(elapsedMs);
-  return schedule.find((beat) => beat.hex === hex && elapsed >= beat.startMs && elapsed <= beat.endMs + graceMs);
+  const active = schedule.find((beat) => beat.hex === hex && elapsed >= beat.startMs && elapsed <= beat.endMs);
+  if (active) return active;
+  if (graceMs <= 0) return undefined;
+  return schedule.find((beat) => beat.hex === hex && elapsed > beat.endMs && elapsed <= beat.endMs + graceMs);
 }
 
 export function speedTapAccepts(locked: boolean, now: number, endsAt: number): boolean {

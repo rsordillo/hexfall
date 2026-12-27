@@ -435,7 +435,10 @@ describe('Hexfall state machine', () => {
       'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAADAAAAAAAAAAECAwQFBgcICQoLDA0ODxAR/8QAHwEABgMBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoLDA0ODxAR/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAADAAAAAAAAAAECAwQFBgcICQoLDA0ODxAR/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AVN//2Q==';
     const player = room.addPlayer('Alex', { type: 'photo', dataUrl }, '19-35');
     expect(player.avatar.type).toBe('photo');
-    expect(room.toPublicState().players[0]?.avatar).toEqual({ type: 'photo', dataUrl });
+    expect(room.toPublicState().players[0]?.avatar.type).toBe('photo');
+    expect(room.toPublicState().players[0]?.avatar).toMatchObject({ type: 'photo' });
+    expect((room.toPublicState().players[0]?.avatar as { dataUrl: string }).dataUrl).toMatch(/^\/api\/rooms\/PIC\/avatars\//);
+    expect((room.toPublicState().players[0]?.avatar as { dataUrl: string }).dataUrl).not.toContain('data:image');
   });
 
   it('accepts a high-resolution photo avatar and rejects payloads over the cap', () => {

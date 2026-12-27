@@ -264,7 +264,15 @@ describe('socket reconnect', () => {
     });
     expect(joinAck.ok).toBe(true);
     const hosted = await hostLobby;
-    expect(hosted.public.players[0]?.avatar).toEqual({ type: 'photo', dataUrl });
+    const hostedAvatar = hosted.public.players[0]?.avatar;
+    expect(hostedAvatar?.type).toBe('photo');
+    expect(hostedAvatar && hostedAvatar.type === 'photo' ? hostedAvatar.dataUrl : '').toMatch(
+      new RegExp(`^/api/rooms/${roomCode}/avatars/${joinAck.playerId}\\?v=`),
+    );
+    const hostedPhoto = await fetch(`http://127.0.0.1:${port}${hostedAvatar && hostedAvatar.type === 'photo' ? hostedAvatar.dataUrl : ''}`);
+    expect(hostedPhoto.ok).toBe(true);
+    expect(hostedPhoto.headers.get('cache-control')).toMatch(/immutable/);
+    expect(Buffer.from(await hostedPhoto.arrayBuffer()).equals(Buffer.from(dataUrl.split(',')[1]!, 'base64'))).toBe(true);
 
     alex.close();
     await new Promise((r) => setTimeout(r, 80));
@@ -284,7 +292,11 @@ describe('socket reconnect', () => {
     });
     expect(rebound.ok).toBe(true);
     const reboundState = await reboundWait;
-    expect(reboundState.public.players[0]?.avatar).toEqual({ type: 'photo', dataUrl });
+    const reboundAvatar = reboundState.public.players[0]?.avatar;
+    expect(reboundAvatar?.type).toBe('photo');
+    expect(reboundAvatar && reboundAvatar.type === 'photo' ? reboundAvatar.dataUrl : '').toMatch(
+      new RegExp(`^/api/rooms/${roomCode}/avatars/${joinAck.playerId}\\?v=`),
+    );
   }, 20000);
 
   it('rejects start until onboarding finishes and invalidates seats when the host ends the room', async () => {

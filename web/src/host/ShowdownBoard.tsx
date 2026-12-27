@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PublicMiniGame, PublicPlayer, PublicRoomState } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
@@ -37,10 +37,12 @@ function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number
   );
 }
 
-function QuickDrawStage({ game, players }: { game: PublicMiniGame; players: PublicPlayer[] }) {
-  const [now, setNow] = useState(Date.now());
+function QuickDrawStage({ game, players, serverNow }: { game: PublicMiniGame; players: PublicPlayer[]; serverNow: number }) {
+  const clock = useRef({ serverNow, at: performance.now() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 50);
+    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 50);
     return () => window.clearInterval(id);
   }, []);
   const waiting = Boolean(game.quickDraw && now < game.quickDraw.goAt);
@@ -129,7 +131,7 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
     );
   }
   if (game.quickDraw) {
-    return <QuickDrawStage game={game} players={players} />;
+    return <QuickDrawStage game={game} players={players} serverNow={serverNow} />;
   }
   if (game.kind === 'blind') {
     return <HostBlindClockStage game={game} players={players} serverNow={serverNow} />;

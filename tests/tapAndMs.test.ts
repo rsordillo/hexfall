@@ -63,6 +63,18 @@ describe('tap handling', () => {
     expect(hexTapBeatAt(schedule, 2, 900)).toBeUndefined();
   });
 
+  it('prefers a newly lit Hex Tap beat over an expired beat still inside the grace window', () => {
+    const schedule = [
+      { id: 1, hex: 2, kind: 'bomb' as const, startMs: 200, endMs: 400 },
+      { id: 2, hex: 2, kind: 'gold' as const, startMs: 410, endMs: 700 },
+    ];
+    expect(hexTapBeatAt(schedule, 2, 420)?.id).toBe(2);
+    expect(hexTapBeatAt(schedule, 2, 420)?.kind).toBe('gold');
+    expect(hexTapBeatAt(schedule, 2, 405)?.id).toBe(1);
+    expect(hexTapBeatAt(schedule, 2, 420, 0)?.id).toBe(2);
+    expect(hexTapBeatAt(schedule, 2, 405, 0)).toBeUndefined();
+  });
+
   it('accepts Speed Tap Race presses until the live end time', () => {
     expect(speedTapAccepts(false, 7999.2, 8000)).toBe(true);
     expect(speedTapAccepts(false, 8000, 8000)).toBe(false);

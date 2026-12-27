@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import type { Axial, PublicHex, PublicPlayer, TileKind } from '@shared/types';
 import { CampIcon, FoodIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from '../components/Icons';
 
@@ -82,7 +82,7 @@ function fittedViewBox(size: number) {
   };
 }
 
-export default function HexMap({
+function HexMap({
   map,
   players,
   suddenDeath,
@@ -133,7 +133,12 @@ export default function HexMap({
         ? hexPixel(p.prevQ, p.prevR, ox, oy, size)
         : targets[p.id]!;
     }
-    if (reduced) {
+    const stationary = Object.keys(targets).every((id) => {
+      const src = starts[id];
+      const dest = targets[id];
+      return Boolean(src && dest && src.x === dest.x && src.y === dest.y);
+    });
+    if (reduced || stationary) {
       setTokens(targets);
       return;
     }
@@ -399,3 +404,61 @@ export default function HexMap({
     </svg>
   );
 }
+
+function sameAvatar(a: PublicPlayer['avatar'], b: PublicPlayer['avatar']): boolean {
+  if (a.type !== b.type) return false;
+  if (a.type === 'emoji' && b.type === 'emoji') return a.value === b.value;
+  if (a.type === 'photo' && b.type === 'photo') return a.dataUrl === b.dataUrl;
+  return false;
+}
+
+function hexMapPropsEqual(
+  prev: Parameters<typeof HexMap>[0],
+  next: Parameters<typeof HexMap>[0],
+): boolean {
+  if (
+    prev.suddenDeath !== next.suddenDeath
+    || prev.fit !== next.fit
+    || prev.fill !== next.fill
+    || prev.interactive !== next.interactive
+    || prev.youId !== next.youId
+    || prev.onHexTap !== next.onHexTap
+    || prev.here?.q !== next.here?.q
+    || prev.here?.r !== next.here?.r
+    || prev.selected?.q !== next.selected?.q
+    || prev.selected?.r !== next.selected?.r
+  ) {
+    return false;
+  }
+  if (prev.map.length !== next.map.length || prev.players.length !== next.players.length) return false;
+  if ((prev.legalMoves?.length ?? 0) !== (next.legalMoves?.length ?? 0)) return false;
+  for (let i = 0; i < prev.map.length; i++) {
+    const a = prev.map[i]!;
+    const b = next.map[i]!;
+    if (
+      a.q !== b.q || a.r !== b.r || a.collapsed !== b.collapsed || a.cracking !== b.cracking
+      || a.warning !== b.warning || a.danger !== b.danger || a.tile !== b.tile
+      || a.mysteryAvailable !== b.mysteryAvailable || a.label !== b.label
+    ) {
+      return false;
+    }
+  }
+  for (let i = 0; i < prev.players.length; i++) {
+    const a = prev.players[i]!;
+    const b = next.players[i]!;
+    if (
+      a.id !== b.id || a.isAlive !== b.isAlive || a.q !== b.q || a.r !== b.r
+      || a.prevQ !== b.prevQ || a.prevR !== b.prevR || !sameAvatar(a.avatar, b.avatar)
+    ) {
+      return false;
+    }
+  }
+  const prevMoves = prev.legalMoves ?? [];
+  const nextMoves = next.legalMoves ?? [];
+  for (let i = 0; i < prevMoves.length; i++) {
+    if (prevMoves[i]!.q !== nextMoves[i]!.q || prevMoves[i]!.r !== nextMoves[i]!.r) return false;
+  }
+  return true;
+}
+
+export default memo(HexMap, hexMapPropsEqual);

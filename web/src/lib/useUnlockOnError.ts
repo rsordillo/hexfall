@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { StateSyncPayload } from '@shared/types';
 import { socket } from './socket';
 
@@ -21,6 +21,7 @@ export function useUnlockUnconfirmed(confirmed: boolean, unlock: () => void) {
   const unlockRef = useRef(unlock);
   unlockRef.current = unlock;
   const awaitingSync = useRef(false);
+  const [reconnectSync, setReconnectSync] = useState(0);
 
   useUnlockOnError(() => {
     if (!confirmedRef.current) unlockRef.current();
@@ -37,7 +38,7 @@ export function useUnlockUnconfirmed(confirmed: boolean, unlock: () => void) {
     const onSync = (_payload: StateSyncPayload) => {
       if (!awaitingSync.current) return;
       awaitingSync.current = false;
-      if (!confirmedRef.current) unlockRef.current();
+      setReconnectSync((value) => value + 1);
     };
     socket.on('disconnect', onDisconnect);
     socket.on('state:sync', onSync);
@@ -46,4 +47,9 @@ export function useUnlockUnconfirmed(confirmed: boolean, unlock: () => void) {
       socket.off('state:sync', onSync);
     };
   }, []);
+
+  useEffect(() => {
+    if (reconnectSync === 0) return;
+    if (!confirmed) unlockRef.current();
+  }, [reconnectSync, confirmed]);
 }

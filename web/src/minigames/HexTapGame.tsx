@@ -26,6 +26,7 @@ const HEX_TAP_START_RULES = [
 
 type HexTapState = NonNullable<PlayerPrompt['miniGame']>['hexTap'];
 type BeatKind = 'gold' | 'bomb';
+type LitTone = BeatKind | 'idle';
 
 function HexTapStartRules({ soloTarget }: { soloTarget?: number | null }) {
   return (
@@ -48,6 +49,17 @@ function HexTapLegend() {
   );
 }
 
+function litTones(
+  schedule: NonNullable<HexTapState>['schedule'],
+  elapsed: number,
+): LitTone[] {
+  return HEX_LAYOUT.map(({ hex }) => hexTapBeatAt(schedule, hex, elapsed, 0)?.kind ?? 'idle');
+}
+
+function tonesKey(tones: LitTone[]): string {
+  return tones.join(',');
+}
+
 export default function HexTapGame({
   gameId,
   state,
@@ -63,15 +75,19 @@ export default function HexTapGame({
 }) {
   const game = state!;
   const startKey = `hexfall.start.${gameId}`;
+  const totalMs = durationMs || HEX_TAP_PLAY_MS;
   const [started, setStarted] = useState(() => sessionStorage.getItem(startKey) === '1' || remainingMs < durationMs);
   const alreadyElapsed = useRef(hexTapPlayElapsed(durationMs, remainingMs));
   const playMs = useRef(Math.max(500, remainingMs || durationMs || HEX_TAP_PLAY_MS));
   const start = useRef(performance.now() - alreadyElapsed.current);
-  const [elapsed, setElapsed] = useState(alreadyElapsed.current);
   const [score, setScore] = useState(game.score);
   const [done, setDone] = useState(Boolean(game.locked));
   const [feedback, setFeedback] = useState<{ hex: number; kind: BeatKind; id: number } | null>(null);
+  const [tones, setTones] = useState<LitTone[]>(() => litTones(game.schedule, alreadyElapsed.current));
+  const [remainLabel, setRemainLabel] = useState(() => Math.max(0, totalMs - alreadyElapsed.current));
   const tapped = useRef(new Set<number>());
+  const fillRef = useRef<HTMLDivElement>(null);
+  const tonesRef = useRef(tonesKey(tones));
 
   useEffect(() => {
     setScore(game.score);
@@ -82,7 +98,17 @@ export default function HexTapGame({
     start.current = performance.now() - alreadyElapsed.current;
     let raf = 0;
     const loop = () => {
-      setElapsed(performance.now() - start.current);
+      const elapsed = performance.now() - start.current;
+      const remainMs = Math.max(0, totalMs - elapsed);
+      if (fillRef.current) fillRef.current.style.transform = `scaleX(${totalMs > 0 ? remainMs / totalMs : 0})`;
+      const nextTones = litTones(game.schedule, elapsed);
+      const nextKey = tonesKey(nextTones);
+      if (nextKey !== tonesRef.current) {
+        tonesRef.current = nextKey;
+        setTones(nextTones);
+      }
+      const nextLabel = Math.ceil(remainMs / 1000);
+      setRemainLabel((current) => (Math.ceil(current / 1000) === nextLabel ? current : remainMs));
       raf = window.requestAnimationFrame(loop);
     };
     raf = window.requestAnimationFrame(loop);
@@ -94,7 +120,7 @@ export default function HexTapGame({
       window.cancelAnimationFrame(raf);
       window.clearTimeout(finish);
     };
-  }, [gameId, started]);
+  }, [game.schedule, gameId, started, totalMs]);
 
   const begin = () => {
     sessionStorage.setItem(startKey, '1');
@@ -127,8 +153,6 @@ export default function HexTapGame({
     );
   }
 
-  const remainMs = Math.max(0, playMs.current - elapsed);
-  const remainPct = playMs.current > 0 ? remainMs / playMs.current : 0;
   const result = game.resultMessage ?? (done || game.locked ? `Locked · ${score} points` : null);
 
   return (
@@ -138,20 +162,23 @@ export default function HexTapGame({
         <span className="chip" style={{ background: '#fef3c7', color: '#92400e' }}>Score {score}</span>
       </div>
       <HexTapLegend />
-      <div className="hex-tap-timer" aria-label={`${Math.ceil(remainMs / 1000)} seconds left`}>
-        <div className="hex-tap-timer-fill" style={{ width: `${remainPct * 100}%` }} />
+      <div className="hex-tap-timer" aria-label={`${Math.ceil(remainLabel / 1000)} seconds left`}>
+        <div
+          ref={fillRef}
+          className="hex-tap-timer-fill"
+          style={{ transform: `scaleX(${totalMs > 0 ? Math.max(0, totalMs - alreadyElapsed.current) / totalMs : 0})` }}
+        />
       </div>
       <div className="hex-tap-board">
-        {HEX_LAYOUT.map(({ hex, x, y }) => {
-          const beat = hexTapBeatAt(game.schedule, hex, elapsed);
+        {HEX_LAYOUT.map(({ hex, x, y }, index) => {
+          const tone = tones[index] ?? 'idle';
           const hit = feedback?.hex === hex ? feedback.kind : null;
-          const tone = beat?.kind ?? 'idle';
           return (
             <span key={hex} className="hex-tap-slot" style={{ left: `${x}%`, top: `${y}%` }}>
               <button
                 type="button"
                 className={`hex-tap-cell tap-target is-${tone} ${hit === 'gold' ? 'is-pop' : ''} ${hit === 'bomb' ? 'is-shake' : ''}`}
-                aria-label={beat?.kind === 'gold' ? 'Lit hex, tap for plus one' : beat?.kind === 'bomb' ? 'Red decoy hex, minus one' : 'Idle hex'}
+                aria-label={tone === 'gold' ? 'Lit hex, tap for plus one' : tone === 'bomb' ? 'Red decoy hex, minus one' : 'Idle hex'}
                 {...tapPressHandlers(() => tap(hex))}
               >
                 {tone === 'gold' && <StarIcon size={28} />}

@@ -65,3 +65,19 @@ export function hexTapWinner(scores: Record<string, number>, playerIds: string[]
 export function hexTapSoloPassed(score: number, target = HEX_TAP_SOLO_PASS): boolean {
   return score >= target;
 }
+
+export function hexTapBrawlMessage(
+  scores: Record<string, number>,
+  playerIds: string[],
+  playerId: string,
+): string {
+  const mine = scores[playerId] ?? 0;
+  const values = playerIds.map((id) => scores[id] ?? 0);
+  const top = Math.max(...values);
+  const bottom = Math.min(...values);
+  const topCount = values.filter((score) => score === top).length;
+  const bottomCount = values.filter((score) => score === bottom).length;
+  if (mine === top) return topCount === 1 ? 'You won!' : 'Tie';
+  if (mine === bottom && bottomCount === 1 && bottom !== top) return 'You lose';
+  return 'Safe!';
+}
