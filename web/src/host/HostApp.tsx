@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { PublicMiniGame, PublicPlayer, StateSyncPayload } from '@shared/types';
+import type { PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
+import { lobbyPlayerBadge, lobbyStartBlockReason } from '@shared/lobbyStatus';
 import { tributeFits } from '@shared/presentation';
 import { socket } from '../lib/socket';
 import AvatarView from '../components/AvatarView';
@@ -14,22 +15,22 @@ import HexMap from './HexMap';
 import FeedCard from '../components/FeedCard';
 import RoundWashup from './RoundWashup';
 import TileLegend from '../components/TileLegend';
-import CraftKey from '../components/CraftKey';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
 import ShowdownBoard from './ShowdownBoard';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import CinematicSequence, { type CinematicKind } from './CinematicSequence';
 import { cinematicAudio } from './cinematicAudio';
-import { HostAttentionBadge, RolePoisonDiagram, SplitOrStealGrid, hostWatchPhase } from '../components/GameVisuals';
+import { HostAttentionBadge, RolePoisonDiagram, hostWatchPhase } from '../components/GameVisuals';
+import AwayBadge from '../components/AwayBadge';
 import LobbyHowToPlay from './LobbyHowToPlay';
 import EncounterBanner from '../components/EncounterBanner';
 import ConfettiBurst from '../components/ConfettiBurst';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
-import HotPotatoStage from '../components/HotPotatoStage';
 import WinnerCelebration from '../components/WinnerCelebration';
-import { hostCenterStage } from './hostStage';
+import { hostCenterStage, liveHostFights } from './hostStage';
 import FighterLineup from './FighterLineup';
+import HostFightStage from './HostFightStage';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 import { stopScore } from '../lib/scoreEngine';
 
@@ -52,53 +53,6 @@ function readHostSession(): HostAuth | null {
     sessionStorage.removeItem(HOST_KEY);
   }
   return null;
-}
-
-function QuickDrawHostProgress({
-  game,
-  players,
-  serverNow,
-}: {
-  game: PublicMiniGame;
-  players: PublicPlayer[];
-  serverNow: number;
-}) {
-  const clock = useRef({ serverNow, at: performance.now() });
-  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
-  const [now, setNow] = useState(serverNow);
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
-    return () => window.clearInterval(id);
-  }, []);
-  const state = game.quickDraw!;
-  const waiting = now < state.goAt;
-  const over = state.phase === 'done' || now >= state.endsAt;
-  const remain = Math.max(0, state.endsAt - now);
-  return (
-    <div className="mt-2 space-y-2">
-      <p
-        className="rounded-xl px-3 py-2 text-center text-heading"
-        style={{
-          background: over ? '#e4e4e7' : waiting ? '#fecaca' : '#bbf7d0',
-          color: over ? '#3f3f46' : waiting ? '#991b1b' : '#166534',
-        }}
-      >
-        {over ? 'Quick Draw over' : waiting ? 'WAIT...' : `TAP! · ${(remain / 1000).toFixed(1)}s`}
-      </p>
-      {state.target != null && <p className="text-meta">Win target: {state.target} taps</p>}
-      <p className="text-body">
-        {game.playerIds.map((id) => {
-          const player = players.find((p) => p.id === id);
-          return (
-            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
-              {player && <AvatarView avatar={player.avatar} size={20} />}
-              {player?.name} {state.scores[id] ?? 0}
-            </span>
-          );
-        })}
-      </p>
-    </div>
-  );
 }
 
 export default function HostApp() {
@@ -392,7 +346,7 @@ export default function HostApp() {
               waitingForPlayers={pub.lobbyWaitingForPlayers}
             />
             <button
-              disabled={pub.playerCount < pub.minPlayers}
+              disabled={Boolean(lobbyStartBlockReason(pub.players, pub.minPlayers))}
               onClick={() => {
                 cinematicAudio.unlock();
                 if (hostAuth) socket.emit('host:start', hostAuth);
@@ -401,6 +355,11 @@ export default function HostApp() {
             >
               {pub.playerCount < pub.minPlayers ? 'Start' : `Start · ${pub.playerCount} players`}
             </button>
+            {lobbyStartBlockReason(pub.players, pub.minPlayers) && (
+              <p className="text-body mt-2 text-center" role="status" data-lobby-start-reason="true">
+                {lobbyStartBlockReason(pub.players, pub.minPlayers)}
+              </p>
+            )}
             <button
               onClick={() => hostAuth && socket.emit('host:addLobbyTime', hostAuth)}
               className="btn btn-ghost mt-2 w-full"
@@ -434,7 +393,7 @@ export default function HostApp() {
                   <AvatarView avatar={p.avatar} size={32} />
                   <div className="min-w-0">
                     <div className="text-body truncate">{p.name}</div>
-                    <div className="text-meta">{p.ready ? 'Ready' : p.isBot ? 'Bot' : p.connected ? 'Joined' : 'Away'}</div>
+                    <div className="text-meta" data-lobby-badge={lobbyPlayerBadge(p)}>{lobbyPlayerBadge(p)}</div>
                   </div>
                   <button
                     className="btn btn-ghost ml-auto px-2 py-1"
@@ -503,6 +462,10 @@ export default function HostApp() {
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <ShowdownBoard pub={pub} />
               </div>
+            ) : hostCenterStage(pub) === 'fights' ? (
+              <div className="flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden">
+                <HostFightStage games={liveHostFights(pub)} players={pub.players} serverNow={pub.serverNow} />
+              </div>
             ) : (
               <>
                 {pub.suddenDeath && (
@@ -536,196 +499,6 @@ export default function HostApp() {
               <div className="mt-1 grid gap-1">
                 <FallenRow players={pub.players} />
                 {pub.hasMurderer && <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />}
-              </div>
-            )}
-            {pub.miniGames.length > 0 && !pub.showdown && pub.phase !== 'GAME_OVER' && hostCenterStage(pub) !== 'lineup' && (
-              <div className="mt-3 grid gap-2 md:grid-cols-2">
-                {pub.miniGames.filter((g) => g.kind !== 'blind').map((g) => (
-                  <div key={g.id} className="rounded-xl border border-zinc-200 px-3 py-2 text-body">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {g.playerIds.map((id) => {
-                        const player = pub.players.find((p) => p.id === id);
-                        if (!player) return null;
-                        return (
-                          <span key={id} className="inline-flex items-center gap-1.5">
-                            <AvatarView avatar={player.avatar} size={22} />
-                            {player.name}
-                          </span>
-                        );
-                      })}
-                    </div>
-                    {g.ticTacToe && (
-                      <div className="mt-2 grid w-28 grid-cols-3 gap-1">
-                        {g.ticTacToe.board.map((cell, index) => (
-                          <div
-                            key={index}
-                            className="flex aspect-square items-center justify-center rounded-md text-meta"
-                            style={{
-                              background: cell === 'X' ? '#fecaca' : cell === 'O' ? '#bfdbfe' : '#f4f4f5',
-                              color: cell === 'X' ? '#991b1b' : '#1e3a8a',
-                              textTransform: 'none',
-                            }}
-                          >
-                            {cell ?? ''}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {g.ticTacToe?.draw && <p className="mt-2 text-body">Draw! Both survive</p>}
-                    {g.connectFour && (
-                      <div className="mt-2 grid w-36 grid-cols-5 gap-1">
-                        {[3, 2, 1, 0].flatMap((row) =>
-                          Array.from({ length: 5 }, (_, col) => {
-                            const cell = g.connectFour!.board[row * 5 + col];
-                            return (
-                              <div
-                                key={`${row}-${col}`}
-                                className="aspect-square rounded-full"
-                                style={{ background: cell === 'R' ? '#fb7185' : cell === 'Y' ? '#facc15' : '#f4f4f5' }}
-                              />
-                            );
-                          }),
-                        )}
-                      </div>
-                    )}
-                    {g.splitOrSteal && (
-                      <div className="mt-2">
-                        <SplitOrStealGrid
-                          youChoice={g.splitOrSteal.revealed ? g.splitOrSteal.choices[g.playerIds[0] ?? ''] ?? null : null}
-                          themChoice={g.splitOrSteal.revealed ? g.splitOrSteal.choices[g.playerIds[1] ?? ''] ?? null : null}
-                          rowLabel={pub.players.find((p) => p.id === g.playerIds[0])?.name ?? 'You'}
-                          colLabel={pub.players.find((p) => p.id === g.playerIds[1])?.name ?? 'Them'}
-                        />
-                        {g.splitOrSteal.revealed && (
-                          <p className="mt-2 text-body">
-                            {g.playerIds.map((id) => {
-                              const player = pub.players.find((p) => p.id === id);
-                              return (
-                                <span key={id} className="mr-2 inline-flex items-center gap-1.5">
-                                  {player && <AvatarView avatar={player.avatar} size={20} />}
-                                  {player?.name}: {g.splitOrSteal!.choices[id]}
-                                </span>
-                              );
-                            })}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {g.rps && (
-                      <p className="mt-2 text-body">
-                        R{g.rps.round} · {g.playerIds.map((id) => {
-                          const player = pub.players.find((p) => p.id === id);
-                          return (
-                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
-                              {player && <AvatarView avatar={player.avatar} size={20} />}
-                              {player?.name} {g.rps!.scores[id] ?? 0}
-                            </span>
-                          );
-                        })}
-                      </p>
-                    )}
-                    {g.hexTap && (
-                      <p className="mt-2 text-body">
-                        {g.playerIds.map((id) => {
-                          const player = pub.players.find((p) => p.id === id);
-                          return (
-                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
-                              {player && <AvatarView avatar={player.avatar} size={20} />}
-                              {player?.name} {g.hexTap!.scores[id] ?? 0}
-                            </span>
-                          );
-                        })}
-                        {g.hexTap.draw && <span className="ml-2">Draw</span>}
-                      </p>
-                    )}
-                    {g.quickDraw && (
-                      <QuickDrawHostProgress game={g} players={pub.players} serverNow={pub.serverNow} />
-                    )}
-                    {g.hotPotato && (
-                      <div className="mt-2">
-                        <HotPotatoStage
-                          compact
-                          players={g.playerIds.map((id) => pub.players.find((player) => player.id === id)).filter((player): player is PublicPlayer => Boolean(player))}
-                          holderId={g.hotPotato.holderId}
-                          holderName={g.hotPotato.holderName}
-                          lastPasserName={g.hotPotato.lastPasserName}
-                          passCount={g.hotPotato.passCount}
-                          exploding={g.hotPotato.exploding}
-                        />
-                      </div>
-                    )}
-                    {g.speedTap && (
-                      <p className="mt-2 text-body">
-                        {g.playerIds.map((id) => {
-                          const player = pub.players.find((p) => p.id === id);
-                          return (
-                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
-                              {player && <AvatarView avatar={player.avatar} size={20} />}
-                              {player?.name} {g.speedTap!.scores[id] ?? 0}
-                            </span>
-                          );
-                        })}
-                      </p>
-                    )}
-                    {g.cardHigherLower && (
-                      <div className="mt-2 space-y-1">
-                        <p className="text-meta">Higher or Lower · Card {g.cardHigherLower.flipNumber} / {g.cardHigherLower.flipCount}</p>
-                        <p className="text-body">2 low · Ace high</p>
-                        <div className={`playing-card mt-2 ${g.cardHigherLower.phase === 'reveal' ? 'is-flipped' : ''}`}>
-                          {(g.cardHigherLower.phase === 'reveal' && g.cardHigherLower.next ? g.cardHigherLower.next : g.cardHigherLower.face).label}
-                        </div>
-                        <p className="text-meta">{g.cardHigherLower.lockedCount}/{g.cardHigherLower.playerCount} locked in</p>
-                        <p className="text-body">
-                          {g.playerIds.map((id) => {
-                            const player = pub.players.find((entry) => entry.id === id);
-                            return (
-                              <span key={id} className="mr-2 inline-flex items-center gap-1.5">
-                                {player && <AvatarView avatar={player.avatar} size={20} />}
-                                {player?.name} {g.cardHigherLower!.scores[id] ?? 0}
-                              </span>
-                            );
-                          })}
-                        </p>
-                      </div>
-                    )}
-                    {g.kind === 'trivia' && (
-                      <div className="mt-2">
-                        <p className="text-meta">Trivia</p>
-                        {g.prompt && <p className="text-body mt-1">{g.prompt}</p>}
-                        {g.progress && <p className="text-meta mt-1">{g.progress}</p>}
-                      </div>
-                    )}
-                    {g.kind === 'guess_nearest' && g.guessNearest && (
-                      <div className="mt-2 space-y-1">
-                        <p className="text-meta">Guess the Nearest</p>
-                        <p className="text-body">{g.guessNearest.prompt}</p>
-                        {!g.guessNearest.revealed && (
-                          <p className="text-meta">{g.guessNearest.submittedCount}/{g.guessNearest.playerCount} locked in</p>
-                        )}
-                        {g.guessNearest.revealed && (
-                          <>
-                            <p className="text-body"><strong>Correct answer</strong>: {g.guessNearest.answer} {g.guessNearest.unit}</p>
-                            <ul className="grid gap-1">
-                              {(g.guessNearest.rows ?? []).map((row) => (
-                                <li
-                                  key={row.id}
-                                  className="rounded-lg px-2 py-1"
-                                  style={{ background: row.winner ? '#fef08a' : '#f4f4f5' }}
-                                >
-                                  {row.rank != null ? `#${row.rank} ` : ''}{row.name}: {row.guess ?? '—'} {g.guessNearest!.unit}
-                                  {row.offBy != null ? ` · off by ${row.offBy}` : ' · no guess'}
-                                </li>
-                              ))}
-                            </ul>
-                          </>
-                        )}
-                      </div>
-                    )}
-                    {(g.mode === 'brawl' || g.mode === 'ffa') && (
-                      <p className="mt-1 text-meta">Brawl</p>
-                    )}
-                  </div>
-                ))}
               </div>
             )}
           </section>
@@ -812,6 +585,11 @@ function HostPlayerCard({
             {player.ready && phase === 'NEXT_ROUND_READY' ? ' · Ready' : ''}
             {!player.isAlive ? ' · Out' : ''}
           </div>
+          {!player.isBot && !player.connected && player.isAlive && (
+            <div className="mt-1">
+              <AwayBadge compact />
+            </div>
+          )}
           <div className="mt-1 flex items-center gap-2">
             <LifePips lives={player.lives} max={maxLives} />
             <ShieldBadge count={player.shields} />

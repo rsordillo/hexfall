@@ -305,7 +305,8 @@ export default function ShowdownBoard({ pub }: { pub: PublicRoomState }) {
         {games.length === 0 && <p className="text-heading text-center">Get ready</p>}
         {games.map((game) => (
           <div key={game.id} data-live-game={game.kind}>
-            <p className="text-meta mb-3 text-center">{GAME_LABEL[game.kind] ?? game.kind}</p>
+            <p className="text-heading mb-1 text-center" data-minigame-title-text="true">{GAME_LABEL[game.kind] ?? game.kind}</p>
+            {game.progress && <p className="text-body mb-3 text-center" data-minigame-progress="true">{game.progress}</p>}
             <LiveGame game={game} players={pub.players} serverNow={pub.serverNow} />
           </div>
         ))}

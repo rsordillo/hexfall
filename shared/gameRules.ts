@@ -28,6 +28,38 @@ export function craftNeedMessage(cost: Resources): string {
   return `Need ${parts[0]}, ${parts[1]} and ${parts[2]}`;
 }
 
+export function craftMissingMessage(have: Resources, cost: Resources): string | null {
+  const missing = {
+    wood: Math.max(0, cost.wood - have.wood),
+    food: Math.max(0, cost.food - have.food),
+    iron: Math.max(0, cost.iron - have.iron),
+  };
+  if (missing.wood + missing.food + missing.iron <= 0) return null;
+  return craftNeedMessage(missing);
+}
+
+export function craftDisabledReason(
+  item: 'shield' | 'extraLife' | 'doubleMove',
+  state: {
+    resources: Resources;
+    shields: number;
+    lives: number;
+    maxLives: number;
+    doubleMoveArmed?: boolean;
+  },
+): string | null {
+  if (item === 'shield') {
+    if (state.shields > 0) return 'Already shielded';
+    return craftMissingMessage(state.resources, CRAFT_COSTS.shield);
+  }
+  if (item === 'extraLife') {
+    if (state.lives >= state.maxLives) return 'Max lives';
+    return craftMissingMessage(state.resources, CRAFT_COSTS.extraLife);
+  }
+  if (state.doubleMoveArmed) return null;
+  return craftMissingMessage(state.resources, CRAFT_COSTS.doubleMove);
+}
+
 export function formatCraftCost(cost: Resources): string {
   return [
     cost.wood > 0 ? `${cost.wood} Wood` : null,
