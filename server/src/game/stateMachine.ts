@@ -610,14 +610,15 @@ export function avatarVersion(dataUrl: string): string {
   return (hash >>> 0).toString(16);
 }
 
-export function publicAvatarUrl(roomCode: string, playerId: string, dataUrl: string): string {
-  return `/api/rooms/${encodeURIComponent(roomCode)}/avatars/${encodeURIComponent(playerId)}?v=${avatarVersion(dataUrl)}`;
-}
+// Avatars are never mutated, so each photo is hashed once rather than on every broadcast.
+const avatarVersions = new WeakMap<Avatar, string>();
 
 export function toPublicAvatar(roomCode: string, playerId: string, avatar: Avatar): Avatar {
   if (avatar.type !== 'photo') return avatar;
   if (!avatar.dataUrl.startsWith('data:')) return avatar;
-  return { type: 'photo', dataUrl: publicAvatarUrl(roomCode, playerId, avatar.dataUrl) };
+  let version = avatarVersions.get(avatar);
+  if (!version) avatarVersions.set(avatar, version = avatarVersion(avatar.dataUrl));
+  return { type: 'photo', dataUrl: `/api/rooms/${encodeURIComponent(roomCode)}/avatars/${encodeURIComponent(playerId)}?v=${version}` };
 }
 
 export function decodePhotoAvatar(dataUrl: string): { mime: string; bytes: Buffer } | null {
