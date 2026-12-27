@@ -94,7 +94,7 @@ describe('player match stats', () => {
   });
 
   it('records accusation outcomes and keeps murderer poison stats private', () => {
-    const room = makeRoom(3, 11);
+    const room = makeRoom(4, 11);
     readyAll(room);
     const murderer = room.players.find((player) => player.role === 'MURDERER')!;
     const accuser = room.players.find((player) => player.role === 'SURVIVOR')!;
@@ -102,6 +102,8 @@ describe('player match stats', () => {
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
     room.placePlayer(accuser.id, 1, 0);
+    const extra = room.players.find((player) => ![murderer.id, victim.id, accuser.id].includes(player.id));
+    if (extra) room.placePlayer(extra.id, -1, 0);
     room.accuse(accuser.id, murderer.id);
     expect(statsFor(room, accuser.id).accusation).toBe('pending');
     stayAll(room);

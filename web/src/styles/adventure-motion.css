@@ -93,10 +93,15 @@
   animation: crack-pulse 0.95s ease-in-out infinite, hex-danger-glow 1.05s ease-in-out infinite;
 }
 
-.hex-mystery-mark {
+.hex-mystery-mark,
+.hex-roundup-mark {
   transform-box: fill-box;
   transform-origin: center;
   animation: hex-mystery-shimmer 1.6s ease-in-out infinite;
+}
+
+.hex-roundup .hex-face {
+  stroke: #7c3aed;
 }
 
 .hex-tappable:active .hex-face {

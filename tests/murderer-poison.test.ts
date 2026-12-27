@@ -9,6 +9,8 @@ function shareHex(room: ReturnType<typeof makeRoom>) {
   room.placePlayer(murderer.id, 0, 0);
   room.placePlayer(victim.id, 0, 0);
   room.placePlayer(other.id, 1, 0);
+  const extra = room.players.find((p) => p.id !== murderer.id && p.id !== victim.id && p.id !== other.id);
+  if (extra) room.placePlayer(extra.id, -1, 0);
   stayAll(room);
   skipSolos(room);
   expect(room.phase).toBe('ENCOUNTER_DECISION');
@@ -17,13 +19,13 @@ function shareHex(room: ReturnType<typeof makeRoom>) {
 
 describe('Murderer poison rules', () => {
   it('rejects poison against a player who is not on the same hex', () => {
-    const room = makeRoom(3, 7);
+    const room = makeRoom(4, 7);
     const { murderer, other } = shareHex(room);
     expect(() => room.submitPoison(murderer.id, other.id)).toThrow(/not on your hex/);
   });
 
   it('rejects poison against a player with 1 life left', () => {
-    const room = makeRoom(3, 7);
+    const room = makeRoom(4, 7);
     const { murderer, victim } = shareHex(room);
     victim.lives = 1;
     expect(() => room.submitPoison(murderer.id, victim.id)).toThrow(/1 life left/);
@@ -32,7 +34,7 @@ describe('Murderer poison rules', () => {
   });
 
   it('does not announce poison in the same round it is chosen', () => {
-    const room = makeRoom(3, 7);
+    const room = makeRoom(4, 7);
     const { murderer, victim } = shareHex(room);
     const livesBefore = victim.lives;
     room.submitPoison(murderer.id, victim.id);
@@ -47,7 +49,7 @@ describe('Murderer poison rules', () => {
   });
 
   it('never lets delayed poison eliminate a player who is down to 1 life', () => {
-    const room = makeRoom(3, 7);
+    const room = makeRoom(4, 7);
     const { murderer, victim } = shareHex(room);
     victim.lives = 2;
     room.submitPoison(murderer.id, victim.id);
@@ -63,7 +65,7 @@ describe('Murderer poison rules', () => {
   });
 
   it('sends poison lock state only to the Murderer', () => {
-    const room = makeRoom(3, 7);
+    const room = makeRoom(4, 7);
     const { murderer, victim, other } = shareHex(room);
     const murdererPriv = room.syncFor(murderer.id, false).private!;
     const survivorPriv = room.syncFor(victim.id, false).private!;

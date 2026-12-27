@@ -5,6 +5,7 @@ function placeApart(room: ReturnType<typeof makeRoom>) {
   room.placePlayer(room.players[0]!.id, 0, 0);
   room.placePlayer(room.players[1]!.id, 1, 0);
   if (room.players[2]) room.placePlayer(room.players[2]!.id, -1, 0);
+  if (room.players[3]) room.placePlayer(room.players[3]!.id, 0, 1);
 }
 
 describe('playtest fixes', () => {
@@ -79,11 +80,12 @@ describe('playtest fixes', () => {
   });
 
   it('keeps shared-hex encounter timing the same whether or not poison is available', () => {
-    const shared = makeRoom(3, 85);
+    const shared = makeRoom(4, 85);
     readyAll(shared);
     shared.placePlayer(shared.players[0]!.id, 0, 0);
     shared.placePlayer(shared.players[1]!.id, 0, 0);
     shared.placePlayer(shared.players[2]!.id, 1, 0);
+    if (shared.players[3]) shared.placePlayer(shared.players[3]!.id, -1, 0);
     stayAll(shared);
     skipSolos(shared);
     expect(shared.phase).toBe('ENCOUNTER_DECISION');
@@ -94,11 +96,12 @@ describe('playtest fixes', () => {
     expect(shared.phase).toBe('ENCOUNTER_DECISION');
     expect(shared.phaseEndsAt).toBe(sharedEnds);
 
-    const solo = makeRoom(3, 86);
+    const solo = makeRoom(4, 86);
     readyAll(solo);
     solo.placePlayer(solo.players[0]!.id, 0, 0);
     solo.placePlayer(solo.players[1]!.id, 1, 0);
     solo.placePlayer(solo.players[2]!.id, -1, 0);
+    if (solo.players[3]) solo.placePlayer(solo.players[3]!.id, 0, 1);
     stayAll(solo);
     skipSolos(solo);
     if (solo.phase === 'ENCOUNTER_DECISION') {
@@ -107,7 +110,7 @@ describe('playtest fixes', () => {
   });
 
   it('explains the Murderer on the role reveal prompt', () => {
-    const room = makeRoom(3, 83);
+    const room = makeRoom(4, 83);
     const murderer = room.players.find((player) => player.role === 'MURDERER')!;
     const survivor = room.players.find((player) => player.role === 'SURVIVOR')!;
     expect(room.syncFor(murderer.id, false).private?.prompt.message).toMatch(/Murderer/);

@@ -59,6 +59,10 @@ export interface PlayerPoisonPayload {
   targetId: string;
 }
 
+export interface PlayerRecruitPayload {
+  targetId: string;
+}
+
 export interface MiniGameSubmitPayload {
   gameId: string;
   scoreHint?: number;
@@ -145,6 +149,7 @@ export interface ClientToServerEvents {
   'player:encounter': (payload: PlayerEncounterPayload) => void;
   'player:poison': (payload: PlayerPoisonPayload) => void;
   'player:skipPoison': () => void;
+  'player:recruit': (payload: PlayerRecruitPayload) => void;
   'player:minigame': (payload: MiniGameSubmitPayload) => void;
   'player:duelRequest': (payload: PlayerDuelRequestPayload) => void;
   'player:duelSkip': () => void;

@@ -134,14 +134,14 @@ describe('expanded banks and new mini-games', () => {
       expect(game.higherLowerCorrect[a.id]).toBe(4);
       expect(game.results[a.id]!).toBeGreaterThan(game.results[b.id]!);
     } else {
-      expect(['precision', 'blind', 'reaction', 'hex_tap', 'quick_draw', 'memory', 'tic_tac_toe', 'split_or_steal', 'connect_four', 'rps', 'hot_potato', 'speed_tap', 'card_higher_lower']).toContain(game.kind);
+      expect(['precision', 'blind', 'reaction', 'hex_tap', 'quick_draw', 'memory', 'tic_tac_toe', 'split_or_steal', 'connect_four', 'rps', 'hot_potato', 'speed_tap', 'card_higher_lower', 'guess_nearest']).toContain(game.kind);
     }
   });
 });
 
 describe('murder feed alerts', () => {
   it('logs a red murder event with the victim name and hex label', () => {
-    const room = makeRoom(3, 7);
+    const room = makeRoom(4, 7);
     readyAll(room);
     const murderer = room.players.find((p) => p.role === 'MURDERER')!;
     const victim = room.players.find((p) => p.id !== murderer.id)!;
@@ -149,6 +149,8 @@ describe('murder feed alerts', () => {
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
     room.placePlayer(other.id, 1, 0);
+    const extra = room.players.find((p) => p.id !== murderer.id && p.id !== victim.id && p.id !== other.id);
+    if (extra) room.placePlayer(extra.id, -1, 0);
 
     stayAll(room);
     skipSolos(room);

@@ -124,6 +124,10 @@ try {
   await phone.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
   await host.getByRole('button', { name: /^Start/ }).click();
   await waitForPhase(room, 'ROLE_REVEAL');
+  if (!room.murdererId) {
+    room.players[0].role = 'MURDERER';
+    room.murdererId = room.players[0].id;
+  }
   const board = host.getByLabel('Hex map', { exact: true });
   const washup = host.getByRole('region', { name: /Round \d+ wash-up/i });
   const originalMurdererId = room.murdererId;

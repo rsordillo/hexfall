@@ -439,10 +439,26 @@ export default function HostApp() {
           <section className="card flex min-h-0 min-w-0 flex-col overflow-y-auto p-2">
             {pub.phase === 'ROLE_REVEAL' && (
               <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
-                <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Nothing is announced now — the hit lands next round. They cannot poison a player with 1 life left. Survivors: watch Clues and Accuse.
-                <div className="mt-2">
-                  <RolePoisonDiagram role={null} />
-                </div>
+                {pub.hasMurderer ? (
+                  <>
+                    <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Nothing is announced now — the hit lands next round. They cannot poison a player with 1 life left. Survivors: watch Clues and Accuse.
+                    {pub.playerCount >= 8 && (
+                      <p className="mt-1">With 8 or more players, the Murderer can Recruit once after reaching 4 lives.</p>
+                    )}
+                  </>
+                ) : (
+                  <strong>No Murderer this match.</strong>
+                )}
+                {pub.hasMurderer && (
+                  <div className="mt-2">
+                    <RolePoisonDiagram role={null} />
+                  </div>
+                )}
+              </div>
+            )}
+            {pub.roundUpBanner && (
+              <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#ede9fe', color: '#5b21b6' }} role="status" data-round-up-banner="true">
+                {pub.roundUpBanner}
               </div>
             )}
             {pub.outerWarning && !pub.showdown && !pub.suddenDeath && (
@@ -491,7 +507,7 @@ export default function HostApp() {
             )}
             <div className="mt-1 grid gap-1">
               <FallenRow players={pub.players} />
-              <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />
+              {pub.hasMurderer && <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />}
             </div>
             {pub.miniGames.length > 0 && !pub.showdown && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -700,14 +716,20 @@ export default function HostApp() {
                   {winner && <AvatarView avatar={winner.avatar} size={28} />}
                   {winner?.name ?? 'None'}
                 </div>
-                {pub.murdererReveal && (
-                  <div className="text-body mt-2 flex items-center gap-2">
-                    Murderer:
-                    {(() => {
-                      const murderer = pub.players.find((player) => player.id === pub.murdererReveal?.id);
-                      return murderer ? <AvatarView avatar={murderer.avatar} size={22} /> : null;
-                    })()}
-                    {pub.murdererReveal.name}
+                {(pub.murdererReveals?.length ? pub.murdererReveals : pub.murdererReveal ? [pub.murdererReveal] : []).length > 0 && (
+                  <div className="text-body mt-2">
+                    {(pub.murdererReveals?.length ?? 0) > 1 ? 'Murderers:' : 'Murderer:'}
+                    <div className="mt-1 flex flex-col gap-1">
+                      {(pub.murdererReveals?.length ? pub.murdererReveals : pub.murdererReveal ? [pub.murdererReveal] : []).map((reveal) => {
+                        const murderer = pub.players.find((player) => player.id === reveal.id);
+                        return (
+                          <div key={reveal.id} className="flex items-center gap-2">
+                            {murderer ? <AvatarView avatar={murderer.avatar} size={22} /> : null}
+                            {reveal.name}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
