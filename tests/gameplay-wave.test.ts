@@ -9,6 +9,7 @@ import { createRng } from '../server/src/game/rng.ts';
 import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 import type { MiniGameKind } from '../shared/types.ts';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
+import { castPresentationMs } from '../shared/presentation.ts';
 
 function forceBrawl(kind: MiniGameKind) {
   for (let seed = 10; seed < 180; seed++) {
@@ -292,5 +293,33 @@ describe('gameplay wave', () => {
       return;
     }
     throw new Error('Could not roll paced rps');
+  });
+
+  it('holds the cast intro one slide per player until the host skips it', () => {
+    const room = new GameRoom({ roomCode: 'CAST', seed: 3, presentationPacing: true });
+    for (const name of ['Alex', 'Blair', 'Casey', 'Drew']) {
+      const player = room.addPlayer(name, { type: 'emoji', value: '🦊' }, '19-35');
+      room.completeOnboarding(player.id);
+    }
+    room.startGame(1000);
+    expect(room.phase).toBe('ROLE_REVEAL');
+    expect(room.phaseEndsAt).toBeGreaterThanOrEqual(1000 + castPresentationMs(4));
+    readyAll(room, 2000);
+    expect(room.phase).toBe('ROLE_REVEAL');
+    room.skipPresentation(2100);
+    expect(room.phase).toBe('MOVEMENT');
+  });
+
+  it('restores the normal ready timer when the intro is skipped early', () => {
+    const room = new GameRoom({ roomCode: 'SKIP', seed: 3, presentationPacing: true });
+    for (const name of ['Alex', 'Blair', 'Casey']) {
+      const player = room.addPlayer(name, { type: 'emoji', value: '🦊' }, '19-35');
+      room.completeOnboarding(player.id);
+    }
+    room.startGame(1000);
+    room.skipPresentation(1500);
+    expect(room.phase).toBe('ROLE_REVEAL');
+    expect(room.phaseEndsAt).toBeLessThanOrEqual(1000 + 10_000);
+    expect(room.phaseEndsAt).toBeGreaterThan(1500);
   });
 });

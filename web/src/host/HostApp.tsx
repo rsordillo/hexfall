@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { PublicMiniGame, PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
-import { FALLEN_PRESENTATION_MS, FALLEN_RECAP_MS } from '@shared/presentation';
+import { fallenPresentationMs, FALLEN_RECAP_MS } from '@shared/presentation';
 import { socket } from '../lib/socket';
 import AvatarView from '../components/AvatarView';
 import MuteButton from '../components/MuteButton';
@@ -20,7 +20,7 @@ import CluesPanel from '../components/CluesPanel';
 import ShowdownBoard from './ShowdownBoard';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import CinematicSequence, { type CinematicKind } from './CinematicSequence';
-import { cinematicAudio, prefersReducedMotion } from './cinematicAudio';
+import { cinematicAudio } from './cinematicAudio';
 import { HostAttentionBadge, RolePoisonDiagram, RoundLoopDiagram, SplitOrStealGrid, hostWatchPhase } from '../components/GameVisuals';
 
 type CinematicState = {
@@ -196,11 +196,12 @@ export default function HostApp() {
   const pub = sync?.public;
   const { muted, toggleMute } = useHostGameAudio(pub, Boolean(cinematic));
 
-  const finishCinematic = useCallback(() => {
+  const finishCinematic = useCallback((early = false) => {
+    if (early && hostAuth) socket.emit('host:skipPresentation', hostAuth);
     cinematicAudio.stop();
     restoreCinematicFocus.current = true;
     setCinematic(null);
-  }, []);
+  }, [hostAuth]);
 
   useEffect(() => {
     if (cinematic || !restoreCinematicFocus.current) return;
@@ -209,6 +210,7 @@ export default function HostApp() {
   }, [cinematic]);
 
   useEffect(() => {
+    if (reconnecting && cinematic) finishCinematic();
     if (!pub || reconnecting) return;
 
     if (pub.phase === 'LOBBY') {
@@ -229,7 +231,7 @@ export default function HostApp() {
     if (sawLobby.current && introRoom.current !== pub.roomCode) {
       sawLobby.current = false;
       introRoom.current = pub.roomCode;
-      if (pub.phase === 'ROLE_REVEAL' && !prefersReducedMotion() && pub.players.some((player) => !player.isBot)) {
+      if (pub.phase === 'ROLE_REVEAL' && pub.players.some((player) => !player.isBot)) {
         setCinematic({ kind: 'cast', players: pub.players, round: pub.round });
         return;
       }
@@ -243,12 +245,12 @@ export default function HostApp() {
         pub.roundWashup?.changes.some((change) => change.id === player.id && change.livesLost > 0));
       const humanInRound = pub.players.some((player) => !player.isBot && (player.isAlive || newlyFallen.includes(player)));
       const timeToWatch = pub.phaseEndsAt === null ||
-        pub.phaseEndsAt - pub.serverNow >= FALLEN_PRESENTATION_MS + FALLEN_RECAP_MS;
-      if (newlyFallen.length && humanInRound && timeToWatch && !prefersReducedMotion()) {
+        pub.phaseEndsAt - pub.serverNow >= fallenPresentationMs(newlyFallen.length) + FALLEN_RECAP_MS;
+      if (newlyFallen.length && humanInRound && timeToWatch) {
         setCinematic({ kind: 'fallen', players: newlyFallen, round: pub.round });
       }
     }
-  }, [pub, cinematic, finishCinematic, reconnecting]);
+  }, [pub, cinematic, finishCinematic, reconnecting, hostAuth]);
 
   if (!pub || !hostAuth || reconnecting) {
     return (

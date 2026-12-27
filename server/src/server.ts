@@ -457,6 +457,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       for (const id of afkIds) disconnectKickedPlayer(room.roomCode, id);
     }));
     socket.on('host:skipTimer', (payload) => withHost(payload, (room) => room.skipTimer()));
+    socket.on('host:skipPresentation', (payload) => withHost(payload, (room) => room.skipPresentation()));
     socket.on('host:continueRound', (payload) => withHost(payload, (room) => room.continueRound(payload.round)));
     socket.on('host:playAgain', (payload) => withHost(payload, (room) => room.playAgain()));
     socket.on('host:endRoom', (payload) => {

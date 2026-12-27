@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Avatar, PublicPlayer } from '@shared/types';
-import { CAST_PRESENTATION_MS, FALLEN_PRESENTATION_MS } from '@shared/presentation';
+import { CAST_SLIDE_MS, CAST_TITLE_MS, FALLEN_SLIDE_MS, FALLEN_TITLE_MS } from '@shared/presentation';
 import { cinematicAudio } from './cinematicAudio';
 
 export type CinematicKind = 'cast' | 'fallen';
@@ -12,26 +12,12 @@ const FALLEN_ACCENTS = ['#a1a1aa', '#94a3b8', '#d6d3d1', '#a8a29e', '#9ca3af', '
 
 function accentFor(kind: CinematicKind, index: number): string {
   const table = kind === 'cast' ? CAST_ACCENTS : FALLEN_ACCENTS;
-  return table[index % table.length]!;
+  return table[Math.max(0, index) % table.length]!;
 }
 
-function CinematicAvatar({ avatar, drained }: { avatar: Avatar; drained: boolean }) {
-  const filter = drained ? 'grayscale(100%) contrast(1.08) brightness(0.8)' : 'none';
-  if (avatar.type === 'photo') {
-    return (
-      <img
-        src={avatar.dataUrl}
-        alt=""
-        className="cinematic-avatar-media"
-        style={{ filter }}
-      />
-    );
-  }
-  return (
-    <span className="cinematic-avatar-emoji" style={{ filter }} aria-hidden="true">
-      {avatar.value}
-    </span>
-  );
+function CinematicAvatar({ avatar }: { avatar: Avatar }) {
+  if (avatar.type === 'photo') return <img src={avatar.dataUrl} alt="" className="cinematic-avatar-media" />;
+  return <span className="cinematic-avatar-emoji" aria-hidden="true">{avatar.value}</span>;
 }
 
 export default function CinematicSequence({
@@ -47,14 +33,17 @@ export default function CinematicSequence({
   round: number;
   muted: boolean;
   onToggleMute: () => void;
-  onDone: () => void;
+  onDone: (early: boolean) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [drained, setDrained] = useState(false);
+  const [step, setStep] = useState(-1);
+  const [drainedStep, setDrainedStep] = useState<number | null>(null);
+  const drained = drainedStep === step;
   const [leaving, setLeaving] = useState(false);
-  const duration = kind === 'cast' ? CAST_PRESENTATION_MS : FALLEN_PRESENTATION_MS;
-  const skipLabel = kind === 'cast' ? 'Skip Intro' : 'Skip';
-  const leadId = players[0]?.id;
+  const player = step >= 0 ? players[step] : undefined;
+  const last = step === players.length - 1;
+  const title = kind === 'cast' ? 'Meet the players' : `The fallen · Round ${round}`;
+  const eyebrow = `${kind === 'cast' ? 'Player' : 'Fallen'} ${step + 1} of ${players.length}`;
 
   useEffect(() => {
     cinematicAudio.unlock();
@@ -70,53 +59,63 @@ export default function CinematicSequence({
   }, []);
 
   useEffect(() => {
-    if (kind === 'cast') cinematicAudio.playRevealHit(0, leadId);
-    const drainAt = kind === 'fallen' ? window.setTimeout(() => {
-      setDrained(true);
-      cinematicAudio.playCannon(0, leadId);
-    }, duration * 0.48) : null;
-    const leaveAt = window.setTimeout(() => setLeaving(true), duration - EXIT_MS);
-    const nextAt = window.setTimeout(onDone, duration);
-    return () => {
-      if (drainAt != null) window.clearTimeout(drainAt);
-      window.clearTimeout(leaveAt);
-      window.clearTimeout(nextAt);
-    };
-  }, [kind, duration, leadId, onDone]);
+    const slideMs = kind === 'cast' ? CAST_SLIDE_MS : FALLEN_SLIDE_MS;
+    const stepMs = step < 0 ? (kind === 'cast' ? CAST_TITLE_MS : FALLEN_TITLE_MS) : slideMs;
+    const timers: number[] = [];
+    if (player && kind === 'cast') cinematicAudio.playRevealHit(step, player.id);
+    if (player && kind === 'fallen') {
+      timers.push(window.setTimeout(() => {
+        setDrainedStep(step);
+        cinematicAudio.playCannon(step, player.id);
+      }, slideMs * 0.45));
+    }
+    if (last) timers.push(window.setTimeout(() => setLeaving(true), stepMs - EXIT_MS));
+    timers.push(window.setTimeout(() => (last ? onDone(false) : setStep(step + 1)), stepMs));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [step, kind, player, last, onDone]);
 
   return (
     <dialog
       ref={dialogRef}
-      className="cinematic-overlay"
+      className={`cinematic-overlay cinematic-${kind}`}
       aria-label={kind === 'cast' ? 'Cast intro' : 'Fallen tribute'}
-      style={{ '--cinematic-accent': accentFor(kind, 0) } as CSSProperties}
+      style={{ '--cinematic-accent': accentFor(kind, step) } as CSSProperties}
       onCancel={(event) => {
         event.preventDefault();
-        onDone();
+        onDone(true);
       }}
     >
+      <div className="cinematic-rays" />
       <div className="cinematic-vignette" />
       <div className="cinematic-aura" />
       <div className="cinematic-controls">
         <button type="button" className="btn cinematic-btn" onClick={onToggleMute}>
           {muted ? 'Sound' : 'Mute'}
         </button>
-        <button type="button" className="btn cinematic-btn" onClick={onDone}>
-          {skipLabel}
+        <button type="button" className="btn cinematic-btn" onClick={() => (last ? onDone(true) : setStep(step + 1))}>
+          Next
+        </button>
+        <button type="button" className="btn cinematic-btn" onClick={() => onDone(true)}>
+          {kind === 'cast' ? 'Skip Intro' : 'Skip'}
         </button>
       </div>
-      <div className={`cinematic-stage${leaving ? ' is-leaving' : ''}`}>
-        <h2 className="cinematic-eyebrow">{kind === 'cast' ? 'The players' : `Fallen · Round ${round}`}</h2>
-        <ul className={`cinematic-portraits${players.length === 1 ? ' cinematic-portraits-solo' : ''}`}>
-          {players.map((player, index) => (
-            <li key={player.id} style={{ '--cinematic-accent': accentFor(kind, index) } as CSSProperties}>
-              <div className={`cinematic-frame ${drained ? 'is-drained' : ''}`}>
-                <CinematicAvatar avatar={player.avatar} drained={drained} />
-              </div>
-              <p className="cinematic-name">{player.name}</p>
-            </li>
-          ))}
-        </ul>
+      <p className="sr-only" aria-live="polite">
+        {player ? `${eyebrow}: ${player.name}${drained ? ' has fallen' : ''}` : title}
+      </p>
+      <div key={step} className={`cinematic-stage${leaving ? ' is-leaving' : ''}`}>
+        {player ? (
+          <>
+            <p className="cinematic-eyebrow">{eyebrow}</p>
+            <div className={`cinematic-frame${drained ? ' is-drained' : ''}`}>
+              <CinematicAvatar avatar={player.avatar} />
+              <span className="cinematic-sheen" />
+            </div>
+            <h2 className={`cinematic-name${drained ? ' is-fallen' : ''}`}>{player.name}</h2>
+            {kind === 'fallen' && drained && <p className="cinematic-epitaph">has fallen</p>}
+          </>
+        ) : (
+          <h2 className="cinematic-title">{title}</h2>
+        )}
       </div>
     </dialog>
   );

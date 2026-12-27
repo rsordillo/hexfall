@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
 import { BRAWL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { castPresentationMs } from '../shared/presentation.ts';
 
 function makeMatch(names = ['Alex', 'Blair', 'Casey'], timerScale = 1) {
   const room = new GameRoom({ roomCode: 'PACE', seed: 33, timerScale });
@@ -36,8 +37,9 @@ describe('human pacing', () => {
     const room = makeMatch();
     for (const player of room.players) room.markReady(player.id, 1100);
     expect(room.phase).toBe('ROLE_REVEAL');
-    expect(room.tick(5199)).toBe(false);
-    expect(room.tick(5200)).toBe(true);
+    const introEnds = 1000 + castPresentationMs(3) + 200;
+    expect(room.tick(introEnds - 1)).toBe(false);
+    expect(room.tick(introEnds)).toBe(true);
     expect(room.phase).toBe('MOVEMENT');
   });
 
