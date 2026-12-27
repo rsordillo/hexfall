@@ -105,6 +105,7 @@ export interface ClientToServerEvents {
   'host:start': (payload: HostStartPayload) => void;
   'host:setJoinUrl': (payload: HostSetJoinUrlPayload) => void;
   'host:fillBots': (payload: HostStartPayload) => void;
+  'host:setBotCount': (payload: HostStartPayload & { count: number }) => void;
   'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;
