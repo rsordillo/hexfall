@@ -4,6 +4,7 @@ import AvatarView from '../components/AvatarView';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import { SplitOrStealGrid } from '../components/GameVisuals';
+import HotPotatoStage from '../components/HotPotatoStage';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -139,10 +140,14 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
   }
   if (game.hotPotato) {
     return (
-      <div className="rounded-[28px] px-6 py-10 text-center hot-potato-bomb" style={{ background: '#fecaca', color: '#991b1b' }}>
-        <p className="text-display">{game.hotPotato.exploding ? 'BOOM!' : 'Hot Potato'}</p>
-        <p className="text-heading mt-3">{game.hotPotato.holderName} holds the bomb</p>
-      </div>
+      <HotPotatoStage
+        players={game.playerIds.map((id) => players.find((player) => player.id === id)).filter((player): player is PublicPlayer => Boolean(player))}
+        holderId={game.hotPotato.holderId}
+        holderName={game.hotPotato.holderName}
+        lastPasserName={game.hotPotato.lastPasserName}
+        passCount={game.hotPotato.passCount}
+        exploding={game.hotPotato.exploding}
+      />
     );
   }
   if (game.speedTap) {

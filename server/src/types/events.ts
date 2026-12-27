@@ -95,7 +95,8 @@ export interface PlayerDuelRespondPayload {
 }
 
 export interface PlayerTradeOfferPayload {
-  toPlayerId: string;
+  toPlayerId?: string;
+  toPlayerIds?: string[];
   offer: Resources;
   request: Resources;
 }

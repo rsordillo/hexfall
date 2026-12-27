@@ -37,6 +37,7 @@ export type MiniGameMode = '1v1' | 'ffa' | 'brawl' | 'solo';
 export type EncounterChoice = 'truce' | 'fight';
 export type MysteryChoice = 'play' | 'skip' | 'flip' | 'open';
 export type MysteryOutcome = 'play' | 'win' | 'lose' | 'skip';
+export type MysteryPrize = ResourceKind | 'life';
 export type CraftItem = 'shield' | 'medkit' | 'doubleMove';
 export type PowerItem = 'shield' | 'extraLife' | 'doubleMove';
 
@@ -70,8 +71,10 @@ export type TradeOfferStatus = 'pending' | 'accepted' | 'declined' | 'cancelled'
 
 export interface TradeOffer {
   id: string;
+  groupId: string;
   fromPlayerId: string;
   toPlayerId: string;
+  toPlayerIds: string[];
   offer: Resources;
   request: Resources;
   status: TradeOfferStatus;
@@ -156,7 +159,28 @@ export interface ContestResult {
     outcome: 'winner' | 'loser' | 'tie' | 'safe' | 'passed' | 'failed' | 'out';
     noShow: boolean;
     edge: boolean;
+    rankLabel?: string;
+    margin?: string | null;
+    fieldSize?: number;
   }[];
+}
+
+export type LifeLossCause =
+  | 'Duel loss'
+  | 'Brawl loss'
+  | 'Centre Brawl'
+  | 'Missed game'
+  | 'Hex fell'
+  | 'Poisoned'
+  | 'Wrong accusation'
+  | 'Accused'
+  | 'Kicked';
+
+export interface LifeNotice {
+  cause: LifeLossCause | 'Shield blocked';
+  detail: string;
+  livesLost: number;
+  shielded: boolean;
 }
 
 export interface RoundChange {
@@ -164,6 +188,7 @@ export interface RoundChange {
   livesLost: number;
   livesGained: number;
   shieldsUsed: number;
+  causes?: string[];
 }
 
 export interface RoundWashup {
@@ -227,6 +252,9 @@ export interface PublicMiniGame {
     holderName: string;
     exploding: boolean;
     loserId: string | null;
+    lastPasserId: string | null;
+    lastPasserName: string | null;
+    passCount: number;
   };
   speedTap?: {
     scores: Record<string, number>;
@@ -373,10 +401,15 @@ export interface HotPotatoPublic {
   holderName: string;
   youHold: boolean;
   targets: { id: string; name: string }[];
+  players: { id: string; name: string }[];
   canPass: boolean;
+  passReadyAt: number;
   exploding: boolean;
   loserId: string | null;
   endsAt: number;
+  lastPasserId: string | null;
+  lastPasserName: string | null;
+  passCount: number;
 }
 
 export interface SpeedTapPublic {
@@ -457,6 +490,8 @@ export interface PlayerPrompt {
   message?: string;
   mysteryKind?: MiniGameKind;
   mysteryReward?: string;
+  mysteryPlayable?: boolean;
+  mysteryReason?: string;
   estimateReveal?: EstimateReveal;
   legalMoves?: Axial[];
   canStay?: boolean;
@@ -506,6 +541,46 @@ export interface PlayerPrompt {
   };
 }
 
+export type AccusationStat = 'unused' | 'pending' | 'correct' | 'wrong';
+export type MatchStatus = 'lobby' | 'alive' | 'out' | 'won';
+
+export interface EncounterCount {
+  played: number;
+  won: number;
+}
+
+export interface MatchStatCounters {
+  duels: EncounterCount;
+  brawls: EncounterCount;
+  mystery: EncounterCount;
+  resourcesGathered: Resources;
+  itemsCrafted: number;
+  accusation: AccusationStat;
+  poisonsPlaced: number;
+  poisonsLanded: number;
+  eliminatedRound: number | null;
+}
+
+export interface PlayerMatchStats {
+  roundsSurvived: number;
+  lives: number;
+  maxLives: number;
+  isAlive: boolean;
+  status: MatchStatus;
+  encountersPlayed: number;
+  encountersWon: number;
+  duels: EncounterCount;
+  brawls: EncounterCount;
+  mystery: EncounterCount;
+  resourcesGathered: Resources;
+  itemsCrafted: number;
+  accusation: AccusationStat;
+  poisonsPlaced?: number;
+  poisonsLanded?: number;
+  finishPlace: number | null;
+  won: boolean;
+}
+
 export interface PrivatePlayerState {
   playerId: string;
   role: Role | null;
@@ -523,11 +598,16 @@ export interface PrivatePlayerState {
   mysteryOutcome: MysteryOutcome | null;
   mysteryKind: MiniGameKind | null;
   mysteryReward: string | null;
+  mysteryPlayable: boolean;
+  mysteryReason: string | null;
+  lifeNotices: LifeNotice[];
+  roundResults: ContestResult[];
   submittedEncounter: boolean;
   submittedPoison: boolean;
   submittedMiniGame: boolean;
   miniGameAnswerReceived: boolean;
   trades: TradeOffer[];
+  matchStats: PlayerMatchStats;
 }
 
 export interface PublicRoomState {
@@ -565,6 +645,7 @@ export interface PublicRoomState {
   minPlayers: number;
   maxPlayers: number;
   lobbyWaitingForPlayers: boolean;
+  matchId: string | null;
 }
 
 export interface StateSyncPayload {

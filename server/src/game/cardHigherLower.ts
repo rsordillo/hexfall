@@ -1,6 +1,6 @@
 import type { Rng } from './rng.ts';
 
-export const CARD_HL_TURN_MS = 15_000;
+export const CARD_HL_TURN_MS = 18_000;
 
 export type CardSuit = 'hearts' | 'diamonds' | 'clubs' | 'spades';
 export type CardRank = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;

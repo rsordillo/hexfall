@@ -81,7 +81,7 @@ export default function TradeModal({
   resources: Resources;
   trades: TradeOffer[];
   onClose: () => void;
-  onOffer: (toPlayerId: string, offer: Resources, request: Resources) => void;
+  onOffer: (toPlayerIds: string[], offer: Resources, request: Resources) => void;
   onRespond: (offerId: string, action: 'accept' | 'decline') => void;
   onCancel: (offerId: string) => void;
 }) {
@@ -90,15 +90,21 @@ export default function TradeModal({
     [players, youId],
   );
   const incoming = trades.filter((trade) => trade.toPlayerId === youId && trade.status === 'pending');
-  const outgoing = trades.find((trade) => trade.fromPlayerId === youId && trade.status === 'pending') ?? null;
-  const [targetId, setTargetId] = useState(others[0]?.id ?? '');
+  const outgoing = trades.filter((trade) => trade.fromPlayerId === youId && trade.status === 'pending');
+  const outgoingLead = outgoing[0] ?? null;
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [give, setGive] = useState<Resources>({ ...EMPTY });
   const [want, setWant] = useState<Resources>({ ...EMPTY });
-  const selectedId = others.some((player) => player.id === targetId) ? targetId : (others[0]?.id ?? '');
-  const canSend = Boolean(selectedId) && total(give) >= 1 && total(want) >= 1
+  const livingIds = others.map((player) => player.id);
+  const selected = selectedIds.filter((id) => livingIds.includes(id));
+  const allSelected = others.length > 0 && selected.length === others.length;
+  const canSend = selected.length > 0 && total(give) >= 1 && total(want) >= 1
     && give.wood <= resources.wood && give.food <= resources.food && give.iron <= resources.iron;
 
   const nameOf = (id: string) => players.find((player) => player.id === id)?.name ?? 'Player';
+  const togglePlayer = (id: string) => {
+    setSelectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+  };
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center" onClick={onClose}>
@@ -134,33 +140,43 @@ export default function TradeModal({
           </section>
         )}
 
-        {outgoing && (
+        {outgoingLead && (
           <section className="mb-4 rounded-2xl border border-zinc-200 p-3" aria-label="Pending offer">
             <h3 className="text-meta">Your offer</h3>
             <p className="text-body mt-2">
-              Waiting for {nameOf(outgoing.toPlayerId)}: give {formatBundle(outgoing.offer)} for {formatBundle(outgoing.request)}
+              Waiting for {outgoing.map((trade) => nameOf(trade.toPlayerId)).join(', ')}: give {formatBundle(outgoingLead.offer)} for {formatBundle(outgoingLead.request)}
             </p>
-            <button type="button" className="btn btn-ghost mt-3 w-full" onClick={() => onCancel(outgoing.id)}>
+            <button type="button" className="btn btn-ghost mt-3 w-full" onClick={() => onCancel(outgoingLead.id)}>
               Cancel
             </button>
           </section>
         )}
 
-        <label htmlFor="trade-player" className="text-meta">Trade with</label>
-        <select
-          id="trade-player"
-          className="mt-1 w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3"
-          value={selectedId}
-          onChange={(event) => setTargetId(event.target.value)}
-          disabled={others.length === 0}
-        >
-          {others.length === 0 && <option value="">No other players</option>}
-          {others.map((player) => (
-            <option key={player.id} value={player.id}>
-              {player.name}{player.isBot ? ' (bot)' : ''}
-            </option>
-          ))}
-        </select>
+        <fieldset className="mt-1">
+          <legend className="text-meta">Trade with</legend>
+          <label className="mt-2 flex items-center gap-3 rounded-2xl border border-zinc-200 px-3 py-2">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              disabled={others.length === 0}
+              onChange={() => setSelectedIds(allSelected ? [] : livingIds)}
+            />
+            <span className="text-body">Select all players</span>
+          </label>
+          <div className="mt-2 space-y-2">
+            {others.length === 0 && <p className="text-body">No other players</p>}
+            {others.map((player) => (
+              <label key={player.id} className="flex items-center gap-3 rounded-2xl border border-zinc-200 px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(player.id)}
+                  onChange={() => togglePlayer(player.id)}
+                />
+                <span className="text-body">{player.name}{player.isBot ? ' (bot)' : ''}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <h3 className="text-meta mt-4">You give</h3>
         <div className="mt-2 space-y-2">
@@ -200,7 +216,7 @@ export default function TradeModal({
           disabled={!canSend}
           onClick={() => {
             if (!canSend) return;
-            onOffer(selectedId, give, want);
+            onOffer(selected, give, want);
             setGive({ ...EMPTY });
             setWant({ ...EMPTY });
           }}

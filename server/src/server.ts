@@ -562,7 +562,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('player:duelSkip', () => withPlayer((room, id) => room.skipDuelRequest(id)));
     socket.on('player:duelRespond', (payload) => withPlayer((room, id) => room.respondDuel(id, payload.accept)));
     socket.on('player:tradeOffer', (payload) => withPlayer((room, id) => {
-      room.offerTrade(id, payload?.toPlayerId, payload?.offer, payload?.request);
+      room.offerTrade(id, payload?.toPlayerIds ?? payload?.toPlayerId, payload?.offer, payload?.request);
     }));
     socket.on('player:tradeRespond', (payload) => withPlayer((room, id) => {
       if (payload?.action !== 'accept' && payload?.action !== 'decline') throw new Error('Choose accept or decline');
