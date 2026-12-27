@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { CRAFT_COSTS, formatCraftCost } from '@shared/gameRules';
 import { FoodIcon, HeartIcon, IronIcon, ShieldIcon, WoodIcon } from '../components/Icons';
 import { MiniHex, RolePoisonDiagram, RoundLoopDiagram } from '../components/GameVisuals';
 
 const STEPS = [
   {
     title: 'The Murderer',
-    sentence: 'One player is secretly the Murderer. They can poison someone on their hex; damage lands next round. Survivors watch Clues and can Accuse once.',
+    sentence: 'One player is secretly the Murderer. They can poison someone on their hex; nothing is announced now, and the hit lands next round. They cannot poison a player with 1 life left. Survivors watch Clues and can Accuse once.',
     art: (
       <div className="space-y-3">
         <div className="flex items-center justify-center gap-2">
@@ -18,7 +19,7 @@ const STEPS = [
   },
   {
     title: 'Move & Gather',
-    sentence: 'Move onto different hexes to collect Wood, Food, and Iron.',
+    sentence: 'Finish each round on a Wood, Food, or Iron hex to earn that resource. First visits gather too.',
     art: (
       <div className="space-y-3">
         <RoundLoopDiagram compact />
@@ -43,12 +44,12 @@ const STEPS = [
   },
   {
     title: 'Unlock Powers',
-    sentence: 'Spend resources on your phone for Shield, Extra Life, or Double Move.',
+    sentence: `Spend resources on your phone: Shield (${formatCraftCost(CRAFT_COSTS.shield)}), Extra Life (${formatCraftCost(CRAFT_COSTS.extraLife)}), or Double Move (${formatCraftCost(CRAFT_COSTS.doubleMove)}).`,
     art: (
-      <div className="flex items-center justify-center gap-2">
-        <span className="chip" style={{ background: '#bfdbfe', color: '#1e3a8a' }}><ShieldIcon size={18} /> Shield</span>
-        <span className="chip" style={{ background: '#fecaca', color: '#991b1b' }}><HeartIcon filled /> Extra Life</span>
-        <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>2-step</span>
+      <div className="flex flex-col items-center justify-center gap-2">
+        <span className="chip" style={{ background: '#bfdbfe', color: '#1e3a8a' }}><ShieldIcon size={18} /> Shield · {formatCraftCost(CRAFT_COSTS.shield)}</span>
+        <span className="chip" style={{ background: '#fecaca', color: '#991b1b' }}><HeartIcon filled /> Extra Life · {formatCraftCost(CRAFT_COSTS.extraLife)}</span>
+        <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Double Move · {formatCraftCost(CRAFT_COSTS.doubleMove)}</span>
       </div>
     ),
   },

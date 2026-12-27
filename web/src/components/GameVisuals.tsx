@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { CRAFT_COSTS } from '@shared/gameRules';
 import type { MiniGameKind, Phase, PlayerPrompt, PublicHex, SplitOrStealChoice } from '@shared/types';
 import { FoodIcon, HeartIcon, IronIcon, ShieldIcon, StarIcon, TrapIcon, WoodIcon } from './Icons';
 
@@ -67,7 +68,7 @@ function HiddenEyeIcon({ size = 22 }: { size?: number }) {
   );
 }
 
-function PoisonDrop({ size = 18 }: { size?: number }) {
+export function PoisonDrop({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <path d="M12 3.2c0 0-6.4 7.2-6.4 11.1A6.4 6.4 0 0 0 12 20.8a6.4 6.4 0 0 0 6.4-6.5C18.4 10.4 12 3.2 12 3.2Z" fill="#7c3aed" />
@@ -968,24 +969,25 @@ export function LobbyHexCraftInfographic() {
         ))}
       </div>
       <p className="lobby-howto-caption mt-3 text-center">Red border = greys out next round</p>
+      <p className="lobby-howto-caption mt-1 text-center">Finish a round on Wood, Food, or Iron to earn +1 of that resource</p>
       <div className="mt-4 grid gap-2 md:grid-cols-3">
         <div className="lobby-howto-craft">
           <span className="inline-flex items-center gap-1.5 font-extrabold" style={{ color: '#1e3a8a' }}>
             <ShieldIcon size={22} /> Shield
           </span>
-          <TvCost wood={2} iron={1} />
+          <TvCost {...CRAFT_COSTS.shield} />
           <span className="lobby-howto-hex-label">Blocks 1 hit</span>
         </div>
         <div className="lobby-howto-craft">
           <span className="inline-flex items-center gap-1.5 font-extrabold" style={{ color: '#166534' }}>
             <HeartIcon filled size={22} /> Extra Life
           </span>
-          <TvCost food={2} wood={1} />
+          <TvCost {...CRAFT_COSTS.extraLife} />
           <span className="lobby-howto-hex-label">+1 heart · max 4</span>
         </div>
         <div className="lobby-howto-craft">
           <span className="font-extrabold" style={{ color: '#5b21b6' }}>Double Move</span>
-          <TvCost wood={1} food={1} iron={1} />
+          <TvCost {...CRAFT_COSTS.doubleMove} />
           <span className="lobby-howto-hex-label">Move 2 hexes</span>
         </div>
       </div>
