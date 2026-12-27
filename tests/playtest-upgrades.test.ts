@@ -42,12 +42,12 @@ describe('expanded banks and new mini-games', () => {
     const math = generateMathSprint(rng, 3);
     expect(math).toHaveLength(3);
     expect(math.every((q) => q.options.length === 4 && q.answer >= 0 && q.answer < 4)).toBe(true);
-    expect(memorySequenceLength({ edgeActive: false, round: 1, suddenDeath: false })).toBe(4);
-    expect(memorySequenceLength({ edgeActive: false, round: 5, suddenDeath: false })).toBe(5);
-    expect(memorySequenceLength({ edgeActive: true, round: 5, suddenDeath: false })).toBe(3);
-    const sequence = generateMemorySequence(rng, 4);
-    expect(sequence).toHaveLength(4);
-    expect(memoryPrefixScore(sequence, sequence)).toBe(4);
+    expect(memorySequenceLength({ edgeActive: false, round: 1, suddenDeath: false })).toBe(7);
+    expect(memorySequenceLength({ edgeActive: false, round: 5, suddenDeath: false })).toBe(7);
+    expect(memorySequenceLength({ edgeActive: true, round: 5, suddenDeath: false })).toBe(7);
+    const sequence = generateMemorySequence(rng, 7);
+    expect(sequence).toHaveLength(7);
+    expect(memoryPrefixScore(sequence, sequence)).toBe(7);
     expect(memoryPrefixScore([sequence[0]!, (sequence[1]! + 1) % 9], sequence)).toBe(1);
   });
 

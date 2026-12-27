@@ -168,7 +168,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 - **Blind Clock (1v1, FFA):** Hide the timer after 1.5s. Rank by absolute error from 7s; Edge subtracts 250ms from that error, flooring it at zero.
 - **Reaction Duel (1v1):** After a random 2-5s wait, show `DRAW!` as well as a colour change. Rank valid taps by elapsed time from display. False starts and no-shows are equally last (both false-starting is a tie). Edge doesn't apply.
 - **Close Enough (1v1, FFA, Solo):** See Estimate rules above.
-- **Memory Flash (1v1, FFA, Solo):** A 3×3 grid flashes 4 tiles (5 in late rounds, 3 with Edge). Rank by correct taps in order, then local completion time.
+- **Memory Flash (1v1, FFA, Solo):** Show “Remember the order the boxes are highlighted and repeat it”, pause about 2.5s, then highlight a 7-box chain on a 3×3 grid at about 0.5s per box. Players then have 20s to repeat the pattern. Rank by correct taps in order, then local completion time. Edge does not shorten the chain.
 - **Quick Math Sprint (1v1, FFA, Solo):** Three multiple-choice arithmetic questions. Rank by correct count, then total local time. Edge removes one wrong option and adds 3s.
 - **Higher or Lower (1v1, FFA, Solo):** Four two-button comparison questions from a 40+ pair bank. Rank by correct count, then local time. Edge shows a hint.
 - **Tic-Tac-Toe (1v1 only):** Live 3×3 board. `X` goes first; Edge takes `X`. Each turn lasts 7s, then a random open square is auto-placed. Three in a row wins and the opponent loses 1 life. A full board with no winner is a draw and nobody loses a life.

@@ -54,7 +54,19 @@ import { grantRandomResources, isMysteryFlip, MAX_MYSTERY_BOXES, normalizeMyster
 import { applyEdgeToTrivia, isAgeBracket, pickTrivia, type TriviaQuestion } from './triviaBank.ts';
 import { pickHigherLower, type HigherLowerQuestion } from './higherLowerBank.ts';
 import { applyEdgeToMath, generateMathSprint, type MathQuestion } from './mathSprint.ts';
-import { generateMemorySequence, MEMORY_FLASH_MS, MEMORY_TILE_COUNT, memoryPrefixScore, memorySequenceLength } from './memoryFlash.ts';
+import {
+  generateMemorySequence,
+  MEMORY_DURATION_MS,
+  MEMORY_FLASH_MS,
+  MEMORY_INTRO_MS,
+  MEMORY_SEQUENCE_LENGTH,
+  MEMORY_STEP_OFF_MS,
+  MEMORY_STEP_ON_MS,
+  MEMORY_TILE_COUNT,
+  memoryPrefixScore,
+  memorySequenceLength,
+  memoryWatchMs,
+} from './memoryFlash.ts';
 import {
   BRAWL_MINI_GAME_KINDS,
   DUEL_MINI_GAME_KINDS,
@@ -1829,7 +1841,7 @@ export class GameRoom {
     const taps = game.memoryTaps[player.id] ?? [];
     taps.push(tap);
     game.memoryTaps[player.id] = taps;
-    const elapsed = clamp(payload.elapsedMs ?? 12000, 0, 20000);
+    const elapsed = clamp(payload.elapsedMs ?? MEMORY_DURATION_MS, 0, MEMORY_DURATION_MS + 4000);
     game.memoryElapsed[player.id] = elapsed;
     const sequence = game.memorySequences[player.id] ?? game.memorySequence;
     const correct = memoryPrefixScore(taps, sequence);
@@ -2061,9 +2073,12 @@ export class GameRoom {
       const sequence = game.memorySequences[bot.id] ?? game.memorySequence;
       const expected = sequence[taps.length];
       if (expected === undefined) return;
+      const watchMs = memoryWatchMs(sequence.length);
+      const tapAt = game.playStartsAt + watchMs + 550 + taps.length * 480;
+      if (now < tapAt) return;
       const correct = this.rng.next() < 0.78;
       const memoryTap = correct ? expected : (expected + 1) % MEMORY_TILE_COUNT;
-      this.submitMinigame(bot.id, { gameId: game.id, memoryTap, elapsedMs: 1800 + this.rng.int(2400) }, now);
+      this.submitMinigame(bot.id, { gameId: game.id, memoryTap, elapsedMs: Math.max(0, now - game.playStartsAt) }, now);
       return;
     }
     if (game.kind === 'math') {
@@ -3269,6 +3284,9 @@ export class GameRoom {
                 sequence: game.memorySequences[player.id] ?? game.memorySequence,
                 flashMs: MEMORY_FLASH_MS,
                 tileCount: MEMORY_TILE_COUNT,
+                introMs: MEMORY_INTRO_MS,
+                stepOnMs: MEMORY_STEP_ON_MS,
+                stepOffMs: MEMORY_STEP_OFF_MS,
               }
             : undefined,
           math: (() => {
@@ -3517,7 +3535,7 @@ export class GameRoom {
         higherLowerQuestions.push(question);
       }
     }
-    const memorySequence = kind === 'memory' ? generateMemorySequence(this.rng, 5) : [];
+    const memorySequence = kind === 'memory' ? generateMemorySequence(this.rng, MEMORY_SEQUENCE_LENGTH) : [];
     const triviaView: MiniGameSession['triviaView'] = {};
     const triviaViews: MiniGameSession['triviaViews'] = {};
     const mathViews: MiniGameSession['mathViews'] = {};
@@ -3561,7 +3579,7 @@ export class GameRoom {
         : kind === 'trivia' ? 20000
           : kind === 'estimate' ? 15000
             : kind === 'blind' ? 20000
-              : kind === 'memory' ? 20000
+              : kind === 'memory' ? MEMORY_DURATION_MS
                 : kind === 'math' ? (anyEdge ? 21000 : 18000)
                   : kind === 'higher_lower' ? 16000
                     : kind === 'tic_tac_toe' || kind === 'connect_four' || kind === 'card_higher_lower' ? 90000
@@ -3999,7 +4017,7 @@ export class GameRoom {
       game.results[id] = (game.triviaCorrect[id] ?? 0) * 1_000_000 - (game.triviaElapsed[id] ?? 20000);
     } else if (game.kind === 'memory') {
       const correct = game.memoryCorrect[id] ?? 0;
-      game.results[id] = correct > 0 ? correct * 1_000_000 - (game.memoryElapsed[id] ?? 12000) : game.mode === 'solo' ? -9999 : -5000;
+      game.results[id] = correct > 0 ? correct * 1_000_000 - (game.memoryElapsed[id] ?? MEMORY_DURATION_MS) : game.mode === 'solo' ? -9999 : -5000;
     } else if (game.kind === 'math') {
       game.results[id] = (game.mathCorrect[id] ?? 0) * 1_000_000 - (game.mathElapsed[id] ?? 18000);
     } else if (game.kind === 'higher_lower') {

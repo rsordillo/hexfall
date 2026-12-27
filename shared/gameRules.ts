@@ -30,7 +30,7 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   blind: 'Count 7 seconds in your head, then tap Stop as close as you can.',
   reaction: 'Wait for the screen to turn green, then tap as fast as you can.',
   estimate: 'Guess the number as closely as you can.',
-  memory: 'Watch the tiles flash, then tap the same tiles in the same order.',
+  memory: 'Remember the order the boxes are highlighted and repeat it',
   math: 'Solve each problem and tap the right answer.',
   higher_lower: 'Tap the side that is higher or lower, as the prompt asks.',
   tic_tac_toe: 'Take turns placing your mark. Get three in a row to win.',
