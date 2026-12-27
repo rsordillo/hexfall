@@ -94,6 +94,28 @@ button, input {
   font-weight: 600;
 }
 
+/* Unlayered, so these beat Tailwind's disabled:opacity-* utilities. */
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The choice a player locked in stays bold with a ring, so it never reads as greyed out. */
+.btn.is-locked:disabled {
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--card), 0 0 0 5px #16a34a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn {
+    transition: transform 80ms ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
 .btn-primary {
   background: var(--ink);
   color: #fff;

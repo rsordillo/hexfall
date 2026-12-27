@@ -515,6 +515,7 @@ export interface PrivatePlayerState {
   submittedEncounter: boolean;
   submittedPoison: boolean;
   submittedMiniGame: boolean;
+  miniGameAnswerReceived: boolean;
 }
 
 export interface PublicRoomState {
