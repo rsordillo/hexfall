@@ -17,6 +17,7 @@ import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
 import MysteryGamePrompt from './MysteryGamePrompt';
+import MurdererActionPanel from '../components/MurdererActionPanel';
 import LifeNoticeBanner from '../components/LifeNoticeBanner';
 import RoundResultCard from '../components/RoundResultCard';
 import FeedCard from '../components/FeedCard';
@@ -37,7 +38,6 @@ import {
   CraftCost,
   DuelStakeStrip,
   PhoneAttentionBanner,
-  PoisonStakeStrip,
   RolePoisonDiagram,
   RoundLoopDiagram,
   phoneNeedsAction,
@@ -500,6 +500,10 @@ export default function PlayerApp() {
       {statusBanner}
       <LifeNoticeBanner notices={priv.lifeNotices ?? []} />
 
+      {priv.role === 'MURDERER' && me?.isAlive && sync && (
+        <MurdererActionPanel sync={sync} />
+      )}
+
       {prompt.type === 'lobby' && (
         <Card title="Lobby">
           <LobbyCountdown
@@ -534,7 +538,8 @@ export default function PlayerApp() {
           {priv.role === 'MURDERER' ? (
             <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
               <li>Share a hex with someone to poison them.</li>
-              <li>The hit lands next round, not now.</li>
+              <li>The strike stays secret now. It is announced and lands next round.</li>
+              <li>You cannot poison a player with 1 life left.</li>
               <li>Stay quiet. Survivors can Accuse once.</li>
             </ul>
           ) : (
@@ -654,8 +659,8 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {(prompt.type === 'encounter' || prompt.type === 'poison' || (prompt.type === 'wait' && prompt.encounterPartners?.length)) && (
-        <Card title={prompt.type === 'poison' ? 'Poison' : prompt.encounterPartners?.length ? 'Duel' : 'Wait'}>
+      {(prompt.type === 'encounter' || (prompt.encounterPartners?.length && (prompt.type === 'poison' || prompt.type === 'wait'))) && (
+        <Card title={prompt.encounterPartners?.length ? 'Duel' : 'Wait'}>
           {prompt.encounterPartners && prompt.encounterPartners.length > 0 && (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               {prompt.encounterPartners.map((partner) => {
@@ -669,13 +674,7 @@ export default function PlayerApp() {
               })}
             </div>
           )}
-          {prompt.type !== 'poison' && <p className="text-body">{prompt.message ?? 'Game starting'}</p>}
-          {prompt.poisonTargets && prompt.poisonTargets.length > 0 && (
-            <>
-              <PoisonStakeStrip />
-              <PoisonChoices key={`${pub.round}:${prompt.type}`} targets={prompt.poisonTargets} submitted={priv.submittedPoison} />
-            </>
-          )}
+          <p className="text-body">{prompt.message ?? 'Game starting'}</p>
         </Card>
       )}
 
@@ -797,35 +796,6 @@ function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others'
       </button>
       <p role="status" className="sr-only">{status}</p>
     </>
-  );
-}
-
-function PoisonChoices({ targets, submitted }: { targets: { id: string; name: string }[]; submitted: boolean }) {
-  const [picked, setPicked] = useState<string | null | undefined>();
-  useUnlockUnconfirmed(submitted, () => {
-    if (!submitted) setPicked(undefined);
-  });
-  return (
-    <div className="mt-4 space-y-2">
-      {[...targets, { id: null, name: 'Skip' }].map(({ id, name }) => (
-        <button
-          key={id ?? 'skip'}
-          disabled={submitted || picked !== undefined}
-          aria-pressed={picked === id}
-          onClick={() => {
-            setPicked(id);
-            if (id === null) socket.emit('player:skipPoison');
-            else socket.emit('player:poison', { targetId: id });
-          }}
-          className={`btn btn-ghost w-full ${picked === id ? 'is-locked' : ''}`}
-        >
-          {name}
-        </button>
-      ))}
-      <p role="status" className={submitted || picked !== undefined ? 'text-body' : 'sr-only'}>
-        {submitted ? 'Locked in. Watch the host screen.' : picked !== undefined ? 'Sending…' : ''}
-      </p>
-    </div>
   );
 }
 

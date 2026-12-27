@@ -451,7 +451,7 @@ export default function HostApp() {
           <section className="card flex min-h-0 min-w-0 flex-col overflow-y-auto p-2">
             {pub.phase === 'ROLE_REVEAL' && (
               <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
-                <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Damage lands next round. Survivors: watch Clues and Accuse.
+                <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Nothing is announced now — the hit lands next round. They cannot poison a player with 1 life left. Survivors: watch Clues and Accuse.
                 <div className="mt-2">
                   <RolePoisonDiagram role={null} />
                 </div>
