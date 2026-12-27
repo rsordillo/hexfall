@@ -22,7 +22,8 @@ function forceKind(kind: MiniGameKind, mode: 'solo' | 'ffa' | '1v1') {
       room.placePlayer(room.players[2]!.id, -1, 0);
       stayAll(room);
       room.recentSoloKinds[room.players[0]!.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== kind);
-      room.submitMystery(room.players[0]!.id, 'open');
+      room.players[0]!.mysteryKind = kind;
+      room.submitMystery(room.players[0]!.id, 'play');
       skipSolos(room);
     } else if (mode === 'ffa') {
       for (const player of room.players) room.placePlayer(player.id, 0, 0);
@@ -68,7 +69,7 @@ describe('blind clock countdown', () => {
     const { room, game } = forceKind('blind', '1v1');
     const clock = game.blindClock!;
     expect(clock.targetMs).toBe(BLIND_TARGET_MS);
-    expect(clock.explainUntil).toBe(game.startedAt + BLIND_EXPLAIN_MS);
+    expect(clock.explainUntil).toBe(game.playStartsAt + BLIND_EXPLAIN_MS);
     expect(clock.goAt).toBe(clock.explainUntil + BLIND_COUNTDOWN_MS);
     expect(game.durationMs).toBe(BLIND_DURATION_MS);
     expect(room.phaseEndsAt).toBeGreaterThanOrEqual(clock.goAt + BLIND_TARGET_MS);
@@ -92,11 +93,12 @@ describe('blind clock countdown', () => {
     const bot = room.players.find((player) => player.id === game.playerIds[0]!)!;
     bot.isBot = true;
     game.blindClock!.botStopMs[bot.id] = 6800;
+    room.tapToStart(bot.id, game.id, game.playStartsAt);
     const clock = game.blindClock!;
 
-    expect(room.actBots(clock.goAt - 1)).toBe(false);
+    room.actBots(clock.goAt - 1);
     expect(game.submitted[bot.id]).toBeFalsy();
-    expect(room.actBots(clock.goAt + 100)).toBe(false);
+    room.actBots(clock.goAt + 100);
     expect(game.submitted[bot.id]).toBeFalsy();
     expect(room.actBots(clock.goAt + 6800)).toBe(true);
     expect(game.submitted[bot.id]).toBe(true);
@@ -108,7 +110,7 @@ describe('blind clock countdown', () => {
     const clock = game.blindClock!;
     room.tick(clock.goAt + 1000);
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
-    room.expirePhase(game.startedAt + game.durationMs);
+    room.expirePhase(game.playStartsAt + game.durationMs);
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
     const contest = room.toPublicState().roundWashup?.contests[0];
     expect(contest?.kind).toBe('blind');

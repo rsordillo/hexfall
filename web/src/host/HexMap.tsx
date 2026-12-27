@@ -179,6 +179,7 @@ export default function HexMap({
         const canTap = interactive && isLegal && !hex.collapsed;
         const cracking = Boolean(hex.cracking || hex.warning) && !hex.collapsed;
         const danger = Boolean(hex.danger) && !hex.collapsed;
+        const mystery = Boolean(hex.mysteryAvailable) && !hex.collapsed;
         const showYou = Boolean(here) && isHere && !hex.collapsed;
         const stroke = cracking
           ? '#7F1D1D'
@@ -201,6 +202,7 @@ export default function HexMap({
             data-hex={`${hex.q},${hex.r}`}
             data-cracking={cracking ? 'true' : undefined}
             data-danger={danger ? 'true' : undefined}
+            data-mystery={mystery ? 'true' : undefined}
             data-here={showYou ? 'true' : undefined}
             className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
             opacity={hex.collapsed ? 0.55 : unreachable ? 0.6 : 1}
@@ -259,6 +261,12 @@ export default function HexMap({
               <g transform={`translate(${cx + 13}, ${cy - 15})`} pointerEvents="none" aria-hidden>
                 <circle r="8" fill="#FEF2F2" stroke="#7F1D1D" strokeWidth="1.4" />
                 <path d="M-2.6 -3.2 0.2 -0.4 -1.6 0.6 2.4 3.4" fill="none" stroke="#7F1D1D" strokeWidth="1.5" strokeLinecap="round" />
+              </g>
+            )}
+            {mystery && (
+              <g transform={`translate(${cx - 14}, ${cy - 16})`} pointerEvents="none" aria-hidden>
+                <circle r="7.5" fill="#F5F3FF" stroke="#7C3AED" strokeWidth="1.3" />
+                <text textAnchor="middle" y="3.2" fontSize="9" fontWeight="800" fill="#6D28D9" fontFamily="Plus Jakarta Sans">?</text>
               </g>
             )}
             {isSelected && (

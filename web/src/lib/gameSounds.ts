@@ -262,6 +262,17 @@ export const gameSounds = {
     playNoise(0.35, 0.04, 'highpass', 2400, 0, 0.4);
   },
 
+  memoryStep(tile: number): void {
+    const scale = [392, 440, 493.9, 523.25, 587.3, 659.25, 698.5, 784, 880];
+    const freq = scale[Math.abs(tile) % scale.length] ?? 523.25;
+    playTone(freq, 0.16, 'triangle', 0.045, 0, 0.28);
+    playTone(freq * 2, 0.1, 'sine', 0.018, 0.02, 0.22);
+  },
+
+  memoryCue(): void {
+    playTone(392, 0.12, 'sine', 0.03, 0, 0.2);
+  },
+
   coinFlip(): void {
     const ticks = [0, 0.07, 0.15, 0.24, 0.34, 0.46, 0.6, 0.76, 0.92];
     ticks.forEach((when, index) => {
@@ -300,6 +311,18 @@ export const gameSounds = {
 
   cannon(): void {
     cannon(0);
+  },
+
+  quickDrawGo(): void {
+    playTone(880, 0.09, 'square', 0.05, 0, 0.18);
+    playTone(1320, 0.14, 'triangle', 0.04, 0.04, 0.22);
+    playTone(1760, 0.12, 'sine', 0.03, 0.08, 0.24);
+  },
+
+  quickDrawPenalty(): void {
+    playTone(140, 0.16, 'sawtooth', 0.07, 0, 0.18, -18);
+    playTone(110, 0.2, 'square', 0.045, 0.04, 0.16);
+    playNoise(0.14, 0.08, 'bandpass', 420, 0, 0.16, 180);
   },
 
   crackingWarn(): void {

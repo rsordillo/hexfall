@@ -19,6 +19,9 @@ const GAME_LABEL: Record<string, string> = {
   rps: 'Rock Paper Scissors',
   hex_tap: 'Hex Tap',
   quick_draw: 'Quick Draw',
+  hot_potato: 'Hot Potato Bomb',
+  speed_tap: 'Speed Tap Race',
+  card_higher_lower: 'Card Higher or Lower',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -40,14 +43,19 @@ function QuickDrawStage({ game, players }: { game: PublicMiniGame; players: Publ
     const id = window.setInterval(() => setNow(Date.now()), 50);
     return () => window.clearInterval(id);
   }, []);
-  const draw = Boolean(game.quickDraw && now >= game.quickDraw.drawAt && game.quickDraw.phase !== 'reveal');
+  const waiting = Boolean(game.quickDraw && now < game.quickDraw.goAt);
+  const over = Boolean(game.quickDraw && (game.quickDraw.phase === 'done' || now >= game.quickDraw.endsAt));
+  const remain = Math.max(0, (game.quickDraw?.endsAt ?? now) - now);
   return (
     <div className="space-y-4">
       <div
         className="rounded-[28px] px-6 py-10 text-center text-display"
-        style={{ background: draw ? '#bbf7d0' : '#fecaca', color: draw ? '#166534' : '#991b1b' }}
+        style={{
+          background: over ? '#e4e4e7' : waiting ? '#fecaca' : '#bbf7d0',
+          color: over ? '#3f3f46' : waiting ? '#991b1b' : '#166534',
+        }}
       >
-        {game.quickDraw?.phase === 'done' ? 'Quick Draw over' : draw ? 'DRAW!' : 'Wait'}
+        {over ? 'Quick Draw over' : waiting ? 'WAIT...' : `TAP! · ${(remain / 1000).toFixed(1)}s`}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {game.playerIds.map((id) => {
@@ -55,7 +63,8 @@ function QuickDrawStage({ game, players }: { game: PublicMiniGame; players: Publ
           return (
             <div key={id} className="rounded-3xl border border-zinc-200 px-4 py-4 text-center">
               <div className="text-heading">{player?.name}</div>
-              <div className="text-meta mt-2">Score {game.quickDraw!.scores[id] ?? 0}</div>
+              <div className="text-display mt-3">{game.quickDraw!.scores[id] ?? 0}</div>
+              <div className="text-meta mt-2">Taps</div>
             </div>
           );
         })}
@@ -124,6 +133,38 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
   }
   if (game.kind === 'blind') {
     return <HostBlindClockStage game={game} players={players} serverNow={serverNow} />;
+  }
+  if (game.hotPotato) {
+    return (
+      <div className="rounded-[28px] px-6 py-10 text-center hot-potato-bomb" style={{ background: '#fecaca', color: '#991b1b' }}>
+        <p className="text-display">{game.hotPotato.exploding ? 'BOOM!' : 'Hot Potato'}</p>
+        <p className="text-heading mt-3">{game.hotPotato.holderName} holds the bomb</p>
+      </div>
+    );
+  }
+  if (game.speedTap) {
+    return (
+      <div className="grid gap-4 md:grid-cols-2">
+        {game.playerIds.map((id) => {
+          const player = players.find((p) => p.id === id);
+          return (
+            <div key={id} className="rounded-3xl border border-zinc-200 px-4 py-6 text-center">
+              <div className="text-heading">{player?.name}</div>
+              <div className="text-display mt-3">{game.speedTap!.scores[id] ?? 0}</div>
+              <div className="text-meta mt-2">Taps</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  if (game.cardHigherLower) {
+    return (
+      <div className="rounded-[28px] border border-zinc-200 bg-white px-6 py-10 text-center">
+        <p className="text-meta">Face card</p>
+        <p className="text-display mt-3">{game.cardHigherLower.face.label}</p>
+      </div>
+    );
   }
   if (game.hexTap) {
     return (

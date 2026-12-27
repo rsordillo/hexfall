@@ -25,12 +25,12 @@ const STEPS = [
   },
   {
     title: 'Face Others',
-    sentence: 'Two or more on a hex play a game. Alone on an empty hex, you may get a Mystery Box twice per match.',
+    sentence: 'Two or more on a hex play a Duel or Brawl. Alone on a hex with a Mystery Game, you may Play or Skip.',
     art: (
       <div className="flex items-center justify-center gap-2">
-        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fef08a', color: '#713f12' }}>Box ×2</span>
+        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fef08a', color: '#713f12' }}>Mystery</span>
         <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#bbf7d0', color: '#166534' }}>2 Duel</span>
-        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>3+ FFA</span>
+        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>3+ Brawl</span>
       </div>
     ),
   },

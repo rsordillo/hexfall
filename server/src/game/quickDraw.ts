@@ -1,33 +1,33 @@
-export const QUICK_DRAW_MIN_DELAY_MS = 1600;
-export const QUICK_DRAW_MAX_DELAY_MS = 4200;
-export const QUICK_DRAW_TAP_WINDOW_MS = 2200;
-export const QUICK_DRAW_DUEL_ROUNDS = 3;
-export const QUICK_DRAW_DUEL_WINS = 2;
+export const QUICK_DRAW_MIN_DELAY_MS = 2000;
+export const QUICK_DRAW_MAX_DELAY_MS = 4000;
+export const QUICK_DRAW_SPRINT_MS = 10_000;
+export const QUICK_DRAW_PENALTY_MS = 1000;
+export const QUICK_DRAW_SOLO_TARGET = 35;
+export const QUICK_DRAW_DURATION_MS = QUICK_DRAW_MAX_DELAY_MS + QUICK_DRAW_SPRINT_MS + 3000;
 
 export function quickDrawDelayMs(rng: { int(maxExclusive: number): number }): number {
   return QUICK_DRAW_MIN_DELAY_MS + rng.int(QUICK_DRAW_MAX_DELAY_MS - QUICK_DRAW_MIN_DELAY_MS + 1);
 }
 
-export function quickDrawRoundWinner(
-  times: Record<string, number | null>,
-  fouls: Record<string, boolean>,
-  playerIds: string[],
-): string | null {
-  const valid = playerIds
-    .filter((id) => !fouls[id] && typeof times[id] === 'number')
-    .sort((a, b) => (times[a] ?? 99999) - (times[b] ?? 99999));
-  if (valid.length === 0) return null;
-  if (valid.length > 1 && times[valid[0]!] === times[valid[1]!]) return null;
-  return valid[0]!;
+export function quickDrawUnlockAt(goAt: number, penalties: number, penaltyMs = QUICK_DRAW_PENALTY_MS): number {
+  return goAt + Math.max(0, penalties) * penaltyMs;
 }
 
-export function quickDrawMatchOver(scores: Record<string, number>, playerIds: string[], roundsPlayed: number, maxRounds: number): boolean {
-  if (playerIds.some((id) => (scores[id] ?? 0) >= QUICK_DRAW_DUEL_WINS) && maxRounds > 1) return true;
-  return roundsPlayed >= maxRounds;
+export function quickDrawTapIsEarly(now: number, goAt: number): boolean {
+  return now < goAt;
 }
 
-export function quickDrawMatchWinner(scores: Record<string, number>, playerIds: string[]): string | null {
-  const ranked = [...playerIds].sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0));
-  if ((scores[ranked[0]!] ?? 0) === (scores[ranked[1]!] ?? 0)) return null;
+export function quickDrawTapCounts(now: number, goAt: number, endsAt: number, unlockAt: number): boolean {
+  return now >= goAt && now >= unlockAt && now < endsAt;
+}
+
+export function quickDrawWinner(taps: Record<string, number>, playerIds: string[]): string | null {
+  if (playerIds.length === 0) return null;
+  const ranked = [...playerIds].sort((a, b) => (taps[b] ?? 0) - (taps[a] ?? 0));
+  if (playerIds.length > 1 && (taps[ranked[0]!] ?? 0) === (taps[ranked[1]!] ?? 0)) return null;
   return ranked[0] ?? null;
+}
+
+export function quickDrawSoloPassed(taps: number, target = QUICK_DRAW_SOLO_TARGET): boolean {
+  return taps >= target;
 }

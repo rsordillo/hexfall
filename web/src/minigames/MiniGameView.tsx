@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, PlayerPrompt } from '@shared/types';
+import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { socket } from '../lib/socket';
 import { formatBlindTarget } from '@shared/blindClock';
+import { gameSounds } from '../lib/gameSounds';
 import HexTapGame from './HexTapGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 
@@ -42,15 +44,33 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
   const feedback = game?.answerFeedback;
   const [holdFeedback, setHoldFeedback] = useState(Boolean(feedback));
   const seenSeq = useRef(0);
+  const startKey = game ? `hexfall.start.${game.id}` : '';
+  const [ready, setReady] = useState(() => Boolean(game && (sessionStorage.getItem(startKey) === '1' || serverNow >= game.playStartsAt)));
+  const clock = useRef({ serverNow, at: performance.now() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const [now, setNow] = useState(serverNow);
 
   useEffect(() => {
     if (!feedback || feedback.seq === seenSeq.current) return;
     seenSeq.current = feedback.seq;
     setHoldFeedback(true);
-    if (game?.kind === 'estimate' || game?.kind === 'blind') return;
+    if (game?.kind === 'estimate' || game?.kind === 'blind' || game?.kind === 'memory') return;
     const t = window.setTimeout(() => setHoldFeedback(false), FEEDBACK_MS);
     return () => window.clearTimeout(t);
   }, [feedback, game?.kind]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 200);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!game || ready) return;
+    if (now >= game.readyEndsAt) {
+      sessionStorage.setItem(startKey, '1');
+      setReady(true);
+    }
+  }, [game, now, startKey, ready]);
 
   if (!game) {
     return (
@@ -60,7 +80,38 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
       </section>
     );
   }
-  if (feedback && game.kind !== 'estimate' && game.kind !== 'blind' && (holdFeedback || game.locked)) {
+  if (!ready) {
+    if (now >= game.readyEndsAt) {
+      return (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-heading">{game.title || GAME_TITLES[game.kind]}</h2>
+          <p className="text-body">Starting…</p>
+        </section>
+      );
+    }
+    const seconds = Math.max(0, Math.ceil((game.readyEndsAt - now) / 1000));
+    return (
+      <StartGate
+        title={game.title || GAME_TITLES[game.kind]}
+        rule={game.rules || GAME_RULES[game.kind]}
+        seconds={seconds}
+        onStart={() => {
+          sessionStorage.setItem(startKey, '1');
+          setReady(true);
+          socket.emit('player:minigame', { gameId: game.id, tapToStart: true });
+        }}
+      />
+    );
+  }
+  if (now < game.playStartsAt) {
+    return (
+      <section className="card space-y-3 p-5">
+        <h2 className="text-heading">{game.title || GAME_TITLES[game.kind]}</h2>
+        <p className="text-body">Waiting for everyone to start…</p>
+      </section>
+    );
+  }
+  if (feedback && game.kind !== 'estimate' && game.kind !== 'blind' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
   if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
@@ -100,9 +151,13 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
       <MemoryFlash
         gameId={game.id}
         sequence={game.memory?.sequence ?? []}
-        flashMs={game.memory?.flashMs ?? 2500}
+        flashMs={game.memory?.flashMs ?? 6140}
+        introMs={game.memory?.introMs ?? 2500}
+        stepOnMs={game.memory?.stepOnMs ?? 420}
+        stepOffMs={game.memory?.stepOffMs ?? 100}
         remainingMs={game.remainingMs}
         durationMs={game.durationMs}
+        locked={Boolean(game.locked)}
         feedback={game.answerFeedback}
       />
     );
@@ -193,26 +248,19 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
         </section>
       );
     }
-    return <QuickDrawGame gameId={game.id} state={game.quickDraw} serverNow={serverNow} />;
+    return <QuickDrawGame gameId={game.id} state={game.quickDraw} serverNow={serverNow} mode={game.mode} rules={game.rules} />;
+  }
+  if (game.kind === 'hot_potato') {
+    return <HotPotatoGame gameId={game.id} state={game.hotPotato!} />;
+  }
+  if (game.kind === 'speed_tap') {
+    return <SpeedTapGame gameId={game.id} state={game.speedTap!} serverNow={serverNow} />;
+  }
+  if (game.kind === 'card_higher_lower') {
+    return <CardHigherLowerGame gameId={game.id} state={game.cardHigherLower!} />;
   }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }
-
-const GAME_RULES = {
-  precision: 'Tap Stop right when the moving marker hits the target zone.',
-  trivia: 'Pick the correct answer before time runs out.',
-  estimate: 'Guess the number as closely as you can.',
-  blind: 'Target: 7.0 seconds. Count in your head once GO appears. The timer stays hidden. Tap STOP as close to 7.0s as you can.',
-  memory: 'Watch the tile pattern flash, then tap the same tiles in order.',
-  math: 'Solve each problem and tap the right answer.',
-  higher_lower: 'Tap the side that is higher or lower, as the prompt asks.',
-  tic_tac_toe: 'Take turns placing your mark and get three in a row.',
-  split_or_steal: 'Secretly pick Split or Steal. Both Split survive; a Steal beats Split.',
-  connect_four: 'Drop a disc into a column and get four in a row.',
-  rps: 'Throw rock, paper, or scissors at the same time. First to 2 wins.',
-  reaction: 'Wait for green, then tap as fast as you can.',
-  quick_draw: 'Wait for DRAW!, then tap as fast as you can. Tapping early is a foul.',
-} as const;
 
 function GameRule({ text }: { text: string }) {
   return <p className="text-body">{text}</p>;
@@ -228,13 +276,26 @@ function useStarted(gameId: string) {
   return { started, start };
 }
 
-function StartGate({ title, rule, onStart }: { title: string; rule: string; onStart: () => void }) {
+function StartGate({
+  title,
+  rule,
+  seconds,
+  onStart,
+}: {
+  title: string;
+  rule: string;
+  seconds?: number;
+  onStart: () => void;
+}) {
   return (
-    <section className="card space-y-4 p-5">
-      <h2 className="text-heading">{title}</h2>
+    <section className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">{title}</h2>
+        {typeof seconds === 'number' && <span className="chip">{seconds}s</span>}
+      </div>
       <GameRule text={rule} />
-      <button type="button" onClick={onStart} className="btn btn-primary w-full">
-        Start
+      <button type="button" onClick={onStart} className="btn btn-primary w-full py-4">
+        Tap to Start
       </button>
     </section>
   );
@@ -450,63 +511,117 @@ function MemoryFlash({
   gameId,
   sequence,
   flashMs,
+  introMs,
+  stepOnMs,
+  stepOffMs,
   remainingMs,
   durationMs,
+  locked,
   feedback,
 }: {
   gameId: string;
   sequence: number[];
   flashMs: number;
+  introMs: number;
+  stepOnMs: number;
+  stepOffMs: number;
   remainingMs: number;
   durationMs: number;
+  locked: boolean;
   feedback?: AnswerFeedback;
 }) {
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
-  const gate = useStarted(gameId);
-  const [phase, setPhase] = useState<'flash' | 'input'>(alreadyElapsed >= flashMs ? 'input' : 'flash');
-  const [lit, setLit] = useState<number | null>(null);
-  const [step, setStep] = useState(0);
-  const started = useRef(performance.now());
-  const locked = useRef(false);
+  const stepMs = Math.max(1, stepOnMs + stepOffMs);
+  const watchMs = Math.max(flashMs, introMs + sequence.length * stepMs);
+  const clock = useRef({ gameId, origin: performance.now() - alreadyElapsed });
+  if (clock.current.gameId !== gameId) {
+    clock.current = { gameId, origin: performance.now() - alreadyElapsed };
+  }
+  const [elapsed, setElapsed] = useState(alreadyElapsed);
+  const [taps, setTaps] = useState<number[]>([]);
+  const [attemptOver, setAttemptOver] = useState(false);
+  const lastCue = useRef<string>('');
+  const step = taps.length;
 
   useEffect(() => {
-    if (!gate.started) return;
-    if (phase !== 'flash' || sequence.length === 0) {
-      setPhase('input');
-      started.current = performance.now();
+    setElapsed(performance.now() - clock.current.origin);
+    setTaps([]);
+    setAttemptOver(false);
+    lastCue.current = '';
+  }, [gameId]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setElapsed(performance.now() - clock.current.origin);
+    }, 40);
+    return () => window.clearInterval(id);
+  }, [gameId]);
+
+  const phase: 'ready' | 'watch' | 'input' =
+    sequence.length === 0 || elapsed >= watchMs ? 'input' : elapsed < introMs ? 'ready' : 'watch';
+  const watchOffset = Math.max(0, elapsed - introMs);
+  const watchIndex = phase === 'watch' ? Math.min(sequence.length - 1, Math.floor(watchOffset / stepMs)) : -1;
+  const lit =
+    phase === 'watch' && watchIndex >= 0 && watchOffset - watchIndex * stepMs < stepOnMs
+      ? (sequence[watchIndex] ?? null)
+      : null;
+  const countdown = Math.max(1, Math.ceil(((introMs - elapsed) / introMs) * 3));
+  const lastTap = taps.length > 0 ? taps[taps.length - 1]! : null;
+  const expectedTap = taps.length > 0 ? sequence[taps.length - 1] : undefined;
+  const missed = lastTap !== null && expectedTap !== undefined && lastTap !== expectedTap;
+  const finished = attemptOver || locked || missed || (sequence.length > 0 && taps.length >= sequence.length);
+  const succeeded = finished && !missed && taps.length >= sequence.length && sequence.length > 0;
+
+  useEffect(() => {
+    if (phase === 'ready') {
+      const cue = `ready-${countdown}`;
+      if (lastCue.current !== cue) {
+        lastCue.current = cue;
+        gameSounds.memoryCue();
+      }
       return;
     }
-    const each = flashMs / sequence.length;
-    let i = 0;
-    setLit(sequence[0] ?? null);
-    const id = window.setInterval(() => {
-      i += 1;
-      if (i >= sequence.length) {
-        window.clearInterval(id);
-        setLit(null);
-        setPhase('input');
-        started.current = performance.now();
-        return;
+    if (phase === 'watch' && lit !== null) {
+      const cue = `watch-${watchIndex}`;
+      if (lastCue.current !== cue) {
+        lastCue.current = cue;
+        gameSounds.memoryStep(lit);
       }
-      setLit(sequence[i] ?? null);
-    }, each);
-    return () => window.clearInterval(id);
-  }, [flashMs, gate.started, phase, sequence]);
-
-  if (!gate.started) {
-    return <StartGate title="Memory Flash" rule={GAME_RULES.memory} onStart={gate.start} />;
-  }
+    }
+  }, [countdown, lit, phase, watchIndex]);
 
   const tap = (tile: number) => {
-    if (phase !== 'input' || locked.current) return;
-    const next = step + 1;
-    setStep(next);
+    if (phase !== 'input' || finished) return;
+    const nextTaps = [...taps, tile];
+    setTaps(nextTaps);
+    gameSounds.unlock();
     socket.emit('player:minigame', {
       gameId,
       memoryTap: tile,
-      elapsedMs: alreadyElapsed + (performance.now() - started.current),
+      elapsedMs: performance.now() - clock.current.origin,
     });
-    if (tile !== sequence[step] || next >= sequence.length) locked.current = true;
+    if (tile !== sequence[taps.length] || nextTaps.length >= sequence.length) setAttemptOver(true);
+  };
+
+  const prompt =
+    phase === 'ready'
+      ? GAME_RULES.memory
+      : phase === 'watch'
+        ? `Watch carefully... ${Math.max(1, watchIndex + 1)} / ${sequence.length}`
+        : missed
+          ? `Wrong — Box ${(expectedTap ?? 0) + 1} was next`
+          : succeeded
+            ? 'Correct! You repeated the pattern'
+            : `Your turn! Repeat the ${sequence.length}-box pattern`;
+
+  const tileBackground = (tile: number, color: string) => {
+    if (phase === 'watch' && lit === tile) return '#16A34A';
+    if (missed && lastTap === tile) return '#fca5a5';
+    if (missed && expectedTap === tile) return '#86efac';
+    if (succeeded && lastTap === tile) return '#86efac';
+    if (phase === 'input' && lastTap === tile) return '#bbf7d0';
+    if (feedback?.memoryTap === tile) return feedback.correct ? '#86efac' : '#fca5a5';
+    return color;
   };
 
   return (
@@ -514,30 +629,40 @@ function MemoryFlash({
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-heading">Memory Flash</h2>
         <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
-          {phase === 'flash' ? 'Watch' : `${Math.min(step + 1, sequence.length)} / ${sequence.length}`}
+          {phase === 'ready' ? 'Get ready' : phase === 'watch' ? `${Math.max(1, watchIndex + 1)} / ${sequence.length}` : `${step} / ${sequence.length}`}
         </span>
       </div>
-      <GameRule text={GAME_RULES.memory} />
+      {phase !== 'ready' && <p className="text-body">{GAME_RULES.memory}</p>}
+      <p className="text-heading" aria-live="polite">{prompt}</p>
+      {phase === 'ready' && (
+        <p className="text-display text-center" aria-label={`Starting in ${countdown}`}>{countdown}</p>
+      )}
+      {phase === 'input' && (
+        <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
+          {step} / {sequence.length} tapped
+        </p>
+      )}
+      {phase === 'input' && taps.length > 0 && (
+        <p className="text-body" aria-label="Your tapped boxes">
+          You tapped: {taps.map((tile) => `Box ${tile + 1}`).join(', ')}
+        </p>
+      )}
+      {finished && feedback?.message && (
+        <p className="text-body" aria-live="polite">{feedback.message}</p>
+      )}
       <div className="grid grid-cols-3 gap-2">
         {MEMORY_COLORS.map((color, tile) => (
           <button
             key={tile}
             type="button"
-            disabled={phase !== 'input' || locked.current}
+            disabled={phase !== 'input' || finished}
             onClick={() => tap(tile)}
-            className="aspect-square rounded-2xl border border-zinc-200"
+            className={`memory-tile aspect-square rounded-2xl border border-zinc-200${lit === tile ? ' is-lit' : ''}`}
             style={{
-              background:
-                feedback?.memoryTap === tile
-                  ? feedback.correct
-                    ? '#86efac'
-                    : '#fca5a5'
-                  : lit === tile
-                    ? '#16A34A'
-                    : color,
-              opacity: phase === 'flash' && lit !== tile ? 0.55 : 1,
+              background: tileBackground(tile, color),
+              opacity: phase !== 'input' && lit !== tile ? 0.55 : 1,
             }}
-            aria-label={`Tile ${tile + 1}`}
+            aria-label={`Box ${tile + 1}`}
           />
         ))}
       </div>
@@ -985,19 +1110,27 @@ function QuickDrawGame({
   gameId,
   state,
   serverNow,
+  mode,
+  rules,
 }: {
   gameId: string;
   state: NonNullable<PlayerPrompt['miniGame']>['quickDraw'];
   serverNow: number;
+  mode: NonNullable<PlayerPrompt['miniGame']>['mode'];
+  rules: string;
 }) {
   const game = state!;
-  const gate = useStarted(gameId);
   const [now, setNow] = useState(() => performance.now());
-  const [clock, setClock] = useState(() => ({ gameId, drawAt: game.drawAt, offset: performance.now() - serverNow }));
-  if (clock.gameId !== gameId || clock.drawAt !== game.drawAt) {
-    setClock({ gameId, drawAt: game.drawAt, offset: performance.now() - serverNow });
+  const [clock, setClock] = useState(() => ({ gameId, goAt: game.goAt, offset: performance.now() - serverNow }));
+  if (clock.gameId !== gameId || clock.goAt !== game.goAt) {
+    setClock({ gameId, goAt: game.goAt, offset: performance.now() - serverNow });
   }
-  const tapped = useRef(false);
+  const [taps, setTaps] = useState(game.taps);
+  const [penaltyFlash, setPenaltyFlash] = useState(false);
+  const lastPenalty = useRef(game.penaltyCount);
+  const goCued = useRef(false);
+  const done = useRef(false);
+  const flashTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(performance.now()), 40);
@@ -1005,26 +1138,66 @@ function QuickDrawGame({
   }, []);
 
   useEffect(() => {
-    tapped.current = game.youTapped;
-  }, [game.round, game.youTapped]);
+    setTaps((value) => Math.max(value, game.taps));
+  }, [game.taps]);
 
-  if (!gate.started) {
-    return <StartGate title="Quick Draw" rule={GAME_RULES.quick_draw} onStart={gate.start} />;
-  }
+  useEffect(() => {
+    if (game.penaltyCount > lastPenalty.current) {
+      lastPenalty.current = game.penaltyCount;
+      setPenaltyFlash(true);
+      if (flashTimer.current) window.clearTimeout(flashTimer.current);
+      flashTimer.current = window.setTimeout(() => setPenaltyFlash(false), 900);
+    }
+  }, [game.penaltyCount]);
 
-  const draw = now - clock.offset >= game.drawAt;
-  const roundOver = game.phase === 'reveal' || game.phase === 'done' || now - clock.offset >= game.tapEndsAt;
-  const tap = () => {
-    const serverTime = performance.now() - clock.offset;
-    if (tapped.current || game.youTapped || roundOver || serverTime >= game.tapEndsAt) return;
-    tapped.current = true;
-    socket.emit('player:minigame', {
-      gameId,
-      quickDrawTap: true,
-      falseStart: !draw,
-      reactionMs: Math.max(0, serverTime - game.drawAt),
-    });
+  const serverTime = now - clock.offset;
+  const waiting = serverTime < game.goAt;
+  const over = game.locked || game.phase === 'done' || serverTime >= game.endsAt;
+  const penalized = !waiting && !over && serverTime < game.unlockAt;
+  const remain = Math.max(0, game.endsAt - serverTime);
+  const penaltyRemain = Math.max(0, game.unlockAt - serverTime);
+
+  useEffect(() => {
+    if (goCued.current || waiting || over) return;
+    goCued.current = true;
+    gameSounds.quickDrawGo();
+  }, [waiting, over]);
+
+  useEffect(() => {
+    if (done.current || serverTime < game.endsAt) return;
+    done.current = true;
+    socket.emit('player:minigame', { gameId, quickDrawDone: true });
+  }, [game.endsAt, gameId, serverTime]);
+
+  const flashPenalty = () => {
+    setPenaltyFlash(true);
+    gameSounds.quickDrawPenalty();
+    if (flashTimer.current) window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setPenaltyFlash(false), 900);
   };
+
+  const tap = () => {
+    const at = performance.now() - clock.offset;
+    if (game.locked || at >= game.endsAt) return;
+    if (at < game.goAt) {
+      flashPenalty();
+      socket.emit('player:minigame', { gameId, quickDrawTap: true, falseStart: true });
+      return;
+    }
+    if (at < game.unlockAt) return;
+    setTaps((value) => value + 1);
+    socket.emit('player:minigame', { gameId, quickDrawTap: true });
+  };
+
+  const buttonLabel = over
+    ? 'Time!'
+    : penaltyFlash
+      ? 'Too early! +1s penalty'
+      : waiting
+        ? 'WAIT...'
+        : penalized
+          ? `Penalty! Wait ${(penaltyRemain / 1000).toFixed(1)}s...`
+          : 'TAP!';
 
   return (
     <section className="space-y-3">
@@ -1032,24 +1205,165 @@ function QuickDrawGame({
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-heading">Quick Draw</h2>
           <span className="chip" style={{ background: '#f4f4f5', color: '#18181b' }}>
-            Round {game.round}/{game.maxRounds}
+            {over ? '0.0s' : waiting ? 'WAIT' : `${(remain / 1000).toFixed(1)}s`}
           </span>
         </div>
-        <GameRule text={GAME_RULES.quick_draw} />
+        <GameRule text={rules || GAME_RULES.quick_draw} />
+        {mode === 'solo' && game.target != null && (
+          <p className="text-body mt-2">Win target: {game.target} taps</p>
+        )}
+        <p className="text-display text-center mt-3">{taps} taps</p>
+        {penaltyFlash && waiting && <p className="text-body mt-2" style={{ color: '#991b1b' }}>Too early! +1s penalty</p>}
+        {penalized && (
+          <p className="text-body mt-2">Penalty! Wait {(penaltyRemain / 1000).toFixed(1)}s...</p>
+        )}
         {game.resultMessage && <p className="text-body mt-3">{game.resultMessage}</p>}
       </div>
       <button
         type="button"
-        disabled={game.youTapped || roundOver}
-        onClick={tap}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          tap();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            tap();
+          }
+        }}
         className="flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
         style={{
-          background: draw ? '#bbf7d0' : '#fecaca',
-          color: draw ? '#166534' : '#991b1b',
+          background: over ? '#e4e4e7' : waiting || penalized || penaltyFlash ? '#fecaca' : '#bbf7d0',
+          color: over ? '#3f3f46' : waiting || penalized || penaltyFlash ? '#991b1b' : '#166534',
         }}
       >
-        {game.youTapped ? 'Locked' : roundOver ? 'Round over' : draw ? 'DRAW!' : 'Wait'}
+        {buttonLabel}
       </button>
+    </section>
+  );
+}
+
+function HotPotatoGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['hotPotato'];
+}) {
+  const game = state!;
+  const pass = (targetId: string) => {
+    if (!game.youHold || !game.canPass || game.exploding) return;
+    socket.emit('player:minigame', { gameId, hotPotatoPass: targetId });
+  };
+  return (
+    <section className={`card space-y-3 p-5 ${game.youHold ? 'hot-potato-bomb' : ''}`}>
+      <h2 className="text-heading">Hot Potato Bomb</h2>
+      <p className="text-body">
+        {game.exploding
+          ? `${game.holderName} was holding the bomb!`
+          : game.youHold
+            ? 'You have the bomb! Tap another player to pass it.'
+            : `${game.holderName} has the bomb.`}
+      </p>
+      <div className="grid gap-2">
+        {game.targets.map((target) => (
+          <button
+            key={target.id}
+            type="button"
+            disabled={!game.youHold || !game.canPass || game.exploding}
+            onClick={() => pass(target.id)}
+            className="btn btn-danger w-full py-4"
+          >
+            Pass to {target.name}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SpeedTapGame({
+  gameId,
+  state,
+  serverNow,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['speedTap'];
+  serverNow: number;
+}) {
+  const game = state!;
+  const [taps, setTaps] = useState(game.taps);
+  const clock = useRef({ serverNow, at: performance.now() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const [now, setNow] = useState(serverNow);
+  const done = useRef(false);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (done.current || now < game.endsAt) return;
+    done.current = true;
+    socket.emit('player:minigame', { gameId, speedTapDone: true });
+  }, [game.endsAt, gameId, now]);
+  const remain = Math.max(0, game.endsAt - now);
+  const tap = () => {
+    if (game.locked || now >= game.endsAt) return;
+    setTaps((value) => value + 1);
+    socket.emit('player:minigame', { gameId, speedTap: true });
+  };
+  return (
+    <section className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Speed Tap Race</h2>
+        <span className="chip">{Math.ceil(remain / 1000)}s</span>
+      </div>
+      <p className="text-display text-center">{taps}</p>
+      <div className="hex-tap-timer" aria-label={`${Math.ceil(remain / 1000)} seconds left`}>
+        <div className="hex-tap-timer-fill" style={{ width: `${(remain / game.durationMs) * 100}%` }} />
+      </div>
+      <button type="button" onClick={tap} className="btn btn-primary w-full py-16 text-display">
+        TAP!
+      </button>
+    </section>
+  );
+}
+
+function CardHigherLowerGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['cardHigherLower'];
+}) {
+  const game = state!;
+  const seconds = useSeconds(game.turnEndsAt);
+  const guess = (cardGuess: 'higher' | 'lower') => {
+    if (!game.yourTurn || game.loserId) return;
+    socket.emit('player:minigame', { gameId, cardGuess });
+  };
+  const red = game.face.suit === 'hearts' || game.face.suit === 'diamonds';
+  return (
+    <section className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Card Higher or Lower</h2>
+        {!game.loserId && <span className="chip">{seconds}s</span>}
+      </div>
+      <div
+        className="mx-auto flex h-36 w-28 flex-col items-center justify-center rounded-2xl border border-zinc-200 text-display"
+        style={{ color: red ? '#b91c1c' : '#18181b', background: '#fff' }}
+      >
+        {game.face.label}
+      </div>
+      <p className="text-body text-center">{game.resultMessage ?? (game.yourTurn ? (game.target ? `Reach ${game.target} in a row` : 'Will the next card be higher or lower?') : 'Wait for your turn')}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('higher')} className="btn btn-primary py-5">
+          Higher
+        </button>
+        <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('lower')} className="btn btn-ghost py-5">
+          Lower
+        </button>
+      </div>
     </section>
   );
 }

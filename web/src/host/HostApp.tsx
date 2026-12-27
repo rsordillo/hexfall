@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { PublicPlayer, StateSyncPayload } from '@shared/types';
+import type { PublicMiniGame, PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
 import { FALLEN_PRESENTATION_MS, FALLEN_RECAP_MS } from '@shared/presentation';
 import { socket } from '../lib/socket';
@@ -40,6 +40,53 @@ function readHostSession(): HostAuth | null {
     sessionStorage.removeItem(HOST_KEY);
   }
   return null;
+}
+
+function QuickDrawHostProgress({
+  game,
+  players,
+  serverNow,
+}: {
+  game: PublicMiniGame;
+  players: PublicPlayer[];
+  serverNow: number;
+}) {
+  const clock = useRef({ serverNow, at: performance.now() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const [now, setNow] = useState(serverNow);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    return () => window.clearInterval(id);
+  }, []);
+  const state = game.quickDraw!;
+  const waiting = now < state.goAt;
+  const over = state.phase === 'done' || now >= state.endsAt;
+  const remain = Math.max(0, state.endsAt - now);
+  return (
+    <div className="mt-2 space-y-2">
+      <p
+        className="rounded-xl px-3 py-2 text-center text-heading"
+        style={{
+          background: over ? '#e4e4e7' : waiting ? '#fecaca' : '#bbf7d0',
+          color: over ? '#3f3f46' : waiting ? '#991b1b' : '#166534',
+        }}
+      >
+        {over ? 'Quick Draw over' : waiting ? 'WAIT...' : `TAP! · ${(remain / 1000).toFixed(1)}s`}
+      </p>
+      {state.target != null && <p className="text-meta">Win target: {state.target} taps</p>}
+      <p className="text-body">
+        {game.playerIds.map((id) => {
+          const player = players.find((p) => p.id === id);
+          return (
+            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+              {player && <AvatarView avatar={player.avatar} size={20} />}
+              {player?.name} {state.scores[id] ?? 0}
+            </span>
+          );
+        })}
+      </p>
+    </div>
+  );
 }
 
 export default function HostApp() {
@@ -248,8 +295,8 @@ export default function HostApp() {
         {showingWashup ? `Round ${pub.round} wash-up. Results replace the map.` : ''}
       </p>
 
-      {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
-        <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex min-h-[44px] flex-wrap items-center gap-2">
+          {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
           <button
             id={showingWashup ? 'host-continue' : undefined}
             className={`btn ${showingWashup ? 'btn-primary' : 'btn-ghost'}`}
@@ -261,6 +308,7 @@ export default function HostApp() {
           >
             {showingWashup ? 'Continue' : 'Skip'}
           </button>
+          )}
           <button className="btn btn-ghost" onClick={() => hostAuth && socket.emit('host:kickAfk', hostAuth)}>
             Kick AFK
           </button>
@@ -280,7 +328,6 @@ export default function HostApp() {
             End room
           </button>
         </div>
-      )}
 
       {error && <div className="mb-4 rounded-xl px-4 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>{error}</div>}
 
@@ -315,15 +362,19 @@ export default function HostApp() {
               }}
               className="btn btn-primary mt-5 w-full disabled:opacity-40"
             >
-              Start
+              {pub.playerCount < pub.minPlayers ? 'Start' : `Start · ${pub.playerCount} players`}
             </button>
-            <button
-              onClick={() => hostAuth && socket.emit('host:fillBots', hostAuth)}
-              className="btn btn-ghost mt-2 w-full"
-            >
-              Fill bots
-            </button>
-            <p className="text-meta mt-3 text-center">{pub.playerCount}/{pub.maxPlayers}</p>
+            <BotCountControl
+              botCount={pub.botCount}
+              humanCount={pub.humanCount}
+              maxPlayers={pub.maxPlayers}
+              resetKey={error}
+              onChange={(count) => hostAuth && socket.emit('host:setBotCount', { ...hostAuth, count })}
+            />
+            <p className="text-meta mt-3 text-center">
+              {pub.playerCount}/{pub.maxPlayers}
+              {pub.playerCount >= pub.maxPlayers && pub.botCount > 0 ? ' · next join replaces a bot' : ''}
+            </p>
           </section>
           <section className="card p-6">
             <h2 className="text-heading mb-4">Players</h2>
@@ -509,9 +560,31 @@ export default function HostApp() {
                       </p>
                     )}
                     {g.quickDraw && (
-                      <p className="mt-2 text-body">
-                        {g.quickDraw.phase === 'draw' ? 'DRAW!' : g.quickDraw.phase === 'wait' ? 'Wait' : 'Quick Draw'} · R{g.quickDraw.round}
+                      <QuickDrawHostProgress game={g} players={pub.players} serverNow={pub.serverNow} />
+                    )}
+                    {g.hotPotato && (
+                      <p className="mt-2 text-body hot-potato-bomb rounded-xl px-3 py-2">
+                        Bomb: {g.hotPotato.holderName}{g.hotPotato.exploding ? ' · BOOM!' : ''}
                       </p>
+                    )}
+                    {g.speedTap && (
+                      <p className="mt-2 text-body">
+                        {g.playerIds.map((id) => {
+                          const player = pub.players.find((p) => p.id === id);
+                          return (
+                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+                              {player && <AvatarView avatar={player.avatar} size={20} />}
+                              {player?.name} {g.speedTap!.scores[id] ?? 0}
+                            </span>
+                          );
+                        })}
+                      </p>
+                    )}
+                    {g.cardHigherLower && (
+                      <p className="mt-2 text-body">Face card {g.cardHigherLower.face.label}</p>
+                    )}
+                    {(g.mode === 'brawl' || g.mode === 'ffa') && (
+                      <p className="mt-1 text-meta">Brawl</p>
                     )}
                   </div>
                 ))}
@@ -558,6 +631,81 @@ export default function HostApp() {
           onDone={finishCinematic}
         />
       )}
+    </div>
+  );
+}
+
+function BotCountControl({
+  botCount,
+  humanCount,
+  maxPlayers,
+  resetKey,
+  onChange,
+}: {
+  botCount: number;
+  humanCount: number;
+  maxPlayers: number;
+  resetKey: string | null;
+  onChange: (count: number) => void;
+}) {
+  const maxBots = Math.max(0, maxPlayers - humanCount);
+  const [draft, setDraft] = useState<number | null>(null);
+  const shown = Math.max(0, Math.min(draft ?? botCount, maxBots));
+  const openSeats = Math.max(0, maxPlayers - humanCount - shown);
+
+  useEffect(() => {
+    setDraft(null);
+  }, [resetKey]);
+
+  useEffect(() => {
+    if (draft === null) return;
+    if (botCount === draft || draft > maxBots) setDraft(null);
+  }, [botCount, draft, maxBots]);
+
+  const apply = (count: number) => {
+    const next = Math.max(0, Math.min(count, maxBots));
+    setDraft(next);
+    onChange(next);
+  };
+
+  return (
+    <div className="bot-count mt-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-meta">Bots</p>
+        <p className="text-meta">{openSeats} open</p>
+      </div>
+      <div className="bot-stepper mt-2">
+        <button
+          type="button"
+          className="btn btn-ghost bot-stepper-btn"
+          aria-label="Remove a bot"
+          disabled={shown <= 0}
+          onClick={() => apply(shown - 1)}
+        >
+          −
+        </button>
+        <div className="bot-stepper-value" aria-live="polite">
+          <span className="text-heading">{shown}</span>
+          <span className="text-meta">of {maxBots}</span>
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost bot-stepper-btn"
+          aria-label="Add a bot"
+          disabled={shown >= maxBots}
+          onClick={() => apply(shown + 1)}
+        >
+          +
+        </button>
+      </div>
+      <button
+        type="button"
+        className="btn btn-ghost mt-2 w-full"
+        disabled={shown >= maxBots}
+        onClick={() => apply(maxBots)}
+      >
+        Fill remaining seats
+      </button>
     </div>
   );
 }

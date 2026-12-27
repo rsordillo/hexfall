@@ -1,0 +1,45 @@
+import type { MiniGameKind } from './types.ts';
+
+export const TAP_TO_START_MS = 15_000;
+export const DUEL_ACCEPT_MS = 10_000;
+export const MYSTERY_COOLDOWN_ROUNDS = 2;
+
+export const GAME_TITLES: Record<MiniGameKind, string> = {
+  precision: 'Precision Stop',
+  trivia: 'Trivia',
+  blind: 'Blind Clock',
+  reaction: 'Reaction',
+  estimate: 'Estimate',
+  memory: 'Memory Flash',
+  math: 'Quick Math Sprint',
+  higher_lower: 'Higher or Lower',
+  tic_tac_toe: 'Tic-Tac-Toe',
+  split_or_steal: 'Split or Steal',
+  connect_four: 'Connect 4 Mini',
+  rps: 'Rock Paper Scissors',
+  hex_tap: 'Hex Tap',
+  quick_draw: 'Quick Draw',
+  hot_potato: 'Hot Potato Bomb',
+  speed_tap: 'Speed Tap Race',
+  card_higher_lower: 'Card Higher or Lower',
+};
+
+export const GAME_RULES: Record<MiniGameKind, string> = {
+  precision: 'Watch the marker slide. Tap Stop when it sits in the gold target zone.',
+  trivia: 'Pick the correct answer before time runs out.',
+  blind: 'Target: 7.0 seconds. Count in your head once GO appears. The timer stays hidden. Tap STOP as close to 7.0s as you can.',
+  reaction: 'Wait for the screen to turn green, then tap as fast as you can.',
+  estimate: 'Guess the number as closely as you can.',
+  memory: 'Remember the order the boxes are highlighted and repeat it',
+  math: 'Solve each problem and tap the right answer.',
+  higher_lower: 'Tap the side that is higher or lower, as the prompt asks.',
+  tic_tac_toe: 'Take turns placing your mark. Get three in a row to win.',
+  split_or_steal: 'Pick Split or Steal in secret. Both Split survive. Steal beats Split.',
+  connect_four: 'Take turns dropping a disc. Get four in a row to win.',
+  rps: 'Throw rock, paper, or scissors. First to 2 round wins takes the duel.',
+  hex_tap: 'Tap glowing gold hexes. Do not tap the red bombs.',
+  quick_draw: 'Wait for TAP!, then tap as fast as you can for 10 seconds. Tapping early adds a 1s penalty!',
+  hot_potato: 'If you hold the bomb, tap another player to pass it. If it blows in your hands, you lose a life.',
+  speed_tap: 'Tap the big button as many times as you can in 8 seconds. Fewest taps loses.',
+  card_higher_lower: 'On your turn, guess if the next card is Higher or Lower. A tie is safe. A wrong guess loses.',
+};

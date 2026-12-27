@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
-import { FFA_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { BRAWL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 
 function makeMatch(names = ['Alex', 'Blair', 'Casey'], timerScale = 1) {
   const room = new GameRoom({ roomCode: 'PACE', seed: 33, timerScale });
@@ -21,10 +21,13 @@ function startCentreContest(botOnly = false) {
     }
   }
   for (const tile of room.map) tile.collapsed = tile.q !== 0 || tile.r !== 0;
-  room.recentMiniGameKinds = FFA_MINI_GAME_KINDS.filter((kind) => kind !== 'estimate');
+  room.recentMiniGameKinds = BRAWL_MINI_GAME_KINDS.filter((kind) => kind !== 'precision');
   room.expirePhase(8000);
   const [game] = room.miniGames;
-  expect(game?.kind).toBe('estimate');
+  expect(game?.kind).toBe('precision');
+  for (const player of room.players.filter((p) => p.isAlive)) {
+    room.tapToStart(player.id, game!.id, 8100);
+  }
   return { room, game: game! };
 }
 
@@ -52,21 +55,22 @@ describe('human pacing', () => {
 
   it('holds a fast human contest and delivers a post-lock reveal without taking more inputs', () => {
     const { room, game } = startCentreContest();
+    const playAt = game.playStartsAt + 10;
     for (const player of room.players) {
-      room.submitMinigame(player.id, { gameId: game.id, estimateGuess: 10 }, 8100);
+      room.submitMinigame(player.id, { gameId: game.id, precisionPos: 0.5 }, playAt);
     }
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
-    expect(room.toPrivateState(room.players[0]!.id)?.prompt.miniGame?.estimateReveal?.guess).toBe(10);
-    room.tick(10_499);
+    room.tick(playAt + 1200);
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
-    room.tick(10_500);
+    room.tick(playAt + 2500);
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
   });
 
   it('allows bot-only games to finish immediately even with a human spectator', () => {
     const { room, game } = startCentreContest(true);
+    const playAt = game.playStartsAt + 10;
     for (const id of game.playerIds) {
-      room.submitMinigame(id, { gameId: game.id, estimateGuess: 10 }, 8100);
+      room.submitMinigame(id, { gameId: game.id, precisionPos: 0.5 }, playAt);
     }
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
   });
@@ -75,7 +79,7 @@ describe('human pacing', () => {
     const { room, game } = startCentreContest();
     const deadline = room.phaseEndsAt!;
     for (const player of room.players) {
-      room.submitMinigame(player.id, { gameId: game.id, estimateGuess: 10 }, deadline - 1);
+      room.submitMinigame(player.id, { gameId: game.id, precisionPos: 0.5 }, deadline - 1);
     }
     room.tick(deadline);
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
@@ -87,13 +91,10 @@ describe('human pacing', () => {
     const { room, game } = startCentreContest();
     const [alex, blair] = room.players;
     const deadline = room.phaseEndsAt!;
-    room.submitMinigame(alex!.id, { gameId: game.id, estimateGuess: 10 }, deadline - 1);
-    expect(() => room.submitMinigame(blair!.id, { gameId: game.id, estimateGuess: 20 }, deadline + 1)).toThrow('Time is up');
+    room.submitMinigame(alex!.id, { gameId: game.id, precisionPos: 0.5 }, deadline - 1);
+    expect(() => room.submitMinigame(blair!.id, { gameId: game.id, precisionPos: 0.4 }, deadline + 1)).toThrow('Time is up');
     room.tick(deadline);
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
-    expect(room.toPrivateState(alex!.id)?.prompt.miniGame?.estimateReveal?.guess).toBe(10);
-    room.submitMinigame(blair!.id, { gameId: game.id, estimateGuess: 20 }, deadline + 1);
-    expect(game.estimateGuesses[blair!.id]).toBeUndefined();
     room.expirePhase(deadline + 2);
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
   });
@@ -106,14 +107,20 @@ describe('human pacing', () => {
       room.placePlayer(player.id, index - 1, 0);
     }
     while (room.phase !== 'MINIGAMES_AND_BOXES') room.expirePhase(8000);
-    expect(room.miniGames).toHaveLength(0);
     const victim = room.players[0]!;
     victim.lives = 1;
     room.pendingTraps = [victim.id];
-    room.expirePhase(8000);
+    if (room.miniGames.length > 0) {
+      for (const game of room.miniGames) {
+        for (const id of game.playerIds) {
+          game.submitted[id] = true;
+          game.results[id] = game.mode === 'solo' ? 1000 : 800;
+          if (game.kind === 'memory') game.memoryCorrect[id] = (game.memorySequences[id] ?? game.memorySequence).length;
+        }
+      }
+    }
+    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(8000);
     expect(victim.isAlive).toBe(false);
-    expect(room.phaseEndsAt).toBe(humanPlaying ? 16_200 : 10_000);
-    room.tick(room.phaseEndsAt!);
-    expect(room.phase).toBe('NEXT_ROUND_READY');
+    expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
   });
 });

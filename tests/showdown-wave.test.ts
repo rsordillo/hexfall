@@ -35,7 +35,7 @@ function startDuel(kind: MiniGameKind, seedStart = 1200) {
 
 describe('split or steal', () => {
   it('uses a 10s timer and the four outcome rules', () => {
-    expect(SPLIT_OR_STEAL_MS).toBe(10_000);
+    expect(SPLIT_OR_STEAL_MS).toBe(15_000);
     expect(resolveSplitOrSteal('split', 'split')).toMatchObject({ draw: true, bothLose: false });
     expect(resolveSplitOrSteal('steal', 'split')).toMatchObject({ winnerIndex: 0, loserIndexes: [1] });
     expect(resolveSplitOrSteal('steal', 'steal')).toMatchObject({ bothLose: true, loserIndexes: [0, 1] });
@@ -76,7 +76,7 @@ describe('split or steal', () => {
 
 describe('connect 4 mini', () => {
   it('detects a four-in-a-row and a full-board draw', () => {
-    expect(CONNECT_FOUR_TURN_MS).toBe(7000);
+    expect(CONNECT_FOUR_TURN_MS).toBe(15000);
     let board = emptyConnectFourBoard();
     board = applyConnectFourDrop(board, 0, 'R');
     board = applyConnectFourDrop(board, 0, 'R');
@@ -138,7 +138,7 @@ describe('connect 4 mini', () => {
 
 describe('rock paper scissors', () => {
   it('uses a 5s throw timer, first to 2, and a 5-round cap', () => {
-    expect(RPS_THROW_MS).toBe(5000);
+    expect(RPS_THROW_MS).toBe(12_000);
     expect(RPS_MAX_ROUNDS).toBe(5);
     expect(rpsRoundWinner('rock', 'scissors')).toBe(0);
     expect(rpsRoundWinner('paper', 'paper')).toBeNull();
@@ -255,8 +255,8 @@ describe('clues, feed, and duel cards', () => {
   });
 });
 
-describe('mystery box pacing and contested hexes', () => {
-  it('never offers a Mystery Box to a player who already holds Edge', () => {
+describe('mystery game pacing and contested hexes', () => {
+  it('offers a Mystery Game to a lone player even if they hold Edge', () => {
     const room = makeRoom(3, 12);
     readyAll(room);
     const solo = room.players[0]!;
@@ -266,11 +266,11 @@ describe('mystery box pacing and contested hexes', () => {
     room.placePlayer(room.players[2]!.id, -1, 0);
     stayAll(room);
     expect(room.phase).toBe('REVEAL_AND_BOX');
-    expect(solo.mysteryOffered).toBe(false);
-    expect(room.syncFor(solo.id, false).private?.prompt.type).not.toBe('mystery');
+    expect(solo.mysteryOffered).toBe(true);
+    expect(room.syncFor(solo.id, false).private?.prompt.type).toBe('mystery');
   });
 
-  it('offers a box on an empty Sanctuary or already-looted hex, never on Danger', () => {
+  it('offers a Mystery Game on Sanctuary, resource hexes, and Danger when the player is alone', () => {
     const sanctuary = makeRoom(3, 13);
     readyAll(sanctuary);
     sanctuary.placePlayer(sanctuary.players[0]!.id, 0, 0);
@@ -299,10 +299,10 @@ describe('mystery box pacing and contested hexes', () => {
     danger.placePlayer(danger.players[1]!.id, 0, 1);
     danger.placePlayer(danger.players[2]!.id, -1, 0);
     stayAll(danger);
-    expect(danger.players[0]!.mysteryOffered).toBe(false);
+    expect(danger.players[0]!.mysteryOffered).toBe(true);
   });
 
-  it('never sends a contested hex into Mystery Box', () => {
+  it('never sends a contested hex into a Mystery Game', () => {
     const room = makeRoom(3, 33);
     readyAll(room);
     room.placePlayer(room.players[0]!.id, 0, 0);

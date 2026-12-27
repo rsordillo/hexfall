@@ -219,6 +219,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     };
 
     socket.on('host:fillBots', (payload) => withHost(payload, (room) => room.fillBots(6)));
+    socket.on('host:setBotCount', (payload) => withHost(payload, (room) => room.setBotCount(payload.count)));
     socket.on('host:kick', (payload) => withHost(payload, (room) => room.kickPlayer(payload.playerId)));
     socket.on('host:kickAfk', (payload) => withHost(payload, (room) => room.kickAfk()));
     socket.on('host:skipTimer', (payload) => withHost(payload, (room) => room.skipTimer()));
@@ -310,6 +311,9 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('player:encounter', (payload) => withPlayer((room, id) => room.submitEncounter(id, payload.choice)));
     socket.on('player:poison', (payload) => withPlayer((room, id) => room.submitPoison(id, payload.targetId)));
     socket.on('player:skipPoison', () => withPlayer((room, id) => room.skipPoison(id)));
+    socket.on('player:duelRequest', (payload) => withPlayer((room, id) => room.requestDuel(id, payload.targetId)));
+    socket.on('player:duelSkip', () => withPlayer((room, id) => room.skipDuelRequest(id)));
+    socket.on('player:duelRespond', (payload) => withPlayer((room, id) => room.respondDuel(id, payload.accept)));
     socket.on('player:minigame', (payload) => {
       if (!rateLimit(socket.id)) {
         socket.emit('room:error', { message: 'Too many taps, slow down' });
