@@ -21,6 +21,7 @@ import type {
   PublicRoomState,
   ResourceKind,
   Resources,
+  ResourceGain,
   RoundChange,
   RoundWashup,
   Role,
@@ -32,6 +33,7 @@ import type {
 } from '../../../shared/types.ts';
 import { PRESET_AVATARS, TILE_LABELS } from '../../../shared/types.ts';
 import { roundMs } from '../../../shared/ms.ts';
+import { canAfford, CRAFT_COSTS, craftNeedMessage, spendResources } from '../../../shared/gameRules.ts';
 import {
   crackingDropCount,
   currentActiveRing,
@@ -1113,9 +1115,8 @@ export class GameRoom {
     const player = this.requireLiving(playerId);
     if (item === 'shield') {
       if (player.shields > 0 || player.shieldArmed) throw new Error('Already shielded');
-      if (player.resources.wood < 2 || player.resources.iron < 1) throw new Error('Need 2 Wood and 1 Iron');
-      player.resources.wood -= 2;
-      player.resources.iron -= 1;
+      if (!canAfford(player.resources, CRAFT_COSTS.shield)) throw new Error(craftNeedMessage(CRAFT_COSTS.shield));
+      spendResources(player.resources, CRAFT_COSTS.shield);
       player.shields = 1;
       player.shieldArmed = true;
       player.inventory.shield = 1;
@@ -1123,9 +1124,8 @@ export class GameRoom {
     }
     if (item === 'medkit') {
       if (player.lives >= MAX_LIVES) throw new Error('Already at max lives');
-      if (player.resources.food < 2 || player.resources.wood < 1) throw new Error('Need 2 Food and 1 Wood');
-      player.resources.food -= 2;
-      player.resources.wood -= 1;
+      if (!canAfford(player.resources, CRAFT_COSTS.extraLife)) throw new Error(craftNeedMessage(CRAFT_COSTS.extraLife));
+      spendResources(player.resources, CRAFT_COSTS.extraLife);
       this.restoreLife(player);
       return;
     }
@@ -1144,8 +1144,8 @@ export class GameRoom {
         player.doubleMoveArmed = false;
         return;
       }
-      if (player.resources.wood < 1 || player.resources.food < 1 || player.resources.iron < 1) {
-        throw new Error('Need 1 Wood, 1 Food and 1 Iron');
+      if (!canAfford(player.resources, CRAFT_COSTS.doubleMove)) {
+        throw new Error(craftNeedMessage(CRAFT_COSTS.doubleMove));
       }
       player.doubleMoveArmed = true;
       return;
@@ -2303,10 +2303,10 @@ export class GameRoom {
           this.markReady(bot.id, now);
           acted = true;
         } else if (this.phase === 'MOVEMENT' && !bot.pendingMove) {
-          if (bot.shields <= 0 && bot.resources.wood >= 2 && bot.resources.iron >= 1 && this.rng.next() < 0.45) this.craft(bot.id, 'shield');
-          else if (bot.resources.food >= 2 && bot.resources.wood >= 1 && bot.lives < MAX_LIVES && this.rng.next() < 0.5) {
+          if (bot.shields <= 0 && canAfford(bot.resources, CRAFT_COSTS.shield) && this.rng.next() < 0.45) this.craft(bot.id, 'shield');
+          else if (canAfford(bot.resources, CRAFT_COSTS.extraLife) && bot.lives < MAX_LIVES && this.rng.next() < 0.5) {
             this.craft(bot.id, 'medkit');
-          } else if (bot.resources.wood >= 1 && bot.resources.food >= 1 && bot.resources.iron >= 1 && this.rng.next() < 0.35) {
+          } else if (canAfford(bot.resources, CRAFT_COSTS.doubleMove) && this.rng.next() < 0.35) {
             this.usePower(bot.id, 'doubleMove');
           }
           const legal = legalMovesFor({ q: bot.q, r: bot.r }, this.map, bot.doubleMoveArmed ? 2 : 1);
@@ -2917,11 +2917,7 @@ export class GameRoom {
       const legal = legalMovesFor({ q: p.q, r: p.r }, this.map, p.doubleMoveArmed ? 2 : 1);
       const chosen = legal.some((h) => sameHex(h, dest)) ? dest : { q: p.q, r: p.r };
       if (p.doubleMoveArmed && hexDistance({ q: p.q, r: p.r }, chosen) === 2) {
-        if (p.resources.wood >= 1 && p.resources.food >= 1 && p.resources.iron >= 1) {
-          p.resources.wood -= 1;
-          p.resources.food -= 1;
-          p.resources.iron -= 1;
-        }
+        if (canAfford(p.resources, CRAFT_COSTS.doubleMove)) spendResources(p.resources, CRAFT_COSTS.doubleMove);
       }
       p.doubleMoveArmed = false;
       p.prevQ = p.q;
@@ -3074,10 +3070,24 @@ export class GameRoom {
       this.applyMurder(target, poison.q, poison.r, feed);
     }
 
+    const resourceGains = this.grantRoundEndHexResources(feed);
     this.damageFeed.push(...feed);
     this.checkWinner(aliveBefore.filter((p) => !p.isAlive));
     this.maybeStartShowdown(feed);
-    this.roundWashup = { clash, contests, collapsed, changes: Object.values(this.roundChanges) };
+    this.roundWashup = { clash, contests, collapsed, changes: Object.values(this.roundChanges), resourceGains };
+  }
+
+  private grantRoundEndHexResources(feed: DamageEvent[]): ResourceGain[] {
+    const gains: ResourceGain[] = [];
+    for (const player of this.living()) {
+      const hex = this.map.find((item) => item.q === player.q && item.r === player.r);
+      if (!hex || hex.collapsed || !isHexActive(hex) || !isPlayableTile(hex.tile)) continue;
+      player.resources[hex.tile] += 1;
+      gains.push({ id: player.id, kind: hex.tile });
+      const label = rewardLabel(hex.tile);
+      feed.push(this.event('info', `${player.name} finished the round on ${label} and earned +1 ${label}.`));
+    }
+    return gains;
   }
 
   private maybeStartShowdown(feed: DamageEvent[]): void {
@@ -3554,9 +3564,9 @@ export class GameRoom {
         type: 'move',
         legalMoves: legal,
         canStay: legal.some((h) => h.q === player.q && h.r === player.r),
-        canCraftShield: player.shields <= 0 && player.resources.wood >= 2 && player.resources.iron >= 1,
-        canCraftMedkit: player.lives < MAX_LIVES && player.resources.food >= 2 && player.resources.wood >= 1,
-        canCraftDoubleMove: player.doubleMoveArmed || (player.resources.wood >= 1 && player.resources.food >= 1 && player.resources.iron >= 1),
+        canCraftShield: player.shields <= 0 && canAfford(player.resources, CRAFT_COSTS.shield),
+        canCraftMedkit: player.lives < MAX_LIVES && canAfford(player.resources, CRAFT_COSTS.extraLife),
+        canCraftDoubleMove: player.doubleMoveArmed || canAfford(player.resources, CRAFT_COSTS.doubleMove),
         doubleMoveArmed: player.doubleMoveArmed,
         canAccuse: player.role === 'SURVIVOR' && !player.accusationUsed,
         accusationTargets: this.living()

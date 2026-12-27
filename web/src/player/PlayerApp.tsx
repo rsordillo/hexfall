@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
+import { CRAFT_COSTS, formatCraftCost } from '@shared/gameRules';
 import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
 import { socket } from '../lib/socket';
@@ -443,29 +444,32 @@ export default function PlayerApp() {
           <button
             className="btn btn-ghost craft-btn disabled:opacity-35"
             disabled={!prompt.canCraftShield}
-            aria-label="Shield"
+            aria-label={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
+            title={`Shield: ${formatCraftCost(CRAFT_COSTS.shield)}`}
             onClick={() => socket.emit('player:craft', { item: 'shield' })}
           >
             Shield
-            <CraftCost wood={2} iron={1} />
+            <CraftCost {...CRAFT_COSTS.shield} />
           </button>
           <button
             className="btn btn-ghost craft-btn disabled:opacity-35"
             disabled={!prompt.canCraftMedkit}
-            aria-label="Extra Life"
+            aria-label={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
+            title={`Extra Life: ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
             onClick={() => socket.emit('player:craft', { item: 'medkit' })}
           >
             Extra Life
-            <CraftCost food={2} wood={1} />
+            <CraftCost {...CRAFT_COSTS.extraLife} />
           </button>
           <button
             className={`btn craft-btn disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
             disabled={!prompt.canCraftDoubleMove}
-            aria-label={priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
+            aria-label={priv.doubleMoveArmed ? '2-step on' : `Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
+            title={`Double Move: ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
             onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
           >
             {priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
-            <CraftCost wood={1} food={1} iron={1} light={priv.doubleMoveArmed} />
+            <CraftCost {...CRAFT_COSTS.doubleMove} light={priv.doubleMoveArmed} />
           </button>
         </div>
       )}
@@ -643,6 +647,10 @@ export default function PlayerApp() {
       {prompt.type === 'summary' && (
         <Card title="Summary">
           <div className="space-y-2">
+            <ResourceChips resources={priv.resources} />
+            {me && pub.lastSummary.filter((event) => event.text.startsWith(`${me.name} finished the round`)).map((event) => (
+              <p key={event.id} className="text-body font-bold">{event.text}</p>
+            ))}
             {pub.lastSummary.slice().reverse().map((event) => (
               <FeedCard key={event.id} event={event} players={pub.players} />
             ))}
@@ -664,28 +672,31 @@ export default function PlayerApp() {
               disabled={!prompt.canCraftShield}
               onClick={() => socket.emit('player:craft', { item: 'shield' })}
               className="btn btn-ghost mt-4 w-full disabled:opacity-40"
-              aria-label="Shield"
+              aria-label={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
+              title={`Shield: ${formatCraftCost(CRAFT_COSTS.shield)}`}
             >
               Shield
-              <CraftCost wood={2} iron={1} />
+              <CraftCost {...CRAFT_COSTS.shield} />
             </button>
             <button
               disabled={!prompt.canCraftMedkit}
               onClick={() => socket.emit('player:craft', { item: 'medkit' })}
               className="btn btn-ghost mt-2 w-full disabled:opacity-40"
-              aria-label="Extra Life"
+              aria-label={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
+              title={`Extra Life: ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
             >
               Extra Life
-              <CraftCost food={2} wood={1} />
+              <CraftCost {...CRAFT_COSTS.extraLife} />
             </button>
             <button
               disabled={!prompt.canCraftDoubleMove}
               onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
               className="btn btn-ghost mt-2 w-full disabled:opacity-40"
-              aria-label="Double Move"
+              aria-label={`Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
+              title={`Double Move: ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
             >
               Double Move
-              <CraftCost wood={1} food={1} iron={1} />
+              <CraftCost {...CRAFT_COSTS.doubleMove} />
             </button>
           </div>
         </div>

@@ -1,4 +1,40 @@
-import type { MiniGameKind } from './types.ts';
+import type { MiniGameKind, Resources } from './types.ts';
+
+export const CRAFT_COSTS = {
+  shield: { wood: 2, food: 1, iron: 1 },
+  extraLife: { wood: 1, food: 2, iron: 1 },
+  medkit: { wood: 1, food: 2, iron: 1 },
+  doubleMove: { wood: 1, food: 1, iron: 1 },
+} as const satisfies Record<string, Resources>;
+
+export function canAfford(resources: Resources, cost: Resources): boolean {
+  return resources.wood >= cost.wood && resources.food >= cost.food && resources.iron >= cost.iron;
+}
+
+export function spendResources(resources: Resources, cost: Resources): void {
+  resources.wood -= cost.wood;
+  resources.food -= cost.food;
+  resources.iron -= cost.iron;
+}
+
+export function craftNeedMessage(cost: Resources): string {
+  const parts = [
+    cost.wood > 0 ? `${cost.wood} Wood` : null,
+    cost.food > 0 ? `${cost.food} Food` : null,
+    cost.iron > 0 ? `${cost.iron} Iron` : null,
+  ].filter((part): part is string => Boolean(part));
+  if (parts.length <= 1) return `Need ${parts[0] ?? 'resources'}`;
+  if (parts.length === 2) return `Need ${parts[0]} and ${parts[1]}`;
+  return `Need ${parts[0]}, ${parts[1]} and ${parts[2]}`;
+}
+
+export function formatCraftCost(cost: Resources): string {
+  return [
+    cost.wood > 0 ? `${cost.wood} Wood` : null,
+    cost.food > 0 ? `${cost.food} Food` : null,
+    cost.iron > 0 ? `${cost.iron} Iron` : null,
+  ].filter(Boolean).join(' + ');
+}
 
 export const TAP_TO_START_MS = 15_000;
 export const DUEL_ACCEPT_MS = 10_000;

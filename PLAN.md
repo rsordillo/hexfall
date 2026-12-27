@@ -82,7 +82,7 @@ The board size and drop rate are locked from the **initial player count at match
 | 11–15 | Full 19-hex board. | Same as 6–10. | 2 random perimeter tiles per round, starting Round 2. |
 | 16–20 | Full 19-hex board. | Same as 6–10; 13–20 spread across non-centre hexes. | 2 random perimeter tiles per round from Round 3, then 3 per round once 10 or fewer living players remain. |
 
-Shuffle all 19 tiles each match, including the centre. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects.
+Shuffle all 19 tiles each match, including the centre. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no first-reveal tile effects. At the end of each round, every living player still standing on a playable Wood, Food, or Iron hex earns `+1` of that hex's resource. Eliminated players and Out hexes grant nothing. This round-end payout is in addition to first-reveal loot and Mystery Game rewards.
 
 | Tile | Count | First reveal effect per arriving player |
 | :--- | ---: | :--- |
@@ -107,8 +107,8 @@ Players accumulate Wood, Food, and Iron across rounds. The phone Move screen sho
 
 | Item | Recipe | Effect |
 | :--- | :--- | :--- |
-| **Shield** | `2 Wood + 1 Iron` | Spend immediately to activate Shield. Greyed out if already shielded or short on resources. Absorbs the next shieldable hit. |
-| **Extra Life** | `2 Food + 1 Wood` | Spend immediately to restore `1 life`. Greyed out at 4 lives or if short on resources. |
+| **Shield** | `2 Wood + 1 Iron + 1 Food` | Spend immediately to activate Shield. Greyed out if already shielded or short on resources. Absorbs the next shieldable hit. |
+| **Extra Life** | `2 Food + 1 Wood + 1 Iron` | Spend immediately to restore `1 life`. Greyed out at 4 lives or if short on resources. |
 | **Double Move** | `1 Wood + 1 Food + 1 Iron` | During Move, tap to highlight active hexes within 2 steps. Resources are spent only when a 2-step move locks in. Tap again to cancel without spending. |
 
 ### 3.4 Encounters & Mystery Games

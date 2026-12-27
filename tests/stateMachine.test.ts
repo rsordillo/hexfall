@@ -252,11 +252,11 @@ describe('Hexfall state machine', () => {
 
     finishSummary(room);
     readyAll(room);
-    accuser.resources = { wood: 1, food: 2, iron: 0 };
+    accuser.resources = { wood: 1, food: 2, iron: 1 };
     accuser.lives = 3;
     room.craft(accuser.id, 'medkit');
     expect(accuser.lives).toBe(4);
-    accuser.resources = { wood: 1, food: 2, iron: 0 };
+    accuser.resources = { wood: 1, food: 2, iron: 1 };
     expect(() => room.craft(accuser.id, 'medkit')).toThrow(/max lives/);
   });
 
@@ -487,7 +487,7 @@ describe('Hexfall state machine', () => {
     const before = solo.resources.wood + solo.resources.food + solo.resources.iron;
     room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 }, soloGame!.playStartsAt + 40);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    expect(solo.resources.wood + solo.resources.food + solo.resources.iron).toBe(before + 1);
+    expect(solo.resources.wood + solo.resources.food + solo.resources.iron).toBe(before + 2);
     expect(solo.lives).toBe(3);
   });
 });

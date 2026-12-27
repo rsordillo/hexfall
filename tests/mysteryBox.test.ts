@@ -106,7 +106,7 @@ describe('mystery game play and skip', () => {
     game.submitted[solo.id] = true;
     solo.miniGameSubmitted = true;
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    expect(solo.resources.wood).toBe(before + 1);
+    expect(solo.resources.wood).toBe(before + 2);
     expect(solo.lives).toBe(3);
     expect(solo.mysteryOutcome).toBe('win');
   });
@@ -118,7 +118,7 @@ describe('mystery game play and skip', () => {
     const before = solo.resources.iron;
     room.submitMinigame(solo.id, { gameId: game.id, precisionPos: 0.5 }, game.playStartsAt + 40);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    expect(solo.resources.iron).toBe(before + 1);
+    expect(solo.resources.iron).toBe(before + 2);
     expect(solo.lives).toBe(3);
   });
 
@@ -127,7 +127,7 @@ describe('mystery game play and skip', () => {
     const before = resourceTotal(solo);
     room.submitMinigame(solo.id, { gameId: game.id, precisionPos: 0.01 }, game.playStartsAt + 40);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    expect(resourceTotal(solo)).toBe(before);
+    expect(resourceTotal(solo)).toBe(before + 1);
     expect(solo.lives).toBe(3);
     expect(solo.mysteryOutcome).toBe('lose');
   });
@@ -145,7 +145,7 @@ describe('mystery game play and skip', () => {
     resolveEncountersPeacefully(room);
     expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(false);
     finishMinigamesWithScores(room, {});
-    expect(resourceTotal(solo)).toBe(before);
+    expect(resourceTotal(solo)).toBe(before + 1);
     expect(solo.lives).toBe(3);
     expect(room.lastSummary.some((event) => event.text === `${solo.name} skipped the Mystery Game.`)).toBe(true);
     expect(room.syncFor(solo.id, false).private?.prompt.type).not.toBe('mystery');

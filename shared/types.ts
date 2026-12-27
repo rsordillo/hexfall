@@ -154,11 +154,17 @@ export interface RoundChange {
   shieldsUsed: number;
 }
 
+export interface ResourceGain {
+  id: string;
+  kind: ResourceKind;
+}
+
 export interface RoundWashup {
   clash: number | null;
   contests: ContestResult[];
   changes: RoundChange[];
   collapsed: string[];
+  resourceGains?: ResourceGain[];
 }
 
 export interface PublicMiniGame {
