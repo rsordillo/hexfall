@@ -200,6 +200,9 @@ export const AVATAR_MAX_BYTES = 160 * 1024;
 export const AVATAR_MAX_DATA_URL_CHARS = 240_000;
 export const DISCONNECT_GRACE_MS = 10_000;
 export const BOT_TRADE_DELAY_MS = 2500;
+export const TRADE_HISTORY_LIMIT = 24;
+export const TRADE_OFFER_WINDOW_MS = 5000;
+export const TRADE_OFFER_WINDOW_LIMIT = 6;
 
 export const PRECISION_MS = 20_000;
 export const TRIVIA_MS = 25_000;
@@ -1076,6 +1079,7 @@ export class GameRoom {
     this.recentSoloKinds = {};
     this.pendingDuels = [];
     this.tradeOffers = [];
+    this.tradeOfferTimes = {};
     this.tradeNotices = [];
     this.startingPlayerCount = 0;
     this.showdown = false;
@@ -1183,6 +1187,7 @@ export class GameRoom {
     this.pendingPoisons = [];
     this.pendingAccusations = [];
     this.tradeOffers = [];
+    this.tradeOfferTimes = {};
     this.showdown = false;
     this.showdownStarted = false;
     this.clues = [];
@@ -1456,6 +1461,7 @@ export class GameRoom {
     if (resourceTotal(offer) < 1) throw new Error('Offer at least 1 resource');
     if (resourceTotal(request) < 1) throw new Error('Ask for at least 1 resource');
     if (!hasResources(from.resources, offer)) throw new Error('You do not have those resources');
+    this.assertTradeOfferRate(from.id, now);
 
     for (const existing of this.tradeOffers) {
       if (existing.fromPlayerId === from.id && existing.status === 'pending') existing.status = 'cancelled';
@@ -1479,6 +1485,7 @@ export class GameRoom {
       this.tradeOffers.push(trade);
       created.push(publicTradeOffer(trade));
     }
+    this.trimTradeHistory();
     return created;
   }
 
@@ -1495,12 +1502,14 @@ export class GameRoom {
         playerIds: [trade.fromPlayerId],
         message: `${player.name} declined your trade`,
       });
+      this.trimTradeHistory();
       return publicTradeOffer(trade);
     }
 
     const from = this.playerById(trade.fromPlayerId);
     if (!from?.isAlive || !player.isAlive) {
       trade.status = 'cancelled';
+      this.trimTradeHistory();
       throw new Error('Trade cancelled because a player is no longer in the match');
     }
     if (!hasResources(from.resources, trade.offer)) {
@@ -1509,10 +1518,12 @@ export class GameRoom {
         playerIds: [from.id, player.id],
         message: 'Trade cancelled because the resources are no longer available',
       });
+      this.trimTradeHistory();
       throw new Error('Trade cancelled because the resources are no longer available');
     }
     if (!hasResources(player.resources, trade.request)) {
       trade.status = 'declined';
+      this.trimTradeHistory();
       throw new Error('You no longer have the resources for this trade');
     }
 
@@ -1535,6 +1546,7 @@ export class GameRoom {
       message: `${from.name} traded with ${player.name}`,
     });
     void now;
+    this.trimTradeHistory();
     return publicTradeOffer(trade);
   }
 
@@ -1558,6 +1570,7 @@ export class GameRoom {
         message: `${player.name} cancelled a trade offer`,
       });
     }
+    this.trimTradeHistory();
     return publicTradeOffer({ ...trade, status: 'cancelled' });
   }
 
@@ -5234,6 +5247,23 @@ export class GameRoom {
     return Math.max(400, Math.round(BOT_TRADE_DELAY_MS * Math.max(this.timerScale, 0.35)));
   }
 
+  private tradeOfferTimes: Record<string, number[]> = {};
+
+  private assertTradeOfferRate(playerId: string, now: number): void {
+    const windowMs = Math.max(400, Math.round(TRADE_OFFER_WINDOW_MS * Math.max(this.timerScale, 0.35)));
+    const recent = (this.tradeOfferTimes[playerId] ?? []).filter((stamp) => now - stamp < windowMs);
+    if (recent.length >= TRADE_OFFER_WINDOW_LIMIT) throw new Error('Too many trade offers, slow down');
+    recent.push(now);
+    this.tradeOfferTimes[playerId] = recent;
+  }
+
+  private trimTradeHistory(): void {
+    const pending = this.tradeOffers.filter((offer) => offer.status === 'pending');
+    const terminal = this.tradeOffers.filter((offer) => offer.status !== 'pending');
+    if (terminal.length <= TRADE_HISTORY_LIMIT) return;
+    this.tradeOffers = [...terminal.slice(-TRADE_HISTORY_LIMIT), ...pending];
+  }
+
   pruneTradeOffers(): boolean {
     let changed = false;
     const matchOver = this.phase === 'LOBBY' || this.phase === 'GAME_OVER';
@@ -5260,6 +5290,7 @@ export class GameRoom {
         changed = true;
       }
     }
+    if (changed) this.trimTradeHistory();
     return changed;
   }
 

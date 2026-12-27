@@ -525,7 +525,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
 
     const withPlayer = (
       fn: (room: GameRoom, playerId: string) => void,
-      opts: { persistNow?: boolean; immediate?: boolean } = {},
+      opts: { persistNow?: boolean; immediate?: boolean; syncOnError?: boolean } = {},
     ) => {
       const persistNow = opts.persistNow ?? true;
       const immediate = opts.immediate ?? true;
@@ -545,6 +545,10 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
         else persistSoon();
         emitRoom(room, immediate);
       } catch (err) {
+        if (opts.syncOnError) {
+          persist();
+          emitRoom(room, true);
+        }
         socket.emit('room:error', { message: err instanceof Error ? err.message : 'Action failed' });
       }
     };
@@ -564,15 +568,15 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('player:duelRespond', (payload) => withPlayer((room, id) => room.respondDuel(id, payload.accept)));
     socket.on('player:tradeOffer', (payload) => withPlayer((room, id) => {
       room.offerTrade(id, payload?.toPlayerIds ?? payload?.toPlayerId, payload?.offer, payload?.request);
-    }));
+    }, { syncOnError: true }));
     socket.on('player:tradeRespond', (payload) => withPlayer((room, id) => {
       if (payload?.action !== 'accept' && payload?.action !== 'decline') throw new Error('Choose accept or decline');
       if (typeof payload.offerId !== 'string' || !payload.offerId) throw new Error('No trade offer to respond to');
       room.respondTrade(id, payload.offerId, payload.action);
-    }));
+    }, { syncOnError: true }));
     socket.on('player:tradeCancel', (payload) => withPlayer((room, id) => {
       room.cancelTrade(id, payload?.offerId);
-    }));
+    }, { syncOnError: true }));
     socket.on('player:minigame', (payload) => {
       if (!rateLimit(socket.id)) {
         socket.emit('room:error', { message: 'Too many taps, slow down' });

@@ -817,7 +817,11 @@ export default function PlayerApp() {
           players={pub.players}
           resources={priv.resources}
           trades={trades}
-          onClose={() => setTradeOpen(false)}
+          error={error}
+          onClose={() => {
+            setTradeOpen(false);
+            setError(null);
+          }}
           onOffer={(toPlayerIds, offer, request) => socket.emit('player:tradeOffer', { toPlayerIds, offer, request })}
           onRespond={(offerId, action) => socket.emit('player:tradeRespond', { offerId, action })}
           onCancel={(offerId) => socket.emit('player:tradeCancel', { offerId })}

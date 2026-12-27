@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PublicPlayer, Resources, TradeOffer } from '@shared/types';
 import { FoodIcon, IronIcon, WoodIcon } from './Icons';
 
@@ -71,6 +71,7 @@ export default function TradeModal({
   players,
   resources,
   trades,
+  error,
   onClose,
   onOffer,
   onRespond,
@@ -80,11 +81,26 @@ export default function TradeModal({
   players: PublicPlayer[];
   resources: Resources;
   trades: TradeOffer[];
+  error?: string | null;
   onClose: () => void;
   onOffer: (toPlayerIds: string[], offer: Resources, request: Resources) => void;
   onRespond: (offerId: string, action: 'accept' | 'decline') => void;
   onCancel: (offerId: string) => void;
 }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const previouslyFocused = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    previouslyFocused.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (dialog && !dialog.open) dialog.showModal();
+    const closeButton = dialog?.querySelector<HTMLElement>('[data-trade-close]');
+    closeButton?.focus();
+    return () => {
+      if (dialog?.open) dialog.close();
+      previouslyFocused.current?.focus();
+    };
+  }, []);
   const others = useMemo(
     () => players.filter((player) => player.id !== youId && player.isAlive),
     [players, youId],
@@ -107,18 +123,30 @@ export default function TradeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center" onClick={onClose}>
-      <div
-        className="card flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="trade-title"
-        onClick={(event) => event.stopPropagation()}
-      >
+    <dialog
+      ref={dialogRef}
+      className="trade-dialog"
+      aria-labelledby="trade-title"
+      onClose={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === dialogRef.current) onClose();
+      }}
+    >
+      <div className="card flex max-h-[90dvh] w-full max-w-md flex-col overflow-y-auto p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 id="trade-title" className="text-heading">Trade</h2>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
+          <button type="button" className="btn btn-ghost" data-trade-close onClick={onClose}>Close</button>
         </div>
+
+        {error && (
+          <p role="alert" className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
+            {error}
+          </p>
+        )}
 
         {incoming.length > 0 && (
           <section className="mb-4 space-y-2" aria-label="Incoming offers">
@@ -224,6 +252,6 @@ export default function TradeModal({
           Send Offer
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
 import type { AddressInfo } from 'node:net';
-import { BOT_TRADE_DELAY_MS, GameRoom } from '../server/src/game/stateMachine.ts';
+import { BOT_TRADE_DELAY_MS, TRADE_HISTORY_LIMIT, TRADE_OFFER_WINDOW_LIMIT, GameRoom } from '../server/src/game/stateMachine.ts';
 import { createHexfallServer } from '../server/src/server.ts';
 import type { Resources, StateSyncPayload, TradeOffer } from '../shared/types.ts';
 import { makeRoom } from './helpers.ts';
@@ -177,6 +177,22 @@ describe('player trading', () => {
     expect(room.tradeOffers.find((offer) => offer.id === broke.id)?.status).toBe('declined');
   });
 
+  it('bounds finished trade history and rate-limits rapid new offers', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    for (let i = 0; i < TRADE_OFFER_WINDOW_LIMIT; i++) {
+      const trade = offerOne(room, from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_000 + i);
+      room.cancelTrade(from.id, trade.id);
+    }
+    expect(() => offerOne(room, from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_010)).toThrow(/slow down/);
+
+    for (let i = 0; i < TRADE_HISTORY_LIMIT + 8; i++) {
+      const trade = offerOne(room, from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 10_000 + i * 1_000);
+      room.cancelTrade(from.id, trade.id);
+    }
+    expect(room.tradeOffers.filter((offer) => offer.status !== 'pending').length).toBeLessThanOrEqual(TRADE_HISTORY_LIMIT);
+  });
+
   it('does not let a bot instantly take a multi-recipient offer meant for a human', () => {
     const room = makeRoom(3, 11);
     const { from, to } = livingPair(room);
@@ -302,5 +318,50 @@ describe('trade sockets', () => {
     const after = await swapped;
     expect(after.private?.resources).toEqual(bundle(1, 2, 0));
     expect(room.playerById(blair.playerId)!.resources).toEqual(bundle(1, 1, 1));
+  });
+
+  it('broadcasts a cancelled offer when accept fails because resources are gone', async () => {
+    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+
+    const host = await connect(port);
+    sockets.push(host);
+    const created = await emitAck<{ ok: boolean; roomCode?: string; hostToken?: string }>(host, 'host:create', {});
+    const roomCode = created.roomCode!;
+
+    async function join(name: string, emoji: string) {
+      const socket = await connect(port);
+      sockets.push(socket);
+      const ack = await emitAck<{ ok: boolean; playerId?: string }>(socket, 'player:join', {
+        roomCode,
+        name,
+        avatar: { type: 'emoji', value: emoji },
+        ageBracket: '19-35',
+      });
+      socket.emit('player:onboarded');
+      return { socket, playerId: ack.playerId! };
+    }
+
+    const alex = await join('Alex', '🦊');
+    const blair = await join('Blair', '🐻');
+    host.emit('host:start', { roomCode, hostToken: created.hostToken });
+    await waitForSync(alex.socket, (payload) => payload.public.phase === 'ROLE_REVEAL', 'match start');
+
+    const room = server.rooms.get(roomCode)!;
+    room.playerById(alex.playerId)!.resources = bundle(2, 1, 0);
+    room.playerById(blair.playerId)!.resources = bundle(0, 2, 1);
+
+    const incoming = waitForSync(blair.socket, (payload) => (payload.private?.trades.length ?? 0) === 1, 'incoming offer');
+    alex.socket.emit('player:tradeOffer', { toPlayerIds: [blair.playerId], offer: bundle(1, 0, 0), request: bundle(0, 1, 0) });
+    const offered = await incoming;
+    room.playerById(alex.playerId)!.resources.wood = 0;
+
+    const cleared = waitForSync(alex.socket, (payload) => (payload.private?.trades.length ?? 0) === 0, 'cancelled offer');
+    const failed = waitForError(blair.socket);
+    blair.socket.emit('player:tradeRespond', { offerId: offered.private!.trades[0]!.id, action: 'accept' });
+    expect(await failed).toMatch(/no longer available/);
+    await cleared;
   });
 });
