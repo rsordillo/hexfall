@@ -31,8 +31,8 @@ function startTicTacToeDuel(seedStart = 700) {
 }
 
 describe('tic-tac-toe rules', () => {
-  it('uses a 15 second turn timer and detects wins and draws', () => {
-    expect(TIC_TAC_TOE_TURN_MS).toBe(15000);
+  it('uses an 18 second turn timer and detects wins and draws', () => {
+    expect(TIC_TAC_TOE_TURN_MS).toBe(18000);
     let board = emptyTicTacToeBoard();
     board = applyTicTacToeMove(board, 0, 'X');
     board = applyTicTacToeMove(board, 3, 'O');

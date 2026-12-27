@@ -194,8 +194,8 @@ describe('gameplay wave', () => {
     expect(game.rps?.revealed ?? false).toBe(false);
   });
 
-  it('gives every live game a 15s Tap to Start window and longer turn timers', () => {
-    expect(TAP_TO_START_MS).toBe(15_000);
+  it('gives every live game an 18s Tap to Start window and longer turn timers', () => {
+    expect(TAP_TO_START_MS).toBe(18_000);
     expect(TIC_TAC_TOE_TURN_MS).toBeGreaterThanOrEqual(12_000);
     expect(CONNECT_FOUR_TURN_MS).toBeGreaterThanOrEqual(12_000);
     const room = new GameRoom({ roomCode: 'GATE', seed: 9, presentationPacing: true });
@@ -211,9 +211,9 @@ describe('gameplay wave', () => {
     skipSolos(room, 8300);
     resolveEncountersPeacefully(room, 8400);
     const game = room.miniGames[0]!;
-    expect(game.readyMs).toBe(15_000);
+    expect(game.readyMs).toBe(18_000);
     const prompt = room.syncFor(room.players[0]!.id, false).private?.prompt.miniGame;
-    expect(prompt?.readyMs).toBe(15_000);
+    expect(prompt?.readyMs).toBe(18_000);
     expect(prompt?.rules.length).toBeGreaterThan(20);
     expect(prompt?.title).toBeTruthy();
   });
@@ -319,7 +319,7 @@ describe('gameplay wave', () => {
     room.startGame(1000);
     room.skipPresentation(1500);
     expect(room.phase).toBe('ROLE_REVEAL');
-    expect(room.phaseEndsAt).toBeLessThanOrEqual(1000 + 10_000);
+    expect(room.phaseEndsAt).toBeLessThanOrEqual(1000 + 12_000);
     expect(room.phaseEndsAt).toBeGreaterThan(1500);
   });
 

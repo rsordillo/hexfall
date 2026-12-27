@@ -77,6 +77,7 @@ describe('round-end hex resources', () => {
       { id: ironPlayer!.id, kind: 'iron' },
     ]));
     expect(room.syncFor(woodPlayer!.id, false).private?.resources.wood).toBe(woodPlayer!.resources.wood);
+    expect(room.syncFor(woodPlayer!.id, false).private?.matchStats?.resourcesGathered.wood).toBe(1);
   });
 
   it('still awards the hex resource on a revisit after the tile is already revealed', () => {

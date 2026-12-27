@@ -36,12 +36,19 @@ export function formatCraftCost(cost: Resources): string {
   ].filter(Boolean).join(' + ');
 }
 
-export const TAP_TO_START_MS = 15_000;
-export const DUEL_ACCEPT_MS = 10_000;
+export const TAP_TO_START_MS = 18_000;
+export const DUEL_ACCEPT_MS = 12_000;
+export const HEX_TAP_MS = 12_000;
+export const QUICK_DRAW_SPRINT_MS = 12_000;
+export const SPEED_TAP_MS = 10_000;
 export const MYSTERY_COOLDOWN_ROUNDS = 2;
 export const LOBBY_COUNTDOWN_MS = 120_000;
 export const LOBBY_ADD_TIME_MS = 60_000;
 export const LOBBY_WAITING_FOR_PLAYERS = 'Waiting for more players to join...';
+
+function wholeSeconds(ms: number): number {
+  return ms / 1000;
+}
 
 export function formatMmSs(remainMs: number): string {
   const totalSeconds = Math.max(0, Math.ceil(remainMs / 1000));
@@ -84,8 +91,8 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   connect_four: 'Take turns dropping a disc. Get four in a row to win.',
   rps: 'Throw rock, paper, or scissors. First to 2 round wins takes the duel.',
   hex_tap: 'Tap lit hexes = +1\nRed decoy hexes = -1\nHighest score wins',
-  quick_draw: 'Wait for TAP!, then tap as fast as you can for 10 seconds. Tapping early adds a 1s penalty!',
+  quick_draw: `Wait for TAP!, then tap as fast as you can for ${wholeSeconds(QUICK_DRAW_SPRINT_MS)} seconds. Tapping early adds a 1s penalty!`,
   hot_potato: 'If you hold the bomb, tap another player to pass it. If it blows in your hands, you lose a life.',
-  speed_tap: 'Tap the big button as many times as you can in 8 seconds. Fewest taps loses.',
+  speed_tap: `Tap the big button as many times as you can in ${wholeSeconds(SPEED_TAP_MS)} seconds. Fewest taps loses.`,
   card_higher_lower: 'On your turn, guess if the next card is Higher or Lower. A tie is safe. A wrong guess loses.',
 };
