@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
-import type { AgeBracket, Avatar, Axial, MurderClue, MysteryChoice, MysteryOutcome, StateSyncPayload } from '@shared/types';
+import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
 import { socket } from '../lib/socket';
 import { downscaleAvatar } from '../lib/avatar';
@@ -14,7 +14,7 @@ import MiniGameView, { EstimateRevealBar } from '../minigames/MiniGameView';
 import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
-import MysteryCoin from './MysteryCoin';
+import MysteryGamePrompt from './MysteryGamePrompt';
 import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
@@ -39,9 +39,8 @@ export default function PlayerApp() {
   const [picked, setPicked] = useState<Axial | null>(null);
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
   const [sessionEnded, setSessionEnded] = useState<string | null>(null);
-  const [mysteryHold, setMysteryHold] = useState<{ choice: MysteryChoice | null; outcome: MysteryOutcome | null } | null>(null);
-  const [mysteryReset, setMysteryReset] = useState(0);
-  const [mysterySettled, setMysterySettled] = useState(false);
+  const [mysteryFlash, setMysteryFlash] = useState<string | null>(null);
+  const [mysteryDismissed, setMysteryDismissed] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const ageOptions = useRef<HTMLDivElement>(null);
   const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
@@ -50,16 +49,30 @@ export default function PlayerApp() {
 
   useEffect(() => {
     const priv = sync?.private;
-    if (!priv) return;
-    if (priv.prompt.type === 'mystery' && !priv.submittedMystery && !priv.mysteryOutcome) {
-      setMysteryHold(null);
-      setMysterySettled(false);
+    const meAlive = Boolean(sync?.public.players.find((player) => player.id === priv?.playerId)?.isAlive);
+    if (!priv || !meAlive || sync?.public.phase !== 'REVEAL_AND_BOX') {
+      setMysteryFlash(null);
+      setMysteryDismissed(false);
       return;
     }
-    if (priv.mysteryOutcome) {
-      setMysteryHold({ choice: priv.mysteryChoice, outcome: priv.mysteryOutcome });
+    if (priv.prompt.type === 'mystery' && !priv.submittedMystery) {
+      setMysteryFlash(null);
+      setMysteryDismissed(false);
+      return;
+    }
+    if (priv.prompt.type === 'mystery' && priv.submittedMystery) {
+      setMysteryFlash(priv.mysteryChoice === 'skip' || priv.mysteryOutcome === 'skip' ? 'Skipped' : 'Starting Mystery Game…');
     }
   }, [sync]);
+
+  useEffect(() => {
+    if (!mysteryFlash) return;
+    const timer = window.setTimeout(() => {
+      setMysteryFlash(null);
+      setMysteryDismissed(true);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [mysteryFlash]);
 
   const rejoin = useCallback(() => {
     const token = loadPlayerToken(code);
@@ -102,7 +115,6 @@ export default function PlayerApp() {
         return;
       }
       setError(payload.message);
-      setMysteryReset((value) => value + 1);
     };
     const onSessionEnded = (payload: { reason: string }) => {
       if (payload.reason === 'replaced') {
@@ -493,25 +505,25 @@ export default function PlayerApp() {
         </>
       )}
 
-      {(prompt.type === 'mystery' || Boolean(mysteryHold?.outcome && !mysterySettled)) && (
+      {me?.isAlive && prompt.type === 'mystery' && !mysteryDismissed && (
         <section className="card mystery-panel p-4">
-          <h2 className="text-heading mb-1">Mystery Box</h2>
-          <p className="text-body mb-2">{prompt.type === 'mystery' ? prompt.message : 'Mystery Box'} · Flip 50/50 or Skip safe</p>
-          <MysteryCoin
-            submitted={prompt.type === 'mystery' ? priv.submittedMystery : true}
-            choice={priv.mysteryChoice ?? mysteryHold?.choice ?? null}
-            outcome={priv.mysteryOutcome ?? mysteryHold?.outcome ?? null}
-            resetToken={mysteryReset}
-            onFlip={() => socket.emit('player:mystery', { choice: 'flip' })}
+          <h2 className="text-heading mb-1">Mystery Game</h2>
+          <p className="text-body mb-2">Play to win this hex’s reward, or skip and leave it here.</p>
+          <MysteryGamePrompt
+            submitted={priv.submittedMystery}
+            choice={priv.mysteryChoice}
+            outcome={priv.mysteryOutcome}
+            kind={prompt.mysteryKind ?? priv.mysteryKind}
+            winCondition={prompt.message ?? 'Win the Mystery Game to earn this hex’s reward.'}
+            onPlay={() => socket.emit('player:mystery', { choice: 'play' })}
             onSkip={() => socket.emit('player:mystery', { choice: 'skip' })}
-            onSettled={() => setMysterySettled(true)}
           />
         </section>
       )}
 
       {prompt.type === 'duel_request' && (
         <Card title="Challenge a Duel">
-          <p className="text-body mb-3">You are alone. Request a duel with another player, or skip and play a solo game.</p>
+          <p className="text-body mb-3">You are alone. Request a duel with another player, or skip.</p>
           <div className="space-y-2">
             {(prompt.duelTargets ?? []).map((target) => (
               <button

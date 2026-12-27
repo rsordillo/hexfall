@@ -54,7 +54,7 @@ function playFeedCue(event: DamageEvent, role: AudioRole, playerId?: string): vo
     gameSounds.loss();
     return;
   }
-  if (event.text.includes('Mystery Box') && event.text.includes('supplies')) {
+  if (event.text.includes('Mystery Game') && event.text.includes('earned')) {
     if (role === 'host') gameSounds.mysteryReward();
     return;
   }

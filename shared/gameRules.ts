@@ -2,7 +2,7 @@ import type { MiniGameKind } from './types.ts';
 
 export const TAP_TO_START_MS = 15_000;
 export const DUEL_ACCEPT_MS = 10_000;
-export const MYSTERY_BOX_LIMIT = 2;
+export const MYSTERY_COOLDOWN_ROUNDS = 2;
 
 export const GAME_TITLES: Record<MiniGameKind, string> = {
   precision: 'Precision Stop',

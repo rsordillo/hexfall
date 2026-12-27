@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_MYSTERY_BOXES } from '../server/src/game/mysteryBox.ts';
 import { finishSummary, makeRoom, readyAll, skipSolos, stayAll } from './helpers.ts';
 
 function placeApart(room: ReturnType<typeof makeRoom>) {
@@ -45,13 +44,12 @@ describe('playtest fixes', () => {
     expect(room.miniGames[0]?.playerIds).toHaveLength(3);
   });
 
-  it('caps Mystery Boxes at two per player and only offers them alone on an empty hex', () => {
+  it('offers Mystery Games on later rounds when the hex has regenerated and the player is alone', () => {
     const room = makeRoom(3, 79);
     readyAll(room);
     placeApart(room);
     stayAll(room);
     expect(room.players.every((player) => player.mysteryOffered)).toBe(true);
-    expect(room.players.every((player) => player.mysteryBoxesUsed === 1)).toBe(true);
     skipSolos(room);
     if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
@@ -60,32 +58,9 @@ describe('playtest fixes', () => {
     placeApart(room);
     stayAll(room, 9_000);
     expect(room.players.every((player) => player.mysteryOffered)).toBe(true);
-    expect(room.players.every((player) => player.mysteryBoxesUsed === MAX_MYSTERY_BOXES)).toBe(true);
-    skipSolos(room, 10_000);
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(19_000);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(30_000);
-    finishSummary(room, 31_000);
-    readyAll(room, 32_000);
-    placeApart(room);
-    stayAll(room, 33_000);
-    expect(room.players.every((player) => player.mysteryOffered)).toBe(false);
-    expect(room.syncFor(room.players[0]!.id, false).private?.prompt.type).not.toBe('mystery');
   });
 
-  it('does not offer a Mystery Box on a first-visit resource hex or a contested hex', () => {
-    const room = makeRoom(3, 80);
-    readyAll(room);
-    for (const hex of room.map) {
-      hex.revealed = hex.q === 0 && hex.r === 0;
-      hex.tile = hex.q === 0 && hex.r === 0 ? 'safe' : 'wood';
-      hex.danger = false;
-    }
-    room.placePlayer(room.players[0]!.id, 1, 0);
-    room.placePlayer(room.players[1]!.id, -1, 0);
-    room.placePlayer(room.players[2]!.id, 0, 1);
-    stayAll(room);
-    expect(room.players.every((player) => player.mysteryOffered)).toBe(false);
-
+  it('does not offer a Mystery Game on a contested hex', () => {
     const contested = makeRoom(3, 81);
     readyAll(contested);
     contested.placePlayer(contested.players[0]!.id, 0, 0);
@@ -96,7 +71,7 @@ describe('playtest fixes', () => {
     expect(contested.players[1]!.mysteryOffered).toBe(false);
   });
 
-  it('always sends an active Mystery Box prompt with Flip and Skip available', () => {
+  it('always sends an active Mystery Game prompt with Play and Skip available', () => {
     const room = makeRoom(3, 82);
     readyAll(room);
     placeApart(room);
@@ -107,11 +82,10 @@ describe('playtest fixes', () => {
     expect(priv?.submittedMystery).toBe(false);
     expect(priv?.mysteryChoice).toBeNull();
     expect(priv?.mysteryOutcome).toBeNull();
-    expect(priv?.mysteryBoxesUsed).toBe(1);
-    expect(priv?.mysteryBoxesMax).toBe(2);
-    room.submitMystery(solo.id, 'flip');
+    expect(priv?.prompt.message).toMatch(/win/i);
+    room.submitMystery(solo.id, 'play');
     expect(room.syncFor(solo.id, false).private?.submittedMystery).toBe(true);
-    expect(['resources', 'challenge']).toContain(room.syncFor(solo.id, false).private?.mysteryOutcome);
+    expect(room.syncFor(solo.id, false).private?.mysteryOutcome).toBe('play');
   });
 
   it('records each player previous hex after movement resolves', () => {

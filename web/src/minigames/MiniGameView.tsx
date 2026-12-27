@@ -1226,7 +1226,7 @@ function CardHigherLowerGame({
       >
         {game.face.label}
       </div>
-      <p className="text-body text-center">{game.resultMessage ?? (game.yourTurn ? 'Will the next card be higher or lower?' : 'Wait for your turn')}</p>
+      <p className="text-body text-center">{game.resultMessage ?? (game.yourTurn ? (game.target ? `Reach ${game.target} in a row` : 'Will the next card be higher or lower?') : 'Wait for your turn')}</p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('higher')} className="btn btn-primary py-5">
           Higher

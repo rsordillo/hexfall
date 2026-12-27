@@ -7,6 +7,7 @@ const ITEMS: { label: string; fill: string; ink: string; Icon: typeof WoodIcon; 
   { label: 'Safe', fill: '#FEF08A', ink: '#713F12', Icon: CampIcon },
   { label: 'Danger', fill: '#FFFFFF', ink: '#991B1B', Icon: TrapIcon, outline: '#DC2626' },
   { label: 'Centre', fill: '#E9D5FF', ink: '#5B21B6', Icon: StarIcon },
+  { label: 'Mystery', fill: '#F5F3FF', ink: '#6D28D9', Icon: StarIcon },
 ];
 
 export default function TileLegend({ compact = false }: { compact?: boolean }) {

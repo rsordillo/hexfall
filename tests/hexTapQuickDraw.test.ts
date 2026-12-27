@@ -17,7 +17,8 @@ function forceKind(kind: MiniGameKind, mode: 'solo' | 'ffa' | '1v1') {
       room.placePlayer(room.players[2]!.id, -1, 0);
       stayAll(room);
       room.recentSoloKinds[room.players[0]!.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== kind);
-      room.submitMystery(room.players[0]!.id, 'open');
+      room.players[0]!.mysteryKind = kind;
+      room.submitMystery(room.players[0]!.id, 'play');
       skipSolos(room);
     } else if (mode === 'ffa') {
       for (const player of room.players) room.placePlayer(player.id, 0, 0);

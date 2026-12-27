@@ -55,14 +55,16 @@ describe('expanded banks and new mini-games', () => {
     expect(ALL_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['hex_tap', 'quick_draw', 'hot_potato', 'speed_tap', 'card_higher_lower']));
     expect(FFA_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['hex_tap', 'quick_draw', 'hot_potato', 'speed_tap', 'card_higher_lower']));
     expect(SOLO_MINI_GAME_KINDS).toContain('hex_tap');
-    expect(SOLO_MINI_GAME_KINDS).not.toContain('quick_draw');
+    expect(SOLO_MINI_GAME_KINDS).toContain('quick_draw');
     expect(DUEL_MINI_GAME_KINDS).toContain('tic_tac_toe');
     expect(DUEL_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['split_or_steal', 'connect_four', 'rps']));
     expect(FFA_MINI_GAME_KINDS).not.toContain('tic_tac_toe');
     expect(FFA_MINI_GAME_KINDS).not.toContain('split_or_steal');
     expect(FFA_MINI_GAME_KINDS).not.toContain('connect_four');
     expect(FFA_MINI_GAME_KINDS).not.toContain('rps');
-    expect(SOLO_MINI_GAME_KINDS).not.toContain('tic_tac_toe');
+    expect(SOLO_MINI_GAME_KINDS).toContain('tic_tac_toe');
+    expect(SOLO_MINI_GAME_KINDS).toContain('connect_four');
+    expect(SOLO_MINI_GAME_KINDS).toContain('card_higher_lower');
     const rng = createRng(99);
     let recent: typeof DUEL_MINI_GAME_KINDS = [];
     const picks: string[] = [];
@@ -74,7 +76,7 @@ describe('expanded banks and new mini-games', () => {
     }
     expect(new Set(picks).size).toBeGreaterThan(4);
     expect(FFA_MINI_GAME_KINDS).toContain('reaction');
-    expect(SOLO_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['memory', 'blind', 'precision', 'hex_tap', 'reaction']));
+    expect(SOLO_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['blind', 'precision', 'hex_tap', 'quick_draw', 'tic_tac_toe']));
     expect(SOLO_MINI_GAME_KINDS).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
   });
 
@@ -94,7 +96,7 @@ describe('expanded banks and new mini-games', () => {
     }
   });
 
-  it('does not start a trivia contest from a Mystery Box challenge', () => {
+  it('does not start a trivia contest from a Mystery Game', () => {
     const { room, solo, game } = (() => {
       for (let seed = 500; seed < 620; seed++) {
         const room = makeRoom(3, seed);
@@ -104,7 +106,7 @@ describe('expanded banks and new mini-games', () => {
         room.placePlayer(room.players[1]!.id, 1, 0);
         room.placePlayer(room.players[2]!.id, -1, 0);
         stayAll(room);
-        if (solo.mysteryOffered) room.submitMystery(solo.id, 'open');
+        if (solo.mysteryOffered) room.submitMystery(solo.id, 'play');
         skipSolos(room);
         resolveEncountersPeacefully(room);
         const game = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));

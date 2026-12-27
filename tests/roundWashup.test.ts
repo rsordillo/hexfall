@@ -149,7 +149,7 @@ describe('host round wash-up', () => {
     room.expirePhase(room.phaseEndsAt!);
 
     const state = room.toPublicState();
-    expect(state.roundWashup?.contests.length).toBeGreaterThan(0);
+    expect(state.roundWashup?.contests.length).toBe(0);
     expect(state.roundWashup?.collapsed).toEqual([state.map.find((hex) => hex.q === 0 && hex.r === 1)?.label]);
     expect(state.roundWashup?.changes).toContainEqual({ id: accuser!.id, livesLost: 0, livesGained: 1, shieldsUsed: 0 });
     expect(state.lastSummary.map((event) => event.text).join(' ')).not.toMatch(/accus|murderer/i);

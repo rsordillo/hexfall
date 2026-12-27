@@ -37,11 +37,13 @@ export const BRAWL_MINI_GAME_KINDS: MiniGameKind[] = [
 export const FFA_MINI_GAME_KINDS: MiniGameKind[] = BRAWL_MINI_GAME_KINDS;
 
 export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [
-  'hex_tap',
-  'blind',
+  'tic_tac_toe',
+  'connect_four',
   'precision',
-  'memory',
-  'reaction',
+  'card_higher_lower',
+  'hex_tap',
+  'quick_draw',
+  'blind',
 ];
 
 export function isQuizMiniGame(kind: MiniGameKind): boolean {

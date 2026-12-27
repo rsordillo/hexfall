@@ -35,8 +35,8 @@ export type RpsThrow = 'rock' | 'paper' | 'scissors';
 export type ConnectFourDisc = 'R' | 'Y';
 export type MiniGameMode = '1v1' | 'ffa' | 'brawl' | 'solo';
 export type EncounterChoice = 'truce' | 'fight';
-export type MysteryChoice = 'flip' | 'skip' | 'open';
-export type MysteryOutcome = 'resources' | 'challenge' | 'skip';
+export type MysteryChoice = 'play' | 'skip' | 'flip' | 'open';
+export type MysteryOutcome = 'play' | 'win' | 'lose' | 'skip';
 export type CraftItem = 'shield' | 'medkit' | 'doubleMove';
 export type PowerItem = 'shield' | 'extraLife' | 'doubleMove';
 
@@ -81,6 +81,7 @@ export interface PublicHex {
   danger: boolean;
   tile: TileKind | null;
   label: string;
+  mysteryAvailable: boolean;
 }
 
 export interface PublicPlayer {
@@ -222,6 +223,8 @@ export interface PublicMiniGame {
     face: { rank: number; suit: string; label: string };
     turnPlayerId: string | null;
     loserId: string | null;
+    streak?: number;
+    target?: number | null;
   };
   prompt?: string;
   progress?: string;
@@ -374,6 +377,8 @@ export interface CardHigherLowerPublic {
   lastGuess: 'higher' | 'lower' | null;
   lastResult: 'win' | 'lose' | 'push' | null;
   loserId: string | null;
+  streak?: number;
+  target?: number | null;
   resultMessage?: string;
 }
 
@@ -421,6 +426,8 @@ export interface PlayerPrompt {
     | 'lobby'
     | 'ready';
   message?: string;
+  mysteryKind?: MiniGameKind;
+  mysteryReward?: string;
   estimateReveal?: EstimateReveal;
   legalMoves?: Axial[];
   canStay?: boolean;
@@ -484,8 +491,8 @@ export interface PrivatePlayerState {
   submittedMystery: boolean;
   mysteryChoice: MysteryChoice | null;
   mysteryOutcome: MysteryOutcome | null;
-  mysteryBoxesUsed: number;
-  mysteryBoxesMax: number;
+  mysteryKind: MiniGameKind | null;
+  mysteryReward: string | null;
   submittedEncounter: boolean;
   submittedPoison: boolean;
   submittedMiniGame: boolean;

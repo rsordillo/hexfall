@@ -133,7 +133,7 @@ describe('gameplay wave', () => {
     expect(duel?.playerIds.sort()).toEqual([a!.id, b!.id].sort());
   });
 
-  it('declines a cross-hex duel and gives the lone players solo games', () => {
+  it('declines a cross-hex duel and leaves skipped Mystery Games unplayed', () => {
     const room = loneTrio(45);
     const [a, b, c] = room.players;
     room.requestDuel(a!.id, b!.id);
@@ -141,8 +141,7 @@ describe('gameplay wave', () => {
     try { room.skipDuelRequest(b!.id); } catch { /* declined already skipped challenger */ }
     try { room.skipDuelRequest(c!.id); } catch { /* optional */ }
     if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(20_000);
-    expect(room.miniGames.every((game) => game.mode === 'solo')).toBe(true);
-    expect(room.miniGames).toHaveLength(3);
+    expect(room.miniGames.filter((game) => game.mode === 'solo')).toHaveLength(0);
   });
 
   it('rejects a second duel request from a player who already accepted one', () => {

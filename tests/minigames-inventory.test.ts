@@ -15,7 +15,7 @@ function forceSoloChallenge(seedStart: number, kind: 'trivia' | 'estimate') {
     room.placePlayer(room.players[2]!.id, -1, 0);
     stayAll(room);
     room.recentSoloKinds[solo.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== kind);
-    room.submitMystery(solo.id, 'open');
+    room.submitMystery(solo.id, 'play');
     skipSolos(room);
     resolveEncountersPeacefully(room);
     const game = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
@@ -44,7 +44,7 @@ describe('trivia and estimate banks', () => {
 });
 
 describe('quiz rounds stay out of live play', () => {
-  it('never rolls trivia or estimate as a solo Mystery Box challenge', () => {
+  it('never rolls trivia or estimate as a solo Mystery Game', () => {
     expect(() => forceSoloChallenge(200, 'trivia')).toThrow(/Could not roll/);
     expect(() => forceSoloChallenge(300, 'estimate')).toThrow(/Could not roll/);
     expect(SOLO_MINI_GAME_KINDS).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
