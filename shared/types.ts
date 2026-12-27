@@ -67,6 +67,20 @@ export interface Resources {
   iron: number;
 }
 
+export type TradeOfferStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+
+export interface TradeOffer {
+  id: string;
+  groupId: string;
+  fromPlayerId: string;
+  toPlayerId: string;
+  toPlayerIds: string[];
+  offer: Resources;
+  request: Resources;
+  status: TradeOfferStatus;
+  createdAt: number;
+}
+
 export type Avatar =
   | { type: 'emoji'; value: string }
   | { type: 'photo'; dataUrl: string };
@@ -598,6 +612,7 @@ export interface PrivatePlayerState {
   submittedPoison: boolean;
   submittedMiniGame: boolean;
   miniGameAnswerReceived: boolean;
+  trades: TradeOffer[];
   matchStats: PlayerMatchStats;
   /** Murderer-only. Survivors never receive these fields. */
   poisonCooldownUntilRound?: number;
