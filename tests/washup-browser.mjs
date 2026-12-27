@@ -367,37 +367,44 @@ try {
   await tribute.getByText(fallen.name, { exact: true }).waitFor();
   await host.keyboard.press('Escape');
   await tribute.waitFor({ state: 'hidden' });
-  const continueButton = host.getByRole('button', { name: 'Continue', exact: true });
   await host.locator('#host-continue:focus').waitFor({ timeout: 1000 });
   await washup.getByText('What changed', { exact: true }).waitFor();
   assert.equal(await board.count(), 0);
-  assert.equal(room.phaseEndsAt, null);
+  assert.equal(room.showdown, true);
+  assert.equal(room.living().length, 2);
+  assert.notEqual(room.phaseEndsAt, null);
+  // Keep the recap up long enough to reconnect, but not long enough to replay tribute.
   room.phaseEndsAt = Date.now() + 5500;
   await host.reload();
   await washup.waitFor({ timeout: 5000 });
   assert.equal(await tribute.count(), 0, 'Late reconnects should show the recap rather than a cut-short tribute');
-  room.phaseEndsAt = null;
-  await continueButton.press('Enter');
+  await host.getByRole('button', { name: 'Skip', exact: true }).click();
   await waitForPhase(room, 'MINIGAMES_AND_BOXES');
-  assert.equal(room.showdown, true);
-  assert.equal(room.living().length, 2);
   await host.getByText('SHOWDOWN', { exact: true }).waitFor({ timeout: 3000 });
   for (let i = 0; i < 16 && room.phase !== 'GAME_OVER'; i++) {
     if (room.phase === 'MINIGAMES_AND_BOXES') await skip.click();
+    if (room.phase === 'GAME_OVER') break;
     if (i === 0 && !room.winnerId) {
       await waitForPhase(room, 'ROUND_SUMMARY_AND_COLLAPSE');
+      room.phaseEndsAt = Date.now() + 5500;
       await host.reload();
       await washup.waitFor({ timeout: 5000 });
       assert.equal(await tribute.count(), 0, 'Reconnecting must not replay a previous round’s tribute');
     }
     await host.emulateMedia({ reducedMotion: 'reduce' });
-    await washup.getByText('What changed', { exact: true }).waitFor({ timeout: 4000 });
-    await host.getByRole('button', { name: 'Continue', exact: true }).click();
+    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
+      await washup.getByText('What changed', { exact: true }).waitFor({ timeout: 4000 });
+      await host.getByRole('button', { name: 'Skip', exact: true }).click();
+    }
     if (room.winnerId) await waitForPhase(room, 'GAME_OVER');
     else await waitForPhase(room, 'MINIGAMES_AND_BOXES');
   }
   await waitForPhase(room, 'GAME_OVER');
   await host.getByRole('button', { name: 'Play again', exact: true }).waitFor();
+  await host.locator('[data-winner-celebration="true"]').waitFor({ timeout: 3000 });
+  await host.getByText('CHAMPION', { exact: true }).waitFor();
+  assert.equal(await host.getByText('SHOWDOWN', { exact: true }).count(), 0);
+  assert.equal(await host.getByText('Get ready', { exact: true }).count(), 0);
   await phone.close();
   phones.forEach(({ socket }) => socket.disconnect());
   for (let i = 0; i < 250 && backend.io.sockets.sockets.size > 1; i++) await delay(20);

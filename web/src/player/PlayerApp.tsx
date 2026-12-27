@@ -44,8 +44,9 @@ import {
   phoneNeedsAction,
 } from '../components/GameVisuals';
 import EncounterBanner from '../components/EncounterBanner';
-import ConfettiBurst from '../components/ConfettiBurst';
+import WinnerCelebration from '../components/WinnerCelebration';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
+import { stopVictoryFanfare } from '../lib/victoryFanfare';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -158,6 +159,7 @@ export default function PlayerApp() {
       setError(payload.message);
     };
     const onSessionEnded = (payload: { reason: string }) => {
+      stopVictoryFanfare();
       if (payload.reason === 'replaced') {
         setSessionEnded('This seat opened in another tab.');
         return;
@@ -500,10 +502,14 @@ export default function PlayerApp() {
         </>}
       </div>
 
-      {pub.phase !== 'LOBBY' && prompt.type !== 'role' && prompt.type !== 'minigame' && (
+      {pub.phase !== 'LOBBY' && pub.phase !== 'GAME_OVER' && prompt.type !== 'role' && prompt.type !== 'minigame' && (
         <div className="mb-3">
           <FallenRow players={pub.players} />
         </div>
+      )}
+
+      {pub.phase === 'GAME_OVER' && (
+        <WinnerCelebration pub={pub} muted={muted} youId={priv.playerId} variant="phone" />
       )}
 
       {prompt.type === 'move' && (
@@ -735,7 +741,7 @@ export default function PlayerApp() {
 
       {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory' || prompt.miniGame?.kind === 'guess_nearest' || prompt.miniGame?.kind === 'estimate') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} players={pub.players} />}
       {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && prompt.miniGame?.kind !== 'guess_nearest' && prompt.miniGame?.kind !== 'estimate' && <LockedCard received={priv.miniGameAnswerReceived} />}
-      {prompt.type === 'wait' && !prompt.encounterPartners?.length && pub.phase !== 'REVEAL_AND_BOX' && <Card title="Wait">{prompt.message}</Card>}
+      {pub.phase !== 'GAME_OVER' && prompt.type === 'wait' && !prompt.encounterPartners?.length && pub.phase !== 'REVEAL_AND_BOX' && <Card title="Wait">{prompt.message}</Card>}
       {(prompt.type === 'summary' || prompt.type === 'ready' || prompt.type === 'spectate') && (priv.roundResults?.length ?? 0) > 0 && (
         <div className="mb-3 grid gap-3" data-round-results="true">
           <h2 className="text-heading">Your round results</h2>
@@ -759,21 +765,7 @@ export default function PlayerApp() {
           </div>
         </Card>
       )}
-      {prompt.type === 'spectate' && <Card title="Out">Watch the board</Card>}
-      {pub.phase === 'GAME_OVER' && (
-        <Card title="Done">
-          <div className="champion-podium relative min-h-16">
-            <ConfettiBurst active />
-            Match over
-          </div>
-          {(pub.murdererReveals?.length ? pub.murdererReveals : pub.murdererReveal ? [pub.murdererReveal] : []).length > 0 && (
-            <p className="text-body mt-3">
-              {(pub.murdererReveals?.length ?? 0) > 1 ? 'Murderers: ' : 'Murderer: '}
-              {(pub.murdererReveals?.length ? pub.murdererReveals : pub.murdererReveal ? [pub.murdererReveal] : []).map((reveal) => reveal.name).join(', ')}
-            </p>
-          )}
-        </Card>
-      )}
+      {pub.phase !== 'GAME_OVER' && prompt.type === 'spectate' && <Card title="Out">Watch the board</Card>}
 
       {drawer && (
         <div className="fixed inset-0 z-20 bg-black/20 p-4" onClick={() => setDrawer(false)}>
