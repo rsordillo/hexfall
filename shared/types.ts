@@ -261,6 +261,9 @@ export interface MemoryPublic {
   sequence: number[];
   flashMs: number;
   tileCount: number;
+  introMs: number;
+  stepOnMs: number;
+  stepOffMs: number;
 }
 
 export interface MathPublic {

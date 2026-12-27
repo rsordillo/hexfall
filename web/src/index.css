@@ -729,6 +729,11 @@ button, input {
 .hex-tap-pop.is-good { color: #166534; }
 .hex-tap-pop.is-bad { color: #7f1d1d; }
 
+.memory-tile.is-lit {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px #166534, 0 0 18px rgba(22, 163, 74, 0.5);
+}
+
 @keyframes hex-tap-pop {
   0% { transform: scale(1); }
   40% { transform: scale(1.12); }

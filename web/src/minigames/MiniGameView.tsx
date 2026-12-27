@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, PlayerPrompt } from '@shared/types';
 import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { socket } from '../lib/socket';
+import { gameSounds } from '../lib/gameSounds';
 import HexTapGame from './HexTapGame';
 
 const FEEDBACK_MS = 1100;
@@ -137,7 +138,10 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
       <MemoryFlash
         gameId={game.id}
         sequence={game.memory?.sequence ?? []}
-        flashMs={game.memory?.flashMs ?? 2500}
+        flashMs={game.memory?.flashMs ?? 6140}
+        introMs={game.memory?.introMs ?? 2500}
+        stepOnMs={game.memory?.stepOnMs ?? 420}
+        stepOffMs={game.memory?.stepOffMs ?? 100}
         remainingMs={game.remainingMs}
         durationMs={game.durationMs}
         feedback={game.answerFeedback}
@@ -493,6 +497,9 @@ function MemoryFlash({
   gameId,
   sequence,
   flashMs,
+  introMs,
+  stepOnMs,
+  stepOffMs,
   remainingMs,
   durationMs,
   feedback,
@@ -500,67 +507,105 @@ function MemoryFlash({
   gameId: string;
   sequence: number[];
   flashMs: number;
+  introMs: number;
+  stepOnMs: number;
+  stepOffMs: number;
   remainingMs: number;
   durationMs: number;
   feedback?: AnswerFeedback;
 }) {
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
-  const gate = useStarted(gameId);
-  const [phase, setPhase] = useState<'flash' | 'input'>(alreadyElapsed >= flashMs ? 'input' : 'flash');
-  const [lit, setLit] = useState<number | null>(null);
+  const stepMs = Math.max(1, stepOnMs + stepOffMs);
+  const watchMs = Math.max(flashMs, introMs + sequence.length * stepMs);
+  const clock = useRef({ gameId, origin: performance.now() - alreadyElapsed });
+  if (clock.current.gameId !== gameId) {
+    clock.current = { gameId, origin: performance.now() - alreadyElapsed };
+  }
+  const [elapsed, setElapsed] = useState(alreadyElapsed);
   const [step, setStep] = useState(0);
-  const started = useRef(performance.now());
   const locked = useRef(false);
+  const lastCue = useRef<string>('');
 
   useEffect(() => {
-    if (!gate.started) return;
-    if (phase !== 'flash' || sequence.length === 0) {
-      setPhase('input');
-      started.current = performance.now();
+    setElapsed(performance.now() - clock.current.origin);
+    setStep(0);
+    locked.current = false;
+    lastCue.current = '';
+  }, [gameId]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setElapsed(performance.now() - clock.current.origin);
+    }, 40);
+    return () => window.clearInterval(id);
+  }, [gameId]);
+
+  const phase: 'ready' | 'watch' | 'input' =
+    sequence.length === 0 || elapsed >= watchMs ? 'input' : elapsed < introMs ? 'ready' : 'watch';
+  const watchOffset = Math.max(0, elapsed - introMs);
+  const watchIndex = phase === 'watch' ? Math.min(sequence.length - 1, Math.floor(watchOffset / stepMs)) : -1;
+  const lit =
+    phase === 'watch' && watchIndex >= 0 && watchOffset - watchIndex * stepMs < stepOnMs
+      ? (sequence[watchIndex] ?? null)
+      : null;
+  const countdown = Math.max(1, Math.ceil(((introMs - elapsed) / introMs) * 3));
+
+  useEffect(() => {
+    if (phase === 'ready') {
+      const cue = `ready-${countdown}`;
+      if (lastCue.current !== cue) {
+        lastCue.current = cue;
+        gameSounds.memoryCue();
+      }
       return;
     }
-    const each = flashMs / sequence.length;
-    let i = 0;
-    setLit(sequence[0] ?? null);
-    const id = window.setInterval(() => {
-      i += 1;
-      if (i >= sequence.length) {
-        window.clearInterval(id);
-        setLit(null);
-        setPhase('input');
-        started.current = performance.now();
-        return;
+    if (phase === 'watch' && lit !== null) {
+      const cue = `watch-${watchIndex}`;
+      if (lastCue.current !== cue) {
+        lastCue.current = cue;
+        gameSounds.memoryStep(lit);
       }
-      setLit(sequence[i] ?? null);
-    }, each);
-    return () => window.clearInterval(id);
-  }, [flashMs, gate.started, phase, sequence]);
-
-  if (!gate.started) {
-    return <StartGate title="Memory Flash" rule={GAME_RULES.memory} onStart={gate.start} />;
-  }
+    }
+  }, [countdown, lit, phase, watchIndex]);
 
   const tap = (tile: number) => {
     if (phase !== 'input' || locked.current) return;
     const next = step + 1;
     setStep(next);
+    gameSounds.unlock();
     socket.emit('player:minigame', {
       gameId,
       memoryTap: tile,
-      elapsedMs: alreadyElapsed + (performance.now() - started.current),
+      elapsedMs: performance.now() - clock.current.origin,
     });
     if (tile !== sequence[step] || next >= sequence.length) locked.current = true;
   };
+
+  const prompt =
+    phase === 'ready'
+      ? GAME_RULES.memory
+      : phase === 'watch'
+        ? `Watch carefully... ${Math.max(1, watchIndex + 1)} / ${sequence.length}`
+        : `Your turn! Repeat the ${sequence.length}-box pattern`;
 
   return (
     <section className="card space-y-4 p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-heading">Memory Flash</h2>
         <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
-          {phase === 'flash' ? 'Watch' : `${Math.min(step + 1, sequence.length)} / ${sequence.length}`}
+          {phase === 'ready' ? 'Get ready' : phase === 'watch' ? `${Math.max(1, watchIndex + 1)} / ${sequence.length}` : `${step} / ${sequence.length}`}
         </span>
       </div>
-      <GameRule text={GAME_RULES.memory} />
+      {phase !== 'ready' && <p className="text-body">{GAME_RULES.memory}</p>}
+      <p className="text-heading" aria-live="polite">{prompt}</p>
+      {phase === 'ready' && (
+        <p className="text-display text-center" aria-label={`Starting in ${countdown}`}>{countdown}</p>
+      )}
+      {phase === 'input' && (
+        <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
+          {step} / {sequence.length} tapped
+        </p>
+      )}
       <div className="grid grid-cols-3 gap-2">
         {MEMORY_COLORS.map((color, tile) => (
           <button
@@ -568,7 +613,7 @@ function MemoryFlash({
             type="button"
             disabled={phase !== 'input' || locked.current}
             onClick={() => tap(tile)}
-            className="aspect-square rounded-2xl border border-zinc-200"
+            className={`memory-tile aspect-square rounded-2xl border border-zinc-200${lit === tile ? ' is-lit' : ''}`}
             style={{
               background:
                 feedback?.memoryTap === tile
@@ -578,9 +623,9 @@ function MemoryFlash({
                   : lit === tile
                     ? '#16A34A'
                     : color,
-              opacity: phase === 'flash' && lit !== tile ? 0.55 : 1,
+              opacity: phase !== 'input' && lit !== tile ? 0.55 : 1,
             }}
-            aria-label={`Tile ${tile + 1}`}
+            aria-label={`Box ${tile + 1}`}
           />
         ))}
       </div>
