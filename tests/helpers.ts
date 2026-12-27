@@ -83,6 +83,22 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
         if (game.kind === 'precision') game.results[id] = 1000;
         if (game.kind === 'blind') game.results[id] = 10000;
         if (game.kind === 'reaction') game.results[id] = 9000;
+        if (game.kind === 'tic_tac_toe' && game.ticTacToe) {
+          game.ticTacToe.winnerId = id;
+          game.results[id] = 1;
+        }
+        if (game.kind === 'connect_four' && game.connectFour) {
+          game.connectFour.winnerId = id;
+          game.results[id] = 1;
+        }
+        if (game.kind === 'card_higher_lower' && game.cardHigherLower) {
+          game.cardHigherLower.streak = game.cardHigherLower.target ?? 3;
+          game.results[id] = 1;
+        }
+        if (game.kind === 'quick_draw' && game.quickDraw) {
+          game.quickDraw.taps[id] = 200;
+          game.results[id] = 9800;
+        }
       }
       game.submitted[id] = true;
       game.submittedAt[id] = now;

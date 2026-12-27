@@ -19,6 +19,7 @@ export interface MapHex {
   revealed: boolean;
   collapsed: boolean;
   cracking: boolean;
+  mysteryAvailableAtRound: number;
 }
 
 export function hexKey(q: number, r: number): string {
@@ -177,6 +178,7 @@ export function generateMap(rng: Rng, playerCount = 6): MapHex[] {
       revealed: false,
       collapsed: !activeKeys.has(hexKey(c.q, c.r)),
       cracking: false,
+      mysteryAvailableAtRound: 1,
     };
   });
 }

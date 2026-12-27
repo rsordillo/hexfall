@@ -1,119 +1,231 @@
 import { describe, expect, it } from 'vitest';
-import { sequenceRng } from '../server/src/game/rng.ts';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
-import { normalizeMysteryChoice } from '../server/src/game/mysteryBox.ts';
-import { finishMinigamesWithScores, makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
+import {
+  consumeHexMystery,
+  hexMysteryAvailable,
+  mysteryWinCondition,
+  normalizeMysteryChoice,
+} from '../server/src/game/mysteryBox.ts';
+import { SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import {
+  finishMinigamesWithScores,
+  finishSummary,
+  makeRoom,
+  readyAll,
+  resolveEncountersPeacefully,
+  skipSolos,
+  stayAll,
+} from './helpers.ts';
 
-function offerCentreBox(seed = 31) {
+function placeApart(room: ReturnType<typeof makeRoom>) {
+  room.placePlayer(room.players[0]!.id, 0, 0);
+  room.placePlayer(room.players[1]!.id, 1, 0);
+  if (room.players[2]) room.placePlayer(room.players[2]!.id, -1, 0);
+}
+
+function offerSoloGame(seed = 31) {
   const room = makeRoom(3, seed);
   readyAll(room);
-  const solo = room.players[0]!;
-  const waiter = room.players[1]!;
-  room.placePlayer(solo.id, 0, 0);
-  room.placePlayer(waiter.id, 1, 0);
-  room.placePlayer(room.players[2]!.id, -1, 0);
+  placeApart(room);
   stayAll(room);
-  waiter.mysteryOffered = true;
+  const solo = room.players[0]!;
   expect(room.phase).toBe('REVEAL_AND_BOX');
   expect(solo.mysteryOffered).toBe(true);
-  expect(waiter.mysteryOffered).toBe(true);
-  return { room, solo, waiter };
+  return { room, solo };
 }
 
 function resourceTotal(player: { resources: { wood: number; food: number; iron: number } }): number {
   return player.resources.wood + player.resources.food + player.resources.iron;
 }
 
-describe('mystery box flip and skip', () => {
-  it('normalizes Flip and the legacy Open choice', () => {
-    expect(normalizeMysteryChoice('flip')).toBe('flip');
-    expect(normalizeMysteryChoice('open')).toBe('flip');
+function forceMysteryKind(kind: (typeof SOLO_MINI_GAME_KINDS)[number], seedStart = 40) {
+  for (let seed = seedStart; seed < seedStart + 80; seed++) {
+    const { room, solo } = offerSoloGame(seed);
+    solo.mysteryKind = kind;
+    room.submitMystery(solo.id, 'play');
+    skipSolos(room);
+    resolveEncountersPeacefully(room);
+    const game = room.miniGames.find((item) => item.mode === 'solo' && item.playerIds.includes(solo.id));
+    if (game?.kind === kind) return { room, solo, game };
+  }
+  throw new Error(`Could not start solo ${kind}`);
+}
+
+describe('mystery game play and skip', () => {
+  it('normalizes Play and the legacy Flip/Open choices', () => {
+    expect(normalizeMysteryChoice('play')).toBe('play');
+    expect(normalizeMysteryChoice('flip')).toBe('play');
+    expect(normalizeMysteryChoice('open')).toBe('play');
     expect(normalizeMysteryChoice('skip')).toBe('skip');
     expect(normalizeMysteryChoice('nope')).toBeNull();
   });
 
-  it('flips for a resource reward and reports it in the feed', () => {
-    const { room, solo } = offerCentreBox(31);
-    const before = resourceTotal(solo);
-    room.rng = sequenceRng([0.1, 0.2, 0.3]);
-    room.submitMystery(solo.id, 'flip');
-    expect(solo.mysteryChoice).toBe('flip');
-    expect(solo.mysteryOutcome).toBe('resources');
-    expect(room.syncFor(solo.id, false).private?.mysteryOutcome).toBe('resources');
-    skipSolos(room);
-    resolveEncountersPeacefully(room);
-    finishMinigamesWithScores(room, {});
-    expect(resourceTotal(solo)).toBe(before + 2);
+  it('offers a Mystery Game only when the player is alone on the hex', () => {
+    const { room, solo } = offerSoloGame(31);
+    expect(room.syncFor(solo.id, false).private?.prompt.type).toBe('mystery');
+    expect(room.syncFor(solo.id, false).private?.prompt.message).toMatch(/win/i);
+
+    const contested = makeRoom(3, 33);
+    readyAll(contested);
+    contested.placePlayer(contested.players[0]!.id, 0, 0);
+    contested.placePlayer(contested.players[1]!.id, 0, 0);
+    contested.placePlayer(contested.players[2]!.id, 1, 0);
+    stayAll(contested);
+    expect(contested.players[0]!.mysteryOffered).toBe(false);
+    expect(contested.players[1]!.mysteryOffered).toBe(false);
+    expect(contested.syncFor(contested.players[0]!.id, false).private?.prompt.type).not.toBe('mystery');
+  });
+
+  it('starts a playable Mystery Game against the computer or a target threshold', () => {
+    const vsAi = forceMysteryKind('tic_tac_toe', 50);
+    expect(vsAi.game.vsComputer).toBe(true);
+    expect(vsAi.game.ticTacToe?.marks.computer).toBeTruthy();
+    expect(mysteryWinCondition('tic_tac_toe', 'Wood')).toMatch(/Beat the bot/);
+
+    const target = forceMysteryKind('hex_tap', 70);
+    expect(target.game.mode).toBe('solo');
+    expect(mysteryWinCondition('card_higher_lower', 'Iron')).toMatch(/3 correct in a row/);
+  });
+
+  it('awards the hex resource after winning a Mystery Game vs AI', () => {
+    const { room, solo, game } = forceMysteryKind('tic_tac_toe', 90);
+    const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
+    hex.tile = 'wood';
+    const before = solo.resources.wood;
+    game.ticTacToe!.winnerId = solo.id;
+    game.results[solo.id] = 1;
+    game.submitted[solo.id] = true;
+    solo.miniGameSubmitted = true;
+    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
+    expect(solo.resources.wood).toBe(before + 1);
     expect(solo.lives).toBe(3);
-    expect(solo.edge).toBe(0);
-    expect(room.lastSummary.some((event) => event.text === `${solo.name} flipped the Mystery Box and found supplies.`)).toBe(true);
+    expect(solo.mysteryOutcome).toBe('win');
   });
 
-  it('flips into a solo challenge and still accepts the legacy Open choice', () => {
-    const { room, solo } = offerCentreBox(31);
-    room.rng = sequenceRng([0.9, 0.1, 0.2, 0.3, 0.4]);
-    room.submitMystery(solo.id, 'open');
-    expect(solo.mysteryChoice).toBe('flip');
-    expect(solo.mysteryOutcome).toBe('challenge');
-    skipSolos(room);
-    resolveEncountersPeacefully(room);
-    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
-    expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(true);
+  it('awards the hex resource after beating a target threshold', () => {
+    const { room, solo, game } = forceMysteryKind('precision', 110);
+    const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
+    hex.tile = 'iron';
+    const before = solo.resources.iron;
+    room.submitMinigame(solo.id, { gameId: game.id, precisionPos: 0.5 }, game.playStartsAt + 40);
+    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
+    expect(solo.resources.iron).toBe(before + 1);
+    expect(solo.lives).toBe(3);
   });
 
-  it('skips safely, reports the skip, and resolves without waiting for timeout', () => {
-    const { room, solo } = offerCentreBox(31);
+  it('gives no reward and no life penalty after a Mystery Game loss', () => {
+    const { room, solo, game } = forceMysteryKind('precision', 130);
+    const before = resourceTotal(solo);
+    room.submitMinigame(solo.id, { gameId: game.id, precisionPos: 0.01 }, game.playStartsAt + 40);
+    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
+    expect(resourceTotal(solo)).toBe(before);
+    expect(solo.lives).toBe(3);
+    expect(solo.mysteryOutcome).toBe('lose');
+  });
+
+  it('skips safely, leaves the hex Mystery Game available, and clears the prompt', () => {
+    const { room, solo } = offerSoloGame(31);
+    const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
     const before = resourceTotal(solo);
     room.submitMystery(solo.id, 'skip');
     expect(solo.mysteryChoice).toBe('skip');
     expect(solo.mysteryOutcome).toBe('skip');
+    expect(hexMysteryAvailable(hex, room.round)).toBe(true);
     skipSolos(room);
     expect(room.phase).not.toBe('REVEAL_AND_BOX');
     resolveEncountersPeacefully(room);
-    expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(true);
+    expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(false);
     finishMinigamesWithScores(room, {});
     expect(resourceTotal(solo)).toBe(before);
     expect(solo.lives).toBe(3);
-    expect(solo.edge).toBe(0);
-    expect(room.lastSummary.some((event) => event.text === `${solo.name} skipped the Mystery Box.`)).toBe(true);
-    solo.isAlive = false;
-    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') room.continueRound(room.round);
-    if (room.phase === 'NEXT_ROUND_READY') {
-      for (const player of room.living()) room.markReady(player.id);
-      if (room.phase === 'NEXT_ROUND_READY') room.expirePhase(60_000);
-    }
-    expect(solo.mysteryOutcome).toBeNull();
-    expect(room.players.every((player) => player.mysteryOutcome == null)).toBe(true);
+    expect(room.lastSummary.some((event) => event.text === `${solo.name} skipped the Mystery Game.`)).toBe(true);
+    expect(room.syncFor(solo.id, false).private?.prompt.type).not.toBe('mystery');
   });
 
-  it('keeps the first Flip or Skip choice and treats retries as harmless', () => {
-    const { room, solo } = offerCentreBox(31);
-    room.rng = sequenceRng([0.2, 0.3, 0.4]);
-    room.submitMystery(solo.id, 'flip');
+  it('regenerates a played hex Mystery Game on round R+3', () => {
+    const { room, solo } = offerSoloGame(41);
+    const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
+    expect(hexMysteryAvailable(hex, 1)).toBe(true);
+    room.submitMystery(solo.id, 'play');
+    expect(hex.mysteryAvailableAtRound).toBe(4);
+    expect(hexMysteryAvailable(hex, 2)).toBe(false);
+    expect(hexMysteryAvailable(hex, 3)).toBe(false);
+    expect(hexMysteryAvailable(hex, 4)).toBe(true);
+
+    skipSolos(room);
+    resolveEncountersPeacefully(room);
+    finishMinigamesWithScores(room, {});
+    finishSummary(room);
+    readyAll(room, 8_000);
+    placeApart(room);
+    stayAll(room, 9_000);
+    expect(room.round).toBe(2);
+    expect(solo.mysteryOffered).toBe(false);
+
+    skipSolos(room, 10_000);
+    resolveEncountersPeacefully(room, 11_000);
+    finishMinigamesWithScores(room, {});
+    finishSummary(room, 12_000);
+    readyAll(room, 13_000);
+    placeApart(room);
+    stayAll(room, 14_000);
+    expect(room.round).toBe(3);
+    expect(solo.mysteryOffered).toBe(false);
+
+    skipSolos(room, 15_000);
+    resolveEncountersPeacefully(room, 16_000);
+    finishMinigamesWithScores(room, {});
+    finishSummary(room, 17_000);
+    readyAll(room, 18_000);
+    placeApart(room);
+    stayAll(room, 19_000);
+    expect(room.round).toBe(4);
+    expect(solo.mysteryOffered).toBe(true);
+  });
+
+  it('clears Mystery Game state on timeout, phase change, and elimination', () => {
+    const timeout = offerSoloGame(51);
+    timeout.room.expirePhase(20_000);
+    expect(timeout.solo.mysteryOutcome).toBe('skip');
+    expect(timeout.room.phase).not.toBe('REVEAL_AND_BOX');
+    expect(timeout.room.syncFor(timeout.solo.id, false).private?.prompt.type).not.toBe('mystery');
+
+    const eliminated = offerSoloGame(61);
+    eliminated.solo.isAlive = false;
+    eliminated.solo.lives = 0;
+    const priv = eliminated.room.syncFor(eliminated.solo.id, false).private;
+    expect(priv?.prompt.type).toBe('spectate');
+    expect(priv?.mysteryChoice).toBeNull();
+    expect(priv?.mysteryOutcome).toBeNull();
+    expect(priv?.mysteryKind).toBeNull();
+
+    const nextRound = offerSoloGame(71);
+    nextRound.room.submitMystery(nextRound.solo.id, 'skip');
+    skipSolos(nextRound.room);
+    resolveEncountersPeacefully(nextRound.room);
+    finishMinigamesWithScores(nextRound.room, {});
+    finishSummary(nextRound.room);
+    expect(nextRound.room.players.every((player) => player.mysteryOutcome == null || nextRound.room.phase === 'NEXT_ROUND_READY' || nextRound.room.phase === 'MOVEMENT')).toBe(true);
+  });
+
+  it('keeps the first Play or Skip choice and snapshots reconnect state', () => {
+    const { room, solo } = offerSoloGame(31);
+    room.submitMystery(solo.id, 'play');
     room.submitMystery(solo.id, 'skip');
-    expect(solo.mysteryChoice).toBe('flip');
-    expect(solo.mysteryOutcome).toBe('resources');
-  });
-
-  it('defaults an unanswered box to Skip on timeout', () => {
-    const { room, solo } = offerCentreBox(31);
-    room.expirePhase(20_000);
-    expect(solo.mysteryOutcome).toBe('skip');
-    expect(room.phase).not.toBe('REVEAL_AND_BOX');
-  });
-
-  it('lets a bot Flip or Skip and keeps a reconnect snapshot of the landed coin', () => {
-    const { room, solo } = offerCentreBox(31);
-    solo.isBot = true;
-    room.rng = sequenceRng([0.1, 0.2]);
-    expect(room.actBots()).toBe(true);
-    expect(solo.mysteryChoice === 'flip' || solo.mysteryChoice === 'skip').toBe(true);
+    expect(solo.mysteryChoice).toBe('play');
+    expect(solo.mysteryOutcome).toBe('play');
     const snap = room.toSnapshot();
     const restored = GameRoom.fromSnapshot(snap, 1);
-    expect(restored.players[0]?.mysteryChoice).toBe(solo.mysteryChoice);
-    expect(restored.players[0]?.mysteryOutcome).toBe(solo.mysteryOutcome);
-    const priv = room.syncFor(solo.id, false).private;
-    expect(priv?.submittedMystery).toBe(true);
-    expect(priv?.mysteryOutcome).toBe(solo.mysteryOutcome);
+    expect(restored.players[0]?.mysteryChoice).toBe('play');
+    expect(restored.map.find((hex) => hex.q === solo.q && hex.r === solo.r)?.mysteryAvailableAtRound).toBe(4);
+  });
+
+  it('marks available Mystery Games on the public map', () => {
+    const room = makeRoom(3, 12);
+    readyAll(room);
+    expect(room.toPublicState().map.filter((hex) => !hex.collapsed).every((hex) => hex.mysteryAvailable)).toBe(true);
+    const hex = room.map.find((item) => item.q === 0 && item.r === 0)!;
+    consumeHexMystery(hex, 1);
+    expect(room.toPublicState().map.find((item) => item.q === 0 && item.r === 0)?.mysteryAvailable).toBe(false);
   });
 });

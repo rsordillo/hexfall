@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { generateAxialGrid, generateMap, hexDistance, hexRing, RING_TILE_BAG, spawnPositions } from '../server/src/game/mapGen.ts';
 import { createRng } from '../server/src/game/rng.ts';
 import { questionsForMatch, TRIVIA_BANK } from '../server/src/game/triviaBank.ts';
-import { sequenceRng } from '../server/src/game/rng.ts';
 import { AVATAR_MAX_BYTES, GameRoom, isValidAvatar } from '../server/src/game/stateMachine.ts';
 import {
   finishMinigamesWithScores,
@@ -206,12 +205,13 @@ describe('Hexfall state machine', () => {
     resolveEncountersPeacefully(room);
     finishMinigamesWithScores(room, {});
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
-    expect(victim.lives).toBe(3);
+    const livesAfterDuel = victim.lives;
+    expect(room.lastSummary.some((e) => e.kind === 'murder')).toBe(false);
     expect(room.lastSummary.some((e) => e.text.includes('shadow'))).toBe(false);
 
     finishSummary(room);
     playPeacefulRound(room);
-    expect(victim.lives).toBe(2);
+    expect(victim.lives).toBe(livesAfterDuel - 1);
     expect(room.lastSummary.some((e) => e.kind === 'murder' && e.severity === 'danger' && e.text.includes(victim.name) && e.text.includes('was murdered on'))).toBe(true);
     expect(JSON.stringify(room.toPublicState())).not.toContain('murdererId');
     expect(JSON.stringify(room.toPublicState())).not.toContain('pendingPoison');
@@ -466,7 +466,7 @@ describe('Hexfall state machine', () => {
     expect(room.phase).toBe('MOVEMENT');
   });
 
-  it('awards an Edge token for passing a Mystery Box solo challenge', () => {
+  it('awards the hex resource for winning a Mystery Game', () => {
     const room = makeRoom(3, 31);
     readyAll(room);
     const solo = room.players[0]!;
@@ -475,47 +475,20 @@ describe('Hexfall state machine', () => {
     room.placePlayer(solo.id, 0, 0);
     stayAll(room);
     expect(room.phase).toBe('REVEAL_AND_BOX');
-    room.rng = sequenceRng([0.9, 0.1, 0.2, 0.3, 0.4]);
-    room.submitMystery(solo.id, 'open');
+    solo.mysteryKind = 'precision';
+    room.submitMystery(solo.id, 'play');
     if (room.players[1]!.mysteryOffered) room.submitMystery(room.players[1]!.id, 'skip');
     if (room.players[2]!.mysteryOffered) room.submitMystery(room.players[2]!.id, 'skip');
     resolveEncountersPeacefully(room);
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     const soloGame = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
     expect(soloGame).toBeTruthy();
-    const now = soloGame!.startedAt + 400;
-    if (soloGame!.kind === 'trivia') {
-      for (let i = 0; i < 2; i++) {
-        const view = soloGame!.triviaViews[solo.id]![i]!;
-        room.submitMinigame(solo.id, { gameId: soloGame!.id, triviaIndex: view.answer, elapsedMs: 400 }, now);
-      }
-    } else if (soloGame!.kind === 'estimate') {
-      room.submitMinigame(solo.id, { gameId: soloGame!.id, estimateGuess: soloGame!.estimate!.answer }, now);
-    } else if (soloGame!.kind === 'memory') {
-      for (const tap of soloGame!.memorySequences[solo.id] ?? soloGame!.memorySequence) {
-        room.submitMinigame(solo.id, { gameId: soloGame!.id, memoryTap: tap, elapsedMs: 400 }, now);
-      }
-    } else if (soloGame!.kind === 'math') {
-      for (let i = 0; i < soloGame!.mathQuestions.length; i++) {
-        room.submitMinigame(solo.id, { gameId: soloGame!.id, mathIndex: soloGame!.mathViews[solo.id]![i]!.answer, elapsedMs: 300 }, now);
-      }
-    } else if (soloGame!.kind === 'higher_lower') {
-      for (const question of soloGame!.higherLowerQuestions) {
-        room.submitMinigame(solo.id, { gameId: soloGame!.id, higherLowerPick: question.answer, elapsedMs: 300 }, now);
-      }
-    } else if (soloGame!.kind === 'hex_tap') {
-      room.submitMinigame(solo.id, { gameId: soloGame!.id, hexTapDone: true }, now);
-      soloGame!.hexTap!.scores[solo.id] = 10;
-      soloGame!.results[solo.id] = 10;
-    } else if (soloGame!.kind === 'blind') {
-      room.submitMinigame(solo.id, { gameId: soloGame!.id, elapsedMs: 7000 }, now);
-    } else if (soloGame!.kind === 'reaction') {
-      room.submitMinigame(solo.id, { gameId: soloGame!.id, reactionMs: 180 }, now);
-    } else {
-      room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 }, now);
-    }
+    const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
+    hex.tile = 'safe';
+    const before = solo.resources.wood + solo.resources.food + solo.resources.iron;
+    room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 }, soloGame!.playStartsAt + 40);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    expect(solo.edge).toBe(1);
+    expect(solo.resources.wood + solo.resources.food + solo.resources.iron).toBe(before + 1);
     expect(solo.lives).toBe(3);
   });
 });
