@@ -3,9 +3,12 @@ import {
   applyHexTapScore,
   generateHexTapSchedule,
   HEX_TAP_COUNT,
-  HEX_TAP_GOLD_HOLD_MS,
+  HEX_TAP_END_GOLD_HOLD_MS,
+  HEX_TAP_MIN_HOLD_MS,
   HEX_TAP_MS,
   HEX_TAP_SOLO_PASS,
+  HEX_TAP_START_GOLD_HOLD_MS,
+  hexTapHoldMs,
   hexTapSoloPassed,
   hexTapWinner,
 } from '../server/src/game/hexTap.ts';
@@ -54,7 +57,7 @@ function forceKind(kind: MiniGameKind, mode: 'ffa' | '1v1') {
 }
 
 describe('hex tap and quick draw', () => {
-  it('builds a rapid 12s hex schedule with 20+ gold taps and red decoys', () => {
+  it('builds a 12s hex schedule with 20+ gold taps and red decoys', () => {
     const schedule = generateHexTapSchedule(createRng(7));
     const golds = schedule.filter((beat) => beat.kind === 'gold');
     expect(schedule.length).toBeGreaterThanOrEqual(24);
@@ -62,8 +65,13 @@ describe('hex tap and quick draw', () => {
     expect(schedule.every((beat) => beat.hex >= 0 && beat.hex < HEX_TAP_COUNT)).toBe(true);
     expect(schedule.some((beat) => beat.kind === 'bomb')).toBe(true);
     expect(schedule.at(-1)!.endMs).toBeLessThanOrEqual(HEX_TAP_MS);
-    expect(golds.every((beat) => beat.endMs - beat.startMs >= HEX_TAP_GOLD_HOLD_MS - 1 || beat.endMs === HEX_TAP_MS)).toBe(true);
-    expect(HEX_TAP_GOLD_HOLD_MS).toBeLessThan(700);
+    expect(golds.every((beat) => beat.endMs - beat.startMs >= HEX_TAP_MIN_HOLD_MS)).toBe(true);
+    expect(schedule[0]!.endMs - schedule[0]!.startMs).toBeGreaterThan(900);
+    expect(golds.at(-1)!.endMs - golds.at(-1)!.startMs).toBeLessThanOrEqual(HEX_TAP_END_GOLD_HOLD_MS + 40);
+    expect(schedule.every((beat) => beat.endMs - beat.startMs === hexTapHoldMs(beat.kind, beat.startMs))).toBe(true);
+    expect(HEX_TAP_START_GOLD_HOLD_MS).toBeGreaterThan(900);
+    expect(HEX_TAP_END_GOLD_HOLD_MS).toBeLessThan(400);
+    expect(HEX_TAP_END_GOLD_HOLD_MS).toBeGreaterThanOrEqual(HEX_TAP_MIN_HOLD_MS);
     expect(applyHexTapScore(3, 'gold')).toBe(4);
     expect(applyHexTapScore(3, 'bomb')).toBe(2);
     expect(applyHexTapScore(0, 'bomb')).toBe(-1);
@@ -71,7 +79,7 @@ describe('hex tap and quick draw', () => {
     expect(hexTapWinner({ a: 18, b: 11 }, ['a', 'b'])).toBe('a');
     expect(hexTapSoloPassed(HEX_TAP_SOLO_PASS)).toBe(true);
     expect(hexTapSoloPassed(HEX_TAP_SOLO_PASS - 1)).toBe(false);
-    expect(GAME_RULES.hex_tap).toBe('Tap lit hexes = +1\nRed decoy hexes = -1\nHighest score wins');
+    expect(GAME_RULES.hex_tap).toBe('Tap lit hexes = +1\nRed decoy hexes = -1\nStarts slow, then speeds up\nHighest score wins');
   });
 
   it('scores Hex Tap gold and bombs for FFA', () => {

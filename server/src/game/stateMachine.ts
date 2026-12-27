@@ -158,6 +158,7 @@ import {
   HEX_TAP_MS,
   HEX_TAP_SOLO_PASS,
   hexTapBrawlMessage,
+  hexTapBotReactionMs,
   hexTapSoloPassed,
   hexTapWinner,
   type HexTapBeat,
@@ -2915,7 +2916,8 @@ export class GameRoom {
     }
     if (game.kind === 'hex_tap' && game.hexTap) {
       const elapsed = Math.max(0, now - game.playStartsAt);
-      const open = game.hexTap.schedule.find((beat) => elapsed >= beat.startMs && elapsed <= beat.endMs && !(game.hexTap!.tapped[bot.id] ?? []).includes(beat.id));
+      const reactionMs = hexTapBotReactionMs(elapsed);
+      const open = game.hexTap.schedule.find((beat) => elapsed >= beat.startMs + reactionMs && elapsed <= beat.endMs && !(game.hexTap!.tapped[bot.id] ?? []).includes(beat.id));
       if (open && (open.kind === 'gold' || this.rng.next() < 0.15)) {
         this.submitMinigame(bot.id, { gameId: game.id, hexTap: open.hex, elapsedMs: elapsed }, now);
       }
