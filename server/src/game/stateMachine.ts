@@ -140,6 +140,13 @@ import {
   quickDrawWinner,
 } from './quickDraw.ts';
 import {
+  BLIND_COUNTDOWN_MS,
+  BLIND_DURATION_MS,
+  BLIND_EARLY_GRACE_MS,
+  BLIND_EXPLAIN_MS,
+  BLIND_TARGET_MS,
+} from '../../../shared/blindClock.ts';
+import {
   estimateEffectiveError,
   estimateHint,
   estimateSoloTolerance,
@@ -319,6 +326,13 @@ export interface MiniGameSession {
     winnerId: string | null;
     draw: boolean;
     revealUntil: number | null;
+  } | null;
+  blindClock: {
+    targetMs: number;
+    explainUntil: number;
+    goAt: number;
+    countdownStepMs: number;
+    botStopMs: Record<string, number>;
   } | null;
   hotPotato: {
     holderId: string;
@@ -566,6 +580,7 @@ export class GameRoom {
             revealUntil: game.quickDraw.revealUntil ?? null,
           }
         : null,
+      blindClock: game.blindClock ?? (game.kind === 'blind' ? room.createBlindClockState(game.playerIds, game.playStartsAt ?? game.startedAt, game.durationMs) : null),
       hotPotato: game.hotPotato ?? null,
       speedTap: game.speedTap ?? null,
       cardHigherLower: game.cardHigherLower
@@ -1342,6 +1357,10 @@ export class GameRoom {
       this.maybeAdvance(now);
       return;
     }
+    if (game.kind === 'blind') {
+      const goAt = game.blindClock?.goAt ?? game.playStartsAt;
+      if (now + BLIND_EARLY_GRACE_MS < goAt) throw new Error('Wait for GO');
+    }
     const score = this.scoreMinigame(game, player, payload);
     if (game.kind === 'estimate' && (!Number.isFinite(payload.estimateGuess) || !Number.isFinite(score))) {
       throw new Error('Enter a valid estimate');
@@ -1834,6 +1853,12 @@ export class GameRoom {
     }
     if (game.speedTap) game.speedTap.endsAt = startAt + this.scaledMs(SPEED_TAP_MS);
     if (game.cardHigherLower) game.cardHigherLower.turnEndsAt = startAt + this.scaledMs(CARD_HL_TURN_MS);
+    if (game.blindClock) {
+      const anchored = this.createBlindClockState(game.playerIds, startAt, game.durationMs);
+      game.blindClock.explainUntil = anchored.explainUntil;
+      game.blindClock.goAt = anchored.goAt;
+      game.blindClock.countdownStepMs = anchored.countdownStepMs;
+    }
   }
 
   private advanceTapToStart(now: number): boolean {
@@ -2228,6 +2253,13 @@ export class GameRoom {
               this.submitBotMinigame(bot, game, now);
               acted = true;
             }
+          } else if (game?.kind === 'blind') {
+            const goAt = game.blindClock?.goAt ?? game.playStartsAt;
+            const stopMs = game.blindClock?.botStopMs[bot.id] ?? BLIND_TARGET_MS;
+            if (now >= goAt + stopMs) {
+              this.submitBotMinigame(bot, game, now);
+              acted = true;
+            }
           } else if (game) {
             this.submitBotMinigame(bot, game, now);
             acted = true;
@@ -2362,7 +2394,8 @@ export class GameRoom {
       return;
     }
     if (game.kind === 'blind') {
-      this.submitMinigame(bot.id, { gameId: game.id, elapsedMs: 6400 + this.rng.int(1200) }, now);
+      const elapsedMs = game.blindClock?.botStopMs[bot.id] ?? 6400 + this.rng.int(1200);
+      this.submitMinigame(bot.id, { gameId: game.id, elapsedMs }, now);
       return;
     }
     const falseStart = this.rng.next() < 0.08;
@@ -2479,6 +2512,7 @@ export class GameRoom {
             }
           : undefined,
         hexTap: g.hexTap ? { scores: { ...g.hexTap.scores } } : undefined,
+        blindClock: this.publicBlindClock(g),
         hotPotato: g.hotPotato
           ? {
               holderId: g.hotPotato.holderId,
@@ -3689,6 +3723,7 @@ export class GameRoom {
                         : undefined,
               }
             : undefined,
+          blindClock: this.publicBlindClock(game),
           quickDraw: game.quickDraw
             ? {
                 scores: { ...game.quickDraw.taps },
@@ -3814,7 +3849,7 @@ export class GameRoom {
       kind === 'precision' ? 16000
         : kind === 'trivia' ? 20000
           : kind === 'estimate' ? 15000
-            : kind === 'blind' ? 20000
+            : kind === 'blind' ? BLIND_DURATION_MS
               : kind === 'memory' ? MEMORY_DURATION_MS
                 : kind === 'math' ? (anyEdge ? 21000 : 18000)
                   : kind === 'higher_lower' ? 16000
@@ -3866,6 +3901,7 @@ export class GameRoom {
       rps: kind === 'rps' ? this.createRpsState(seatedIds, readyEndsAt) : null,
       hexTap: kind === 'hex_tap' ? this.createHexTapState(seatedIds) : null,
       quickDraw: kind === 'quick_draw' ? this.createQuickDrawState(seatedIds, readyEndsAt) : null,
+      blindClock: kind === 'blind' ? this.createBlindClockState(seatedIds, readyEndsAt, Math.max(1500, Math.round(durationMs * Math.max(this.timerScale, 0.35)))) : null,
       hotPotato: kind === 'hot_potato' ? this.createHotPotatoState(seatedIds, readyEndsAt) : null,
       speedTap: kind === 'speed_tap' ? this.createSpeedTapState(seatedIds, readyEndsAt) : null,
       cardHigherLower: kind === 'card_higher_lower' ? this.createCardHigherLowerState(seatedIds, readyEndsAt, mode) : null,
@@ -3973,6 +4009,40 @@ export class GameRoom {
     };
   }
 
+  private publicBlindClock(game: MiniGameSession) {
+    if (game.kind !== 'blind' || !game.blindClock) return undefined;
+    return {
+      targetMs: game.blindClock.targetMs,
+      startedAt: game.playStartsAt,
+      explainUntil: game.blindClock.explainUntil,
+      goAt: game.blindClock.goAt,
+      countdownStepMs: game.blindClock.countdownStepMs,
+      endsAt: game.playStartsAt + game.durationMs,
+    };
+  }
+
+  private createBlindClockState(
+    playerIds: string[],
+    now: number,
+    durationMs: number,
+  ): NonNullable<MiniGameSession['blindClock']> {
+    const explainMs = Math.max(400, Math.round(durationMs * (BLIND_EXPLAIN_MS / BLIND_DURATION_MS)));
+    const countdownMs = Math.max(300, Math.round(durationMs * (BLIND_COUNTDOWN_MS / BLIND_DURATION_MS)));
+    const explainUntil = now + explainMs;
+    const goAt = explainUntil + countdownMs;
+    return {
+      targetMs: BLIND_TARGET_MS,
+      explainUntil,
+      goAt,
+      countdownStepMs: Math.max(100, Math.round(countdownMs / 3)),
+      botStopMs: Object.fromEntries(
+        playerIds
+          .filter((id) => this.playerById(id)?.isBot)
+          .map((id) => [id, 6400 + this.rng.int(1200)]),
+      ),
+    };
+  }
+
   private createQuickDrawState(playerIds: string[], now: number): NonNullable<MiniGameSession['quickDraw']> {
     const delayMs = quickDrawDelayMs(this.rng);
     const goAt = now + this.scaledMs(delayMs);
@@ -4020,6 +4090,19 @@ export class GameRoom {
     }
     if (game.kind === 'speed_tap') return 'Speed Tap Race';
     if (game.kind === 'card_higher_lower') return game.cardHigherLower ? `Card Higher or Lower · ${cardLabel(game.cardHigherLower.face)}` : 'Card Higher or Lower';
+    if (game.kind === 'blind') {
+      const clock = this.publicBlindClock(game);
+      if (!clock) return 'Blind Clock';
+      const now = Date.now();
+      if (now < game.playStartsAt || now < clock.explainUntil) return 'Blind Clock';
+      if (now < clock.goAt) {
+        const span = Math.max(1, clock.goAt - clock.explainUntil);
+        const step = span / 3;
+        const index = Math.min(2, Math.floor((now - clock.explainUntil) / step));
+        return String(3 - index);
+      }
+      return now < clock.goAt + 800 ? 'GO!' : 'Clock running';
+    }
     return GAME_TITLES[game.kind];
   }
 

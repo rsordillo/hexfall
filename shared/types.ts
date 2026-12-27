@@ -226,6 +226,7 @@ export interface PublicMiniGame {
     streak?: number;
     target?: number | null;
   };
+  blindClock?: BlindClockPublic;
   prompt?: string;
   progress?: string;
 }
@@ -399,6 +400,15 @@ export interface QuickDrawPublic {
   resultMessage?: string;
 }
 
+export interface BlindClockPublic {
+  targetMs: number;
+  startedAt: number;
+  explainUntil: number;
+  goAt: number;
+  countdownStepMs: number;
+  endsAt: number;
+}
+
 export interface AnswerFeedback {
   seq: number;
   correct: boolean;
@@ -461,6 +471,7 @@ export interface PlayerPrompt {
     rps?: RpsPublic;
     hexTap?: HexTapPublic;
     quickDraw?: QuickDrawPublic;
+    blindClock?: BlindClockPublic;
     hotPotato?: HotPotatoPublic;
     speedTap?: SpeedTapPublic;
     cardHigherLower?: CardHigherLowerPublic;

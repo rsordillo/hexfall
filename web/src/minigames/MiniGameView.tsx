@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, PlayerPrompt } from '@shared/types';
 import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { socket } from '../lib/socket';
+import { formatBlindTarget } from '@shared/blindClock';
 import { gameSounds } from '../lib/gameSounds';
 import HexTapGame from './HexTapGame';
+import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 
 const FEEDBACK_MS = 1100;
 
@@ -109,7 +111,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
       </section>
     );
   }
-  if (feedback && game.kind !== 'estimate' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
+  if (feedback && game.kind !== 'estimate' && game.kind !== 'blind' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
   if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
@@ -132,7 +134,18 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
   if (game.kind === 'estimate') {
     return <EstimateGame gameId={game.id} game={game} />;
   }
-  if (game.kind === 'blind') return <BlindClock gameId={game.id} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  if (game.kind === 'blind') {
+    return (
+      <BlindClock
+        gameId={game.id}
+        clock={game.blindClock}
+        serverNow={serverNow}
+        feedback={game.answerFeedback}
+        mode={game.mode}
+        submitted={Boolean(game.locked || game.answerFeedback)}
+      />
+    );
+  }
   if (game.kind === 'memory') {
     return (
       <MemoryFlash
@@ -967,50 +980,78 @@ export function EstimateRevealBar({
   );
 }
 
-function BlindClock({ gameId, remainingMs, durationMs }: { gameId: string; remainingMs: number; durationMs: number }) {
-  const gate = useStarted(gameId);
-  const start = useRef(performance.now());
-  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
-  const [visible, setVisible] = useState(true);
-  const [elapsed, setElapsed] = useState(0);
-  const [stopped, setStopped] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
+function BlindClock({
+  gameId,
+  clock,
+  serverNow,
+  feedback,
+  mode,
+  submitted,
+}: {
+  gameId: string;
+  clock?: NonNullable<PlayerPrompt['miniGame']>['blindClock'];
+  serverNow: number;
+  feedback?: AnswerFeedback;
+  mode: NonNullable<PlayerPrompt['miniGame']>['mode'];
+  submitted: boolean;
+}) {
+  const now = useBlindServerNow(serverNow);
+  const [stopped, setStopped] = useState(submitted);
+  const [localResult, setLocalResult] = useState<string | null>(null);
+  const targetMs = clock?.targetMs ?? 7000;
+  const target = formatBlindTarget(targetMs);
+  const goAt = clock?.goAt ?? 0;
+  const running = Boolean(clock && now >= goAt);
+  const canStop = running && !stopped && !submitted;
 
   useEffect(() => {
-    if (!gate.started) return;
-    start.current = performance.now();
-    const hide = window.setTimeout(() => setVisible(false), 1500);
-    const id = window.setInterval(() => setElapsed(performance.now() - start.current), 50);
-    return () => {
-      window.clearTimeout(hide);
-      window.clearInterval(id);
-    };
-  }, [gate.started]);
+    if (submitted) setStopped(true);
+  }, [submitted]);
 
   const stop = () => {
-    if (stopped) return;
-    const stoppedAt = performance.now() - start.current;
+    if (!canStop || !clock) return;
+    const stoppedAt = Math.max(0, now - clock.goAt);
     setStopped(true);
-    setElapsed(stoppedAt);
-    const off = Math.abs(stoppedAt - 7000);
-    setResult(`Target: 7.0s · You stopped at ${(stoppedAt / 1000).toFixed(1)}s (off by ${(off / 1000).toFixed(1)}s)`);
+    const off = Math.abs(stoppedAt - targetMs);
+    setLocalResult(`Target: ${target}s · You stopped at ${(stoppedAt / 1000).toFixed(1)}s (off by ${(off / 1000).toFixed(1)}s)`);
     socket.emit('player:minigame', { gameId, elapsedMs: stoppedAt });
   };
 
-  if (!gate.started) {
-    return <StartGate title="Blind Clock" rule={GAME_RULES.blind} onStart={gate.start} />;
+  if (!clock) {
+    return (
+      <section className="card space-y-3 p-5">
+        <h2 className="text-heading">Blind Clock</h2>
+        <p className="text-body">Get ready...</p>
+      </section>
+    );
   }
 
+  const result = feedback?.message ?? localResult;
+  const waiting = stopped && !feedback;
+
   return (
-    <section className="card space-y-4 p-5">
-      <h2 className="text-heading">Blind Clock</h2>
-      <GameRule text={GAME_RULES.blind} />
-      <div className="rounded-2xl bg-zinc-100 py-8 text-center text-display">
-        {visible && !stopped ? `${(elapsed / 1000).toFixed(2)}` : '·'}
+    <section className="card space-y-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Blind Clock</h2>
+        <span className="chip" style={{ background: '#f4f4f5', color: '#18181b' }}>Target {target}s</span>
       </div>
-      {result && <p className="text-body">{result}</p>}
-      <button onClick={stop} className="btn btn-primary w-full">
-        {stopped ? 'Locked' : 'Stop'}
+      {stopped ? (
+        <div className="blind-clock-stage">
+          <p className="text-heading">
+            {waiting ? (mode === 'solo' ? 'Stopped!' : 'Stopped! Waiting for others...') : 'Stopped!'}
+          </p>
+          {result && <p className="text-body">{result}</p>}
+        </div>
+      ) : (
+        <BlindClockBoard clock={clock} now={now} />
+      )}
+      <button
+        type="button"
+        onClick={stop}
+        disabled={!canStop}
+        className={`btn w-full blind-clock-stop ${canStop ? 'btn-danger' : 'btn-ghost'}`}
+      >
+        {stopped ? 'Stopped' : canStop ? 'STOP' : running ? 'STOP' : now < (clock.explainUntil) ? 'Get ready...' : 'Wait for GO!'}
       </button>
     </section>
   );

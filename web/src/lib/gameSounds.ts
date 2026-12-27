@@ -153,6 +153,23 @@ export const gameSounds = {
     if (clamped <= 2) playTone(196, 0.12, 'sawtooth', 0.03, 0.02, 0.2);
   },
 
+  blindCountdownTick(count: 3 | 2 | 1): void {
+    const heat = (4 - count) / 3;
+    playTone(880 + heat * 220, 0.07, 'square', 0.028 + heat * 0.01, 0, 0.1);
+    playTone(1320 + heat * 180, 0.045, 'triangle', 0.016, 0.012, 0.08);
+    playNoise(0.035, 0.05 + heat * 0.02, 'highpass', 2400, 0, 0.08);
+    warDrum(0, 72 + heat * 8, 0.12, 0.08 + heat * 0.04);
+  },
+
+  blindGo(): void {
+    playTone(523.25, 0.12, 'triangle', 0.05, 0, 0.22);
+    playTone(659.25, 0.14, 'sine', 0.045, 0.05, 0.24);
+    playTone(783.99, 0.22, 'triangle', 0.05, 0.1, 0.28);
+    playTone(1046.5, 0.28, 'sine', 0.04, 0.16, 0.32);
+    warDrum(0, 64, 0.18, 0.14);
+    playNoise(0.08, 0.06, 'bandpass', 1800, 0.02, 0.16);
+  },
+
   moveThud(): void {
     warDrum(0, 64, 0.22, 0.16);
     playNoise(0.12, 0.08, 'lowpass', 520, 0, 0.16, 140);

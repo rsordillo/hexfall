@@ -37,7 +37,7 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
 export const GAME_RULES: Record<MiniGameKind, string> = {
   precision: 'Watch the marker slide. Tap Stop when it sits in the gold target zone.',
   trivia: 'Pick the correct answer before time runs out.',
-  blind: 'Count 7 seconds in your head, then tap Stop as close as you can.',
+  blind: 'Target: 7.0 seconds. Count in your head once GO appears. The timer stays hidden. Tap STOP as close to 7.0s as you can.',
   reaction: 'Wait for the screen to turn green, then tap as fast as you can.',
   estimate: 'Guess the number as closely as you can.',
   memory: 'Remember the order the boxes are highlighted and repeat it',
