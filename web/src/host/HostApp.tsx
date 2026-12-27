@@ -21,7 +21,8 @@ import ShowdownBoard from './ShowdownBoard';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import CinematicSequence, { type CinematicKind } from './CinematicSequence';
 import { cinematicAudio } from './cinematicAudio';
-import { HostAttentionBadge, RolePoisonDiagram, RoundLoopDiagram, SplitOrStealGrid, hostWatchPhase } from '../components/GameVisuals';
+import { HostAttentionBadge, RolePoisonDiagram, SplitOrStealGrid, hostWatchPhase } from '../components/GameVisuals';
+import LobbyHowToPlay from './LobbyHowToPlay';
 
 type CinematicState = {
   kind: CinematicKind;
@@ -272,7 +273,7 @@ export default function HostApp() {
   const showingWashup = pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE';
 
   return (
-    <div className={`overflow-x-hidden px-2 py-2 lg:px-3 ${pub.phase === 'LOBBY' || showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}>
+    <div className={`overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}>
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <p className="text-meta">Hexfall</p>
@@ -337,15 +338,15 @@ export default function HostApp() {
       {error && <div className="mb-4 rounded-xl px-4 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>{error}</div>}
 
       {pub.phase === 'LOBBY' ? (
-        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-          <section className="card p-6">
-            <div className="flex justify-center rounded-2xl bg-white p-3">
-              <QRCodeSVG value={joinUrl} size={240} />
+        <div className="lobby-layout grid min-h-0 flex-1 gap-3 overflow-hidden">
+          <section className="lobby-join card flex min-h-0 flex-col overflow-y-auto p-3 xl:p-4">
+            <div className="lobby-qr flex justify-center rounded-2xl bg-white p-2">
+              <QRCodeSVG value={joinUrl} size={188} />
             </div>
-            <p className="text-display mt-5 text-center tracking-[0.28em]">{pub.roomCode}</p>
-            <p className="text-meta mt-2 break-all text-center" style={{ textTransform: 'none', letterSpacing: 0 }}>{joinUrl}</p>
-            <label className="text-meta mt-5 block">Join URL</label>
-            <div className="mt-2 flex gap-2">
+            <p className="text-display mt-3 text-center tracking-[0.28em]">{pub.roomCode}</p>
+            <p className="lobby-join-url text-meta mt-1 break-all text-center" style={{ textTransform: 'none', letterSpacing: 0 }}>{joinUrl}</p>
+            <label className="text-meta mt-3 block">Join URL</label>
+            <div className="mt-1 flex gap-2">
               <input
                 value={override}
                 onChange={(e) => setOverride(e.target.value)}
@@ -371,7 +372,7 @@ export default function HostApp() {
                 cinematicAudio.unlock();
                 if (hostAuth) socket.emit('host:start', hostAuth);
               }}
-              className="btn btn-primary mt-5 w-full disabled:opacity-40"
+              className="btn btn-primary mt-3 w-full disabled:opacity-40"
             >
               {pub.playerCount < pub.minPlayers ? 'Start' : `Start · ${pub.playerCount} players`}
             </button>
@@ -388,17 +389,17 @@ export default function HostApp() {
               resetKey={error}
               onChange={(count) => hostAuth && socket.emit('host:setBotCount', { ...hostAuth, count })}
             />
-            <p className="text-meta mt-3 text-center">
+            <p className="lobby-seat-count text-meta mt-2 text-center">
               {pub.playerCount}/{pub.maxPlayers}
               {pub.playerCount >= pub.maxPlayers && pub.botCount > 0 ? ' · next join replaces a bot' : ''}
             </p>
           </section>
-          <section className="card p-6">
-            <h2 className="text-heading mb-4">Players</h2>
-            <div className="mb-4">
-              <RoundLoopDiagram />
-            </div>
-            <div className="grid max-h-[70vh] gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <section className="lobby-howto-card card flex min-h-0 flex-col overflow-hidden p-3 xl:p-4">
+            <LobbyHowToPlay />
+          </section>
+          <section className="lobby-players card flex min-h-0 flex-col overflow-hidden p-3 xl:p-4">
+            <h2 className="text-heading mb-3">Players</h2>
+            <div className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto sm:grid-cols-2 xl:grid-cols-1">
               {pub.players.map((p) => (
                 <div key={p.id} className="flex items-center gap-2 rounded-2xl border border-zinc-200 px-2 py-2">
                   <AvatarView avatar={p.avatar} size={32} />

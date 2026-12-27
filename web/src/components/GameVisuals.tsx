@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { MiniGameKind, Phase, PlayerPrompt, PublicHex, SplitOrStealChoice } from '@shared/types';
-import { FoodIcon, HeartIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from './Icons';
+import { FoodIcon, HeartIcon, IronIcon, ShieldIcon, StarIcon, TrapIcon, WoodIcon } from './Icons';
 
 const FONT = 'Plus Jakarta Sans, sans-serif';
 
@@ -155,15 +155,18 @@ export function MiniHex({
   look,
   size = 18,
   title,
+  glyphSize,
 }: {
   look: HexLook;
   size?: number;
   title?: string;
+  glyphSize?: number;
 }) {
   const pad = look.you ? 5 : 3;
   const box = (size + pad) * 2;
   const cx = box / 2;
   const cy = box / 2;
+  const icon = glyphSize ?? 14;
   const Glyph =
     look.glyph === 'wood' ? WoodIcon
       : look.glyph === 'food' ? FoodIcon
@@ -190,24 +193,24 @@ export function MiniHex({
         />
       )}
       {Glyph && (
-        <g transform={`translate(${cx - 7}, ${cy - 8})`} color={look.ink ?? '#3f3f46'}>
-          <Glyph size={14} />
+        <g transform={`translate(${cx - icon / 2}, ${cy - icon / 2 - 1})`} color={look.ink ?? '#3f3f46'}>
+          <Glyph size={icon} />
         </g>
       )}
       {look.crack && (
-        <g transform={`translate(${cx + 8}, ${cy - 8})`}>
+        <g transform={`translate(${cx + size * 0.42}, ${cy - size * 0.42}) scale(${Math.max(1, size / 18)})`}>
           <circle r="5.2" fill="#FEF2F2" stroke="#DC2626" strokeWidth="1.1" />
           <path d="M-1.8 -2.2 0.2 -0.2 -1.1 0.5 1.7 2.4" fill="none" stroke="#DC2626" strokeWidth="1.2" strokeLinecap="round" />
         </g>
       )}
       {look.mystery && (
-        <g transform={`translate(${cx - 8}, ${cy - 8})`}>
+        <g transform={`translate(${cx - size * 0.42}, ${cy - size * 0.42}) scale(${Math.max(1, size / 18)})`}>
           <circle r="5" fill="#F5F3FF" stroke="#7C3AED" strokeWidth="1.1" />
           <text textAnchor="middle" y="2.6" fontSize="7" fontWeight="800" fill="#6D28D9" fontFamily={FONT}>?</text>
         </g>
       )}
       {look.picked && (
-        <g transform={`translate(${cx + 8}, ${cy - 8})`}>
+        <g transform={`translate(${cx + size * 0.42}, ${cy - size * 0.42}) scale(${Math.max(1, size / 18)})`}>
           <circle r="5.2" fill="#18181B" />
           <path d="M-2.1 0.1 -0.6 1.6 2.2 -1.6" fill="none" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
         </g>
@@ -866,5 +869,225 @@ export function OutcomeBadge({ outcome }: { outcome: 'winner' | 'loser' | 'tie' 
         {style.label}
       </span>
     </span>
+  );
+}
+
+function TvHeart({ filled = true, size = 28 }: { filled?: boolean; size?: number }) {
+  return <HeartIcon filled={filled} size={size} />;
+}
+
+function TvCost({
+  wood = 0,
+  food = 0,
+  iron = 0,
+}: {
+  wood?: number;
+  food?: number;
+  iron?: number;
+}) {
+  return (
+    <span className="inline-flex items-center gap-2 text-lg font-extrabold">
+      {wood > 0 && (
+        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: '#BBF7D0', color: '#166534' }}>
+          <WoodIcon size={18} />{wood}
+        </span>
+      )}
+      {food > 0 && (
+        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: '#FEF08A', color: '#713F12' }}>
+          <FoodIcon size={18} />{food}
+        </span>
+      )}
+      {iron > 0 && (
+        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5" style={{ background: '#BFDBFE', color: '#1E40AF' }}>
+          <IronIcon size={18} />{iron}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function LobbyRoundLoopInfographic() {
+  const steps = [
+    { key: 'move', label: 'Move' },
+    { key: 'meet', label: 'Meet' },
+    { key: 'play', label: 'Play' },
+    { key: 'fall', label: 'Fall' },
+  ] as const;
+  return (
+    <div className="lobby-howto-panel" aria-label="Round loop and survival">
+      <div className="lobby-howto-loop grid grid-cols-4 gap-2 xl:gap-3">
+        {steps.map((step) => (
+          <div key={step.key} className="lobby-howto-step">
+            {step.key === 'move' && (
+              <MiniHex look={{ fill: '#BBF7D0', stroke: '#16A34A', strokeWidth: 2.6, ink: '#166534', glyph: 'wood' }} size={42} glyphSize={26} title="Move to a hex" />
+            )}
+            {step.key === 'meet' && (
+              <div className="flex flex-col items-center gap-0.5 text-center font-extrabold leading-tight">
+                <span style={{ color: '#6D28D9', fontSize: 22 }}>1 · ?</span>
+                <span style={{ color: '#166534', fontSize: 22 }}>2 · Duel</span>
+                <span style={{ color: '#991b1b', fontSize: 22 }}>3+ · Brawl</span>
+              </div>
+            )}
+            {step.key === 'play' && (
+              <span className="text-zinc-900"><PhoneIcon size={64} /></span>
+            )}
+            {step.key === 'fall' && (
+              <MiniHex look={{ fill: '#F4F4F5', stroke: '#DC2626', strokeWidth: 3.4, crack: true }} size={42} title="Red border falls next round" />
+            )}
+            <p className="lobby-howto-step-label">{step.label}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+        <span className="inline-flex items-center gap-1" aria-hidden>
+          <TvHeart /><TvHeart /><TvHeart />
+        </span>
+        <p className="lobby-howto-caption">Last with hearts survive</p>
+      </div>
+    </div>
+  );
+}
+
+export function LobbyHexCraftInfographic() {
+  const hexes: { label: string; look: HexLook }[] = [
+    { label: 'Wood', look: { fill: '#BBF7D0', stroke: '#E4E4E7', ink: '#166534', glyph: 'wood' } },
+    { label: 'Food', look: { fill: '#FEF08A', stroke: '#E4E4E7', ink: '#713F12', glyph: 'food' } },
+    { label: 'Iron', look: { fill: '#BFDBFE', stroke: '#E4E4E7', ink: '#1E40AF', glyph: 'iron' } },
+    { label: 'Out', look: { fill: '#F4F4F5', stroke: '#E4E4E7', ink: '#A1A1AA' } },
+    { label: 'Mystery', look: { fill: '#FEF08A', stroke: '#E4E4E7', mystery: true } },
+    { label: 'Falls next', look: { fill: '#BBF7D0', stroke: '#DC2626', strokeWidth: 3.2, ink: '#166534', glyph: 'wood', crack: true } },
+  ];
+  return (
+    <div className="lobby-howto-panel" aria-label="Hex types, falling borders, and crafting">
+      <div className="flex flex-wrap items-end justify-center gap-3 xl:gap-5">
+        {hexes.map(({ label, look }) => (
+          <div key={label} className="flex flex-col items-center gap-1">
+            <MiniHex look={look} size={38} glyphSize={24} title={label} />
+            <span className="lobby-howto-hex-label">{label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="lobby-howto-caption mt-3 text-center">Red border = greys out next round</p>
+      <div className="mt-4 grid gap-2 md:grid-cols-3">
+        <div className="lobby-howto-craft">
+          <span className="inline-flex items-center gap-1.5 font-extrabold" style={{ color: '#1e3a8a' }}>
+            <ShieldIcon size={22} /> Shield
+          </span>
+          <TvCost wood={2} iron={1} />
+          <span className="lobby-howto-hex-label">Blocks 1 hit</span>
+        </div>
+        <div className="lobby-howto-craft">
+          <span className="inline-flex items-center gap-1.5 font-extrabold" style={{ color: '#166534' }}>
+            <HeartIcon filled size={22} /> Extra Life
+          </span>
+          <TvCost food={2} wood={1} />
+          <span className="lobby-howto-hex-label">+1 heart · max 4</span>
+        </div>
+        <div className="lobby-howto-craft">
+          <span className="font-extrabold" style={{ color: '#5b21b6' }}>Double Move</span>
+          <TvCost wood={1} food={1} iron={1} />
+          <span className="lobby-howto-hex-label">Move 2 hexes</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function LobbyEncounterInfographic() {
+  return (
+    <div className="lobby-howto-panel" aria-label="Encounter types and stakes">
+      <div className="grid gap-3 md:grid-cols-3">
+        <div className="lobby-howto-stake" style={{ background: '#F5F3FF' }}>
+          <MiniHex look={{ fill: '#FEF08A', stroke: '#7C3AED', strokeWidth: 2.4, mystery: true }} size={40} title="Mystery" />
+          <p className="lobby-howto-stake-title" style={{ color: '#6D28D9' }}>1 · Mystery</p>
+          <p className="lobby-howto-stake-line" style={{ color: '#166534' }}>Win = reward</p>
+          <p className="lobby-howto-stake-line" style={{ color: '#3f3f46' }}>Lose = safe</p>
+        </div>
+        <div className="lobby-howto-stake" style={{ background: '#ECFDF5' }}>
+          <svg width="92" height="36" viewBox="0 0 92 36" aria-hidden>
+            <MiniAvatar x={18} y={18} fill="#fecaca" ink="#991b1b" />
+            <text x="46" y="23" textAnchor="middle" fontSize="14" fontWeight="800" fill="#18181b" fontFamily={FONT}>VS</text>
+            <MiniAvatar x={74} y={18} fill="#dbeafe" ink="#1e3a8a" />
+          </svg>
+          <p className="lobby-howto-stake-title" style={{ color: '#166534' }}>2 · Duel</p>
+          <p className="lobby-howto-stake-line inline-flex items-center justify-center gap-1" style={{ color: '#991b1b' }}>
+            Loser <TvHeart size={22} /> -1
+          </p>
+        </div>
+        <div className="lobby-howto-stake" style={{ background: '#FEF2F2' }}>
+          <svg width="92" height="36" viewBox="0 0 92 36" aria-hidden>
+            <MiniAvatar x={18} y={18} fill="#fecaca" ink="#991b1b" />
+            <MiniAvatar x={46} y={18} fill="#dbeafe" ink="#1e3a8a" />
+            <MiniAvatar x={74} y={18} fill="#fef08a" ink="#713f12" />
+          </svg>
+          <p className="lobby-howto-stake-title" style={{ color: '#991b1b' }}>3+ · Brawl</p>
+          <p className="lobby-howto-stake-line inline-flex items-center justify-center gap-1" style={{ color: '#991b1b' }}>
+            Sole last <TvHeart size={22} /> -1
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function LobbyMurdererInfographic() {
+  return (
+    <div className="lobby-howto-panel" aria-label="Secret Murderer and poison">
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#fecaca', color: '#991b1b' }}>1 hidden Murderer</span>
+        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#bbf7d0', color: '#166534' }}>Everyone else Survivors</span>
+      </div>
+      <svg viewBox="0 0 640 168" className="mx-auto mt-3 h-auto w-full max-w-[860px]" role="img" aria-label="Sharing a hex lets the Murderer poison a neighbour. Damage lands next round. Survivors get a clue.">
+        <polygon points={hexPoints(78, 78, 46)} fill="#BBF7D0" stroke="#16A34A" strokeWidth="3" />
+        <MiniAvatar x={64} y={84} fill="#fecaca" ink="#991b1b" />
+        <MiniAvatar x={92} y={84} fill="#dbeafe" ink="#1e3a8a" />
+        <text x="78" y="148" textAnchor="middle" fontSize="16" fontWeight="800" fill="#18181b" fontFamily={FONT}>Same hex</text>
+        <g transform="translate(148, 66)">
+          <PoisonDrop size={28} />
+        </g>
+        <path d="M188 78h46" stroke="#18181b" strokeWidth="3" />
+        <path d="M226 70 240 78 226 86" fill="none" stroke="#18181b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="252" y="36" width="168" height="84" rx="16" fill="#fff" stroke="#e4e4e7" strokeWidth="2" />
+        <text x="336" y="68" textAnchor="middle" fontSize="18" fontWeight="800" fill="#18181b" fontFamily={FONT}>Next round</text>
+        <g transform="translate(292, 96)">
+          <path d="M0 12S-10 6-10-.6C-10-3.8-7.6-6.2-4.6-6.2c1.8 0 3.2.8 4.6 2.2 1.4-1.4 2.8-2.2 4.6-2.2 3 0 5.4 2.4 5.4 5.6C10.8 6 0 12 0 12Z" fill="#e11d48" />
+        </g>
+        <text x="312" y="104" fontSize="22" fontWeight="800" fill="#991b1b" fontFamily={FONT}>-1 heart</text>
+        <path d="M432 78h36" stroke="#18181b" strokeWidth="3" />
+        <path d="M460 70 474 78 460 86" fill="none" stroke="#18181b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="484" y="36" width="140" height="84" rx="16" fill="#fff" stroke="#e4e4e7" strokeWidth="2" />
+        <g transform="translate(498, 58)" color="#3f3f46">
+          <EyeIcon size={22} />
+        </g>
+        <text x="556" y="74" textAnchor="middle" fontSize="18" fontWeight="800" fill="#18181b" fontFamily={FONT}>Clue</text>
+        <text x="554" y="100" textAnchor="middle" fontSize="14" fontWeight="700" fill="#3f3f46" fontFamily={FONT}>victim + hex</text>
+      </svg>
+    </div>
+  );
+}
+
+export function LobbyAccuseInfographic() {
+  return (
+    <div className="lobby-howto-panel" aria-label="Accusation stakes">
+      <p className="lobby-howto-caption text-center">Survivors accuse once per game</p>
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <div className="lobby-howto-stake" style={{ background: '#bbf7d0' }}>
+          <p className="lobby-howto-stake-title" style={{ color: '#166534' }}>Right guess</p>
+          <p className="lobby-howto-stake-line inline-flex items-center justify-center gap-2" style={{ color: '#166534' }}>
+            Murderer <TvHeart size={26} /> -1
+          </p>
+          <p className="lobby-howto-stake-line inline-flex items-center justify-center gap-2" style={{ color: '#166534' }}>
+            You <TvHeart size={26} /> +1
+          </p>
+        </div>
+        <div className="lobby-howto-stake" style={{ background: '#fecaca' }}>
+          <p className="lobby-howto-stake-title" style={{ color: '#991b1b' }}>Wrong guess</p>
+          <p className="lobby-howto-stake-line inline-flex items-center justify-center gap-2" style={{ color: '#991b1b' }}>
+            You <TvHeart size={26} /> -1
+          </p>
+          <p className="lobby-howto-stake-line" style={{ color: '#991b1b' }}>Shield cannot block</p>
+        </div>
+      </div>
+    </div>
   );
 }
