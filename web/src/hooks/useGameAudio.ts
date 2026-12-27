@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DamageEvent, PrivatePlayerState, PublicRoomState } from '@shared/types';
 import { gameSounds } from '../lib/gameSounds';
+import { scoreInputFromPublic, selectScoreState, type ScoreCue } from '../lib/scoreCue';
+import { scoreEngine, stopScore } from '../lib/scoreEngine';
 import type { AudioRole } from '../lib/soundEngine';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 
@@ -87,6 +89,8 @@ function inferHostAccusation(
 export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinematicActive: boolean): {
   muted: boolean;
   toggleMute: () => void;
+  scoreCue: ScoreCue;
+  scorePlaying: boolean;
 } {
   useAudioUnlock('host');
   const [muted, setMuted] = useState(() => {
@@ -108,9 +112,21 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
   const lastLives = useRef('');
   const lastLifeMap = useRef<Record<string, number>>({});
   const lastLobbyCount = useRef(0);
+  const scoreState = selectScoreState(scoreInputFromPublic(pub, { cinematicActive, muted }));
 
   useEffect(() => {
-    if (!pub) return;
+    scoreEngine.sync(scoreState);
+  }, [scoreState.cue, scoreState.intensity, scoreState.tension, muted, pub?.roomCode]);
+
+  useEffect(() => () => {
+    stopScore();
+  }, []);
+
+  useEffect(() => {
+    if (!pub) {
+      stopScore();
+      return;
+    }
 
     const feed = [...pub.damageFeed, ...pub.lastSummary];
     const collapsed = pub.map.filter((hex) => hex.collapsed).length;
@@ -229,10 +245,15 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
 
   return {
     muted,
+    scoreCue: scoreState.cue,
+    scorePlaying: scoreState.cue !== 'silence',
     toggleMute: () => {
       gameSounds.unlock();
       const next = gameSounds.toggleMute();
-      if (next) stopVictoryFanfare();
+      if (next) {
+        stopVictoryFanfare();
+        stopScore();
+      }
       setMuted(next);
     },
   };

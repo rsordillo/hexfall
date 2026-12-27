@@ -253,6 +253,14 @@ export function playWarmChord(freqs: number[], duration: number, gain: number, w
   });
 }
 
+export function playBraam(when = 0, gain = 0.16): void {
+  playBodyTone(36.7, 1.35, 'sine', gain, when, 0.28, 0, 120);
+  playBodyTone(55, 1.2, 'triangle', gain * 0.55, when, 0.24, -6, 180);
+  playHornSwell([73.4, 87.3, 110], 1.15, gain * 0.28, when + 0.02);
+  playFilteredNoise(0.55, gain * 0.7, 280, when, 0.32, 70);
+  playTaiko(when + 0.03, 32, 0.85, gain * 0.9);
+}
+
 export function playCannonBoom(when = 0): void {
   if (!canPlay()) return;
   const g = graph();

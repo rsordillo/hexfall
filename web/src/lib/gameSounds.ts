@@ -1,5 +1,6 @@
 import {
   playBodyTone,
+  playBraam,
   playCannonBoom,
   playDrumRoll,
   playFilteredNoise,
@@ -43,10 +44,11 @@ export const gameSounds = {
   },
 
   roundStart(): void {
-    playDrumRoll(7, 0, 46, 0.2, 0.065);
-    playTaiko(0.48, 38, 0.55, 0.32);
-    playHornSwell([110, 138.6, 164.8, 220], 1.35, 0.05, 0.18);
-    playBodyTone(55, 1.15, 'sine', 0.14, 0.1, 0.18, 0, 160);
+    playDrumRoll(9, 0, 44, 0.24, 0.06);
+    playTaiko(0.52, 34, 0.7, 0.38);
+    playBraam(0.08, 0.12);
+    playHornSwell([98, 123.5, 146.8, 196, 246.9], 1.55, 0.058, 0.16);
+    playBodyTone(49, 1.35, 'sine', 0.16, 0.08, 0.18, 0, 150);
   },
 
   countdownTick(secondsLeft: number): void {
@@ -76,10 +78,11 @@ export const gameSounds = {
   },
 
   tileCollapse(): void {
-    playFilteredNoise(0.85, 0.18, 380, 0, 0.38, 70);
-    playTaiko(0.04, 34, 0.75, 0.3);
-    playBodyTone(42, 0.85, 'sine', 0.14, 0.08, 0.22, 0, 120);
-    playDrumRoll(5, 0.02, 44, 0.12, 0.055);
+    playBraam(0, 0.18);
+    playFilteredNoise(0.95, 0.22, 380, 0, 0.4, 60);
+    playTaiko(0.04, 30, 0.9, 0.36);
+    playBodyTone(36.7, 1.05, 'sine', 0.16, 0.06, 0.22, 0, 110);
+    playDrumRoll(7, 0.02, 40, 0.16, 0.05);
   },
 
   pickup(): void {
@@ -104,9 +107,10 @@ export const gameSounds = {
   },
 
   clash(): void {
-    playDrumRoll(6, 0, 48, 0.18, 0.055);
-    playTaiko(0.28, 42, 0.34, 0.26);
-    playHornSwell([146.8, 185, 220], 0.58, 0.055, 0.06);
+    playDrumRoll(8, 0, 46, 0.22, 0.05);
+    playTaiko(0.3, 38, 0.42, 0.32);
+    playHornSwell([130.8, 164.8, 196, 246.9], 0.72, 0.062, 0.04);
+    playBraam(0.02, 0.1);
   },
 
   win(): void {
@@ -127,17 +131,20 @@ export const gameSounds = {
   },
 
   murderSting(): void {
-    playMysteryChime(0, 0.05);
-    playTaiko(0.04, 32, 0.72, 0.24);
-    playDrumRoll(5, 0.08, 40, 0.12, 0.07);
-    playBodyTone(73.4, 1.05, 'sine', 0.08, 0, 0.4, -8, 180);
+    playBraam(0, 0.2);
+    playMysteryChime(0.04, 0.055);
+    playTaiko(0.04, 28, 0.9, 0.32);
+    playDrumRoll(7, 0.08, 36, 0.16, 0.065);
+    playBodyTone(61.7, 1.25, 'sine', 0.12, 0, 0.42, -10, 160);
+    playWarmChord([69.3, 82.4, 98], 1.2, 0.05, 0.1);
   },
 
   accuseSuspense(): void {
-    playDrumRoll(8, 0, 44, 0.14, 0.08);
-    playWarmChord([110, 130.8, 164.8, 196], 1.15, 0.046);
-    playBodyTone(55, 1.2, 'sine', 0.12, 0, 0.2, 0, 140);
-    playMysteryChime(0.18, 0.03);
+    playDrumRoll(10, 0, 40, 0.18, 0.075);
+    playWarmChord([98, 116.5, 146.8, 185], 1.35, 0.052);
+    playBodyTone(49, 1.4, 'sine', 0.14, 0, 0.22, 0, 130);
+    playMysteryChime(0.18, 0.036);
+    playBraam(0.22, 0.09);
   },
 
   accuseCorrect(): void {
@@ -187,10 +194,11 @@ export const gameSounds = {
   },
 
   showdown(): void {
-    playDrumRoll(9, 0, 40, 0.18, 0.07);
-    playTaiko(0.55, 34, 0.7, 0.3);
-    playHornSwell([110, 146.8, 174.6, 220, 277.2], 1.7, 0.05, 0.12);
-    playMysteryChime(0.2, 0.028);
+    playDrumRoll(12, 0, 36, 0.22, 0.06);
+    playTaiko(0.62, 30, 0.9, 0.38);
+    playBraam(0.08, 0.16);
+    playHornSwell([98, 130.8, 155.6, 196, 246.9], 1.9, 0.058, 0.1);
+    playMysteryChime(0.22, 0.032);
   },
 
   victory(): void {
@@ -218,8 +226,9 @@ export const gameSounds = {
   },
 
   crackingWarn(): void {
-    playFilteredNoise(0.55, 0.1, 280, 0, 0.3, 80);
-    playBodyTone(58, 0.52, 'sine', 0.1, 0, 0.18, 0, 140);
-    playTimpani(0.06, 50, 0.28, 0.12);
+    playFilteredNoise(0.7, 0.14, 260, 0, 0.34, 70);
+    playBodyTone(49, 0.7, 'sine', 0.13, 0, 0.2, 0, 130);
+    playTimpani(0.04, 42, 0.38, 0.16);
+    playDrumRoll(6, 0.08, 46, 0.12, 0.055);
   },
 };
