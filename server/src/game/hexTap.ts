@@ -1,8 +1,8 @@
+import { HEX_TAP_MS } from '../../../shared/gameRules.ts';
 import { HEX_TAP_SOLO_PASS, hexTapBeatAt } from '../../../shared/tap.ts';
 import type { Rng } from './rng.ts';
 
-export { HEX_TAP_SOLO_PASS };
-export const HEX_TAP_MS = 10_000;
+export { HEX_TAP_MS, HEX_TAP_SOLO_PASS };
 export const HEX_TAP_COUNT = 7;
 export const HEX_TAP_GOLD_HOLD_MS = 480;
 export const HEX_TAP_BOMB_HOLD_MS = 420;
