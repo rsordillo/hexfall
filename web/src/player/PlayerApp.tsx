@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
-import type { AgeBracket, Avatar, Axial, MurderClue, MysteryChoice, MysteryOutcome, StateSyncPayload } from '@shared/types';
+import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
+import { shouldResetMysteryBoxUi, shouldShowMysteryBox } from '@shared/mysteryBoxUi';
 import { socket } from '../lib/socket';
 import { downscaleAvatar } from '../lib/avatar';
 import { isJoinFirstError, loadPlayerToken, savePlayerSession } from '../lib/session';
@@ -39,9 +40,9 @@ export default function PlayerApp() {
   const [picked, setPicked] = useState<Axial | null>(null);
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
   const [sessionEnded, setSessionEnded] = useState<string | null>(null);
-  const [mysteryHold, setMysteryHold] = useState<{ choice: MysteryChoice | null; outcome: MysteryOutcome | null } | null>(null);
   const [mysteryReset, setMysteryReset] = useState(0);
   const [mysterySettled, setMysterySettled] = useState(false);
+  const mysteryRoundRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ageOptions = useRef<HTMLDivElement>(null);
   const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
@@ -50,14 +51,21 @@ export default function PlayerApp() {
 
   useEffect(() => {
     const priv = sync?.private;
-    if (!priv) return;
-    if (priv.prompt.type === 'mystery' && !priv.submittedMystery && !priv.mysteryOutcome) {
-      setMysteryHold(null);
+    const pub = sync?.public;
+    if (!priv || !pub) return;
+    const mine = pub.players.find((player) => player.id === priv.playerId);
+    const roundChanged = mysteryRoundRef.current !== null && mysteryRoundRef.current !== pub.round;
+    mysteryRoundRef.current = pub.round;
+    if (
+      roundChanged ||
+      shouldResetMysteryBoxUi({
+        alive: Boolean(mine?.isAlive),
+        promptType: priv.prompt.type,
+        submittedMystery: priv.submittedMystery,
+        mysteryOutcome: priv.mysteryOutcome,
+      })
+    ) {
       setMysterySettled(false);
-      return;
-    }
-    if (priv.mysteryOutcome) {
-      setMysteryHold({ choice: priv.mysteryChoice, outcome: priv.mysteryOutcome });
     }
   }, [sync]);
 
@@ -493,20 +501,28 @@ export default function PlayerApp() {
         </>
       )}
 
-      {(prompt.type === 'mystery' || Boolean(mysteryHold?.outcome && !mysterySettled)) && (
+      {shouldShowMysteryBox({
+        alive: Boolean(me?.isAlive),
+        promptType: prompt.type,
+        submittedMystery: priv.submittedMystery,
+        settled: mysterySettled,
+      }) && (
         <section className="card mystery-panel p-4">
           <h2 className="text-heading mb-1">Mystery Box</h2>
-          <p className="text-body mb-2">{prompt.type === 'mystery' ? prompt.message : 'Mystery Box'} · Flip 50/50 or Skip safe</p>
+          <p className="text-body mb-2">{prompt.message ?? 'Mystery Box'} · Flip 50/50 or Skip safe</p>
           <MysteryCoin
-            submitted={prompt.type === 'mystery' ? priv.submittedMystery : true}
-            choice={priv.mysteryChoice ?? mysteryHold?.choice ?? null}
-            outcome={priv.mysteryOutcome ?? mysteryHold?.outcome ?? null}
+            submitted={priv.submittedMystery}
+            choice={priv.mysteryChoice}
+            outcome={priv.mysteryOutcome}
             resetToken={mysteryReset}
             onFlip={() => socket.emit('player:mystery', { choice: 'flip' })}
             onSkip={() => socket.emit('player:mystery', { choice: 'skip' })}
             onSettled={() => setMysterySettled(true)}
           />
         </section>
+      )}
+      {prompt.type === 'mystery' && priv.submittedMystery && mysterySettled && me?.isAlive && (
+        <Card title="Wait">Waiting</Card>
       )}
 
       {(prompt.type === 'encounter' || prompt.type === 'poison' || (prompt.type === 'wait' && prompt.encounterPartners?.length)) && (

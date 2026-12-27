@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { sequenceRng } from '../server/src/game/rng.ts';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
 import { normalizeMysteryChoice } from '../server/src/game/mysteryBox.ts';
-import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
+import { shouldResetMysteryBoxUi, shouldShowMysteryBox } from '../shared/mysteryBoxUi.ts';
+import { finishSummary, makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 
 function offerCentreBox(seed = 31) {
   const room = makeRoom(3, seed);
@@ -115,5 +116,102 @@ describe('mystery box flip and skip', () => {
     const priv = room.syncFor(solo.id, false).private;
     expect(priv?.submittedMystery).toBe(true);
     expect(priv?.mysteryOutcome).toBe(solo.mysteryOutcome);
+  });
+});
+
+function phoneMysteryVisible(room: GameRoom, playerId: string, settled: boolean): boolean {
+  const snap = room.syncFor(playerId, false);
+  const player = snap.public.players.find((entry) => entry.id === playerId);
+  return shouldShowMysteryBox({
+    alive: Boolean(player?.isAlive),
+    promptType: snap.private?.prompt.type,
+    submittedMystery: Boolean(snap.private?.submittedMystery),
+    settled,
+  });
+}
+
+describe('mystery box closes cleanly', () => {
+  it('hides the Mystery Box after Flip once the coin result has settled', () => {
+    const { room, solo } = offerCentreBox(31);
+    expect(phoneMysteryVisible(room, solo.id, false)).toBe(true);
+    room.rng = sequenceRng([0.1, 0.2, 0.3]);
+    room.submitMystery(solo.id, 'flip');
+    expect(room.syncFor(solo.id, false).private?.submittedMystery).toBe(true);
+    expect(phoneMysteryVisible(room, solo.id, false)).toBe(true);
+    expect(phoneMysteryVisible(room, solo.id, true)).toBe(false);
+  });
+
+  it('hides the Mystery Box after Skip once the result has settled', () => {
+    const { room, solo } = offerCentreBox(31);
+    room.submitMystery(solo.id, 'skip');
+    expect(room.syncFor(solo.id, false).private?.mysteryOutcome).toBe('skip');
+    expect(phoneMysteryVisible(room, solo.id, false)).toBe(true);
+    expect(phoneMysteryVisible(room, solo.id, true)).toBe(false);
+  });
+
+  it('clears a pending Mystery Box when the phase timer expires', () => {
+    const { room, solo } = offerCentreBox(31);
+    expect(room.syncFor(solo.id, false).private?.prompt.type).toBe('mystery');
+    room.expirePhase(20_000);
+    const priv = room.syncFor(solo.id, false).private;
+    expect(room.phase).not.toBe('REVEAL_AND_BOX');
+    expect(priv?.prompt.type).not.toBe('mystery');
+    expect(priv?.submittedMystery).toBe(false);
+    expect(priv?.mysteryChoice).toBeNull();
+    expect(priv?.mysteryOutcome).toBeNull();
+    expect(phoneMysteryVisible(room, solo.id, false)).toBe(false);
+    expect(shouldResetMysteryBoxUi({
+      alive: true,
+      promptType: priv?.prompt.type,
+      submittedMystery: Boolean(priv?.submittedMystery),
+      mysteryOutcome: priv?.mysteryOutcome ?? null,
+    })).toBe(true);
+  });
+
+  it('clears Mystery Box state when the round advances so it cannot linger', () => {
+    const { room, solo } = offerCentreBox(31);
+    room.submitMystery(solo.id, 'skip');
+    skipSolos(room);
+    resolveEncountersPeacefully(room);
+    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
+    finishSummary(room);
+    expect(solo.mysteryOutcome).toBeNull();
+    expect(solo.mysteryOffered).toBe(false);
+    const priv = room.syncFor(solo.id, false).private;
+    expect(priv?.prompt.type).not.toBe('mystery');
+    expect(priv?.mysteryOutcome).toBeNull();
+    expect(phoneMysteryVisible(room, solo.id, false)).toBe(false);
+  });
+
+  it('never renders a Mystery Box beside Out after a player is eliminated', () => {
+    const { room, solo } = offerCentreBox(31);
+    solo.lives = 1;
+    room.rng = sequenceRng([0.9, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+    room.submitMystery(solo.id, 'flip');
+    skipSolos(room);
+    resolveEncountersPeacefully(room);
+    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+    room.expirePhase(40_000);
+    expect(solo.isAlive).toBe(false);
+    expect(solo.lives).toBe(0);
+    expect(solo.mysteryOffered).toBe(false);
+    expect(solo.mysteryChoice).toBeNull();
+    const priv = room.syncFor(solo.id, false).private;
+    expect(priv?.prompt.type).toBe('spectate');
+    expect(priv?.mysteryOutcome).toBeNull();
+    expect(priv?.submittedMystery).toBe(false);
+    expect(phoneMysteryVisible(room, solo.id, false)).toBe(false);
+    expect(shouldShowMysteryBox({
+      alive: false,
+      promptType: 'mystery',
+      submittedMystery: true,
+      settled: false,
+    })).toBe(false);
+    expect(shouldResetMysteryBoxUi({
+      alive: false,
+      promptType: 'spectate',
+      submittedMystery: false,
+      mysteryOutcome: 'challenge',
+    })).toBe(true);
   });
 });

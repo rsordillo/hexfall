@@ -607,6 +607,7 @@ export class GameRoom {
     player.isAlive = false;
     player.lives = 0;
     player.connected = false;
+    this.dismissMysteryBox(player);
   }
 
   kickAfk(): void {
@@ -1906,9 +1907,9 @@ export class GameRoom {
       prompt: this.promptFor(player),
       submittedMove: Boolean(player.pendingMove),
       pendingMove: player.pendingMove ? { q: player.pendingMove.q, r: player.pendingMove.r } : null,
-      submittedMystery: Boolean(player.mysteryChoice),
-      mysteryChoice: player.mysteryChoice,
-      mysteryOutcome: player.mysteryOutcome,
+      submittedMystery: this.mysteryBoxLive(player) && Boolean(player.mysteryChoice),
+      mysteryChoice: this.mysteryBoxLive(player) ? player.mysteryChoice : null,
+      mysteryOutcome: this.mysteryBoxLive(player) ? player.mysteryOutcome : null,
       mysteryBoxesUsed: player.mysteryBoxesUsed,
       mysteryBoxesMax: MAX_MYSTERY_BOXES,
       submittedEncounter: Boolean(player.encounterChoice),
@@ -2002,6 +2003,7 @@ export class GameRoom {
       if (this.phase !== 'MOVEMENT') p.pendingMove = null;
       p.mysteryChoice = null;
       if (this.phase !== 'REVEAL_AND_BOX') p.mysteryOffered = false;
+      if (!p.isAlive) this.dismissMysteryBox(p);
       p.encounterChoice = null;
       p.poisonTargetId = null;
       p.poisonDecided = false;
@@ -2021,8 +2023,21 @@ export class GameRoom {
     return this.showdown ? SHOWDOWN_MAX_LIVES : MAX_LIVES;
   }
 
+  private mysteryBoxLive(player: InternalPlayer): boolean {
+    return player.isAlive && this.phase === 'REVEAL_AND_BOX' && player.mysteryOffered;
+  }
+
+  private dismissMysteryBox(player: InternalPlayer): void {
+    player.mysteryOffered = false;
+    player.mysteryChoice = null;
+  }
+
   private clearMysteryOutcomes(): void {
-    for (const player of this.players) player.mysteryOutcome = null;
+    for (const player of this.players) {
+      player.mysteryOutcome = null;
+      player.mysteryChoice = null;
+      player.mysteryOffered = false;
+    }
   }
 
   private beginRound(now: number): void {
@@ -3425,6 +3440,7 @@ export class GameRoom {
     });
     if (player.lives <= 0) {
       player.isAlive = false;
+      this.dismissMysteryBox(player);
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
   }
@@ -3453,6 +3469,7 @@ export class GameRoom {
     if (text !== null) feed.push(this.event(kind, text));
     if (player.lives <= 0) {
       player.isAlive = false;
+      this.dismissMysteryBox(player);
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
   }

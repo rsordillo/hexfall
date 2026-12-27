@@ -3,6 +3,8 @@ import type { MysteryChoice, MysteryOutcome } from '@shared/types';
 import { gameSounds } from '../lib/gameSounds';
 
 const FLIP_MS = 1050;
+const RESULT_HOLD_MS = 800;
+const SKIP_HOLD_MS = 450;
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -37,36 +39,62 @@ export default function MysteryCoin({
   const [flipping, setFlipping] = useState(false);
   const [landed, setLanded] = useState(() => Boolean(submitted && outcome));
   const settledRef = useRef(onSettled);
+  const settledOnce = useRef(false);
   settledRef.current = onSettled;
   const reduced = prefersReducedMotion();
 
+  const finish = () => {
+    if (settledOnce.current) return;
+    settledOnce.current = true;
+    settledRef.current?.();
+  };
+
   useEffect(() => {
     if (submitted || outcome) return;
+    settledOnce.current = false;
     setPending(false);
     setFlipping(false);
     setLanded(false);
   }, [submitted, outcome, resetToken]);
 
   useEffect(() => {
-    if (!outcome || landed) return;
-    if (!submitted && !pending && !flipping) return;
-    if (reduced || outcome === 'skip') {
-      setFlipping(false);
-      setLanded(true);
+    if (!outcome) return;
+    if (!submitted && !pending && !flipping && !landed) return;
+
+    let cancelled = false;
+    const timers: number[] = [];
+    const later = (fn: () => void, ms: number) => {
+      timers.push(window.setTimeout(() => {
+        if (!cancelled) fn();
+      }, ms));
+    };
+    const holdMs = outcome === 'skip' ? SKIP_HOLD_MS : RESULT_HOLD_MS;
+    const playOutcomeSound = () => {
       if (outcome === 'resources') gameSounds.mysteryReward();
       else if (outcome === 'challenge') gameSounds.mysteryBust();
-      settledRef.current?.();
-      return;
-    }
-    setFlipping(true);
-    const timer = window.setTimeout(() => {
+    };
+
+    if (landed) {
+      later(finish, holdMs);
+    } else if (reduced || outcome === 'skip') {
       setFlipping(false);
       setLanded(true);
-      if (outcome === 'resources') gameSounds.mysteryReward();
-      else gameSounds.mysteryBust();
-      settledRef.current?.();
-    }, FLIP_MS);
-    return () => window.clearTimeout(timer);
+      playOutcomeSound();
+      later(finish, holdMs);
+    } else {
+      setFlipping(true);
+      later(() => {
+        setFlipping(false);
+        setLanded(true);
+        playOutcomeSound();
+        later(finish, RESULT_HOLD_MS);
+      }, FLIP_MS);
+    }
+
+    return () => {
+      cancelled = true;
+      for (const timer of timers) window.clearTimeout(timer);
+    };
   }, [submitted, outcome, landed, reduced, pending, flipping]);
 
   const face = faceFor(landed ? outcome : null, flipping);
