@@ -268,8 +268,7 @@ export function minigameNeedsInput(
 ): boolean {
   const game = prompt.miniGame;
   if (!game) return false;
-  if (serverNow < game.readyEndsAt) return true;
-  if (serverNow < game.playStartsAt) return false;
+  if (serverNow < game.playStartsAt) return serverNow < game.readyEndsAt;
   if (game.splitOrSteal) return !game.splitOrSteal.youChose && !game.splitOrSteal.revealed;
   if (game.rps) return !game.rps.youThrow && !game.rps.revealed && !game.rps.winnerId && !game.rps.draw;
   if (game.ticTacToe) return game.ticTacToe.yourTurn && !game.ticTacToe.winner && !game.ticTacToe.draw;

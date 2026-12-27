@@ -962,8 +962,7 @@ button, input {
   padding: 12px;
 }
 
-.washup-change-card.is-out {
-  opacity: 0.55;
+.washup-change-card.is-out .feed-name {
   filter: grayscale(1);
 }
 
