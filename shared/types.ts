@@ -112,6 +112,8 @@ export interface PublicPlayer {
   ready?: boolean;
   ageBracket?: AgeBracket;
   onboarded?: boolean;
+  /** True after this player locks a move. Destination stays private until reveal. */
+  moveLocked?: boolean;
 }
 
 export interface MurderClue {
@@ -211,6 +213,9 @@ export interface PublicMiniGame {
   status: 'waiting' | 'running' | 'done';
   playStartsAt: number;
   playStarted: boolean;
+  readyEndsAt?: number;
+  readyCount?: number;
+  lineupUntil?: number;
   ticTacToe?: {
     board: Array<'X' | 'O' | null>;
     turn: 'X' | 'O' | null;

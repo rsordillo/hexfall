@@ -3023,6 +3023,7 @@ export class GameRoom {
         ready: p.ready,
         ageBracket: p.ageBracket,
         onboarded: p.onboarded,
+        moveLocked: this.phase === 'MOVEMENT' ? Boolean(p.pendingMove) : undefined,
       })),
       map: this.map.map((h) => ({
         q: h.q,
@@ -3054,6 +3055,9 @@ export class GameRoom {
         status: g.playerIds.every((id) => g.submitted[id]) ? 'done' : g.playStarted ? 'running' : 'waiting',
         playStartsAt: g.playStartsAt,
         playStarted: g.playStarted,
+        readyEndsAt: g.readyEndsAt,
+        readyCount: g.playerIds.filter((id) => g.ready[id] || this.playerById(id)?.isBot).length,
+        lineupUntil: this.contestLineupUntil(g),
         ticTacToe: g.ticTacToe
           ? {
               board: g.ticTacToe.board,
