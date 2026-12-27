@@ -5,6 +5,7 @@ import { io } from 'socket.io-client';
 import { createServer, preview } from 'vite';
 import { BRAWL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { createHexfallServer } from '../server/src/server.ts';
+import { FIGHTER_LINEUP_MS } from '../shared/presentation.ts';
 
 const backend = createHexfallServer({ persist: false, timerScale: 0.25 });
 const phones = [];
@@ -267,7 +268,8 @@ try {
     }
     if (kind === 'quick_draw') {
       await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'Tap to Start', exact: true }).click()));
-      await phone.getByRole('button', { name: 'WAIT...', exact: true }).waitFor({ timeout: 1000 });
+      await phone.getByText('Waiting for everyone to start…', { exact: true }).waitFor({ timeout: 1000 });
+      await phone.getByRole('button', { name: 'WAIT...', exact: true }).waitFor({ timeout: FIGHTER_LINEUP_MS + 1000 });
       assert.ok(Date.now() < contest.quickDraw.goAt, 'A skewed phone must still show WAIT before the cue');
       await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'TAP!', exact: true }).waitFor({ timeout: 6000 })));
       phoneSync.hold = true;
@@ -380,7 +382,9 @@ try {
   assert.equal(await tribute.count(), 0, 'Late reconnects should show the recap rather than a cut-short tribute');
   await host.getByRole('button', { name: 'Skip', exact: true }).click();
   await waitForPhase(room, 'MINIGAMES_AND_BOXES');
-  await host.getByText('SHOWDOWN', { exact: true }).waitFor({ timeout: 3000 });
+  await host.locator('.fighter-title').first().waitFor({ timeout: 3000 });
+  for (const game of room.miniGames) for (const id of game.playerIds) room.tapToStart(id, game.id);
+  await host.getByText('SHOWDOWN', { exact: true }).waitFor({ timeout: FIGHTER_LINEUP_MS + 2000 });
   for (let i = 0; i < 16 && room.phase !== 'GAME_OVER'; i++) {
     if (room.phase === 'MINIGAMES_AND_BOXES') await skip.click();
     if (room.phase === 'GAME_OVER') break;
