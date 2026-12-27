@@ -906,12 +906,13 @@ button, input {
   height: 100%;
   width: 100%;
   border-radius: 999px;
-  background: #18181b;
+  background: #166534;
   transform: scaleX(1);
   transform-origin: left center;
 }
 
 .hex-tap-board {
+  --hex-tap-pop-ms: 0.42s;
   position: relative;
   margin: 0 auto;
   height: 22.5rem;
@@ -959,12 +960,20 @@ button, input {
   opacity: 1;
 }
 
+.hex-tap-board.is-faster .hex-tap-cell.is-gold {
+  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 1));
+}
+
+.hex-tap-board.is-rapid .hex-tap-cell.is-gold {
+  filter: drop-shadow(0 0 14px rgba(249, 115, 22, 0.95));
+}
+
 .hex-tap-cell.is-pop {
-  animation: hex-tap-pop 0.42s ease-out;
+  animation: hex-tap-pop var(--hex-tap-pop-ms, 0.42s) ease-out;
 }
 
 .hex-tap-cell.is-shake {
-  animation: hex-tap-shake 0.42s ease-out;
+  animation: hex-tap-shake var(--hex-tap-pop-ms, 0.42s) ease-out;
 }
 
 .hex-tap-pop {
@@ -974,7 +983,7 @@ button, input {
   transform: translateX(-50%);
   font-size: var(--fs-body);
   font-weight: 700;
-  animation: hex-tap-float 0.5s ease-out both;
+  animation: hex-tap-float var(--hex-tap-pop-ms, 0.5s) ease-out both;
   pointer-events: none;
 }
 
