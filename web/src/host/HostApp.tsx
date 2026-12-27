@@ -314,15 +314,18 @@ export default function HostApp() {
               }}
               className="btn btn-primary mt-5 w-full disabled:opacity-40"
             >
-              Start
+              {pub.playerCount < pub.minPlayers ? 'Start' : `Start · ${pub.playerCount} players`}
             </button>
-            <button
-              onClick={() => hostAuth && socket.emit('host:fillBots', hostAuth)}
-              className="btn btn-ghost mt-2 w-full"
-            >
-              Fill bots
-            </button>
-            <p className="text-meta mt-3 text-center">{pub.playerCount}/{pub.maxPlayers}</p>
+            <BotCountControl
+              botCount={pub.botCount}
+              humanCount={pub.humanCount}
+              maxPlayers={pub.maxPlayers}
+              onChange={(count) => hostAuth && socket.emit('host:setBotCount', { ...hostAuth, count })}
+            />
+            <p className="text-meta mt-3 text-center">
+              {pub.playerCount}/{pub.maxPlayers}
+              {pub.playerCount >= pub.maxPlayers && pub.botCount > 0 ? ' · next join replaces a bot' : ''}
+            </p>
           </section>
           <section className="card p-6">
             <h2 className="text-heading mb-4">Players</h2>
@@ -571,6 +574,61 @@ export default function HostApp() {
           onDone={finishCinematic}
         />
       )}
+    </div>
+  );
+}
+
+function BotCountControl({
+  botCount,
+  humanCount,
+  maxPlayers,
+  onChange,
+}: {
+  botCount: number;
+  humanCount: number;
+  maxPlayers: number;
+  onChange: (count: number) => void;
+}) {
+  const maxBots = Math.max(0, maxPlayers - humanCount);
+  const openSeats = Math.max(0, maxPlayers - humanCount - botCount);
+  return (
+    <div className="bot-count mt-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-meta">Bots</p>
+        <p className="text-meta">{openSeats} open</p>
+      </div>
+      <div className="bot-stepper mt-2">
+        <button
+          type="button"
+          className="btn btn-ghost bot-stepper-btn"
+          aria-label="Remove a bot"
+          disabled={botCount <= 0}
+          onClick={() => onChange(botCount - 1)}
+        >
+          −
+        </button>
+        <div className="bot-stepper-value" aria-live="polite">
+          <span className="text-heading">{botCount}</span>
+          <span className="text-meta">of {maxBots}</span>
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost bot-stepper-btn"
+          aria-label="Add a bot"
+          disabled={botCount >= maxBots}
+          onClick={() => onChange(botCount + 1)}
+        >
+          +
+        </button>
+      </div>
+      <button
+        type="button"
+        className="btn btn-ghost mt-2 w-full"
+        disabled={botCount >= maxBots}
+        onClick={() => onChange(maxBots)}
+      >
+        Fill remaining seats
+      </button>
     </div>
   );
 }
