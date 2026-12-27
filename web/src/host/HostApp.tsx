@@ -247,8 +247,8 @@ export default function HostApp() {
         {showingWashup ? `Round ${pub.round} wash-up. Results replace the map.` : ''}
       </p>
 
-      {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
-        <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex min-h-[44px] flex-wrap items-center gap-2">
+          {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
           <button
             id={showingWashup ? 'host-continue' : undefined}
             className={`btn ${showingWashup ? 'btn-primary' : 'btn-ghost'}`}
@@ -260,6 +260,7 @@ export default function HostApp() {
           >
             {showingWashup ? 'Continue' : 'Skip'}
           </button>
+          )}
           <button className="btn btn-ghost" onClick={() => hostAuth && socket.emit('host:kickAfk', hostAuth)}>
             Kick AFK
           </button>
@@ -279,7 +280,6 @@ export default function HostApp() {
             End room
           </button>
         </div>
-      )}
 
       {error && <div className="mb-4 rounded-xl px-4 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>{error}</div>}
 
