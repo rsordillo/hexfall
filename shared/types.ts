@@ -205,6 +205,7 @@ export interface PublicMiniGame {
     winnerId: string | null;
     draw: boolean;
   };
+  blindClock?: BlindClockPublic;
   prompt?: string;
   progress?: string;
 }
@@ -341,6 +342,15 @@ export interface QuickDrawPublic {
   resultMessage?: string;
 }
 
+export interface BlindClockPublic {
+  targetMs: number;
+  startedAt: number;
+  explainUntil: number;
+  goAt: number;
+  countdownStepMs: number;
+  endsAt: number;
+}
+
 export interface AnswerFeedback {
   seq: number;
   correct: boolean;
@@ -396,6 +406,7 @@ export interface PlayerPrompt {
     rps?: RpsPublic;
     hexTap?: HexTapPublic;
     quickDraw?: QuickDrawPublic;
+    blindClock?: BlindClockPublic;
     answerFeedback?: AnswerFeedback;
     locked?: boolean;
     reactionDelayMs?: number;

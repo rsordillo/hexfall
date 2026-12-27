@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PublicMiniGame, PublicPlayer, PublicRoomState } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
+import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -63,7 +64,7 @@ function QuickDrawStage({ game, players }: { game: PublicMiniGame; players: Publ
   );
 }
 
-function LiveGame({ game, players }: { game: PublicMiniGame; players: PublicPlayer[] }) {
+function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players: PublicPlayer[]; serverNow: number }) {
   if (game.ticTacToe) {
     return (
       <div className="mx-auto grid w-[min(100%,420px)] grid-cols-3 gap-3">
@@ -120,6 +121,9 @@ function LiveGame({ game, players }: { game: PublicMiniGame; players: PublicPlay
   }
   if (game.quickDraw) {
     return <QuickDrawStage game={game} players={players} />;
+  }
+  if (game.kind === 'blind') {
+    return <HostBlindClockStage game={game} players={players} serverNow={serverNow} />;
   }
   if (game.hexTap) {
     return (
@@ -192,7 +196,7 @@ export default function ShowdownBoard({ pub }: { pub: PublicRoomState }) {
         {games.map((game) => (
           <div key={game.id} data-live-game={game.kind}>
             <p className="text-meta mb-3 text-center">{GAME_LABEL[game.kind] ?? game.kind}</p>
-            <LiveGame game={game} players={pub.players} />
+            <LiveGame game={game} players={pub.players} serverNow={pub.serverNow} />
           </div>
         ))}
       </div>

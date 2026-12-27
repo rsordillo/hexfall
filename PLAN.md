@@ -165,7 +165,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 
 **Also in rotation:**
 - **Precision Stop (1v1, FFA, Solo):** Rank by distance from centre as a percentage of bar width; solo passes at 5% or less. Edge subtracts 5 percentage points from the error, flooring it at zero.
-- **Blind Clock (1v1, FFA):** Hide the timer after 1.5s. Rank by absolute error from 7s; Edge subtracts 250ms from that error, flooring it at zero.
+- **Blind Clock (1v1, FFA, Solo):** Show the 7.0s target and rules, then a 3-2-1-GO countdown. The hidden clock starts at GO. Rank by absolute error from 7s; Edge subtracts 250ms from that error, flooring it at zero.
 - **Reaction Duel (1v1):** After a random 2-5s wait, show `DRAW!` as well as a colour change. Rank valid taps by elapsed time from display. False starts and no-shows are equally last (both false-starting is a tie). Edge doesn't apply.
 - **Close Enough (1v1, FFA, Solo):** See Estimate rules above.
 - **Memory Flash (1v1, FFA, Solo):** A 3×3 grid flashes 4 tiles (5 in late rounds, 3 with Edge). Rank by correct taps in order, then local completion time.

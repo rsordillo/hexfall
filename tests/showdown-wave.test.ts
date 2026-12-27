@@ -338,10 +338,12 @@ describe('blind clock feedback', () => {
       if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
       const game = room.miniGames[0];
       if (game?.kind !== 'blind') continue;
-      room.submitMinigame(room.players[0]!.id, { gameId: game.id, elapsedMs: 6600 });
+      const goAt = game.blindClock!.goAt;
+      expect(() => room.submitMinigame(room.players[0]!.id, { gameId: game.id, elapsedMs: 6600 }, goAt - 200)).toThrow('Wait for GO');
+      room.submitMinigame(room.players[0]!.id, { gameId: game.id, elapsedMs: 6600 }, goAt + 6600);
       const feedback = room.syncFor(room.players[0]!.id, false).private?.prompt.miniGame?.answerFeedback;
       expect(feedback?.message).toBe('Target: 7.0s · You stopped at 6.6s (off by 0.4s)');
-      expect(game.durationMs).toBeGreaterThanOrEqual(17000);
+      expect(game.durationMs).toBeGreaterThanOrEqual(19000);
       return;
     }
     throw new Error('Could not roll a Blind Clock duel');

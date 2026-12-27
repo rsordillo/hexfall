@@ -743,3 +743,84 @@ button, input {
     transition: none;
   }
 }
+
+.blind-clock-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 20px;
+  background: #f4f4f5;
+  padding: 16px 14px;
+  text-align: center;
+}
+
+.blind-clock-stage.is-host {
+  min-height: min(52vh, 460px);
+  border-radius: 28px;
+  padding: 28px 20px;
+  gap: 12px;
+}
+
+.blind-clock-stage.is-go {
+  background: #bbf7d0;
+  color: #166534;
+}
+
+.blind-clock-stage.is-running {
+  background: #18181b;
+  color: #fafafa;
+}
+
+.blind-clock-stage.is-running .text-heading,
+.blind-clock-stage.is-running .text-body,
+.blind-clock-stage.is-running .text-meta {
+  color: #fafafa;
+}
+
+.blind-clock-count {
+  font-size: 72px;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  animation: blind-clock-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.blind-clock-count.is-host {
+  font-size: min(22vw, 148px);
+}
+
+.blind-clock-hidden {
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.55;
+}
+
+.blind-clock-stage.is-host .blind-clock-hidden {
+  font-size: min(18vw, 120px);
+}
+
+.blind-clock-stop {
+  min-height: 72px;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+
+@keyframes blind-clock-pop {
+  from {
+    opacity: 0.2;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blind-clock-count {
+    animation: none;
+  }
+}

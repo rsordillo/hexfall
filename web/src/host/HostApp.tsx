@@ -17,6 +17,7 @@ import CraftKey from '../components/CraftKey';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
 import ShowdownBoard from './ShowdownBoard';
+import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import CinematicSequence, { type CinematicKind } from './CinematicSequence';
 import { cinematicAudio, prefersReducedMotion } from './cinematicAudio';
 
@@ -396,21 +397,31 @@ export default function HostApp() {
                     </p>}
                   </div>
                 )}
-                <div className="flex min-h-[280px] flex-1 items-stretch justify-stretch">
-                  <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} fit fill />
-                </div>
-                <div className="mt-1">
-                  <TileLegend compact />
-                </div>
+                {pub.miniGames.some((game) => game.kind === 'blind' && game.blindClock) ? (
+                  <div className="flex min-h-[280px] flex-1 flex-col justify-center gap-4">
+                    {pub.miniGames.filter((game) => game.kind === 'blind' && game.blindClock).map((game) => (
+                      <HostBlindClockStage key={game.id} game={game} players={pub.players} serverNow={pub.serverNow} />
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex min-h-[280px] flex-1 items-stretch justify-stretch">
+                      <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} fit fill />
+                    </div>
+                    <div className="mt-1">
+                      <TileLegend compact />
+                    </div>
+                  </>
+                )}
               </>
             )}
             <div className="mt-1 grid gap-1">
               <FallenRow players={pub.players} />
               <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />
             </div>
-            {pub.miniGames.length > 0 && !pub.showdown && !pub.suddenDeath && (
+            {pub.miniGames.length > 0 && !pub.showdown && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
-                {pub.miniGames.map((g) => (
+                {pub.miniGames.filter((g) => g.kind !== 'blind').map((g) => (
                   <div key={g.id} className="rounded-xl border border-zinc-200 px-3 py-2 text-body">
                     <div className="flex flex-wrap items-center gap-2">
                       {g.playerIds.map((id) => {

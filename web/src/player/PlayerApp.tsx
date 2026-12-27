@@ -493,7 +493,7 @@ export default function PlayerApp() {
         </>
       )}
 
-      {(prompt.type === 'mystery' || Boolean(mysteryHold?.outcome && !mysterySettled)) && (
+      {(prompt.type === 'mystery' || (prompt.type !== 'minigame' && Boolean(mysteryHold?.outcome && !mysterySettled))) && (
         <section className="card mystery-panel p-4">
           <h2 className="text-heading mb-1">Mystery Box</h2>
           <p className="text-body mb-2">{prompt.type === 'mystery' ? prompt.message : 'Mystery Box'} · Flip 50/50 or Skip safe</p>
