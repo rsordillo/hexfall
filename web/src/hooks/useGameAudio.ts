@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DamageEvent, PrivatePlayerState, PublicRoomState } from '@shared/types';
 import { gameSounds } from '../lib/gameSounds';
 import type { AudioRole } from '../lib/soundEngine';
+import { stopVictoryFanfare } from '../lib/victoryFanfare';
 
 function useAudioUnlock(role: AudioRole): void {
   useEffect(() => {
@@ -157,7 +158,6 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
       if (pub.phase === 'MOVEMENT') gameSounds.roundStart();
       if (pub.phase === 'REVEAL_AND_BOX') gameSounds.mysteryOpen();
       if (pub.phase === 'ENCOUNTER_DECISION' || pub.phase === 'MINIGAMES_AND_BOXES') gameSounds.clash();
-      if (pub.phase === 'GAME_OVER') gameSounds.victory();
       lastPhase.current = pub.phase;
     }
 
@@ -236,7 +236,9 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
     muted,
     toggleMute: () => {
       gameSounds.unlock();
-      setMuted(gameSounds.toggleMute());
+      const next = gameSounds.toggleMute();
+      if (next) stopVictoryFanfare();
+      setMuted(next);
     },
   };
 }
@@ -296,13 +298,13 @@ export function usePhoneGameAudio(
     if (pub.phase === 'LOBBY') {
       seenFeed.current.clear();
       lastPhase.current = 'LOBBY';
+      stopVictoryFanfare();
       return;
     }
 
     const previousPhase = lastPhase.current;
     if (pub.phase !== lastPhase.current) {
       if (pub.phase === 'MOVEMENT') gameSounds.roundStart();
-      if (pub.phase === 'GAME_OVER') gameSounds.victory();
       lastPhase.current = pub.phase;
     }
 
@@ -383,7 +385,9 @@ export function usePhoneGameAudio(
     muted,
     toggleMute: () => {
       gameSounds.unlock();
-      setMuted(gameSounds.toggleMute());
+      const next = gameSounds.toggleMute();
+      if (next) stopVictoryFanfare();
+      setMuted(next);
     },
   };
 }
