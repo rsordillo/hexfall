@@ -740,9 +740,11 @@ button, input {
 
 .hex-tap-timer-fill {
   height: 100%;
+  width: 100%;
   border-radius: 999px;
   background: #18181b;
-  transition: width 80ms linear;
+  transform: scaleX(1);
+  transform-origin: left center;
 }
 
 .hex-tap-board {

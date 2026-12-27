@@ -63,10 +63,12 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
     return () => window.clearTimeout(t);
   }, [feedback, game?.kind]);
 
+  const needsReadyClock = Boolean(game && (!ready || now < game.playStartsAt));
   useEffect(() => {
+    if (!needsReadyClock) return;
     const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 200);
     return () => window.clearInterval(id);
-  }, []);
+  }, [needsReadyClock]);
 
   useEffect(() => {
     if (!game || ready) return;

@@ -1,7 +1,9 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import Landing from './landing/Landing';
-import HostApp from './host/HostApp';
-import PlayerApp from './player/PlayerApp';
+
+const HostApp = lazy(() => import('./host/HostApp'));
+const PlayerApp = lazy(() => import('./player/PlayerApp'));
 
 function RoomRedirect() {
   const [params] = useSearchParams();
@@ -10,13 +12,24 @@ function RoomRedirect() {
   return <Landing />;
 }
 
+function RouteFallback() {
+  return (
+    <main className="mx-auto min-h-screen max-w-md px-5 py-10">
+      <p className="text-meta">Hexfall</p>
+      <p className="text-body mt-2">Loading…</p>
+    </main>
+  );
+}
+
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<RoomRedirect />} />
-      <Route path="/host" element={<HostApp />} />
-      <Route path="/join/:roomCode" element={<PlayerApp />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/" element={<RoomRedirect />} />
+        <Route path="/host" element={<HostApp />} />
+        <Route path="/join/:roomCode" element={<PlayerApp />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
