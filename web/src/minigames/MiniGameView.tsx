@@ -7,6 +7,7 @@ import { socket } from '../lib/socket';
 import { formatBlindTarget } from '@shared/blindClock';
 import { gameSounds } from '../lib/gameSounds';
 import { useUnlockUnconfirmed } from '../lib/useUnlockOnError';
+import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import HexTapGame from './HexTapGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 import { tapPressHandlers } from './tapPress';
@@ -959,7 +960,9 @@ function EstimateGame({
   const [value, setValue] = useState(game.guessNearestGuess != null ? String(game.guessNearestGuess) : '');
   const [pending, setPending] = useState(false);
   const allowsDecimal = !nearest || estimate.integer === false;
+  const keyboardInset = useKeyboardInset();
   useUnlockUnconfirmed(locked, () => setPending(false));
+  const canSubmit = !pending && Number.isFinite(Number(value)) && value.trim() !== '';
   const submit = () => {
     const guess = Number(value);
     if (value.trim() === '' || !Number.isFinite(guess) || locked || pending) return;
@@ -984,7 +987,14 @@ function EstimateGame({
     );
   }
   return (
-    <section className="card space-y-4 p-5">
+    <form
+      className={`card guess-nearest-play flex flex-col gap-4 p-5 ${nearest ? 'is-nearest' : ''}`}
+      data-guess-nearest={nearest ? 'true' : undefined}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
       <h2 className="text-heading">{nearest ? 'Guess the Nearest' : 'Close Enough'}</h2>
       <GameRule text={nearest ? GAME_RULES.guess_nearest : GAME_RULES.estimate} />
       <p className="text-body">{estimate.prompt}</p>
@@ -1003,11 +1013,9 @@ function EstimateGame({
         <div className="mt-2 flex items-center gap-2">
           <input
             inputMode={allowsDecimal ? 'decimal' : 'numeric'}
+            enterKeyHint="done"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') submit();
-            }}
             className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3"
             aria-label={nearest ? 'Guess the nearest number' : 'Estimate guess'}
             disabled={pending}
@@ -1015,10 +1023,16 @@ function EstimateGame({
           <span className="chip shrink-0" style={{ background: '#f4f4f5', color: '#18181b' }}>{estimate.unit === 'year' ? 'year' : estimate.unit}</span>
         </div>
       </label>
-      <button onClick={submit} className="btn btn-primary w-full" disabled={pending || !Number.isFinite(Number(value)) || value.trim() === ''}>
-        {pending ? 'Submitting…' : 'Submit'}
-      </button>
-    </section>
+      <div
+        className="guess-nearest-submit"
+        data-guess-submit="true"
+        style={{ paddingBottom: keyboardInset ? keyboardInset : undefined }}
+      >
+        <button type="submit" className="btn btn-primary w-full" disabled={!canSubmit}>
+          {pending ? 'Submitting…' : 'Submit'}
+        </button>
+      </div>
+    </form>
   );
 }
 

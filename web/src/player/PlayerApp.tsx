@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
-import { CRAFT_COSTS, formatCraftCost } from '@shared/gameRules';
+import { CRAFT_COSTS, craftDisabledReason, formatCraftCost } from '@shared/gameRules';
+import { lobbyPlayerBadge } from '@shared/lobbyStatus';
 import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
 import { socket } from '../lib/socket';
@@ -44,6 +45,7 @@ import {
   phoneNeedsAction,
 } from '../components/GameVisuals';
 import EncounterBanner from '../components/EncounterBanner';
+import AwayBadge from '../components/AwayBadge';
 import WinnerCelebration from '../components/WinnerCelebration';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
@@ -512,42 +514,48 @@ export default function PlayerApp() {
         <WinnerCelebration pub={pub} muted={muted} youId={priv.playerId} variant="phone" />
       )}
 
-      {prompt.type === 'move' && (
+      {prompt.type === 'move' && me && (
         <div className="mb-3 grid grid-cols-3 gap-1.5" aria-label="Powers">
-          <button
-            className="btn btn-ghost craft-btn spring-pop disabled:opacity-35"
+          <CraftAction
+            label="Shield"
+            cost={CRAFT_COSTS.shield}
             disabled={!prompt.canCraftShield}
-            aria-label={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
-            title={`Shield: ${formatCraftCost(CRAFT_COSTS.shield)}`}
+            reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
+            ariaLabel={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
             onClick={() => socket.emit('player:craft', { item: 'shield' })}
-          >
-            Shield
-            <CraftCost {...CRAFT_COSTS.shield} />
-          </button>
-          <button
-            className="btn btn-ghost craft-btn spring-pop disabled:opacity-35"
+          />
+          <CraftAction
+            label="Extra Life"
+            cost={CRAFT_COSTS.extraLife}
             disabled={!prompt.canCraftMedkit}
-            aria-label={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
-            title={`Extra Life: ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
+            reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
+            ariaLabel={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
             onClick={() => socket.emit('player:craft', { item: 'medkit' })}
-          >
-            Extra Life
-            <CraftCost {...CRAFT_COSTS.extraLife} />
-          </button>
-          <button
-            className={`btn craft-btn spring-pop disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
+          />
+          <CraftAction
+            label={priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
+            cost={CRAFT_COSTS.doubleMove}
             disabled={!prompt.canCraftDoubleMove}
-            aria-label={priv.doubleMoveArmed ? '2-step on' : `Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
-            title={`Double Move: ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
+            reason={craftDisabledReason('doubleMove', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, doubleMoveArmed: priv.doubleMoveArmed })}
+            ariaLabel={priv.doubleMoveArmed ? '2-step on' : `Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
+            primary={priv.doubleMoveArmed}
+            lightCost={priv.doubleMoveArmed}
             onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
-          >
-            {priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
-            <CraftCost {...CRAFT_COSTS.doubleMove} light={priv.doubleMoveArmed} />
-          </button>
+          />
         </div>
       )}
 
       {statusBanner}
+      {pub.phase !== 'LOBBY' && pub.players.some((player) => !player.isBot && !player.connected && player.isAlive) && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" data-away-players="true">
+          {pub.players.filter((player) => !player.isBot && !player.connected && player.isAlive).map((player) => (
+            <span key={player.id} className="inline-flex items-center gap-1.5">
+              <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>{player.name}</span>
+              <AwayBadge compact />
+            </span>
+          ))}
+        </div>
+      )}
       <LifeNoticeBanner notices={priv.lifeNotices ?? []} />
 
       {toast && (
@@ -594,6 +602,14 @@ export default function PlayerApp() {
           </div>
           <p className="text-body mt-3">{pub.readyCount}/{pub.readyNeeded} ready</p>
           <p className="text-meta mt-2">{pub.includeTrivia ? 'Trivia: On' : 'Trivia: Off'}</p>
+          <ul className="mt-3 grid gap-1.5" data-phone-lobby-players="true">
+            {pub.players.map((player) => (
+              <li key={player.id} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 px-2 py-1.5">
+                <span className="text-body truncate">{player.name}</span>
+                <span className="text-meta" data-lobby-badge={lobbyPlayerBadge(player)}>{lobbyPlayerBadge(player)}</span>
+              </li>
+            ))}
+          </ul>
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready" />
         </Card>
       )}
@@ -730,6 +746,7 @@ export default function PlayerApp() {
                   <span key={partner.id} className="inline-flex items-center gap-2 rounded-full border border-zinc-200 px-2 py-1">
                     {person && <AvatarView avatar={person.avatar} size={28} />}
                     <span className="text-body">{partner.name}</span>
+                    {person && !person.isBot && !person.connected && <AwayBadge compact />}
                   </span>
                 );
               })}
@@ -774,36 +791,37 @@ export default function PlayerApp() {
             <div className="mt-3">
               <ResourceChips resources={priv.resources} />
             </div>
-            <button
-              disabled={!prompt.canCraftShield}
-              onClick={() => socket.emit('player:craft', { item: 'shield' })}
-              className="btn btn-ghost mt-4 w-full disabled:opacity-40"
-              aria-label={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
-              title={`Shield: ${formatCraftCost(CRAFT_COSTS.shield)}`}
-            >
-              Shield
-              <CraftCost {...CRAFT_COSTS.shield} />
-            </button>
-            <button
-              disabled={!prompt.canCraftMedkit}
-              onClick={() => socket.emit('player:craft', { item: 'medkit' })}
-              className="btn btn-ghost mt-2 w-full disabled:opacity-40"
-              aria-label={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
-              title={`Extra Life: ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
-            >
-              Extra Life
-              <CraftCost {...CRAFT_COSTS.extraLife} />
-            </button>
-            <button
-              disabled={!prompt.canCraftDoubleMove}
-              onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
-              className="btn btn-ghost mt-2 w-full disabled:opacity-40"
-              aria-label={`Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
-              title={`Double Move: ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
-            >
-              Double Move
-              <CraftCost {...CRAFT_COSTS.doubleMove} />
-            </button>
+            {me && (
+              <>
+                <CraftAction
+                  className="mt-4 w-full"
+                  label="Shield"
+                  cost={CRAFT_COSTS.shield}
+                  disabled={!prompt.canCraftShield}
+                  reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
+                  ariaLabel={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
+                  onClick={() => socket.emit('player:craft', { item: 'shield' })}
+                />
+                <CraftAction
+                  className="mt-2 w-full"
+                  label="Extra Life"
+                  cost={CRAFT_COSTS.extraLife}
+                  disabled={!prompt.canCraftMedkit}
+                  reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
+                  ariaLabel={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
+                  onClick={() => socket.emit('player:craft', { item: 'medkit' })}
+                />
+                <CraftAction
+                  className="mt-2 w-full"
+                  label="Double Move"
+                  cost={CRAFT_COSTS.doubleMove}
+                  disabled={!prompt.canCraftDoubleMove}
+                  reason={craftDisabledReason('doubleMove', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, doubleMoveArmed: priv.doubleMoveArmed })}
+                  ariaLabel={`Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
+                  onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
+                />
+              </>
+            )}
           </div>
         </div>
       )}
@@ -880,6 +898,48 @@ function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others'
       </button>
       <p role="status" className="sr-only">{status}</p>
     </>
+  );
+}
+
+function CraftAction({
+  label,
+  cost,
+  disabled,
+  reason,
+  ariaLabel,
+  onClick,
+  className = '',
+  primary = false,
+  lightCost = false,
+}: {
+  label: string;
+  cost: { wood: number; food: number; iron: number };
+  disabled: boolean;
+  reason: string | null;
+  ariaLabel: string;
+  onClick: () => void;
+  className?: string;
+  primary?: boolean;
+  lightCost?: boolean;
+}) {
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
+      <button
+        type="button"
+        className={`btn craft-btn spring-pop disabled:opacity-35 ${primary ? 'btn-primary' : 'btn-ghost'}`}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onClick={onClick}
+      >
+        {label}
+        <CraftCost {...cost} light={lightCost} />
+      </button>
+      {disabled && reason && (
+        <p className="craft-disabled-reason text-center" data-craft-reason={label} style={{ textTransform: 'none', letterSpacing: 0 }}>
+          {reason}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -67,7 +67,7 @@ describe('pre-fight fighter lineup', () => {
     expect(game.playStartsAt).toBe(startedAt + FIGHTER_LINEUP_MS);
     const live = room.toPublicState(startedAt + FIGHTER_LINEUP_MS);
     expect(live.miniGames[0]?.playStarted).toBe(true);
-    expect(hostCenterStage(live)).toBe('map');
+    expect(hostCenterStage(live)).toBe('fights');
   });
 
   it('shows every Brawl fighter, including a 12-player centre contest', () => {

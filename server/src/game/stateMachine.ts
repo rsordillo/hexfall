@@ -2693,21 +2693,12 @@ export class GameRoom {
     if (this.phase === 'ENCOUNTER_DECISION') {
       if (this.expireDuelChallenges(now)) changed = true;
     }
+    if (this.resolveDisconnectedInputs(now)) changed = true;
     if (this.phase === 'MINIGAMES_AND_BOXES') {
       if (this.advanceTapToStart(now)) changed = true;
       if (this.advanceTicTacToeTimeouts(now)) changed = true;
       if (this.advanceNewGameTimeouts(now)) changed = true;
       if (this.unlockHotPotatoPasses(now)) changed = true;
-      for (const player of this.players) {
-        if (!player.isAlive || player.connected || player.miniGameSubmitted) continue;
-        if (player.disconnectedAt && now - player.disconnectedAt >= DISCONNECT_GRACE_MS) {
-          const game = this.miniGames.find((g) => g.playerIds.includes(player.id) && !g.submitted[player.id]);
-          if (game && game.kind !== 'tic_tac_toe') {
-            this.finalizeMissingScore(game, player.id, now);
-            changed = true;
-          }
-        }
-      }
     }
     if (this.phase === 'LOBBY' && this.phaseEndsAt && now >= this.phaseEndsAt) {
       if (!this.lobbyCountdownExpired) {
@@ -3995,6 +3986,101 @@ export class GameRoom {
     return false;
   }
 
+  private disconnectedPastGrace(player: InternalPlayer, now: number): boolean {
+    return Boolean(!player.isBot && !player.connected && player.disconnectedAt && now - player.disconnectedAt >= DISCONNECT_GRACE_MS);
+  }
+
+  private defaultMoveFor(player: InternalPlayer): Axial {
+    const legal = legalMovesFor({ q: player.q, r: player.r }, this.map, player.doubleMoveArmed ? 2 : 1);
+    const here = this.map.find((hex) => hex.q === player.q && hex.r === player.r);
+    const stay = legal.find((hex) => hex.q === player.q && hex.r === player.r);
+    if (here?.cracking) {
+      const safe = legal.find((hex) => {
+        if (hex.q === player.q && hex.r === player.r) return false;
+        const tile = this.map.find((entry) => entry.q === hex.q && entry.r === hex.r);
+        return Boolean(tile && !tile.collapsed && !tile.cracking);
+      });
+      if (safe) return safe;
+    }
+    return stay ?? legal[0] ?? { q: player.q, r: player.r };
+  }
+
+  private resolveDisconnectedInputs(now: number): boolean {
+    let changed = false;
+    for (const player of this.living()) {
+      if (!this.disconnectedPastGrace(player, now)) continue;
+      try {
+        if ((this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY') && !player.ready) {
+          this.markReady(player.id, now);
+          changed = true;
+        } else if (this.phase === 'MOVEMENT' && !player.pendingMove) {
+          this.submitMove(player.id, this.defaultMoveFor(player), now);
+          changed = true;
+        } else if (this.phase === 'ENCOUNTER_DECISION') {
+          if (this.pairPartners(player) && !player.encounterChoice) {
+            this.submitEncounter(player.id, 'fight', now);
+            changed = true;
+          }
+          const incoming = this.incomingDuel(player.id);
+          if (incoming && !player.duelResponded) {
+            this.respondDuel(player.id, false, now);
+            changed = true;
+          } else if (
+            this.isSolo(player)
+            && !this.isSuddenDeath()
+            && !this.showdown
+            && !player.duelSkipped
+            && !player.duelTargetId
+            && !this.incomingDuel(player.id)
+            && !this.acceptedDuelFor(player.id)
+          ) {
+            this.skipDuelRequest(player.id, now);
+            changed = true;
+          }
+          if (player.role === 'MURDERER' && !player.poisonDecided) {
+            this.skipPoison(player.id, now);
+            changed = true;
+          }
+        } else if (this.phase === 'MINIGAMES_AND_BOXES') {
+          if (this.resolveDisconnectedMinigame(player, now)) changed = true;
+        }
+      } catch {
+        // A reconnect or phase change can race the auto-resolve.
+      }
+    }
+    return changed;
+  }
+
+  private resolveDisconnectedMinigame(player: InternalPlayer, now: number): boolean {
+    const game = this.miniGames.find((entry) => entry.playerIds.includes(player.id));
+    if (!game) return false;
+    let changed = false;
+    if (!game.playStarted && !game.ready[player.id]) {
+      this.tapToStart(player.id, game.id, now);
+      changed = true;
+    }
+    if (!game.playStarted) return changed;
+    if (game.kind === 'tic_tac_toe' && game.ticTacToe && !game.ticTacToe.winnerId && !game.ticTacToe.draw) {
+      if (game.ticTacToe.turnPlayerId === player.id) {
+        this.applyTicTacToeTurn(game, player.id, randomOpenCell(game.ticTacToe.board, this.rng), now);
+        return true;
+      }
+      return changed;
+    }
+    if (game.kind === 'connect_four' && game.connectFour && !game.connectFour.winnerId && !game.connectFour.draw) {
+      if (game.connectFour.turnPlayerId === player.id) {
+        this.applyConnectFourTurn(game, player.id, randomOpenColumn(game.connectFour.board, this.rng), now);
+        return true;
+      }
+      return changed;
+    }
+    if (!player.miniGameSubmitted && !game.submitted[player.id]) {
+      this.finalizeMissingScore(game, player.id, now);
+      return true;
+    }
+    return changed;
+  }
+
   private applyTimeoutDefaults(): void {
     if (this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY') {
       for (const p of this.living()) p.ready = true;
@@ -5042,6 +5128,18 @@ export class GameRoom {
     if (game.kind === 'trivia') {
       const done = game.playerIds.filter((id) => game.submitted[id]).length;
       return `${done}/${game.playerIds.length} answered`;
+    }
+    if (game.kind === 'tic_tac_toe' && game.ticTacToe) {
+      if (game.ticTacToe.draw) return 'Draw';
+      if (game.ticTacToe.winnerId) return `${this.playerById(game.ticTacToe.winnerId)?.name ?? 'Player'} wins`;
+      const turnName = game.ticTacToe.turnPlayerId ? this.playerById(game.ticTacToe.turnPlayerId)?.name : null;
+      return turnName ? `${turnName} to move` : `${game.playerIds.filter((id) => game.submitted[id]).length}/${game.playerIds.length} ready`;
+    }
+    if (game.kind === 'connect_four' && game.connectFour) {
+      if (game.connectFour.draw) return 'Draw';
+      if (game.connectFour.winnerId) return `${this.playerById(game.connectFour.winnerId)?.name ?? 'Player'} wins`;
+      const turnName = game.connectFour.turnPlayerId ? this.playerById(game.connectFour.turnPlayerId)?.name : null;
+      return turnName ? `${turnName} to move` : `${game.playerIds.filter((id) => game.submitted[id]).length}/${game.playerIds.length} ready`;
     }
     if (game.kind === 'rps' && game.rps) {
       return game.playerIds.map((id) => `${this.playerById(id)?.name ?? 'Player'} ${game.rps!.scores[id] ?? 0}`).join(' · ');
