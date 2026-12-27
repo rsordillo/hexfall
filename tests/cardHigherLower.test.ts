@@ -87,6 +87,32 @@ describe('Higher or Lower cards', () => {
     expect(cardHigherLowerResultScore(5, 1000)).toBeGreaterThan(cardHigherLowerResultScore(4, 100));
   });
 
+  it('charges the full flip timeout when a guess is skipped', () => {
+    const { room, game } = forceCardGame('1v1', 120);
+    const [answered, skipped] = game.playerIds;
+    for (let flip = 0; flip < CARD_HL_FLIPS; flip++) {
+      const state = game.cardHigherLower!;
+      const next = state.deck[0]!;
+      const right = correctGuess(state.face.rank, next.rank);
+      const at = (state.flipEndsAt ?? game.playStartsAt) - 2000;
+      if (flip < 2) {
+        room.submitMinigame(answered!, { gameId: game.id, cardGuess: right }, at);
+        room.submitMinigame(skipped!, { gameId: game.id, cardGuess: right }, at + 50);
+      } else if (next.rank === state.face.rank) {
+        room.tick(state.flipEndsAt! + 1);
+      } else {
+        const wrong = right === 'higher' ? 'lower' : 'higher';
+        room.submitMinigame(answered!, { gameId: game.id, cardGuess: wrong }, at);
+        room.tick(state.flipEndsAt! + 1);
+      }
+      room.tick((game.cardHigherLower!.revealUntil ?? at) + 1);
+    }
+    expect(game.cardHigherLower!.scores[answered!]).toBe(game.cardHigherLower!.scores[skipped!]);
+    expect(game.cardHigherLower!.answerMs[skipped!]!).toBeGreaterThanOrEqual(3 * 4_500);
+    expect(game.cardHigherLower!.answerMs[answered!]!).toBeLessThan(game.cardHigherLower!.answerMs[skipped!]!);
+    expect(game.results[answered!]!).toBeGreaterThan(game.results[skipped!]!);
+  });
+
   it('ranks a brawl by Higher or Lower points and shows the score on wash-up', () => {
     const { room, game } = forceCardGame('brawl', 90);
     const [lead, mid, last] = game.playerIds;

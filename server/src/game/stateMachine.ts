@@ -2403,6 +2403,9 @@ export class GameRoom {
     for (const id of game.playerIds) {
       const guess = state.guesses[id];
       const result: CardFlipResult = guess ? compareGuess(state.face, next, guess) : 'miss';
+      if (!guess) {
+        state.answerMs[id] = (state.answerMs[id] ?? 0) + this.scaledMs(CARD_HL_FLIP_MS);
+      }
       state.lastResults[id] = result;
       state.scores[id] = (state.scores[id] ?? 0) + cardFlipScore(result);
     }
