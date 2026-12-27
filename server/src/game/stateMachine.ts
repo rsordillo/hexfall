@@ -4845,7 +4845,7 @@ export class GameRoom {
       const guess = payload.guessNearestGuess ?? payload.estimateGuess;
       if (!game.guessNearest || typeof guess !== 'number' || !Number.isFinite(guess)) return -9999;
       const error = guessNearestEffectiveError(guess, game.guessNearest.answer, player.usedEdgeThisGame);
-      return Math.round(1_000_000 - error * 1000);
+      return 1_000_000 - error * 1000;
     }
     if (game.kind === 'trivia') {
       const view = game.triviaView[player.id];
@@ -4995,23 +4995,28 @@ export class GameRoom {
     const rows = game.playerIds.flatMap((playerId) => {
       const guess = game.estimateGuesses[playerId];
       if (guess === undefined) return [];
+      const edge = Boolean(this.playerById(playerId)?.usedEdgeThisGame);
+      const offBy = Math.abs(guess - question.answer);
+      const effective = game.kind === 'guess_nearest'
+        ? guessNearestEffectiveError(guess, question.answer, edge)
+        : offBy;
       return [{
         id: playerId,
         name: this.playerById(playerId)?.name ?? 'Player',
         guess,
-        offBy: Math.abs(guess - question.answer),
+        offBy,
+        effective,
         submittedAt: game.submittedAt[playerId] ?? Number.POSITIVE_INFINITY,
       }];
-    }).sort((a, b) => a.offBy - b.offBy || a.submittedAt - b.submittedAt || a.id.localeCompare(b.id));
-    const best = rows[0]?.offBy;
+    }).sort((a, b) => a.effective - b.effective || a.submittedAt - b.submittedAt || a.id.localeCompare(b.id));
     let rank = 0;
     let seen = 0;
-    let lastOff: number | null = null;
+    let lastEffective: number | null = null;
     let lastAt: number | null = null;
     return rows.map((row) => {
       seen += 1;
-      if (lastOff === null || row.offBy !== lastOff || row.submittedAt !== lastAt) rank = seen;
-      lastOff = row.offBy;
+      if (lastEffective === null || row.effective !== lastEffective || row.submittedAt !== lastAt) rank = seen;
+      lastEffective = row.effective;
       lastAt = row.submittedAt;
       return {
         id: row.id,
@@ -5019,7 +5024,7 @@ export class GameRoom {
         guess: row.guess,
         offBy: row.offBy,
         rank,
-        winner: best !== undefined && row.offBy === best && row.submittedAt === rows[0]!.submittedAt,
+        winner: seen === 1 || (row.effective === rows[0]!.effective && row.submittedAt === rows[0]!.submittedAt),
       };
     });
   }

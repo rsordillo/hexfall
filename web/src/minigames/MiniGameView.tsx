@@ -959,9 +959,10 @@ function EstimateGame({
   const [value, setValue] = useState(game.guessNearestGuess != null ? String(game.guessNearestGuess) : '');
   const [pending, setPending] = useState(false);
   const allowsDecimal = !nearest || estimate.integer === false;
+  useUnlockUnconfirmed(locked, () => setPending(false));
   const submit = () => {
     const guess = Number(value);
-    if (!Number.isFinite(guess) || locked || pending) return;
+    if (value.trim() === '' || !Number.isFinite(guess) || locked || pending) return;
     setPending(true);
     gameSounds.pickup();
     if (nearest) socket.emit('player:minigame', { gameId, guessNearestGuess: guess, estimateGuess: guess });

@@ -3,6 +3,7 @@ import {
   GUESS_NEAREST_BANK,
   botGuessNearest,
   guessNearestError,
+  guessNearestHint,
   guessNearestPassed,
   pickGuessNearest,
 } from '../server/src/game/guessNearestBank.ts';
@@ -73,6 +74,15 @@ describe('Guess the Nearest bank', () => {
     }
     expect(new Set(seen).size).toBe(GUESS_NEAREST_BANK.length);
   });
+
+  it('gives Edge a bracket that contains the answer without revealing it as the midpoint', () => {
+    for (const question of GUESS_NEAREST_BANK) {
+      const hint = guessNearestHint(question);
+      expect(hint.low).toBeLessThan(question.answer);
+      expect(hint.high).toBeGreaterThan(question.answer);
+      expect((hint.low + hint.high) / 2).not.toBe(question.answer);
+    }
+  });
 });
 
 describe('Guess the Nearest scoring', () => {
@@ -92,6 +102,18 @@ describe('Guess the Nearest scoring', () => {
     expect(winner?.rank).toBe(1);
     expect(loser?.rank).toBe(2);
     expect(winner?.score).toMatch(/4 .+ off/);
+  });
+
+  it('lets an exact decimal guess beat an earlier near miss', () => {
+    const question = GUESS_NEAREST_BANK.find((item) => item.id === 'gn46')!;
+    expect(question.answer).toBe(42.195);
+    const { room, game } = forceDuelGuessNearest(70);
+    game.guessNearest = { ...question };
+    const [a, b] = room.players;
+    const playAt = game.playStartsAt + 20;
+    room.submitMinigame(a!.id, { gameId: game.id, guessNearestGuess: 42.1954 }, playAt);
+    room.submitMinigame(b!.id, { gameId: game.id, guessNearestGuess: 42.195 }, playAt + 80);
+    expect(game.results[b!.id]!).toBeGreaterThan(game.results[a!.id]!);
   });
 
   it('lets a closer guess beat a faster but worse guess', () => {

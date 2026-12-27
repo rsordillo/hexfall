@@ -115,8 +115,10 @@ export function guessNearestEffectiveError(guess: number, answer: number, edgeAc
 }
 
 export function guessNearestHint(question: GuessNearestQuestion): { low: number; high: number } {
-  const span = Math.max(question.tolerance * 2, Math.abs(question.answer) * 0.08, 1);
-  return { low: question.answer - span, high: question.answer + span };
+  const width = Math.max(question.tolerance * 4, Math.abs(question.answer) * 0.2, 4);
+  const bias = question.id.charCodeAt(question.id.length - 1) % 2 === 0 ? 0.32 : 0.68;
+  const low = question.answer - width * bias;
+  return { low, high: low + width };
 }
 
 export function guessNearestPassed(guess: number, question: GuessNearestQuestion, edgeActive: boolean): boolean {
