@@ -20,6 +20,10 @@ export function recordedVoices(): readonly VoiceRecord[] {
   return voiceLog;
 }
 
+export function recordVoice(voice: VoiceRecord): void {
+  voiceLog.push(voice);
+}
+
 function graph() {
   soundEngine.unlock();
   return soundEngine.ensureGraph();
