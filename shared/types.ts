@@ -654,6 +654,7 @@ export interface PublicRoomState {
   minPlayers: number;
   maxPlayers: number;
   lobbyWaitingForPlayers: boolean;
+  includeTrivia: boolean;
   matchId: string | null;
 }
 

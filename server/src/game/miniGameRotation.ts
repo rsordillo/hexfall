@@ -46,6 +46,23 @@ export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [
   'blind',
 ];
 
+export function withOptionalTrivia(pool: MiniGameKind[], includeTrivia: boolean): MiniGameKind[] {
+  if (!includeTrivia || pool.includes('trivia')) return pool;
+  return [...pool, 'trivia'];
+}
+
+export function soloMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+  return withOptionalTrivia(SOLO_MINI_GAME_KINDS, includeTrivia);
+}
+
+export function duelMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+  return withOptionalTrivia(DUEL_MINI_GAME_KINDS, includeTrivia);
+}
+
+export function brawlMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+  return withOptionalTrivia(BRAWL_MINI_GAME_KINDS, includeTrivia);
+}
+
 export function isQuizMiniGame(kind: MiniGameKind): boolean {
   return QUIZ_MINI_GAME_KINDS.includes(kind);
 }

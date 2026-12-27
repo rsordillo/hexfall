@@ -451,6 +451,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('host:addLobbyTime', (payload) => withHost(payload, (room) => room.addLobbyTime()));
     socket.on('host:fillBots', (payload) => withHost(payload, (room) => room.fillBots(6)));
     socket.on('host:setBotCount', (payload) => withHost(payload, (room) => room.setBotCount(payload.count)));
+    socket.on('host:setIncludeTrivia', (payload) => withHost(payload, (room) => room.setIncludeTrivia(payload.includeTrivia)));
     socket.on('host:kick', (payload) => {
       const room = getRoom(payload.roomCode);
       const meta = socketMeta.get(socket.id);

@@ -1228,6 +1228,60 @@ button, input {
 }
 
 .lobby-join { grid-area: join; }
+
+.trivia-toggle {
+  display: grid;
+  gap: 8px;
+}
+
+.trivia-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid #e4e4e7;
+  border-radius: 14px;
+  background: #f4f4f5;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.trivia-switch.is-on {
+  background: #dcfce7;
+  border-color: #86efac;
+}
+
+.trivia-switch-track {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #a1a1aa;
+}
+
+.trivia-switch.is-on .trivia-switch-track {
+  background: #16a34a;
+}
+
+.trivia-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.trivia-switch.is-on .trivia-switch-thumb {
+  left: 21px;
+}
+
+.trivia-switch-label {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
 .lobby-howto-card { grid-area: howto; }
 .lobby-players { grid-area: players; }
 
@@ -1442,6 +1496,14 @@ button, input {
   .lobby-join .bot-count {
     margin-top: 8px;
     padding: 8px;
+  }
+
+  .lobby-join .trivia-toggle {
+    margin-top: 8px;
+  }
+
+  .lobby-join .trivia-switch {
+    padding: 8px 10px;
   }
 
   .lobby-howto-title {
