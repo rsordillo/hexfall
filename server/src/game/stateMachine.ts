@@ -102,11 +102,11 @@ import {
   memoryWatchMs,
 } from './memoryFlash.ts';
 import {
-  BRAWL_MINI_GAME_KINDS,
-  DUEL_MINI_GAME_KINDS,
+  brawlMiniGameKinds,
+  duelMiniGameKinds,
   pickRotatingKind,
   rememberMiniGameKind,
-  SOLO_MINI_GAME_KINDS,
+  soloMiniGameKinds,
 } from './miniGameRotation.ts';
 import { CARD_HL_TURN_MS, cardLabel, compareGuess, shuffleDeck, type PlayingCard } from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, hotPotatoPassReadyAt, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
@@ -453,6 +453,7 @@ export interface RoomSnapshot {
   showdown: boolean;
   showdownStarted: boolean;
   clues: MurderClue[];
+  includeTrivia?: boolean;
   matchId?: string | null;
 }
 
@@ -564,6 +565,7 @@ export class GameRoom {
   showdown = false;
   showdownStarted = false;
   clues: MurderClue[] = [];
+  includeTrivia = false;
   matchId: string | null = null;
   joinUrl = '';
   lanCandidates: string[] = [];
@@ -635,6 +637,7 @@ export class GameRoom {
     room.showdown = Boolean(snap.showdown);
     room.showdownStarted = Boolean(snap.showdownStarted);
     room.clues = [...(snap.clues ?? [])];
+    room.includeTrivia = Boolean(snap.includeTrivia);
     room.matchId = snap.matchId ?? null;
     room.murdererId = snap.murdererId;
     room.pendingPoisons = snap.pendingPoisons;
@@ -740,6 +743,7 @@ export class GameRoom {
       showdown: this.showdown,
       showdownStarted: this.showdownStarted,
       clues: this.clues,
+      includeTrivia: this.includeTrivia,
       matchId: this.matchId,
     };
   }
@@ -884,6 +888,24 @@ export class GameRoom {
     while (this.players.length < Math.min(target, MAX_PLAYERS) && this.botCount() < 5) {
       this.addBot();
     }
+  }
+
+  setIncludeTrivia(includeTrivia: boolean): void {
+    if (this.phase !== 'LOBBY') throw new Error('Trivia can only be changed in the lobby');
+    if (typeof includeTrivia !== 'boolean') throw new Error('Trivia must be on or off');
+    this.includeTrivia = includeTrivia;
+  }
+
+  private soloPool(): MiniGameKind[] {
+    return soloMiniGameKinds(this.includeTrivia);
+  }
+
+  private duelPool(): MiniGameKind[] {
+    return duelMiniGameKinds(this.includeTrivia);
+  }
+
+  private brawlPool(): MiniGameKind[] {
+    return brawlMiniGameKinds(this.includeTrivia);
   }
 
   completeOnboarding(playerId: string, now = Date.now()): void {
@@ -2756,6 +2778,7 @@ export class GameRoom {
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
       lobbyWaitingForPlayers: this.phase === 'LOBBY' && this.players.length < MIN_PLAYERS,
+      includeTrivia: this.includeTrivia,
       matchId: this.matchId,
     };
   }
@@ -3223,9 +3246,12 @@ export class GameRoom {
       }
       if (p.mysteryOutcome === 'play' && this.isSolo(p) && !this.isSuddenDeath() && !this.showdown) {
         const recent = this.recentSoloKinds[p.id] ?? [];
-        const soloKind = p.mysteryKind ?? pickMysteryGame(this.rng, recent);
+        let soloKind = p.mysteryKind ?? pickMysteryGame(this.rng, recent, this.includeTrivia);
+        if (soloKind === 'trivia' && !this.includeTrivia) {
+          soloKind = pickMysteryGame(this.rng, recent, false);
+        }
         p.mysteryKind = soloKind;
-        this.recentSoloKinds[p.id] = rememberMiniGameKind(recent, soloKind, SOLO_MINI_GAME_KINDS.length);
+        this.recentSoloKinds[p.id] = rememberMiniGameKind(recent, soloKind, this.soloPool().length);
         this.miniGames.push(this.createMiniGame(soloKind, 'solo', [p.id], { q: p.q, r: p.r }, now));
       } else if (p.mysteryOutcome === 'play') {
         this.refundUnplayedMystery(p, 'Mystery Game cancelled');
@@ -3724,7 +3750,7 @@ export class GameRoom {
       if (!player.mysteryOffered) continue;
       const hex = this.map.find((h) => h.q === player.q && h.r === player.r);
       const recent = this.recentSoloKinds[player.id] ?? [];
-      player.mysteryKind = pickMysteryGame(this.rng, recent);
+      player.mysteryKind = pickMysteryGame(this.rng, recent, this.includeTrivia);
       player.mysteryReward = rollMysteryPrize(hex?.tile ?? null, player.lives, this.lifeCap(), this.rng);
     }
   }
@@ -4345,7 +4371,7 @@ export class GameRoom {
     this.recentMiniGameKinds = rememberMiniGameKind(
       this.recentMiniGameKinds,
       kind,
-      mode === 'solo' ? SOLO_MINI_GAME_KINDS.length : mode === 'brawl' || mode === 'ffa' ? BRAWL_MINI_GAME_KINDS.length : DUEL_MINI_GAME_KINDS.length,
+      mode === 'solo' ? this.soloPool().length : mode === 'brawl' || mode === 'ffa' ? this.brawlPool().length : this.duelPool().length,
     );
     const durationMs =
       kind === 'precision' ? PRECISION_MS
@@ -4667,11 +4693,11 @@ export class GameRoom {
   }
 
   private pickDuelKind(): MiniGameKind {
-    return pickRotatingKind(this.rng, DUEL_MINI_GAME_KINDS, this.recentMiniGameKinds);
+    return pickRotatingKind(this.rng, this.duelPool(), this.recentMiniGameKinds);
   }
 
   private pickBrawlKind(): MiniGameKind {
-    return pickRotatingKind(this.rng, BRAWL_MINI_GAME_KINDS, this.recentMiniGameKinds);
+    return pickRotatingKind(this.rng, this.brawlPool(), this.recentMiniGameKinds);
   }
 
   private scoreMinigame(
