@@ -149,6 +149,15 @@ import { CAST_PRESENTATION_MS, FALLEN_PRESENTATION_MS, FALLEN_RECAP_MS } from '.
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 20;
+
+const BOT_NAMES = [
+  'Ash', 'Bee', 'Cal', 'Dot', 'Eli', 'Fay', 'Gus', 'Hex', 'Ivy', 'Jem',
+  'Kit', 'Lux', 'Max', 'Nia', 'Oak', 'Pip', 'Quin', 'Rio', 'Sol', 'Ty',
+] as const;
+const BOT_FACES = [
+  '🐨', '🐰', '🦉', '🐙', '🦋', '🐢', '🦈', '🐧', '🐝', '🦖',
+  '🦊', '🐻', '🐼', '🦁', '🐸', '🐵', '🦄', '🐲', '🐺', '🐯',
+] as const;
 export const START_LIVES = 3;
 export const MAX_LIVES = 4;
 export const SHOWDOWN_BONUS_LIVES = 2;
@@ -613,13 +622,40 @@ export class GameRoom {
     return this.players.find((p) => p.token === token);
   }
 
+  humanCount(): number {
+    return this.players.filter((p) => !p.isBot).length;
+  }
+
+  botCount(): number {
+    return this.players.filter((p) => p.isBot).length;
+  }
+
+  maxBotCount(): number {
+    return Math.max(0, MAX_PLAYERS - this.humanCount());
+  }
+
+  private lastBot(): InternalPlayer | undefined {
+    for (let i = this.players.length - 1; i >= 0; i--) {
+      const player = this.players[i];
+      if (player?.isBot) return player;
+    }
+    return undefined;
+  }
+
+  private replaceLastBot(): boolean {
+    const bot = this.lastBot();
+    if (!bot) return false;
+    this.players = this.players.filter((p) => p.id !== bot.id);
+    return true;
+  }
+
   addPlayer(name: string, avatar: Avatar, ageBracket: AgeBracket = '19-35', now = Date.now()): InternalPlayer {
     if (this.phase !== 'LOBBY') throw new Error('Match already started');
-    if (this.players.length >= MAX_PLAYERS) throw new Error('Room is full');
     if (!isValidAvatar(avatar)) throw new Error('Invalid avatar');
     if (!isAgeBracket(ageBracket)) throw new Error('Pick an age bracket');
     const trimmed = name.trim().slice(0, 16);
     if (!trimmed) throw new Error('Name required');
+    if (this.players.length >= MAX_PLAYERS && !this.replaceLastBot()) throw new Error('Room is full');
     const player: InternalPlayer = {
       id: randomUUID(),
       token: randomUUID(),
@@ -667,10 +703,19 @@ export class GameRoom {
   }
 
   addBot(): InternalPlayer {
-    const names = ['Ash', 'Bee', 'Cal', 'Dot', 'Eli', 'Fay'];
-    const faces = ['🐨', '🐰', '🦉', '🐙', '🦋', '🐢'];
-    const idx = this.players.filter((p) => p.isBot).length;
-    const bot = this.addPlayer(names[idx] ?? `Bot${idx + 1}`, { type: 'emoji', value: faces[idx] ?? '🎲' });
+    if (this.phase !== 'LOBBY') throw new Error('Bots can only join the lobby');
+    if (this.players.length >= MAX_PLAYERS) throw new Error('Room is full');
+    const usedNames = new Set(this.players.map((p) => p.name));
+    const usedFaces = new Set(this.players.map((p) => (p.avatar.type === 'emoji' ? p.avatar.value : '')));
+    const idx = this.botCount();
+    let name = BOT_NAMES.find((candidate) => !usedNames.has(candidate)) ?? `Bot${idx + 1}`;
+    let suffix = idx + 1;
+    while (usedNames.has(name)) {
+      suffix += 1;
+      name = `Bot${suffix}`;
+    }
+    const face = BOT_FACES.find((candidate) => !usedFaces.has(candidate)) ?? BOT_FACES[idx % BOT_FACES.length]!;
+    const bot = this.addPlayer(name, { type: 'emoji', value: face });
     bot.isBot = true;
     bot.connected = true;
     bot.onboarded = true;
@@ -678,9 +723,21 @@ export class GameRoom {
     return bot;
   }
 
+  setBotCount(count: number): void {
+    if (this.phase !== 'LOBBY') throw new Error('Bots can only join the lobby');
+    if (!Number.isInteger(count) || count < 0) throw new Error('Bot count must be a whole number 0 or higher');
+    const target = Math.min(count, this.maxBotCount());
+    while (this.botCount() > target) {
+      if (!this.replaceLastBot()) break;
+    }
+    while (this.botCount() < target && this.players.length < MAX_PLAYERS) {
+      this.addBot();
+    }
+  }
+
   fillBots(target = 6): void {
     if (this.phase !== 'LOBBY') throw new Error('Bots can only join the lobby');
-    while (this.players.length < Math.min(target, MAX_PLAYERS) && this.players.filter((p) => p.isBot).length < 5) {
+    while (this.players.length < Math.min(target, MAX_PLAYERS) && this.botCount() < 5) {
       this.addBot();
     }
   }
@@ -2387,6 +2444,8 @@ export class GameRoom {
       readyCount: (this.phase === 'LOBBY' ? this.players : this.living()).filter((p) => p.ready).length,
       readyNeeded: this.phase === 'LOBBY' ? this.players.length : this.living().length,
       playerCount: this.players.length,
+      humanCount: this.humanCount(),
+      botCount: this.botCount(),
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
     };

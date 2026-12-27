@@ -528,6 +528,8 @@ export interface PublicRoomState {
   readyCount: number;
   readyNeeded: number;
   playerCount: number;
+  humanCount: number;
+  botCount: number;
   minPlayers: number;
   maxPlayers: number;
 }
