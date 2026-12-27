@@ -57,11 +57,20 @@ async function writeAtomic(file: string, data: string): Promise<void> {
   }
 }
 
+// Best effort only: a cleanup failure must never stop saved rooms from loading.
 function clearStaleTemps(dir: string): void {
   for (const folder of [dir, path.join(dir, 'avatars')]) {
-    if (!fs.existsSync(folder)) continue;
-    for (const file of fs.readdirSync(folder)) {
-      if (file.endsWith('.tmp')) fs.rmSync(path.join(folder, file), { force: true });
+    try {
+      for (const file of fs.readdirSync(folder)) {
+        if (!file.endsWith('.tmp')) continue;
+        try {
+          fs.rmSync(path.join(folder, file), { force: true });
+        } catch (err) {
+          console.warn('Could not remove stale Hexfall temp file', file, err);
+        }
+      }
+    } catch {
+      // Folder missing or unreadable; nothing to sweep.
     }
   }
 }

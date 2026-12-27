@@ -72,4 +72,12 @@ describe('snapshot persistence', () => {
     fs.writeFileSync(path.join(dir, 'hexfall-snapshot.json'), JSON.stringify(legacy));
     expect(loadSnapshots(undefined, dir)[0]!.players[0]!.avatar).toEqual({ type: 'photo', dataUrl: photo });
   });
+
+  it('still restores rooms when a leftover temp entry cannot be removed', async () => {
+    queueSnapshots(() => [photoRoom()], dir);
+    await flushSnapshots();
+    fs.mkdirSync(path.join(dir, 'stuck.tmp', 'inner'), { recursive: true });
+    const [restored] = loadSnapshots(undefined, dir);
+    expect(restored!.players[0]!.avatar).toEqual({ type: 'photo', dataUrl: photo });
+  });
 });
