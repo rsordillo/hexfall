@@ -150,19 +150,33 @@ describe('rock paper scissors', () => {
     const room = startDuel('rps', 2100);
     const game = room.miniGames[0]!;
     const [a, b] = room.players;
-    room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'rock' });
-    room.submitMinigame(b!.id, { gameId: game.id, rpsThrow: 'rock' });
+    room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'rock', rpsRound: game.rps!.round });
+    room.submitMinigame(b!.id, { gameId: game.id, rpsThrow: 'rock', rpsRound: game.rps!.round });
     expect(game.rps!.scores[a!.id]).toBe(0);
     room.tick((game.rps!.revealUntil ?? 0) + 1);
-    room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'rock' });
-    room.submitMinigame(b!.id, { gameId: game.id, rpsThrow: 'scissors' });
+    room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'rock', rpsRound: game.rps!.round });
+    room.submitMinigame(b!.id, { gameId: game.id, rpsThrow: 'scissors', rpsRound: game.rps!.round });
     room.tick((game.rps!.revealUntil ?? 0) + 1);
-    room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'paper' });
-    room.submitMinigame(b!.id, { gameId: game.id, rpsThrow: 'rock' });
+    room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'paper', rpsRound: game.rps!.round });
+    room.submitMinigame(b!.id, { gameId: game.id, rpsThrow: 'rock', rpsRound: game.rps!.round });
     expect(game.rps!.winnerId).toBe(a!.id);
     const bLives = b!.lives;
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(40_000);
     expect(b!.lives).toBe(bLives - 1);
+  });
+
+  it('rejects a buffered throw from an earlier RPS round', () => {
+    const room = startDuel('rps', 2200);
+    const game = room.miniGames[0]!;
+    const [a, b] = room.players;
+    room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'rock', rpsRound: 1 });
+    room.submitMinigame(b!.id, { gameId: game.id, rpsThrow: 'scissors', rpsRound: 1 });
+    room.tick((game.rps!.revealUntil ?? 0) + 1);
+    expect(game.rps!.round).toBe(2);
+    expect(() => room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'paper', rpsRound: 1 })).toThrow(/previous round/);
+    expect(game.rps!.throws[a!.id]).toBeFalsy();
+    room.submitMinigame(a!.id, { gameId: game.id, rpsThrow: 'paper', rpsRound: 2 });
+    expect(game.rps!.throws[a!.id]).toBe('paper');
   });
 });
 

@@ -123,7 +123,22 @@ try {
   const washup = host.getByRole('region', { name: /Round \d+ wash-up/i });
   for (const kind of ['precision', 'speed_tap', 'quick_draw']) {
     let latePhone, lateSync;
+    if (kind === 'speed_tap') {
+      const phoneSockets = [...backend.io.sockets.sockets.values()].filter((s) => s.handshake.auth.playerToken === token);
+      assert.equal(phoneSockets.length, 1);
+      await phone.context().setOffline(true);
+      phoneSockets[0].conn.close();
+      await phone.getByText('Reconnecting', { exact: true }).waitFor({ timeout: 2000 });
+    }
     await phone.getByRole('button', { name: kind === 'precision' ? 'Got it' : 'Ready for Next Round' }).click();
+    if (kind === 'speed_tap') {
+      const sending = phone.getByRole('button', { name: 'Sending…', exact: true });
+      await sending.waitFor({ timeout: 1500 });
+      assert.ok(await sending.isDisabled(), 'Waiting for reconnect must not allow duplicate Ready taps');
+      await phone.context().setOffline(false);
+      await phone.getByRole('button', { name: 'Ready — waiting for others' }).waitFor({ timeout: 5000 });
+      assert.equal(await phone.getByText('Join a room first').count(), 0, 'A tap made while offline must land after reconnect');
+    }
     for (const { socket } of phones.slice(1)) socket.emit('player:ready');
     if (kind === 'precision') {
       const intro = host.getByRole('dialog', { name: 'Cast intro' });
@@ -137,6 +152,9 @@ try {
     await waitForPhase(room, 'MOVEMENT');
     if (kind === 'precision') {
       assert.equal(await host.getByRole('dialog', { name: 'Cast intro' }).count(), 0);
+      room.playerById(room.murdererId).role = 'SURVIVOR';
+      room.murdererId = phones[0].id;
+      room.playerById(room.murdererId).role = 'MURDERER';
       await host.emulateMedia({ reducedMotion: 'reduce' });
       const help = phone.getByRole('button', { name: 'Craft key', exact: true });
       await help.tap({ timeout: 2000 });
@@ -171,7 +189,20 @@ try {
     }
     room.submitMove(phones[0].id, { q: 0, r: 0 });
     await waitForPhase(room, 'ENCOUNTER_DECISION');
-    if (latePhone && phones[2].id === room.murdererId) await latePhone.getByRole('button', { name: 'Skip', exact: true }).click();
+    if (kind === 'precision') {
+      const skipPoison = phone.getByRole('button', { name: 'Skip', exact: true });
+      await skipPoison.waitFor({ timeout: 2000 });
+      phoneSync.hold = true;
+      await skipPoison.click();
+      assert.equal(await skipPoison.getAttribute('aria-pressed'), 'true');
+      assert.ok(await skipPoison.isDisabled());
+      await phone.getByText('Sending…', { exact: true }).waitFor({ timeout: 1000 });
+      phoneSync.hold = false;
+      phoneSync.deliver?.();
+      phoneSync.deliver = null;
+      await phone.getByText('Locked in. Watch the host screen.', { exact: true }).waitFor({ timeout: 1000 });
+      assert.equal(await skipPoison.getAttribute('aria-pressed'), 'true');
+    } else if (latePhone && phones[2].id === room.murdererId) await latePhone.getByRole('button', { name: 'Skip', exact: true }).click();
     else if (phones[0].id === room.murdererId) await phone.getByRole('button', { name: 'Skip', exact: true }).click();
     else phones.find(({ id }) => id === room.murdererId).socket.emit('player:skipPoison');
     if (room.phase === 'ENCOUNTER_DECISION') await host.getByRole('button', { name: 'Skip', exact: true }).click();
@@ -187,7 +218,11 @@ try {
       if (kind === 'precision' || kind === 'speed_tap') {
         if (index === 0) {
           await phone.getByRole('button', { name: 'Tap to Start', exact: true }).click();
-          if (kind === 'precision') await phone.getByRole('button', { name: 'Stop', exact: true }).click({ timeout: 4000 });
+          if (kind === 'precision') {
+            await phone.getByRole('button', { name: 'Stop', exact: true }).click({ timeout: 4000 });
+            await phone.getByRole('heading', { name: 'Locked in', exact: true }).and(phone.locator(':focus')).waitFor({ timeout: 2000 });
+            await phone.getByText('Answer received. Waiting for the other players…').waitFor();
+          }
           else {
             await phone.getByRole('button', { name: 'TAP!', exact: true }).click();
             await phone.getByRole('button', { name: 'TAP!', exact: true }).click();

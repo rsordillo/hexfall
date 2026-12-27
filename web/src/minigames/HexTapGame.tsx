@@ -145,7 +145,7 @@ export default function HexTapGame({
           );
         })}
       </div>
-      {done && <p className="text-body">Locked · {score} points</p>}
+      {done && <p className="text-body">Locked in · {score} points</p>}
     </section>
   );
 }

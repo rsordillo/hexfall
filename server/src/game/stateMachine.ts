@@ -1248,6 +1248,7 @@ export class GameRoom {
       splitChoice?: SplitOrStealChoice;
       connectFourCol?: number;
       rpsThrow?: RpsThrow;
+      rpsRound?: number;
       hexTap?: number;
       hexTapDone?: boolean;
       quickDrawTap?: boolean;
@@ -1663,13 +1664,16 @@ export class GameRoom {
   private submitRpsThrow(
     game: MiniGameSession,
     player: InternalPlayer,
-    payload: { rpsThrow?: RpsThrow },
+    payload: { rpsThrow?: RpsThrow; rpsRound?: number },
     now: number,
   ): void {
     const state = game.rps;
     if (!state || state.winnerId || state.draw) throw new Error('Rock Paper Scissors is over');
     if (state.revealed) throw new Error('Wait for the next throw');
     if (!isRpsThrow(payload.rpsThrow)) throw new Error('Pick rock, paper, or scissors');
+    if (payload.rpsRound !== state.round) {
+      throw new Error('That throw is for a previous round');
+    }
     if (state.throws[player.id]) return;
     state.throws[player.id] = payload.rpsThrow;
     this.maybeRevealRps(game, now);
@@ -2039,6 +2043,17 @@ export class GameRoom {
     });
   }
 
+  private playerAnswerReceived(player: InternalPlayer): boolean {
+    if (!player.miniGameSubmitted) return false;
+    const game = this.miniGames.find((item) => item.playerIds.includes(player.id));
+    if (!game) return true;
+    if (game.noShows?.includes(player.id)) return false;
+    if (game.kind === 'rps' && game.rps && !game.rps.lastThrows[player.id] && !game.rps.throws[player.id]) return false;
+    if (game.kind === 'quick_draw' && game.quickDraw && (game.quickDraw.taps[player.id] ?? 0) === 0 && (game.quickDraw.penalties[player.id] ?? 0) === 0) return false;
+    if (game.kind === 'split_or_steal' && game.splitOrSteal && !game.splitOrSteal.choices[player.id]) return false;
+    return Boolean(game.submitted[player.id] || game.results[player.id] !== undefined);
+  }
+
   private lockMiniGame(game: MiniGameSession, player: InternalPlayer, score: number, now: number): void {
     game.results[player.id] = score;
     game.submitted[player.id] = true;
@@ -2340,7 +2355,7 @@ export class GameRoom {
       return;
     }
     if (game.kind === 'rps') {
-      this.submitMinigame(bot.id, { gameId: game.id, rpsThrow: this.rng.pick(RPS_THROWS) }, now);
+      this.submitMinigame(bot.id, { gameId: game.id, rpsThrow: this.rng.pick(RPS_THROWS), rpsRound: game.rps?.round }, now);
       return;
     }
     if (game.kind === 'hex_tap' && game.hexTap) {
@@ -2599,6 +2614,7 @@ export class GameRoom {
       submittedEncounter: Boolean(player.encounterChoice),
       submittedPoison: player.poisonDecided,
       submittedMiniGame: player.miniGameSubmitted,
+      miniGameAnswerReceived: this.playerAnswerReceived(player),
     };
   }
 

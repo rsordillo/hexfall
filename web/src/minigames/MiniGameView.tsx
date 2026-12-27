@@ -4,6 +4,7 @@ import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { socket } from '../lib/socket';
 import { formatBlindTarget } from '@shared/blindClock';
 import { gameSounds } from '../lib/gameSounds';
+import { useUnlockUnconfirmed } from '../lib/useUnlockOnError';
 import HexTapGame from './HexTapGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 
@@ -114,7 +115,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
   if (feedback && game.kind !== 'estimate' && game.kind !== 'blind' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
-  if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+  if (game.kind === 'precision') return <PrecisionStop key={game.id} gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   if (game.kind === 'trivia') {
     if (!game.trivia?.options?.length) {
       return (
@@ -204,7 +205,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
         </section>
       );
     }
-    return <SplitOrStealGame gameId={game.id} state={game.splitOrSteal} />;
+    return <SplitOrStealGame key={game.id} gameId={game.id} state={game.splitOrSteal} />;
   }
   if (game.kind === 'connect_four') {
     if (!game.connectFour) {
@@ -226,7 +227,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
         </section>
       );
     }
-    return <RpsGame gameId={game.id} state={game.rps} />;
+    return <RpsGame key={`${game.id}:${game.rps.round}`} gameId={game.id} state={game.rps} />;
   }
   if (game.kind === 'hex_tap') {
     if (!game.hexTap) {
@@ -264,6 +265,14 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
 
 function GameRule({ text }: { text: string }) {
   return <p className="text-body">{text}</p>;
+}
+
+function LockedNote({ locked, pending = false }: { locked: boolean; pending?: boolean }) {
+  return (
+    <p role="status" className={locked || pending ? 'text-body font-semibold text-emerald-800' : 'sr-only'}>
+      {locked ? 'Locked in. Waiting for the others…' : pending ? 'Sending…' : ''}
+    </p>
+  );
 }
 
 function useStarted(gameId: string) {
@@ -319,8 +328,12 @@ function SplitOrStealGame({
 }) {
   const game = state!;
   const seconds = useSeconds(game.endsAt);
+  const [pending, setPending] = useState<'split' | 'steal' | null>(null);
+  const picked = game.youChose ?? pending;
+  useUnlockUnconfirmed(Boolean(game.youChose), () => setPending(null));
   const pick = (splitChoice: 'split' | 'steal') => {
-    if (game.youChose || game.revealed) return;
+    if (picked || game.revealed) return;
+    setPending(splitChoice);
     socket.emit('player:minigame', { gameId, splitChoice });
   };
   return (
@@ -344,14 +357,15 @@ function SplitOrStealGame({
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <button disabled={Boolean(game.youChose)} onClick={() => pick('split')} className="btn py-6" style={{ background: '#bbf7d0', color: '#166534' }}>
+          <button disabled={Boolean(picked)} aria-pressed={picked === 'split'} onClick={() => pick('split')} className={`btn py-6 ${picked === 'split' ? 'is-locked' : ''}`} style={{ background: '#bbf7d0', color: '#166534' }}>
             Split
           </button>
-          <button disabled={Boolean(game.youChose)} onClick={() => pick('steal')} className="btn btn-danger py-6">
+          <button disabled={Boolean(picked)} aria-pressed={picked === 'steal'} onClick={() => pick('steal')} className={`btn btn-danger py-6 ${picked === 'steal' ? 'is-locked' : ''}`}>
             Steal
           </button>
         </div>
       )}
+      <LockedNote locked={Boolean(game.youChose) && !game.revealed} pending={Boolean(pending) && !game.revealed} />
     </section>
   );
 }
@@ -415,9 +429,13 @@ function RpsGame({
 }) {
   const game = state!;
   const seconds = useSeconds(game.endsAt);
+  const [pending, setPending] = useState<'rock' | 'paper' | 'scissors' | null>(null);
+  const picked = game.youThrow ?? pending;
+  useUnlockUnconfirmed(Boolean(game.youThrow), () => setPending(null));
   const pick = (rpsThrow: 'rock' | 'paper' | 'scissors') => {
-    if (game.youThrow || game.revealed || game.winnerId || game.draw) return;
-    socket.emit('player:minigame', { gameId, rpsThrow });
+    if (picked || game.revealed || game.winnerId || game.draw) return;
+    setPending(rpsThrow);
+    socket.emit('player:minigame', { gameId, rpsThrow, rpsRound: game.round });
   };
   return (
     <section className="card space-y-4 p-5">
@@ -441,12 +459,13 @@ function RpsGame({
       ) : (
         <div className="grid grid-cols-3 gap-2">
           {(['rock', 'paper', 'scissors'] as const).map((choice) => (
-            <button key={choice} disabled={Boolean(game.youThrow)} onClick={() => pick(choice)} className="btn btn-ghost py-5 capitalize">
+            <button key={choice} disabled={Boolean(picked || game.winnerId || game.draw)} aria-pressed={picked === choice} onClick={() => pick(choice)} className={`btn btn-ghost py-5 capitalize ${picked === choice ? 'is-locked' : ''}`}>
               {choice}
             </button>
           ))}
         </div>
       )}
+      <LockedNote locked={Boolean(game.youThrow) && !game.revealed} pending={Boolean(pending) && !game.revealed} />
       {game.resultMessage && <p className="text-body">{game.resultMessage}</p>}
     </section>
   );
@@ -780,6 +799,10 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
   const gate = useStarted(gameId);
   const [pos, setPos] = useState(0);
   const [stopped, setStopped] = useState(false);
+  useEffect(() => {
+    setStopped(false);
+    setPos(0);
+  }, [gameId]);
   const dir = useRef(1);
   const posRef = useRef(0);
 
@@ -829,8 +852,8 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
         />
         <div className="absolute top-0 h-10 w-1 bg-zinc-900" style={{ left: `${pos * 100}%` }} />
       </div>
-      <button onClick={stop} className="btn btn-primary w-full">
-        {stopped ? 'Locked' : 'Stop'}
+      <button onClick={stop} disabled={stopped} className={`btn btn-primary w-full ${stopped ? 'is-locked' : ''}`}>
+        {stopped ? 'Locked in' : 'Stop'}
       </button>
     </section>
   );
@@ -1049,7 +1072,7 @@ function BlindClock({
         type="button"
         onClick={stop}
         disabled={!canStop}
-        className={`btn w-full blind-clock-stop ${canStop ? 'btn-danger' : 'btn-ghost'}`}
+        className={`btn w-full blind-clock-stop ${canStop ? 'btn-danger' : 'btn-ghost'} ${stopped ? 'is-locked' : ''}`}
       >
         {stopped ? 'Stopped' : canStop ? 'STOP' : running ? 'STOP' : now < (clock.explainUntil) ? 'Get ready...' : 'Wait for GO!'}
       </button>
@@ -1062,7 +1085,13 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
   const [green, setGreen] = useState(false);
   const greenAt = useRef<number | null>(null);
-  const done = useRef(false);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    setDone(false);
+    setGreen(false);
+    greenAt.current = null;
+  }, [gameId]);
 
   useEffect(() => {
     if (!gate.started) return;
@@ -1080,8 +1109,8 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
   }
 
   const tap = () => {
-    if (done.current) return;
-    done.current = true;
+    if (done) return;
+    setDone(true);
     if (!green || greenAt.current === null) {
       socket.emit('player:minigame', { gameId, falseStart: true, reactionMs: 0 });
       return;
@@ -1097,10 +1126,11 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
       </div>
       <button
         onClick={tap}
+        disabled={done}
         className="flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
         style={{ background: green ? '#bbf7d0' : '#fecaca', color: green ? '#166534' : '#991b1b' }}
       >
-        {green ? 'Go' : 'Wait'}
+        {done ? 'Locked in' : green ? 'Go' : 'Wait'}
       </button>
     </section>
   );

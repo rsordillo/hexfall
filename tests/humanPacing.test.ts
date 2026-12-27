@@ -99,6 +99,16 @@ describe('human pacing', () => {
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
   });
 
+  it('does not claim an answer was received when a disconnect timeout assigns a score', () => {
+    const { room } = startCentreContest();
+    const alex = room.players[0]!;
+    room.markDisconnected(alex.id, 8_200);
+    room.tick(8_200 + 10_000);
+    const priv = room.toPrivateState(alex.id)!;
+    expect(priv.submittedMiniGame).toBe(true);
+    expect(priv.miniGameAnswerReceived).toBe(false);
+  });
+
   it.each([true, false])('auto-advances a no-contest elimination (human playing: %s)', (humanPlaying) => {
     const room = makeMatch(['Alex', 'Blair', 'Casey', 'Spectator'], 0.25);
     for (const [index, player] of room.players.entries()) {
