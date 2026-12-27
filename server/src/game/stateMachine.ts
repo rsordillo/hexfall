@@ -2285,7 +2285,9 @@ export class GameRoom {
     for (const bot of this.players.filter((p) => p.isBot && p.isAlive)) {
       try {
         const botReadyDelay = (this.phaseStartedAt ?? now) + 1000;
-        if ((this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY' || this.phase === 'LOBBY') && !bot.ready && now >= botReadyDelay) {
+        // Lobby start is host-driven (or the lobby countdown). Auto-readying bots here
+        // made an all-bot or mixed lobby look fully ready and launched the match.
+        if ((this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY') && !bot.ready && now >= botReadyDelay) {
           this.markReady(bot.id, now);
           acted = true;
         } else if (this.phase === 'MOVEMENT' && !bot.pendingMove) {
