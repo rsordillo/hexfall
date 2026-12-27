@@ -1,7 +1,7 @@
 export const BLIND_TARGET_MS = 7000;
 export const BLIND_EXPLAIN_MS = 4000;
 export const BLIND_COUNTDOWN_MS = 3000;
-export const BLIND_PLAY_MS = 12000;
+export const BLIND_PLAY_MS = 15000;
 export const BLIND_DURATION_MS = BLIND_EXPLAIN_MS + BLIND_COUNTDOWN_MS + BLIND_PLAY_MS;
 export const BLIND_GO_FLASH_MS = 800;
 export const BLIND_EARLY_GRACE_MS = 80;

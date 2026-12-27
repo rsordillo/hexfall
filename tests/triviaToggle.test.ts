@@ -171,7 +171,7 @@ describe('trivia play when enabled', () => {
     answerTrivia(room, solo.id, game.id, true, game.playStartsAt + 20);
     expect(game.submitted[solo.id]).toBe(true);
     expect(game.triviaCorrect[solo.id]).toBe(2);
-    room.expirePhase(game.playStartsAt + 25_000);
+    room.expirePhase(game.playStartsAt + 30_000);
     expect(solo.mysteryOutcome).toBe('win');
   });
 
@@ -181,7 +181,7 @@ describe('trivia play when enabled', () => {
     const [winner, loser] = game.playerIds;
     answerTrivia(room, winner!, game.id, true, game.playStartsAt + 20);
     answerTrivia(room, loser!, game.id, false, game.playStartsAt + 40);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(game.playStartsAt + 25_000);
+    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(game.playStartsAt + 30_000);
     const washup = room.toPublicState().roundWashup;
     expect(washup?.contests[0]?.kind).toBe('trivia');
     expect(washup?.contests[0]?.answers).toHaveLength(2);
@@ -198,7 +198,7 @@ describe('trivia play when enabled', () => {
       room.actBots(game.playStartsAt + 50 + step * 30);
     }
     expect(game.playerIds.every((id) => game.submitted[id])).toBe(true);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(game.playStartsAt + 25_000);
+    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(game.playStartsAt + 30_000);
     const washup = room.toPublicState().roundWashup;
     expect(washup?.contests[0]?.kind).toBe('trivia');
     expect(washup?.contests[0]?.players.every((row) => row.score)).toBe(true);

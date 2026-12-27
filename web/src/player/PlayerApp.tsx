@@ -21,6 +21,13 @@ import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
 import MuteButton from '../components/MuteButton';
+import PlayerStatsModal from '../components/PlayerStatsModal';
+import {
+  loadAllTimeStats,
+  matchRecordFromStats,
+  recordCompletedMatch,
+  type AllTimePlayerStats,
+} from '../utils/playerStatsStorage';
 import { usePhoneGameAudio } from '../hooks/useGameAudio';
 import { gameSounds } from '../lib/gameSounds';
 import {
@@ -47,6 +54,8 @@ export default function PlayerApp() {
   const [joined, setJoined] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [allTimeStats, setAllTimeStats] = useState<AllTimePlayerStats>(() => loadAllTimeStats());
   const [connected, setConnected] = useState(socket.connected);
   const [picked, setPicked] = useState<Axial | null>(null);
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
@@ -58,6 +67,14 @@ export default function PlayerApp() {
   const handshakeAuth = useRef(false);
   const seated = useRef(false);
   const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
+
+  useEffect(() => {
+    const pubState = sync?.public;
+    const privState = sync?.private;
+    if (!pubState || !privState || pubState.phase !== 'GAME_OVER' || !privState.matchStats) return;
+    const matchId = pubState.matchId ?? `${pubState.roomCode}:${pubState.round}:${pubState.winnerId ?? 'none'}`;
+    setAllTimeStats(recordCompletedMatch(matchRecordFromStats(matchId, privState.matchStats)));
+  }, [sync]);
 
   useWakeLock(joined);
 
@@ -395,6 +412,14 @@ export default function PlayerApp() {
           )}
           <MuteButton compact muted={muted} onToggle={toggleMute} />
           <button
+            type="button"
+            aria-label="Stats"
+            onClick={() => setStatsOpen(true)}
+            className="stats-pill"
+          >
+            Stats
+          </button>
+          <button
             aria-label="How to play"
             onClick={() => setShowGuide(true)}
             className="phone-utility-btn text-body"
@@ -691,6 +716,15 @@ export default function PlayerApp() {
           </div>
         </div>
       )}
+
+      <PlayerStatsModal
+        open={statsOpen}
+        onClose={() => setStatsOpen(false)}
+        matchStats={priv.matchStats ?? null}
+        allTime={allTimeStats}
+        onResetAllTime={setAllTimeStats}
+        inLobby={pub.phase === 'LOBBY'}
+      />
 
       {mapOpen && (
         <div className="fixed inset-0 z-30 flex flex-col bg-[#faf9f6] p-4">

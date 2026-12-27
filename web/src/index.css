@@ -1006,9 +1006,64 @@ button, input {
 
 .phone-utility-row {
   display: flex;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.stats-pill {
+  display: inline-flex;
+  height: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+.stats-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(24 24 27 / 0.28);
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+}
+
+.stats-sheet {
+  display: flex;
+  width: min(100%, 28rem);
+  max-height: min(92dvh, 760px);
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 16px;
+}
+
+.stats-progress {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e4e4e7;
+}
+
+.stats-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #18181b;
 }
 
 .craft-btn {
