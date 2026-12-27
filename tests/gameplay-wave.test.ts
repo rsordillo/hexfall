@@ -186,7 +186,7 @@ describe('gameplay wave', () => {
     skipSolos(room, 8300);
     resolveEncountersPeacefully(room, 8400);
     const game = room.miniGames[0]!;
-    if (game.quickDraw) expect(game.quickDraw.drawAt).toBeGreaterThanOrEqual(game.readyEndsAt);
+    if (game.quickDraw) expect(game.quickDraw.goAt).toBeGreaterThanOrEqual(game.readyEndsAt);
     if (game.rps) expect(game.rps.endsAt).toBeGreaterThanOrEqual(game.readyEndsAt);
     room.tick(game.startedAt + 1000);
     expect(game.quickDraw?.winnerId ?? null).toBeNull();

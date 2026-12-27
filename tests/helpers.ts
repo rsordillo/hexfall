@@ -96,8 +96,10 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
           game.results[id] = 1;
         }
         if (game.kind === 'quick_draw' && game.quickDraw) {
-          game.quickDraw.taps[id] = 200;
-          game.results[id] = 9800;
+          game.quickDraw.taps[id] = 40;
+          game.quickDraw.finished = true;
+          game.quickDraw.winnerId = id;
+          game.results[id] = 40;
         }
       }
       game.submitted[id] = true;

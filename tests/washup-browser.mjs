@@ -204,23 +204,22 @@ try {
     }
     if (kind === 'quick_draw') {
       await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'Tap to Start', exact: true }).click()));
-      await phone.getByRole('button', { name: 'Wait', exact: true }).waitFor({ timeout: 1000 });
-      assert.ok(Date.now() < contest.quickDraw.drawAt, 'A skewed phone must still show Wait before the cue');
-      await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'DRAW!', exact: true }).waitFor({ timeout: 6000 })));
+      await phone.getByRole('button', { name: 'WAIT...', exact: true }).waitFor({ timeout: 1000 });
+      assert.ok(Date.now() < contest.quickDraw.goAt, 'A skewed phone must still show WAIT before the cue');
+      await Promise.all([phone, latePhone].map((page) => page.getByRole('button', { name: 'TAP!', exact: true }).waitFor({ timeout: 6000 })));
       phoneSync.hold = true;
       lateSync.hold = true;
-      phones[1].socket.emit('player:minigame', { gameId: contest.id, quickDrawTap: true, reactionMs: 350 });
+      phones[1].socket.emit('player:minigame', { gameId: contest.id, quickDrawTap: true });
       await delay(550);
       assert.ok(phoneSync.deliver, 'Received a state update to deliver after a delay');
       phoneSync.hold = false;
       phoneSync.deliver();
-      await phone.getByRole('button', { name: 'DRAW!', exact: true }).click({ timeout: 1000 });
-      await phone.getByRole('button', { name: 'Locked', exact: true }).waitFor({ timeout: 1000 });
-      assert.notEqual(contest.quickDraw.fouls[phones[0].id], true);
-      const lateButton = latePhone.getByRole('button', { name: 'Round over', exact: true });
-      await lateButton.waitFor({ timeout: 2500 });
-      assert.ok(await lateButton.isDisabled(), 'The local deadline disables input without a reveal update');
-      assert.ok(contest.quickDraw.taps[phones[0].id] >= 450, 'A delayed state sync must not shorten the scored reaction');
+      await phone.getByRole('button', { name: 'TAP!', exact: true }).click({ timeout: 1000 });
+      await phone.getByText('1 taps', { exact: true }).waitFor({ timeout: 1000 });
+      assert.equal(contest.quickDraw.penalties[phones[0].id] ?? 0, 0);
+      const lateButton = latePhone.getByRole('button', { name: 'Time!', exact: true });
+      await lateButton.waitFor({ timeout: 12000 });
+      assert.ok(contest.quickDraw.taps[phones[0].id] >= 1, 'A delayed state sync must not drop a counted tap');
       await latePhone.close();
       await phone.evaluate(() => {
         Date.now = window.realDateNow;
@@ -228,7 +227,7 @@ try {
       });
       room.timerScale = 0.25;
     }
-    await washup.waitFor({ timeout: 8000 });
+    await washup.waitFor({ timeout: kind === 'quick_draw' ? 20000 : 8000 });
     assert.equal(await board.count(), 0, 'Wash-up must replace the map rather than covering it');
     if (kind !== 'quick_draw') {
       const headers = await washup.getByRole('rowheader').allTextContents();

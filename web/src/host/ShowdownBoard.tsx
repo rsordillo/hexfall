@@ -42,14 +42,19 @@ function QuickDrawStage({ game, players }: { game: PublicMiniGame; players: Publ
     const id = window.setInterval(() => setNow(Date.now()), 50);
     return () => window.clearInterval(id);
   }, []);
-  const draw = Boolean(game.quickDraw && now >= game.quickDraw.drawAt && game.quickDraw.phase !== 'reveal');
+  const waiting = Boolean(game.quickDraw && now < game.quickDraw.goAt);
+  const over = Boolean(game.quickDraw && (game.quickDraw.phase === 'done' || now >= game.quickDraw.endsAt));
+  const remain = Math.max(0, (game.quickDraw?.endsAt ?? now) - now);
   return (
     <div className="space-y-4">
       <div
         className="rounded-[28px] px-6 py-10 text-center text-display"
-        style={{ background: draw ? '#bbf7d0' : '#fecaca', color: draw ? '#166534' : '#991b1b' }}
+        style={{
+          background: over ? '#e4e4e7' : waiting ? '#fecaca' : '#bbf7d0',
+          color: over ? '#3f3f46' : waiting ? '#991b1b' : '#166534',
+        }}
       >
-        {game.quickDraw?.phase === 'done' ? 'Quick Draw over' : draw ? 'DRAW!' : 'Wait'}
+        {over ? 'Quick Draw over' : waiting ? 'WAIT...' : `TAP! · ${(remain / 1000).toFixed(1)}s`}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {game.playerIds.map((id) => {
@@ -57,7 +62,8 @@ function QuickDrawStage({ game, players }: { game: PublicMiniGame; players: Publ
           return (
             <div key={id} className="rounded-3xl border border-zinc-200 px-4 py-4 text-center">
               <div className="text-heading">{player?.name}</div>
-              <div className="text-meta mt-2">Score {game.quickDraw!.scores[id] ?? 0}</div>
+              <div className="text-display mt-3">{game.quickDraw!.scores[id] ?? 0}</div>
+              <div className="text-meta mt-2">Taps</div>
             </div>
           );
         })}

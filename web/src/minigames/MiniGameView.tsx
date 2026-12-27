@@ -235,7 +235,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
         </section>
       );
     }
-    return <QuickDrawGame gameId={game.id} state={game.quickDraw} serverNow={serverNow} />;
+    return <QuickDrawGame gameId={game.id} state={game.quickDraw} serverNow={serverNow} mode={game.mode} rules={game.rules} />;
   }
   if (game.kind === 'hot_potato') {
     return <HotPotatoGame gameId={game.id} state={game.hotPotato!} />;
@@ -1069,19 +1069,27 @@ function QuickDrawGame({
   gameId,
   state,
   serverNow,
+  mode,
+  rules,
 }: {
   gameId: string;
   state: NonNullable<PlayerPrompt['miniGame']>['quickDraw'];
   serverNow: number;
+  mode: NonNullable<PlayerPrompt['miniGame']>['mode'];
+  rules: string;
 }) {
   const game = state!;
-  const gate = useStarted(gameId);
   const [now, setNow] = useState(() => performance.now());
-  const [clock, setClock] = useState(() => ({ gameId, drawAt: game.drawAt, offset: performance.now() - serverNow }));
-  if (clock.gameId !== gameId || clock.drawAt !== game.drawAt) {
-    setClock({ gameId, drawAt: game.drawAt, offset: performance.now() - serverNow });
+  const [clock, setClock] = useState(() => ({ gameId, goAt: game.goAt, offset: performance.now() - serverNow }));
+  if (clock.gameId !== gameId || clock.goAt !== game.goAt) {
+    setClock({ gameId, goAt: game.goAt, offset: performance.now() - serverNow });
   }
-  const tapped = useRef(false);
+  const [taps, setTaps] = useState(game.taps);
+  const [penaltyFlash, setPenaltyFlash] = useState(false);
+  const lastPenalty = useRef(game.penaltyCount);
+  const goCued = useRef(false);
+  const done = useRef(false);
+  const flashTimer = useRef<number | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(performance.now()), 40);
@@ -1089,26 +1097,66 @@ function QuickDrawGame({
   }, []);
 
   useEffect(() => {
-    tapped.current = game.youTapped;
-  }, [game.round, game.youTapped]);
+    setTaps((value) => Math.max(value, game.taps));
+  }, [game.taps]);
 
-  if (!gate.started) {
-    return <StartGate title="Quick Draw" rule={GAME_RULES.quick_draw} onStart={gate.start} />;
-  }
+  useEffect(() => {
+    if (game.penaltyCount > lastPenalty.current) {
+      lastPenalty.current = game.penaltyCount;
+      setPenaltyFlash(true);
+      if (flashTimer.current) window.clearTimeout(flashTimer.current);
+      flashTimer.current = window.setTimeout(() => setPenaltyFlash(false), 900);
+    }
+  }, [game.penaltyCount]);
 
-  const draw = now - clock.offset >= game.drawAt;
-  const roundOver = game.phase === 'reveal' || game.phase === 'done' || now - clock.offset >= game.tapEndsAt;
-  const tap = () => {
-    const serverTime = performance.now() - clock.offset;
-    if (tapped.current || game.youTapped || roundOver || serverTime >= game.tapEndsAt) return;
-    tapped.current = true;
-    socket.emit('player:minigame', {
-      gameId,
-      quickDrawTap: true,
-      falseStart: !draw,
-      reactionMs: Math.max(0, serverTime - game.drawAt),
-    });
+  const serverTime = now - clock.offset;
+  const waiting = serverTime < game.goAt;
+  const over = game.locked || game.phase === 'done' || serverTime >= game.endsAt;
+  const penalized = !waiting && !over && serverTime < game.unlockAt;
+  const remain = Math.max(0, game.endsAt - serverTime);
+  const penaltyRemain = Math.max(0, game.unlockAt - serverTime);
+
+  useEffect(() => {
+    if (goCued.current || waiting || over) return;
+    goCued.current = true;
+    gameSounds.quickDrawGo();
+  }, [waiting, over]);
+
+  useEffect(() => {
+    if (done.current || serverTime < game.endsAt) return;
+    done.current = true;
+    socket.emit('player:minigame', { gameId, quickDrawDone: true });
+  }, [game.endsAt, gameId, serverTime]);
+
+  const flashPenalty = () => {
+    setPenaltyFlash(true);
+    gameSounds.quickDrawPenalty();
+    if (flashTimer.current) window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setPenaltyFlash(false), 900);
   };
+
+  const tap = () => {
+    const at = performance.now() - clock.offset;
+    if (game.locked || at >= game.endsAt) return;
+    if (at < game.goAt) {
+      flashPenalty();
+      socket.emit('player:minigame', { gameId, quickDrawTap: true, falseStart: true });
+      return;
+    }
+    if (at < game.unlockAt) return;
+    setTaps((value) => value + 1);
+    socket.emit('player:minigame', { gameId, quickDrawTap: true });
+  };
+
+  const buttonLabel = over
+    ? 'Time!'
+    : penaltyFlash
+      ? 'Too early! +1s penalty'
+      : waiting
+        ? 'WAIT...'
+        : penalized
+          ? `Penalty! Wait ${(penaltyRemain / 1000).toFixed(1)}s...`
+          : 'TAP!';
 
   return (
     <section className="space-y-3">
@@ -1116,23 +1164,39 @@ function QuickDrawGame({
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-heading">Quick Draw</h2>
           <span className="chip" style={{ background: '#f4f4f5', color: '#18181b' }}>
-            Round {game.round}/{game.maxRounds}
+            {over ? '0.0s' : waiting ? 'WAIT' : `${(remain / 1000).toFixed(1)}s`}
           </span>
         </div>
-        <GameRule text={GAME_RULES.quick_draw} />
+        <GameRule text={rules || GAME_RULES.quick_draw} />
+        {mode === 'solo' && game.target != null && (
+          <p className="text-body mt-2">Win target: {game.target} taps</p>
+        )}
+        <p className="text-display text-center mt-3">{taps} taps</p>
+        {penaltyFlash && waiting && <p className="text-body mt-2" style={{ color: '#991b1b' }}>Too early! +1s penalty</p>}
+        {penalized && (
+          <p className="text-body mt-2">Penalty! Wait {(penaltyRemain / 1000).toFixed(1)}s...</p>
+        )}
         {game.resultMessage && <p className="text-body mt-3">{game.resultMessage}</p>}
       </div>
       <button
         type="button"
-        disabled={game.youTapped || roundOver}
-        onClick={tap}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          tap();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            tap();
+          }
+        }}
         className="flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
         style={{
-          background: draw ? '#bbf7d0' : '#fecaca',
-          color: draw ? '#166534' : '#991b1b',
+          background: over ? '#e4e4e7' : waiting || penalized || penaltyFlash ? '#fecaca' : '#bbf7d0',
+          color: over ? '#3f3f46' : waiting || penalized || penaltyFlash ? '#991b1b' : '#166534',
         }}
       >
-        {game.youTapped ? 'Locked' : roundOver ? 'Round over' : draw ? 'DRAW!' : 'Wait'}
+        {buttonLabel}
       </button>
     </section>
   );

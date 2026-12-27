@@ -38,7 +38,7 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   connect_four: 'Take turns dropping a disc. Get four in a row to win.',
   rps: 'Throw rock, paper, or scissors. First to 2 round wins takes the duel.',
   hex_tap: 'Tap glowing gold hexes. Do not tap the red bombs.',
-  quick_draw: 'Wait for DRAW, then tap as fast as you can. Tapping early is a foul.',
+  quick_draw: 'Wait for TAP!, then tap as fast as you can for 10 seconds. Tapping early adds a 1s penalty!',
   hot_potato: 'If you hold the bomb, tap another player to pass it. If it blows in your hands, you lose a life.',
   speed_tap: 'Tap the big button as many times as you can in 8 seconds. Fewest taps loses.',
   card_higher_lower: 'On your turn, guess if the next card is Higher or Lower. A tie is safe. A wrong guess loses.',
