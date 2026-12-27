@@ -13,9 +13,18 @@ import {
   memorySequenceLength,
   memoryWatchMs,
 } from '../server/src/game/memoryFlash.ts';
-import { DUEL_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { BRAWL_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { createRng } from '../server/src/game/rng.ts';
-import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
+import { onlyOneHexRemains } from '../server/src/game/mapGen.ts';
+import {
+  finishMinigamesWithScores,
+  finishSummary,
+  makeRoom,
+  readyAll,
+  resolveEncountersPeacefully,
+  skipSolos,
+  stayAll,
+} from './helpers.ts';
 
 function forceMemoryDuel() {
   for (let seed = 700; seed < 860; seed++) {
@@ -39,23 +48,92 @@ function forceMemoryDuel() {
   throw new Error('Could not roll a Memory Flash duel');
 }
 
-function forceMemorySolo() {
-  for (let seed = 900; seed < 1040; seed++) {
+function forceMemoryBrawl() {
+  for (let seed = 10; seed < 180; seed++) {
     const room = makeRoom(3, seed);
     readyAll(room);
-    const solo = room.players[0]!;
-    room.placePlayer(solo.id, 0, 0);
-    room.placePlayer(room.players[1]!.id, 1, 0);
-    room.placePlayer(room.players[2]!.id, -1, 0);
+    for (const player of room.players) room.placePlayer(player.id, 0, 0);
     stayAll(room);
-    room.recentSoloKinds[solo.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== 'memory');
-    room.submitMystery(solo.id, 'open');
+    room.recentMiniGameKinds = BRAWL_MINI_GAME_KINDS.filter((item) => item !== 'memory');
     skipSolos(room);
     resolveEncountersPeacefully(room);
-    const game = room.miniGames.find((item) => item.mode === 'solo' && item.playerIds.includes(solo.id));
-    if (game?.kind === 'memory') return { room, solo, game };
+    const game = room.miniGames.find((item) => item.kind === 'memory');
+    if (game) return { room, game };
   }
-  throw new Error('Could not roll a solo Memory Flash challenge');
+  throw new Error('Could not roll a Memory Flash brawl');
+}
+
+function forceMemoryMystery() {
+  const room = makeRoom(3, 91);
+  readyAll(room);
+  const solo = room.players[0]!;
+  room.placePlayer(solo.id, 0, 0);
+  room.placePlayer(room.players[1]!.id, 1, 0);
+  room.placePlayer(room.players[2]!.id, -1, 0);
+  stayAll(room);
+  solo.mysteryKind = 'memory';
+  room.submitMystery(solo.id, 'play');
+  skipSolos(room);
+  resolveEncountersPeacefully(room);
+  const game = room.miniGames.find((item) => item.mode === 'solo' && item.playerIds.includes(solo.id));
+  if (game?.kind !== 'memory') throw new Error('Could not start a Mystery Game Memory Flash');
+  return { room, solo, game };
+}
+
+function forceMemoryShowdown() {
+  for (let seed = 200; seed < 360; seed++) {
+    const room = makeRoom(2, seed);
+    readyAll(room);
+    for (const hex of room.map) hex.collapsed = !(hex.q === 0 && hex.r === 0);
+    for (const player of room.players) {
+      room.placePlayer(player.id, 0, 0);
+      player.lives = 4;
+    }
+    if (room.phase === 'MOVEMENT') stayAll(room);
+    skipSolos(room);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
+    if (room.phase === 'MINIGAMES_AND_BOXES') finishMinigamesWithScores(room, {});
+    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
+      if (room.phaseEndsAt == null) room.continueRound(room.round);
+      else room.expirePhase(50_000);
+    }
+    if (!room.showdown || !onlyOneHexRemains(room.map)) continue;
+    room.recentMiniGameKinds = DUEL_MINI_GAME_KINDS.filter((item) => item !== 'memory');
+    if (room.phase === 'NEXT_ROUND_READY') readyAll(room, 8_000);
+    if (room.phase === 'MOVEMENT') stayAll(room, 9_000);
+    skipSolos(room, 10_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(11_000);
+    const game = room.miniGames[0];
+    if (room.phase === 'MINIGAMES_AND_BOXES' && game?.kind === 'memory') return { room, game };
+  }
+  throw new Error('Could not roll a Showdown Memory Flash duel');
+}
+
+function tapSequence(
+  room: ReturnType<typeof makeRoom>,
+  playerId: string,
+  game: { id: string; playStartsAt: number },
+  taps: number[],
+  startMs = 900,
+) {
+  taps.forEach((tap, index) => {
+    room.submitMinigame(
+      playerId,
+      { gameId: game.id, memoryTap: tap, elapsedMs: startMs + index * 40 },
+      game.playStartsAt + startMs + index * 40,
+    );
+  });
+}
+
+function expectMemoryStillOpen(room: ReturnType<typeof makeRoom>, playerId: string, tapped: number) {
+  const priv = room.syncFor(playerId, false).private;
+  const prompt = priv?.prompt.miniGame;
+  expect(priv?.submittedMiniGame).toBe(false);
+  expect(prompt?.kind).toBe('memory');
+  expect(prompt?.locked).toBe(false);
+  expect(prompt?.answerFeedback).toBeUndefined();
+  expect(prompt?.memory?.sequence).toHaveLength(7);
+  expect(room.miniGames.find((game) => game.playerIds.includes(playerId))?.memoryTaps[playerId]).toHaveLength(tapped);
 }
 
 describe('memory flash pacing', () => {
@@ -104,8 +182,9 @@ describe('memory flash pacing', () => {
     expect(room.phaseEndsAt! - game.playStartsAt).toBeGreaterThanOrEqual(game.durationMs);
   });
 
-  it('uses the same 7-box chain and timer for solo Memory Flash', () => {
-    const { room, solo, game } = forceMemorySolo();
+  it('uses the same 7-box chain and timer for Mystery Game Memory Flash', () => {
+    const { room, solo, game } = forceMemoryMystery();
+    expect(game.mode).toBe('solo');
     expect(game.memorySequences[solo.id]).toHaveLength(7);
     expect(game.durationMs - MEMORY_FLASH_MS).toBeGreaterThanOrEqual(15_000);
     expect(room.syncFor(solo.id, false).private?.prompt.miniGame?.memory?.sequence).toHaveLength(7);
@@ -121,5 +200,67 @@ describe('memory flash pacing', () => {
     expect(game.memoryTaps[bot.id] ?? []).toHaveLength(0);
     room.actBots(game.playStartsAt + MEMORY_FLASH_MS + 600);
     expect((game.memoryTaps[bot.id] ?? []).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('memory flash tap lock-in', () => {
+  it('keeps a duel Memory Flash open after the first correct tap and only locks after all 7', () => {
+    const { room, game } = forceMemoryDuel();
+    const player = room.players[0]!;
+    const sequence = game.memorySequences[player.id] ?? game.memorySequence;
+    room.submitMinigame(player.id, { gameId: game.id, memoryTap: sequence[0]!, elapsedMs: 900 }, game.playStartsAt + 900);
+    expectMemoryStillOpen(room, player.id, 1);
+    tapSequence(room, player.id, game, sequence.slice(1), 940);
+    const priv = room.syncFor(player.id, false).private;
+    expect(game.memoryTaps[player.id]).toEqual(sequence);
+    expect(game.submitted[player.id]).toBe(true);
+    expect(priv?.submittedMiniGame).toBe(true);
+    expect(priv?.prompt.miniGame?.locked).toBe(true);
+    expect(priv?.prompt.miniGame?.answerFeedback?.correct).toBe(true);
+    expect(priv?.prompt.miniGame?.memory?.sequence).toEqual(sequence);
+  });
+
+  it('does not treat a wrong first tap as a vanished contest; the sequence stays available for the result', () => {
+    const { room, game } = forceMemoryDuel();
+    const player = room.players[0]!;
+    const sequence = game.memorySequences[player.id] ?? game.memorySequence;
+    const wrong = (sequence[0]! + 1) % 9;
+    room.submitMinigame(player.id, { gameId: game.id, memoryTap: wrong, elapsedMs: 400 }, game.playStartsAt + 400);
+    const prompt = room.syncFor(player.id, false).private?.prompt.miniGame;
+    expect(game.submitted[player.id]).toBe(true);
+    expect(prompt?.kind).toBe('memory');
+    expect(prompt?.locked).toBe(true);
+    expect(prompt?.memory?.sequence).toEqual(sequence);
+    expect(prompt?.answerFeedback?.correct).toBe(false);
+    expect(prompt?.answerFeedback?.memoryTap).toBe(wrong);
+    expect(prompt?.answerFeedback?.expectedTap).toBe(sequence[0]);
+  });
+
+  it('records seven Memory Flash taps in Brawl, Showdown, and Mystery Game without locking on tap 1', () => {
+    const brawl = forceMemoryBrawl();
+    expect(brawl.game.mode).toBe('brawl');
+    const brawlPlayer = brawl.room.players[0]!;
+    const brawlSeq = brawl.game.memorySequences[brawlPlayer.id] ?? brawl.game.memorySequence;
+    brawl.room.submitMinigame(brawlPlayer.id, { gameId: brawl.game.id, memoryTap: brawlSeq[0]!, elapsedMs: 800 }, brawl.game.playStartsAt + 800);
+    expectMemoryStillOpen(brawl.room, brawlPlayer.id, 1);
+    tapSequence(brawl.room, brawlPlayer.id, brawl.game, brawlSeq.slice(1), 840);
+    expect(brawl.game.memoryTaps[brawlPlayer.id]).toEqual(brawlSeq);
+
+    const mystery = forceMemoryMystery();
+    const mysterySeq = mystery.game.memorySequences[mystery.solo.id] ?? mystery.game.memorySequence;
+    mystery.room.submitMinigame(mystery.solo.id, { gameId: mystery.game.id, memoryTap: mysterySeq[0]!, elapsedMs: 800 }, mystery.game.playStartsAt + 800);
+    expectMemoryStillOpen(mystery.room, mystery.solo.id, 1);
+    tapSequence(mystery.room, mystery.solo.id, mystery.game, mysterySeq.slice(1), 840);
+    expect(mystery.game.memoryTaps[mystery.solo.id]).toEqual(mysterySeq);
+    expect(mystery.game.submitted[mystery.solo.id]).toBe(true);
+
+    const showdown = forceMemoryShowdown();
+    expect(showdown.room.showdown).toBe(true);
+    const showdownPlayer = showdown.room.players[0]!;
+    const showdownSeq = showdown.game.memorySequences[showdownPlayer.id] ?? showdown.game.memorySequence;
+    showdown.room.submitMinigame(showdownPlayer.id, { gameId: showdown.game.id, memoryTap: showdownSeq[0]!, elapsedMs: 800 }, showdown.game.playStartsAt + 800);
+    expectMemoryStillOpen(showdown.room, showdownPlayer.id, 1);
+    tapSequence(showdown.room, showdownPlayer.id, showdown.game, showdownSeq.slice(1), 840);
+    expect(showdown.game.memoryTaps[showdownPlayer.id]).toEqual(showdownSeq);
   });
 });

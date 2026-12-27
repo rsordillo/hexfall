@@ -1903,8 +1903,8 @@ export class GameRoom {
     const correct = memoryPrefixScore(taps, sequence);
     game.memoryCorrect[player.id] = correct;
     const failed = taps[taps.length - 1] !== sequence[taps.length - 1];
-    this.setMemoryFeedback(game, player.id, tap, sequence[taps.length - 1] ?? tap, !failed, !failed && taps.length >= sequence.length);
     if (!failed && taps.length < sequence.length) return;
+    this.setMemoryFeedback(game, player.id, tap, sequence[taps.length - 1] ?? tap, !failed, !failed && taps.length >= sequence.length);
     this.lockMiniGame(game, player, correct * 1_000_000 - elapsed, now);
   }
 
