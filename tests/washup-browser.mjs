@@ -117,7 +117,7 @@ try {
     localStorage.setItem('hexfall.onboarded', '1');
   }, { roomCode, token });
   await phone.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
-  await host.getByRole('button', { name: 'Start', exact: true }).click();
+  await host.getByRole('button', { name: /^Start/ }).click();
   await waitForPhase(room, 'ROLE_REVEAL');
   const board = host.getByLabel('Hex map', { exact: true });
   const washup = host.getByRole('region', { name: /Round \d+ wash-up/i });
@@ -442,7 +442,7 @@ try {
     narrowRoom.completeOnboarding(player.id);
   }
   await narrowHost.reload();
-  await narrowHost.getByRole('button', { name: 'Start', exact: true }).click();
+  await narrowHost.getByRole('button', { name: /^Start/ }).click();
   const lastPortrait = narrowHost.getByRole('dialog', { name: 'Cast intro' })
     .getByText('Contestant 20', { exact: true });
   await lastPortrait.waitFor({ timeout: 2000 });
