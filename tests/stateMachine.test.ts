@@ -482,8 +482,7 @@ describe('Hexfall state machine', () => {
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     const soloGame = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
     expect(soloGame).toBeTruthy();
-    const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
-    hex.tile = 'wood';
+    solo.mysteryReward = 'wood';
     const before = solo.resources.wood + solo.resources.food + solo.resources.iron;
     room.submitMinigame(solo.id, { gameId: soloGame!.id, precisionPos: 0.5 }, soloGame!.playStartsAt + 40);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);

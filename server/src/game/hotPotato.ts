@@ -11,3 +11,7 @@ export function hotPotatoFuseMs(rng: Rng): number {
 export function canPassHotPotato(now: number, lastPassAt: number, cooldownMs = HOT_POTATO_PASS_COOLDOWN_MS): boolean {
   return now - lastPassAt >= cooldownMs;
 }
+
+export function hotPotatoPassReadyAt(lastPassAt: number, cooldownMs = HOT_POTATO_PASS_COOLDOWN_MS): number {
+  return lastPassAt + cooldownMs;
+}
