@@ -120,6 +120,47 @@ describe('lobby bot count', () => {
     expect(room.phase).toBe('ROLE_REVEAL');
     expect(room.startingPlayerCount).toBe(2);
   });
+
+  it('does not start the match when bots are added in the lobby', () => {
+    const now = 10_000;
+    const room = new GameRoom({ roomCode: 'BOTS', seed: 7, timerScale: 1, now });
+    room.setBotCount(2);
+    expect(room.phase).toBe('LOBBY');
+    expect(room.players.every((player) => player.isBot && !player.ready)).toBe(true);
+
+    room.tick(now + 200);
+    expect(room.phase).toBe('LOBBY');
+    room.tick(now + 1_500);
+    expect(room.phase).toBe('LOBBY');
+    expect(room.botCount()).toBe(2);
+    expect(room.players.every((player) => !player.ready)).toBe(true);
+
+    room.setBotCount(6);
+    room.tick(now + 3_000);
+    expect(room.phase).toBe('LOBBY');
+    expect(room.botCount()).toBe(6);
+
+    room.startGame(now + 3_100);
+    expect(room.phase).toBe('ROLE_REVEAL');
+    expect(room.startingPlayerCount).toBe(6);
+  });
+
+  it('does not start a mixed lobby just because a bot joins a ready human', () => {
+    const now = 10_000;
+    const room = new GameRoom({ roomCode: 'BOTS', seed: 7, timerScale: 1, now });
+    const alex = room.addPlayer('Alex', emoji('🦊'), '19-35', now);
+    room.completeOnboarding(alex.id, now);
+    room.markReady(alex.id, now);
+    room.setBotCount(3);
+    room.tick(now + 1_500);
+    expect(room.phase).toBe('LOBBY');
+    expect(alex.ready).toBe(true);
+    expect(room.players.filter((player) => player.isBot).every((player) => !player.ready)).toBe(true);
+
+    room.startGame(now + 1_600);
+    expect(room.phase).toBe('ROLE_REVEAL');
+    expect(room.startingPlayerCount).toBe(4);
+  });
 });
 
 describe('lobby bot count sockets', () => {
@@ -207,5 +248,36 @@ describe('lobby bot count sockets', () => {
     host.emit('host:fillBots', { roomCode: created.roomCode, hostToken: created.hostToken });
     const legacy = await legacyFill;
     expect(legacy.public.botCount).toBeGreaterThanOrEqual(4);
+  });
+
+  it('keeps the lobby open after the host adds bots, then starts when the host asks', async () => {
+    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+
+    const host = await connect(port);
+    sockets.push(host);
+    const created = await emitAck<{ ok: boolean; roomCode?: string; hostToken?: string }>(host, 'host:create', {});
+    expect(created.ok).toBe(true);
+
+    const twoBots = waitForSync(host, (payload) => payload.public.botCount === 2, 'two bots');
+    host.emit('host:setBotCount', { roomCode: created.roomCode, hostToken: created.hostToken, count: 2 });
+    const filled = await twoBots;
+    expect(filled.public.phase).toBe('LOBBY');
+    expect(filled.public.playerCount).toBe(2);
+
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    const stillLobby = waitForSync(host, (payload) => payload.public.botCount === 2, 'lobby still open');
+    host.emit('host:setBotCount', { roomCode: created.roomCode, hostToken: created.hostToken, count: 2 });
+    const afterWait = await stillLobby;
+    expect(afterWait.public.phase).toBe('LOBBY');
+    expect(afterWait.public.players.every((player) => player.isBot && !player.ready)).toBe(true);
+
+    const started = waitForSync(host, (payload) => payload.public.phase === 'ROLE_REVEAL', 'host start');
+    host.emit('host:start', { roomCode: created.roomCode, hostToken: created.hostToken });
+    const match = await started;
+    expect(match.public.phase).toBe('ROLE_REVEAL');
+    expect(match.public.playerCount).toBe(2);
   });
 });
