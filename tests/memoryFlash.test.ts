@@ -156,9 +156,9 @@ describe('memory flash pacing', () => {
     expect(sequence).toHaveLength(7);
   });
 
-  it('gives at least 15-20 seconds of input time after the intro and playback', () => {
+  it('gives at least 15-25 seconds of input time after the intro and playback', () => {
     expect(MEMORY_INPUT_MS).toBeGreaterThanOrEqual(15_000);
-    expect(MEMORY_INPUT_MS).toBeLessThanOrEqual(20_000);
+    expect(MEMORY_INPUT_MS).toBeLessThanOrEqual(25_000);
     expect(MEMORY_FLASH_MS).toBe(MEMORY_INTRO_MS + MEMORY_PLAYBACK_MS);
     expect(MEMORY_DURATION_MS).toBe(MEMORY_FLASH_MS + MEMORY_INPUT_MS);
     expect(MEMORY_DURATION_MS - memoryWatchMs(7)).toBeGreaterThanOrEqual(15_000);

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerPrompt } from '@shared/types';
 import { roundMs } from '@shared/ms';
+import { HEX_TAP_MS } from '@shared/gameRules';
 import { hexTapBeatAt, hexTapPlayElapsed } from '@shared/tap';
 import { BombIcon, StarIcon } from '../components/Icons';
 import { socket } from '../lib/socket';
 import { tapPressHandlers } from './tapPress';
 import { MinigameDiagram } from '../components/GameVisuals';
 
-const HEX_TAP_PLAY_MS = 10_000;
+const HEX_TAP_PLAY_MS = HEX_TAP_MS;
 
 const HEX_LAYOUT = [
   { hex: 0, x: 50, y: 16 },
