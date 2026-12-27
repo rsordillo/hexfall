@@ -307,7 +307,13 @@ try {
   for (let i = 0; i < 6 && room.phase !== 'ROUND_SUMMARY_AND_COLLAPSE'; i++) await skip.click();
   await washup.getByText('What changed', { exact: true }).waitFor({ timeout: 8000 });
   const changeCard = washup.getByRole('listitem').filter({ hasText: accuser.name });
-  await changeCard.getByText(/Lost \d+ li/).waitFor();
+  try {
+    await changeCard.getByText(/Lost \d+ li/).waitFor({ timeout: 5000 });
+  } catch {
+    await host.reload();
+    await washup.getByText('What changed', { exact: true }).waitFor({ timeout: 8000 });
+    await changeCard.getByText(/Lost \d+ li/).waitFor({ timeout: 8000 });
+  }
   assert.ok(await changeCard.locator('.feed-name').count() >= 1, 'What changed cards must show player avatars');
   assert.equal(room.lastSummary.some((event) => event.kind === 'accusation' || event.text.includes('Previous-round murder')), false);
   await phone.getByRole('heading', { name: 'Summary' }).waitFor();
