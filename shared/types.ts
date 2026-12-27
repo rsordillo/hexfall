@@ -209,6 +209,8 @@ export interface PublicMiniGame {
   playerIds: string[];
   hex: Axial | null;
   status: 'waiting' | 'running' | 'done';
+  playStartsAt: number;
+  playStarted: boolean;
   ticTacToe?: {
     board: Array<'X' | 'O' | null>;
     turn: 'X' | 'O' | null;

@@ -103,6 +103,11 @@ describe('showdown winner celebration', () => {
     expect(hostCenterStage({ phase: 'MINIGAMES_AND_BOXES', showdown: true })).toBe('showdown');
     expect(hostCenterStage({
       phase: 'MINIGAMES_AND_BOXES',
+      showdown: true,
+      miniGames: [{ mode: '1v1', playStarted: false } as never],
+    })).toBe('lineup');
+    expect(hostCenterStage({
+      phase: 'MINIGAMES_AND_BOXES',
       showdown: false,
       miniGames: [{ kind: 'blind', blindClock: { targetMs: 1, startedAt: 0, explainUntil: 0, goAt: 0, countdownStepMs: 1, endsAt: 1 } } as never],
     })).toBe('blind');

@@ -120,6 +120,7 @@ describe('player match stats', () => {
     expect(JSON.stringify(room.toPublicState())).not.toContain('"role"');
 
     finishSummary(room);
+    victim.lives = Math.max(victim.lives, 3);
     playPeacefulRound(room);
     expect(statsFor(room, murderer.id).poisonsLanded).toBe(1);
     expect(statsFor(room, victim.id).poisonsLanded).toBeUndefined();
