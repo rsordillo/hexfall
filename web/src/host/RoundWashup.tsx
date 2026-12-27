@@ -1,8 +1,25 @@
-import type { ContestResult, MiniGameKind, PublicPlayer, PublicRoomState } from '@shared/types';
+import type { ContestResult, MiniGameKind, PublicPlayer, PublicRoomState, ResourceKind } from '@shared/types';
 import FeedCard from '../components/FeedCard';
 import { NamedPlayer } from '../components/FeedText';
-import { ShieldIcon } from '../components/Icons';
+import { FoodIcon, IronIcon, ShieldIcon, WoodIcon } from '../components/Icons';
 import { LifePips } from '../components/StatusPips';
+
+const RESOURCE_LABEL: Record<ResourceKind, string> = { wood: 'Wood', food: 'Food', iron: 'Iron' };
+
+function ResourceGainChip({ kind }: { kind: ResourceKind }) {
+  const Icon = kind === 'wood' ? WoodIcon : kind === 'food' ? FoodIcon : IronIcon;
+  const style = kind === 'wood'
+    ? { background: '#bbf7d0', color: '#166534' }
+    : kind === 'food'
+      ? { background: '#fef08a', color: '#713f12' }
+      : { background: '#bfdbfe', color: '#1e40af' };
+  return (
+    <span className="chip" style={style}>
+      <Icon size={14} />
+      +1 {RESOURCE_LABEL[kind]}
+    </span>
+  );
+}
 import { OutcomeBadge, WashupHexMap } from '../components/GameVisuals';
 
 const GAME_NAMES: Record<MiniGameKind, string> = {
@@ -29,6 +46,7 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
   const { round, players, roundWashup, lastSummary, map, maxLives } = state;
   const contests = roundWashup?.contests ?? [];
   const changes = roundWashup?.changes ?? [];
+  const resourceGains = roundWashup?.resourceGains ?? [];
   const collapsed = roundWashup?.collapsed ?? [];
   const name = (id: string) => players.find((player) => player.id === id)?.name ?? 'Unknown player';
 
@@ -59,6 +77,24 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
           </div>
         )}
         {changes.length === 0 && <p className="mt-1">No lives or shields changed.</p>}
+        {resourceGains.length > 0 && (
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Round-end resources">
+            {resourceGains.map(({ id, kind }) => {
+              const player = players.find((entry) => entry.id === id);
+              return (
+                <li key={`${id}-${kind}`} className="washup-change-card">
+                  <div className="min-w-0 flex-1">
+                    {player ? <NamedPlayer player={player} size={40} /> : <strong className="break-words">{name(id)}</strong>}
+                    <div className="mt-1">
+                      <ResourceGainChip kind={kind} />
+                    </div>
+                    <p className="text-body mt-1">Finished the round on {RESOURCE_LABEL[kind]}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
         {changes.length > 0 && (
           <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {changes.map(({ id, livesLost, livesGained, shieldsUsed }) => {

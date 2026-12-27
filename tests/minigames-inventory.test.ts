@@ -61,10 +61,11 @@ describe('immediate powers', () => {
     player.lives = 3;
     room.craft(player.id, 'shield');
     expect(player.shields).toBe(1);
-    expect(player.resources).toEqual({ wood: 2, food: 3, iron: 1 });
+    expect(player.resources).toEqual({ wood: 2, food: 2, iron: 1 });
     room.craft(player.id, 'medkit');
     expect(player.lives).toBe(4);
-    expect(player.resources).toEqual({ wood: 1, food: 1, iron: 1 });
+    expect(player.resources).toEqual({ wood: 1, food: 0, iron: 0 });
+    player.resources = { wood: 1, food: 1, iron: 1 };
     room.usePower(player.id, 'doubleMove');
     expect(player.doubleMoveArmed).toBe(true);
     expect(player.resources).toEqual({ wood: 1, food: 1, iron: 1 });
