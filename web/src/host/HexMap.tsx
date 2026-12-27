@@ -1,6 +1,6 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import type { Axial, PublicHex, PublicPlayer, TileKind } from '@shared/types';
-import { CampIcon, FoodIcon, IronIcon, StarIcon, TrapIcon, WoodIcon } from '../components/Icons';
+import { FoodIcon, IronIcon, WoodIcon } from '../components/Icons';
 
 const SIZE = 46;
 const MOVE_MS = 1000;
@@ -40,14 +40,12 @@ function sameHex(a: Axial | null | undefined, b: Axial | null | undefined) {
 
 const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
   wood: { fill: '#BBF7D0', ink: '#166534' },
-  food: { fill: '#FECDD3', ink: '#991B1B' },
+  food: { fill: '#FEF08A', ink: '#713F12' },
   iron: { fill: '#BFDBFE', ink: '#1E40AF' },
-  safe: { fill: '#FEF08A', ink: '#713F12' },
-  trap: { fill: '#F4F4F5', ink: '#71717A' },
 };
 
-function TileGlyph({ tile, x, y, ink, sanctuary = false }: { tile: TileKind; x: number; y: number; ink: string; sanctuary?: boolean }) {
-  const Icon = sanctuary ? StarIcon : tile === 'wood' ? WoodIcon : tile === 'food' ? FoodIcon : tile === 'iron' ? IronIcon : tile === 'trap' ? TrapIcon : CampIcon;
+function TileGlyph({ tile, x, y, ink }: { tile: TileKind; x: number; y: number; ink: string }) {
+  const Icon = tile === 'wood' ? WoodIcon : tile === 'food' ? FoodIcon : IronIcon;
   return (
     <g transform={`translate(${x - 8}, ${y - 18})`} color={ink}>
       <Icon size={16} />
@@ -177,36 +175,31 @@ function HexMap({
         const style = hex.tile ? TILE_STYLE[hex.tile] : null;
         const fill = hex.collapsed ? '#F4F4F5' : style ? style.fill : '#F4F4F5';
         const ink = hex.collapsed ? '#A1A1AA' : style ? style.ink : '#A1A1AA';
-        const sanctuary = hex.q === 0 && hex.r === 0 && Boolean(hex.tile) && !hex.collapsed;
         const isHere = sameHex(here, hex);
         const isLegal = legalKeys.has(`${hex.q},${hex.r}`);
         const isSelected = sameHex(selected, hex);
         const canTap = interactive && isLegal && !hex.collapsed;
         const cracking = Boolean(hex.cracking || hex.warning) && !hex.collapsed;
-        const danger = Boolean(hex.danger) && !hex.collapsed;
         const mystery = Boolean(hex.mysteryAvailable) && !hex.collapsed;
         const showYou = Boolean(here) && isHere && !hex.collapsed;
         const stroke = cracking
-          ? '#7F1D1D'
+          ? '#DC2626'
           : isSelected
             ? '#18181B'
-            : danger
-              ? '#DC2626'
-              : hex.collapsed
-                ? '#E4E4E7'
-                : isLegal && interactive
-                  ? '#3F3F46'
-                  : suddenDeath && hex.ring === 0
-                    ? '#5B21B6'
-                    : '#E4E4E7';
-        const strokeWidth = cracking ? 3.2 : isSelected ? 3.4 : danger ? 3.5 : isLegal && interactive ? 2.2 : 1.5;
+            : hex.collapsed
+              ? '#E4E4E7'
+              : isLegal && interactive
+                ? '#3F3F46'
+                : suddenDeath && hex.ring === 0
+                  ? '#5B21B6'
+                  : '#E4E4E7';
+        const strokeWidth = cracking ? 3.4 : isSelected ? 3.4 : isLegal && interactive ? 2.2 : 1.5;
         const unreachable = interactive && !hex.collapsed && !isLegal;
         return (
           <g
             key={`${hex.q},${hex.r}`}
             data-hex={`${hex.q},${hex.r}`}
             data-cracking={cracking ? 'true' : undefined}
-            data-danger={danger ? 'true' : undefined}
             data-mystery={mystery ? 'true' : undefined}
             data-here={showYou ? 'true' : undefined}
             className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
@@ -237,10 +230,9 @@ function HexMap({
             <polygon
               className="hex-face"
               points={hexPoints(cx, cy, size - 3)}
-              fill={sanctuary ? '#E9D5FF' : fill}
+              fill={fill}
               stroke={stroke}
               strokeWidth={strokeWidth}
-              strokeDasharray={cracking ? '7 4' : undefined}
               strokeLinejoin="round"
             />
             {hex.collapsed ? (
@@ -248,7 +240,7 @@ function HexMap({
                 ·
               </text>
             ) : hex.tile ? (
-              <TileGlyph tile={hex.tile} x={cx} y={cy} ink={sanctuary ? '#5B21B6' : ink} sanctuary={sanctuary} />
+              <TileGlyph tile={hex.tile} x={cx} y={cy} ink={ink} />
             ) : null}
             <text
               x={cx}
@@ -264,8 +256,8 @@ function HexMap({
             </text>
             {cracking && (
               <g transform={`translate(${cx + 13}, ${cy - 15})`} pointerEvents="none" aria-hidden>
-                <circle r="8" fill="#FEF2F2" stroke="#7F1D1D" strokeWidth="1.4" />
-                <path d="M-2.6 -3.2 0.2 -0.4 -1.6 0.6 2.4 3.4" fill="none" stroke="#7F1D1D" strokeWidth="1.5" strokeLinecap="round" />
+                <circle r="8" fill="#FEF2F2" stroke="#DC2626" strokeWidth="1.4" />
+                <path d="M-2.6 -3.2 0.2 -0.4 -1.6 0.6 2.4 3.4" fill="none" stroke="#DC2626" strokeWidth="1.5" strokeLinecap="round" />
               </g>
             )}
             {mystery && (
@@ -437,7 +429,7 @@ function hexMapPropsEqual(
     const b = next.map[i]!;
     if (
       a.q !== b.q || a.r !== b.r || a.collapsed !== b.collapsed || a.cracking !== b.cracking
-      || a.warning !== b.warning || a.danger !== b.danger || a.tile !== b.tile
+      || a.warning !== b.warning || a.tile !== b.tile
       || a.mysteryAvailable !== b.mysteryAvailable || a.label !== b.label
     ) {
       return false;

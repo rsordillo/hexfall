@@ -10,7 +10,7 @@ export type Phase =
   | 'GAME_OVER';
 
 export type Role = 'MURDERER' | 'SURVIVOR';
-export type TileKind = 'wood' | 'food' | 'iron' | 'safe' | 'trap';
+export type TileKind = 'wood' | 'food' | 'iron';
 export type ResourceKind = 'wood' | 'food' | 'iron';
 export type MiniGameKind =
   | 'precision'
@@ -78,7 +78,6 @@ export interface PublicHex {
   collapsed: boolean;
   warning: boolean;
   cracking: boolean;
-  danger: boolean;
   tile: TileKind | null;
   label: string;
   mysteryAvailable: boolean;
@@ -107,7 +106,7 @@ export interface MurderClue {
   victimId: string;
   victimName: string;
   hexLabel: string;
-  resource: TileKind | 'centre';
+  resource: TileKind;
 }
 
 export interface DuelSide {
@@ -570,8 +569,6 @@ export const TILE_LABELS: Record<TileKind, string> = {
   wood: 'Wood Forest',
   food: 'Food Fields',
   iron: 'Iron Mountains',
-  safe: 'Safe Camp',
-  trap: 'Trap / Danger',
 };
 
 export const PHASE_LABELS: Record<Phase, string> = {

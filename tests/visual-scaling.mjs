@@ -68,11 +68,10 @@ const activeHexes = await host.locator('svg [data-hex]').evaluateAll((nodes) =>
 );
 assert(activeHexes <= 8, `Expected a 7-hex small-group board, saw about ${activeHexes} active hexes`);
 
-const danger = host.locator('[data-danger="true"]');
-assert((await danger.count()) > 0, 'Host board is missing red-outlined Danger tiles');
+assert((await host.locator('[data-danger="true"]').count()) === 0, 'Host board still shows Danger tile outlines');
 assert(await host.getByLabel('Craft key').count(), 'Craft Key card missing on /host');
 assert(await host.getByText('Double Move').count(), 'Craft Key is missing Double Move');
-await host.screenshot({ path: path.join(OUT, 'host_7hex_danger_craftkey_1080p.png'), fullPage: true });
+await host.screenshot({ path: path.join(OUT, 'host_7hex_craftkey_1080p.png'), fullPage: true });
 
 assert(await phones[0].getByLabel('Powers').count(), 'Phone Powers bar missing');
 await phones[0].screenshot({ path: path.join(OUT, 'join_7hex_move_390.png'), fullPage: true });
@@ -128,7 +127,7 @@ console.log(JSON.stringify({
   ok: true,
   roomCode,
   screenshots: [
-    'host_7hex_danger_craftkey_1080p.png',
+    'host_7hex_craftkey_1080p.png',
     'host_cracking_craftkey_1080p.png',
     'join_7hex_move_390.png',
     'join_powers_bar_390.png',

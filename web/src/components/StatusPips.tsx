@@ -43,10 +43,10 @@ export function ResourceChips({ resources }: { resources: Resources }) {
         {resources.wood}
         <Bar value={resources.wood} max={6} color="#166534" />
       </span>
-      <span className="chip" style={{ background: '#fecdd3', color: '#991b1b' }}>
+      <span className="chip" style={{ background: '#fef08a', color: '#713f12' }}>
         <FoodIcon size={12} />
         {resources.food}
-        <Bar value={resources.food} max={6} color="#991b1b" />
+        <Bar value={resources.food} max={6} color="#713f12" />
       </span>
       <span className="chip" style={{ background: '#bfdbfe', color: '#1e40af' }}>
         <IronIcon size={12} />

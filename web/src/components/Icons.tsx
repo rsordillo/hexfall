@@ -53,14 +53,6 @@ export function ShieldIcon({ size = 14 }: { size?: number }) {
   );
 }
 
-export function CampIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M4 18 12 5l8 13H4Z" fill="currentColor" />
-    </svg>
-  );
-}
-
 export function TrapIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>

@@ -43,6 +43,7 @@ import {
   hexRing,
   inwardPushTarget,
   isHexActive,
+  isPlayableTile,
   legalMovesFor,
   onlyCentreRemains,
   onlyOneHexRemains,
@@ -397,7 +398,6 @@ export interface RoomSnapshot {
   pendingPoisons: PendingPoison[];
   poisonCooldownUntilRound: number;
   pendingAccusations: PendingAccusation[];
-  pendingTraps: string[];
   miniGames: MiniGameSession[];
   damageFeed: DamageEvent[];
   lastSummary: DamageEvent[];
@@ -502,7 +502,6 @@ export class GameRoom {
   pendingPoisons: PendingPoison[] = [];
   poisonCooldownUntilRound = 1;
   pendingAccusations: PendingAccusation[] = [];
-  pendingTraps: string[] = [];
   miniGames: MiniGameSession[] = [];
   damageFeed: DamageEvent[] = [];
   lastSummary: DamageEvent[] = [];
@@ -581,10 +580,13 @@ export class GameRoom {
     room.recentMiniGameKinds = [...(snap.recentMiniGameKinds ?? [])];
     room.recentSoloKinds = { ...(snap.recentSoloKinds ?? {}) };
     room.map = (snap.map ?? []).map((h) => ({
-      ...h,
+      q: h.q,
+      r: h.r,
+      ring: h.ring,
+      tile: isPlayableTile(h.tile) ? h.tile : 'food',
+      revealed: Boolean(h.revealed),
+      collapsed: Boolean(h.collapsed),
       cracking: Boolean(h.cracking),
-      danger: Boolean(h.danger) || h.tile === 'trap',
-      tile: h.tile === 'trap' ? 'wood' : h.tile,
       mysteryAvailableAtRound: h.mysteryAvailableAtRound ?? 1,
     }));
     room.startingPlayerCount = snap.startingPlayerCount ?? snap.players.length;
@@ -595,7 +597,6 @@ export class GameRoom {
     room.pendingPoisons = snap.pendingPoisons;
     room.poisonCooldownUntilRound = snap.poisonCooldownUntilRound;
     room.pendingAccusations = snap.pendingAccusations;
-    room.pendingTraps = snap.pendingTraps ?? [];
     room.miniGames = (snap.miniGames ?? []).map((game) => ({
       ...game,
       hexTap: game.hexTap
@@ -670,7 +671,6 @@ export class GameRoom {
       pendingPoisons: this.pendingPoisons,
       poisonCooldownUntilRound: this.poisonCooldownUntilRound,
       pendingAccusations: this.pendingAccusations,
-      pendingTraps: this.pendingTraps,
       miniGames: this.miniGames,
       damageFeed: this.damageFeed,
       lastSummary: this.lastSummary,
@@ -891,7 +891,6 @@ export class GameRoom {
     this.pendingPoisons = [];
     this.poisonCooldownUntilRound = 1;
     this.pendingAccusations = [];
-    this.pendingTraps = [];
     this.miniGames = [];
     this.damageFeed = [];
     this.lastSummary = [];
@@ -2556,7 +2555,6 @@ export class GameRoom {
         collapsed: h.collapsed,
         warning: Boolean(h.cracking && !h.collapsed),
         cracking: Boolean(h.cracking && !h.collapsed),
-        danger: Boolean(h.danger && !h.collapsed),
         tile: h.tile,
         label: hexBoardLabel(h.q, h.r),
         mysteryAvailable: hexMysteryAvailable(h, this.round) && !this.isSuddenDeath() && !this.showdown,
@@ -2868,7 +2866,6 @@ export class GameRoom {
     }
 
     this.centreClash += 1;
-    this.pendingTraps = [];
     this.pendingAccusations = [];
     this.pendingPoisons = [];
     for (const p of this.living()) {
@@ -2934,9 +2931,6 @@ export class GameRoom {
         if (hex.tile === 'wood') p.resources.wood += 1;
         if (hex.tile === 'food') p.resources.food += 1;
         if (hex.tile === 'iron') p.resources.iron += 1;
-        if (hex.danger) {
-          this.pendingTraps.push(p.id);
-        }
       }
     }
   }
@@ -3023,14 +3017,6 @@ export class GameRoom {
     const aliveBefore = this.living();
     const clash = this.centreClash > 0 && this.isSuddenDeath() && !this.showdown ? this.centreClash : null;
     const collapsed = this.map.filter((h) => h.cracking && !h.collapsed).map((h) => hexBoardLabel(h.q, h.r));
-
-    for (const trapId of this.pendingTraps) {
-      const trapped = this.playerById(trapId);
-      if (trapped?.isAlive) {
-        this.applyLifeLoss(trapped, 'trap', `${trapped.name} triggered a trap! -1 life`, true, feed);
-      }
-    }
-    this.pendingTraps = [];
 
     for (const player of this.players) {
       if (player.mysteryOutcome === 'skip') {
@@ -4512,10 +4498,8 @@ export class GameRoom {
   private hexPlaceName(q: number, r: number): string {
     const hex = this.map.find((h) => h.q === q && h.r === r);
     const label = hexBoardLabel(q, r);
-    if (q === 0 && r === 0) return `Centre hex (${label})`;
-    const resource = hex?.tile ? TILE_LABELS[hex.tile].replace(' Forest', '').replace(' Fields', '').replace(' Mountains', '').replace(' Camp', '') : 'Unknown';
-    const short = resource === 'Trap / Danger' ? 'Danger' : resource === 'Safe' ? 'Safe' : resource;
-    return `${short} hex (${label})`;
+    const resource = hex?.tile ? TILE_LABELS[hex.tile].replace(' Forest', '').replace(' Fields', '').replace(' Mountains', '') : 'Unknown';
+    return `${resource} hex (${label})`;
   }
 
   private applyMurder(player: InternalPlayer, q: number, r: number, feed: DamageEvent[]): void {
@@ -4527,7 +4511,7 @@ export class GameRoom {
       victimId: player.id,
       victimName: player.name,
       hexLabel: hexBoardLabel(q, r),
-      resource: q === 0 && r === 0 ? 'centre' : hex?.tile ?? 'safe',
+      resource: hex?.tile ?? 'food',
     });
     if (player.shields > 0) {
       player.shields -= 1;

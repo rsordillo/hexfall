@@ -69,7 +69,7 @@ hexfall/
 
 ### 3.2 Player-Count Map Scaling & Random Cracking Drops
 Axial coordinates `(q, r)` with radius `2`:
-- **Ring 0 (1 hex):** Centre Sanctuary (endgame arena). Never cracks or drops.
+- **Ring 0 (1 hex):** Centre hex (endgame arena). Never cracks or drops. Its resource is shuffled with the rest of the board.
 - **Ring 1 (6 hexes):** Inner Ring.
 - **Ring 2 (12 hexes):** Outer Ring.
 
@@ -82,26 +82,23 @@ The board size and drop rate are locked from the **initial player count at match
 | 11–15 | Full 19-hex board. | Same as 6–10. | 2 random perimeter tiles per round, starting Round 2. |
 | 16–20 | Full 19-hex board. | Same as 6–10; 13–20 spread across non-centre hexes. | 2 random perimeter tiles per round from Round 3, then 3 per round once 10 or fewer living players remain. |
 
-Shuffle the non-centre tiles each match. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects. The centre is always visible.
+Shuffle all 19 tiles each match, including the centre. Reveal spawn tiles without granting their effects or starting encounters before Round 1 movement. During play, the first voluntary arrival batch on an unrevealed tile reveals it and applies its effect to every player arriving there. Revisits, Stay, and forced moves grant no tile effects.
 
 | Tile | Count | First reveal effect per arriving player |
 | :--- | ---: | :--- |
-| Wood Forest | 4+ | `+1 Wood` |
-| Food Fields | 4+ | `+1 Food` |
-| Iron Mountains | 3+ | `+1 Iron` |
-| Safe Camp | 3 | None beyond the camp mark |
-| Danger | 4 | Grants its underlying Wood, Food, or Iron, and queues `1` shieldable damage |
-| Centre Sanctuary | 1 | None |
+| Wood Forest | 7 | `+1 Wood` |
+| Food Fields | 6 | `+1 Food` |
+| Iron Mountains | 6 | `+1 Iron` |
 
-Danger tiles keep a Wood, Food, or Iron resource on the hex face and a solid red outer ring. Collapsed tiles render muted grey.
+Playable hexes are Wood, Food, or Iron. Collapsed hexes are Out and render muted grey. Mystery Games are an overlay on a playable hex, not a separate hex type.
 
-At the start of each eligible round, before Movement, the server marks up to `N` random **outermost active perimeter** tiles as `cracking` (1-round warning). Centre Sanctuary `(0,0)` is never selected. Selection uses the match RNG and a BFS connectivity guardrail: tiles are chosen one by one so that after every currently marked cracking tile falls, every remaining active tile is still reachable from `(0,0)`. Prefer outer-ring tiles before inner-ring tiles, then perimeter tiles with fewer active neighbours, while keeping the pick varied.
+At the start of each eligible round, before Movement, the server marks up to `N` random **outermost active perimeter** tiles as `cracking` (1-round warning). The centre hex `(0,0)` is never selected. Selection uses the match RNG and a BFS connectivity guardrail: tiles are chosen one by one so that after every currently marked cracking tile falls, every remaining active tile is still reachable from `(0,0)`. Prefer outer-ring tiles before inner-ring tiles, then perimeter tiles with fewer active neighbours, while keeping the pick varied.
 
-Host and phone maps show cracking tiles with a pulsing dashed dark-red border and a crack badge over the tile's resource fill. Danger tiles keep their Wood / Food / Iron fill and icon, with a solid red outer ring. Collapsed tiles turn muted grey.
+Host and phone maps show cracking tiles with a pulsing solid red border and a crack badge over the tile's resource fill. A solid red border means only that the hex will be greyed out next round. Collapsed tiles turn muted grey.
 
 At `ROUND_SUMMARY_AND_COLLAPSE`, every cracking tile collapses and becomes inactive. A living player still standing on a fallen tile takes `1` shieldable damage and is pushed to a valid adjacent active hex closest to `(0,0)`. A forced move does not reveal the destination, pay out loot, or trigger an encounter that round.
 
-**Centre Brawl (Sudden Death)** starts once only Centre Sanctuary `(0,0)` remains active. All living players share one mandatory Free-For-All contest per clash, including the final pair. The bottom half (rounded down) take 1 damage in the first clash, 2 in the second, and so on until one player is left. A held shield absorbs one point; players only die when their lives reach zero. The server breaks ties at the damage cutoff with a match-seeded order, including if everyone times out. No movement, crafting, boxes, Truce, poison, or accusations. Discard unresolved traps, poison and accusations on entry.
+**Centre Brawl (Sudden Death)** starts once only the centre hex `(0,0)` remains active. All living players share one mandatory Free-For-All contest per clash, including the final pair. The bottom half (rounded down) take 1 damage in the first clash, 2 in the second, and so on until one player is left. A held shield absorbs one point; players only die when their lives reach zero. The server breaks ties at the damage cutoff with a match-seeded order, including if everyone times out. No movement, crafting, boxes, Truce, poison, or accusations. Discard unresolved poison and accusations on entry.
 
 ### 3.3 Resources & Crafting (v1)
 Players can choose one craft per Movement phase using resources they already hold. At lock, apply valid crafts before moving and before awarding tile or box loot. Don't charge for crafting at the life or shield cap.
@@ -144,7 +141,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 | Order | Apply once |
 | ---: | :--- |
 | 1 | In normal rounds, apply correct-accusation heals. Medkits and camp heals have already applied. |
-| 2 | Apply damage in order: trap, failed box or lost contest, due poison, collapse, then accusation. A shield absorbs the first eligible point; accusation damage ignores it. Resolve all queued effects without eliminating anyone mid-batch. In Centre Brawl, apply only the escalating contest damage. |
+| 2 | Apply damage in order: failed box or lost contest, due poison, collapse, then accusation. A shield absorbs the first eligible point; accusation damage ignores it. Resolve all queued effects without eliminating anyone mid-batch. In Centre Brawl, apply only the escalating contest damage. |
 | 3 | Eliminate players at zero lives. If everyone who entered the summary alive hits zero, choose the winner only from that group: most total resources after the round, then the match-seeded order. Otherwise the sole living player wins, if any. |
 | 4 | If the match continues, remove collapsed tiles and relocate surviving stranded players. Publish the outcome and a batched public feed without private choices or poison-source attribution. For non-winners, rank by latest elimination round; players eliminated together share a place. |
 
@@ -195,15 +192,15 @@ For these timed games, a no-show ranks below a valid result, and equal scores ti
 - **Plain, human copy (not AI-y):** Keep all in-game explanations ultra-short and natural (3 to 8 words where possible). Avoid dramatic flavour text, buzzwords, or verbose tooltips.
 - **Modern pastel colour palette (clearly demarcating resources and states):**
   - **Canvas & Surfaces:** Clean warm off-white background (`#FAF9F6`) with crisp white cards (`#FFFFFF`), subtle borders (`#E4E4E7`), and dark ink text (`#18181B`) so pastel tiles pop cleanly.
-  - **Wood:** Pastel peach / warm apricot (`#FED7AA` fill, `#9A3412` ink and tree/log icon).
-  - **Food:** Pastel mint / sage green (`#BBF7D0` fill, `#166534` ink and leaf/wheat icon).
-  - **Iron:** Pastel powder blue / periwinkle (`#BFDBFE` fill, `#1E3A8A` ink and ore/anvil icon).
-  - **Danger / Collapse Warning:** Pastel coral / blush rose (`#FECACA` fill, `#991B1B` ink and pulsing warning border).
-  - **Safe / Camp & Sanctuary:** Pastel buttercup / soft lavender (`#FEF08A` / `#E9D5FF` fill, `#713F12` / `#5B21B6` ink).
+  - **Wood:** Pastel mint / sage green (`#BBF7D0` fill, `#166534` ink and tree icon).
+  - **Food:** Pastel buttercup (`#FEF08A` fill, `#713F12` ink and food icon).
+  - **Iron:** Pastel powder blue / periwinkle (`#BFDBFE` fill, `#1E40AF` ink and ore icon).
+  - **Out / Collapse Warning:** Muted grey fill for Out hexes. A pulsing solid red border (`#DC2626`) marks a hex that falls this round.
+  - **Mystery:** A `?` badge overlay on a playable hex.
 - **Animations, bars & infographics:** Use crisp, purposeful motion and clean visual bars/infographics so everyone can follow the action without reading walls of text (animated countdown bars and phase progress rings, smooth token glides between hexes, visual life and shield bars on Host, private resource bars on each phone, and animated round-summary cards).
 - **Hidden Host resources:** The shared `/host` screen lists each player with avatar, name, lives, shield, alive/eliminated, and ready status. Do not show Wood, Food, or Iron counts on Host or in the public state payload, so the living-room TV cannot reveal who is close to crafting a power. Each player still sees their own resources on `/join`.
 - **Expandable corner Map button (Phone):** Include a compact map icon button in the corner of the mobile UI that expands an overlay of the 19-hex board anytime.
-- **Full Phone Map:** On a player's phone, the inline Move map and expandable Map overlay show every hex on the board, matching the Host screen: resource colours and icons, Danger rings, cracking warnings, collapsed tiles, and player positions. Movement stays tap-to-move and is still limited to adjacent hexes, or BFS distance `<= 2` when Double Move is armed.
+- **Full Phone Map:** On a player's phone, the inline Move map and expandable Map overlay show every hex on the board, matching the Host screen: resource colours and icons, cracking warnings, collapsed tiles, and player positions. Movement stays tap-to-move and is still limited to adjacent hexes, or BFS distance `<= 2` when Double Move is armed.
 - **Mandatory simple onboarding (`/join`):** After choosing a name and avatar, players see five visual cards before entering the lobby: The Murderer (one secret Murderer, delayed poison, Clues and Accuse); Move & Gather (collect Wood, Food, and Iron); Face Others; Unlock Powers (spend those resources on the phone for Shield, Extra Life, or Double Move); and Survive the Shrinking Map. Use one short sentence per card, `Back` and `Next` to move between cards, `Skip` to finish early, and `Join Lobby` on the last card. Save completion on the seat so reconnect and Play Again don't repeat the walkthrough; a labelled `?` button reopens it without changing lobby readiness. Role Reveal repeats the Murderer rules on each phone and on the Host board.
 - **Accessible phone play:** Don't rely on colour, audio, or animation alone for warnings, prompts, or results. Show text or icons, support reduced motion, and keep the phase's main action reachable without opening the map.
 - **Crowded hexes:** On the host board, group player markers into a count if they would overlap, and keep the roster and encounter participants legible at 20 players.
