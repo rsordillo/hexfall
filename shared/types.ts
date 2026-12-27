@@ -454,7 +454,7 @@ export interface PlayerPrompt {
   doubleMoveArmed?: boolean;
   canAccuse?: boolean;
   accusationTargets?: { id: string; name: string }[];
-  poisonTargets?: { id: string; name: string }[];
+  poisonTargets?: { id: string; name: string; lives: number; protected: boolean }[];
   poisonReady?: boolean;
   encounterPartners?: { id: string; name: string }[];
   duelTargets?: { id: string; name: string }[];
@@ -515,6 +515,9 @@ export interface PrivatePlayerState {
   submittedPoison: boolean;
   submittedMiniGame: boolean;
   miniGameAnswerReceived: boolean;
+  /** Murderer-only. Survivors never receive these fields. */
+  poisonCooldownUntilRound?: number;
+  poisonLockedTarget?: { id: string; name: string } | null;
 }
 
 export interface PublicRoomState {

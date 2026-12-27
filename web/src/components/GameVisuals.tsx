@@ -67,7 +67,7 @@ function HiddenEyeIcon({ size = 22 }: { size?: number }) {
   );
 }
 
-function PoisonDrop({ size = 18 }: { size?: number }) {
+export function PoisonDrop({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <path d="M12 3.2c0 0-6.4 7.2-6.4 11.1A6.4 6.4 0 0 0 12 20.8a6.4 6.4 0 0 0 6.4-6.5C18.4 10.4 12 3.2 12 3.2Z" fill="#7c3aed" />

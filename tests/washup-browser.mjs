@@ -214,7 +214,7 @@ try {
     }
     room.submitMove(phones[0].id, { q: 0, r: 0 });
     await waitForPhase(room, 'ENCOUNTER_DECISION');
-    if (kind === 'precision') {
+    if (kind === 'precision' && phones[0].id === room.murdererId) {
       const skipPoison = phone.getByRole('button', { name: 'Skip', exact: true });
       await skipPoison.waitFor({ timeout: 2000 });
       phoneSync.hold = true;
@@ -225,8 +225,7 @@ try {
       phoneSync.hold = false;
       phoneSync.deliver?.();
       phoneSync.deliver = null;
-      await phone.getByText('Locked in. Watch the host screen.', { exact: true }).waitFor({ timeout: 1000 });
-      assert.equal(await skipPoison.getAttribute('aria-pressed'), 'true');
+      await phone.getByText('No poison this round', { exact: true }).waitFor({ timeout: 1000 });
     } else if (latePhone && phones[2].id === room.murdererId) await latePhone.getByRole('button', { name: 'Skip', exact: true }).click();
     else if (phones[0].id === room.murdererId) await phone.getByRole('button', { name: 'Skip', exact: true }).click();
     else phones.find(({ id }) => id === room.murdererId).socket.emit('player:skipPoison');

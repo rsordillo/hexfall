@@ -5,7 +5,7 @@ import { MiniHex, RolePoisonDiagram, RoundLoopDiagram } from '../components/Game
 const STEPS = [
   {
     title: 'The Murderer',
-    sentence: 'One player is secretly the Murderer. They can poison someone on their hex; damage lands next round. Survivors watch Clues and can Accuse once.',
+    sentence: 'One player is secretly the Murderer. They can poison someone on their hex; nothing is announced now, and the hit lands next round. They cannot poison a player with 1 life left. Survivors watch Clues and can Accuse once.',
     art: (
       <div className="space-y-3">
         <div className="flex items-center justify-center gap-2">
