@@ -31,6 +31,7 @@ import WinnerCelebration from '../components/WinnerCelebration';
 import { hostCenterStage } from './hostStage';
 import FighterLineup from './FighterLineup';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
+import { stopScore } from '../lib/scoreEngine';
 
 type CinematicState = {
   kind: CinematicKind;
@@ -129,11 +130,14 @@ export default function HostApp() {
       if (payload.reason === 'room-ended') sessionStorage.removeItem(HOST_KEY);
       setReconnecting(false);
       setSync(null);
+      stopScore();
+      stopVictoryFanfare();
       setError(payload.reason === 'replaced' ? 'This host room is open in another tab.' : 'Room ended.');
     };
     const onDisconnect = () => {
       setCinematic(null);
       stopVictoryFanfare();
+      stopScore();
       if (!ended) setReconnecting(true);
     };
     const connectHost = () => {
@@ -204,7 +208,7 @@ export default function HostApp() {
   }, [roomAttempt]);
 
   const pub = sync?.public;
-  const { muted, toggleMute } = useHostGameAudio(pub, Boolean(cinematic));
+  const { muted, toggleMute, scoreCue, scorePlaying } = useHostGameAudio(pub, Boolean(cinematic));
 
   const finishCinematic = useCallback((early = false) => {
     if (early && hostAuth) socket.emit('host:skipPresentation', hostAuth);
@@ -284,7 +288,11 @@ export default function HostApp() {
   const showdownAutoWashup = showingWashup && pub.showdown && pub.phaseEndsAt != null;
 
   return (
-    <div className={`overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}>
+    <div
+      className={`overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}
+      data-score-cue={scoreCue}
+      data-score-playing={scorePlaying ? 'true' : 'false'}
+    >
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <p className="text-meta">Hexfall</p>
@@ -332,6 +340,7 @@ export default function HostApp() {
           {pub.phase === 'GAME_OVER' && (
             <button className="btn btn-primary" onClick={() => {
               stopVictoryFanfare();
+              stopScore();
               if (hostAuth) socket.emit('host:playAgain', hostAuth);
             }}>
               Play again
@@ -342,6 +351,7 @@ export default function HostApp() {
             onClick={() => {
               if (hostAuth && window.confirm('End this room? Players will need a new code.')) {
                 stopVictoryFanfare();
+                stopScore();
                 socket.emit('host:endRoom', hostAuth);
               }
             }}

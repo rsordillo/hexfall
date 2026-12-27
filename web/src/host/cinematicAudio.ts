@@ -113,10 +113,10 @@ class CinematicAudio {
     this.beginScore('cast');
     const ac = this.ensure();
     if (!ac || !this.current) return;
-    this.startSubBass(ac, 27.5, 0.11);
-    this.startPad(ac, 55, 82.4, 0.05);
-    this.startStringSwell(ac, [110, 164.8, 220, 261.6], 0.03);
-    this.startHornBed(ac, [110, 138.6, 164.8, 220, 277.2], 0.04);
+    this.startSubBass(ac, 24.5, 0.14);
+    this.startPad(ac, 49, 73.4, 0.062);
+    this.startStringSwell(ac, [98, 146.8, 196, 246.9, 311.1], 0.038);
+    this.startHornBed(ac, [98, 123.5, 146.8, 196, 246.9, 311.1], 0.05);
     this.pulseStep = 0;
     this.schedulePulse(ac, this.generation);
     this.scheduleMotif(ac, this.generation, 0);
@@ -138,10 +138,10 @@ class CinematicAudio {
     this.beginScore('fallen');
     const ac = this.ensure();
     if (!ac || !this.current) return;
-    this.startSubBass(ac, 24.5, 0.12);
-    this.startPad(ac, 49, 73.4, 0.055);
-    this.startStringSwell(ac, [98, 146.8, 196, 246.9], 0.034);
-    this.startHornBed(ac, [98, 123.5, 146.8, 196, 246.9], 0.044);
+    this.startSubBass(ac, 21.8, 0.15);
+    this.startPad(ac, 43.7, 65.4, 0.068);
+    this.startStringSwell(ac, [87.3, 130.8, 174.6, 220], 0.042);
+    this.startHornBed(ac, [87.3, 110, 130.8, 174.6, 220], 0.052);
     this.scheduleTension(ac, this.generation, 0);
   }
 
@@ -367,8 +367,8 @@ class CinematicAudio {
     if (this.playing !== 'cast' || this.generation !== gen) return;
     const now = ac.currentTime;
     const downbeat = this.pulseStep % 4 === 0;
-    this.warDrum(ac, now, downbeat ? 36 : 48, downbeat ? 0.5 : 0.32, downbeat ? 0.34 : 0.18, this.current);
-    if (downbeat) this.warDrum(ac, now + 0.12, 52, 0.28, 0.14, this.current);
+    this.warDrum(ac, now, downbeat ? 32 : 46, downbeat ? 0.58 : 0.36, downbeat ? 0.4 : 0.22, this.current);
+    if (downbeat) this.warDrum(ac, now + 0.12, 50, 0.32, 0.18, this.current);
     this.pulseStep += 1;
     this.pulseTimer = window.setTimeout(() => this.schedulePulse(ac, gen), 720);
   }
