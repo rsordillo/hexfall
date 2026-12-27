@@ -1,7 +1,7 @@
 import type { Rng } from './rng.ts';
 
-export const HOT_POTATO_FUSE_MIN_MS = 10_000;
-export const HOT_POTATO_FUSE_MAX_MS = 18_000;
+export const HOT_POTATO_FUSE_MIN_MS = 12_000;
+export const HOT_POTATO_FUSE_MAX_MS = 22_000;
 export const HOT_POTATO_PASS_COOLDOWN_MS = 350;
 
 export function hotPotatoFuseMs(rng: Rng): number {

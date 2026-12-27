@@ -1,6 +1,8 @@
+import { QUICK_DRAW_SPRINT_MS } from '../../../shared/gameRules.ts';
+
+export { QUICK_DRAW_SPRINT_MS };
 export const QUICK_DRAW_MIN_DELAY_MS = 2000;
 export const QUICK_DRAW_MAX_DELAY_MS = 4000;
-export const QUICK_DRAW_SPRINT_MS = 10_000;
 export const QUICK_DRAW_PENALTY_MS = 1000;
 export const QUICK_DRAW_SOLO_TARGET = 35;
 export const QUICK_DRAW_DURATION_MS = QUICK_DRAW_MAX_DELAY_MS + QUICK_DRAW_SPRINT_MS + 3000;

@@ -64,7 +64,7 @@ function forceKind(kind: MiniGameKind, mode: 'solo' | 'ffa' | '1v1') {
 }
 
 describe('hex tap and quick draw', () => {
-  it('builds a rapid 10s hex schedule with 20+ gold taps and red decoys', () => {
+  it('builds a rapid 12s hex schedule with 20+ gold taps and red decoys', () => {
     const schedule = generateHexTapSchedule(createRng(7));
     const golds = schedule.filter((beat) => beat.kind === 'gold');
     expect(schedule.length).toBeGreaterThanOrEqual(24);
@@ -165,7 +165,7 @@ describe('hex tap and quick draw', () => {
   });
 
   it('explains the Wait-then-TAP sprint and solo tap target upfront', () => {
-    expect(GAME_RULES.quick_draw).toBe('Wait for TAP!, then tap as fast as you can for 10 seconds. Tapping early adds a 1s penalty!');
+    expect(GAME_RULES.quick_draw).toBe('Wait for TAP!, then tap as fast as you can for 12 seconds. Tapping early adds a 1s penalty!');
     expect(mysteryWinCondition('quick_draw', 'Wood')).toMatch(/35 taps/);
     expect(mysteryWinCondition('quick_draw', 'Wood')).toMatch(/1s penalty/);
     expect(quickDrawWinner({ a: 24, b: 18 }, ['a', 'b'])).toBe('a');
@@ -175,7 +175,7 @@ describe('hex tap and quick draw', () => {
     expect(quickDrawUnlockAt(1000, 2)).toBe(1000 + 2 * QUICK_DRAW_PENALTY_MS);
   });
 
-  it('holds a Wait phase, then counts a 10-second TAP sprint', () => {
+  it('holds a Wait phase, then counts a 12-second TAP sprint', () => {
     const duel = forceKind('quick_draw', '1v1');
     const game = duel.game;
     const state = game.quickDraw!;
@@ -224,7 +224,7 @@ describe('hex tap and quick draw', () => {
     expect(state.winnerId).toBe(clean);
   });
 
-  it('rejects a Quick Draw tap after the 10-second sprint even before the room tick', () => {
+  it('rejects a Quick Draw tap after the 12-second sprint even before the room tick', () => {
     const { room, game } = forceKind('quick_draw', 'ffa');
     const [id] = game.playerIds;
     const late = game.quickDraw!.endsAt;

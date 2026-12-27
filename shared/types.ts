@@ -527,6 +527,46 @@ export interface PlayerPrompt {
   };
 }
 
+export type AccusationStat = 'unused' | 'pending' | 'correct' | 'wrong';
+export type MatchStatus = 'lobby' | 'alive' | 'out' | 'won';
+
+export interface EncounterCount {
+  played: number;
+  won: number;
+}
+
+export interface MatchStatCounters {
+  duels: EncounterCount;
+  brawls: EncounterCount;
+  mystery: EncounterCount;
+  resourcesGathered: Resources;
+  itemsCrafted: number;
+  accusation: AccusationStat;
+  poisonsPlaced: number;
+  poisonsLanded: number;
+  eliminatedRound: number | null;
+}
+
+export interface PlayerMatchStats {
+  roundsSurvived: number;
+  lives: number;
+  maxLives: number;
+  isAlive: boolean;
+  status: MatchStatus;
+  encountersPlayed: number;
+  encountersWon: number;
+  duels: EncounterCount;
+  brawls: EncounterCount;
+  mystery: EncounterCount;
+  resourcesGathered: Resources;
+  itemsCrafted: number;
+  accusation: AccusationStat;
+  poisonsPlaced?: number;
+  poisonsLanded?: number;
+  finishPlace: number | null;
+  won: boolean;
+}
+
 export interface PrivatePlayerState {
   playerId: string;
   role: Role | null;
@@ -552,6 +592,7 @@ export interface PrivatePlayerState {
   submittedPoison: boolean;
   submittedMiniGame: boolean;
   miniGameAnswerReceived: boolean;
+  matchStats: PlayerMatchStats;
 }
 
 export interface PublicRoomState {
@@ -589,6 +630,7 @@ export interface PublicRoomState {
   minPlayers: number;
   maxPlayers: number;
   lobbyWaitingForPlayers: boolean;
+  matchId: string | null;
 }
 
 export interface StateSyncPayload {
