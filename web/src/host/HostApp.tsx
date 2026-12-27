@@ -27,6 +27,9 @@ import EncounterBanner from '../components/EncounterBanner';
 import ConfettiBurst from '../components/ConfettiBurst';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import HotPotatoStage from '../components/HotPotatoStage';
+import WinnerCelebration from '../components/WinnerCelebration';
+import { hostCenterStage } from './hostStage';
+import { stopVictoryFanfare } from '../lib/victoryFanfare';
 
 type CinematicState = {
   kind: CinematicKind;
@@ -129,6 +132,7 @@ export default function HostApp() {
     };
     const onDisconnect = () => {
       setCinematic(null);
+      stopVictoryFanfare();
       if (!ended) setReconnecting(true);
     };
     const connectHost = () => {
@@ -224,6 +228,7 @@ export default function HostApp() {
       introRoom.current = null;
       setCinematic(null);
       cinematicAudio.stop();
+      stopVictoryFanfare();
       return;
     }
 
@@ -275,6 +280,7 @@ export default function HostApp() {
   const winner = pub.players.find((p) => p.id === pub.winnerId);
   const feed = pub.phase === 'GAME_OVER' ? pub.lastSummary : pub.damageFeed;
   const showingWashup = pub.phase === 'ROUND_SUMMARY_AND_COLLAPSE';
+  const showdownAutoWashup = showingWashup && pub.showdown && pub.phaseEndsAt != null;
 
   return (
     <div className={`overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}>
@@ -316,14 +322,17 @@ export default function HostApp() {
               else socket.emit('host:skipTimer', hostAuth);
             }}
           >
-            {showingWashup ? 'Continue' : 'Skip'}
+            {showingWashup && !showdownAutoWashup ? 'Continue' : 'Skip'}
           </button>
           )}
           <button className="btn btn-ghost" onClick={() => hostAuth && socket.emit('host:kickAfk', hostAuth)}>
             Kick AFK
           </button>
           {pub.phase === 'GAME_OVER' && (
-            <button className="btn btn-primary" onClick={() => hostAuth && socket.emit('host:playAgain', hostAuth)}>
+            <button className="btn btn-primary" onClick={() => {
+              stopVictoryFanfare();
+              if (hostAuth) socket.emit('host:playAgain', hostAuth);
+            }}>
               Play again
             </button>
           )}
@@ -331,6 +340,7 @@ export default function HostApp() {
             className="btn btn-ghost"
             onClick={() => {
               if (hostAuth && window.confirm('End this room? Players will need a new code.')) {
+                stopVictoryFanfare();
                 socket.emit('host:endRoom', hostAuth);
               }
             }}
@@ -459,7 +469,9 @@ export default function HostApp() {
             {pub.phase === 'REVEAL_AND_BOX' && pub.map.some((hex) => hex.mysteryAvailable && !hex.collapsed) && (
               <EncounterBanner kind="mystery" />
             )}
-            {pub.showdown ? (
+            {hostCenterStage(pub) === 'winner' ? (
+              <WinnerCelebration pub={pub} muted={muted} variant="host" />
+            ) : hostCenterStage(pub) === 'showdown' ? (
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <ShowdownBoard pub={pub} />
               </div>
@@ -474,7 +486,7 @@ export default function HostApp() {
                     </p>}
                   </div>
                 )}
-                {pub.miniGames.some((game) => game.kind === 'blind' && game.blindClock) ? (
+                {hostCenterStage(pub) === 'blind' ? (
                   <div className="flex min-h-[280px] flex-1 flex-col justify-center gap-4">
                     {pub.miniGames.filter((game) => game.kind === 'blind' && game.blindClock).map((game) => (
                       <HostBlindClockStage key={game.id} game={game} players={pub.players} serverNow={pub.serverNow} />
@@ -492,11 +504,13 @@ export default function HostApp() {
                 )}
               </>
             )}
-            <div className="mt-1 grid gap-1">
-              <FallenRow players={pub.players} />
-              <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />
-            </div>
-            {pub.miniGames.length > 0 && !pub.showdown && (
+            {hostCenterStage(pub) !== 'winner' && (
+              <div className="mt-1 grid gap-1">
+                <FallenRow players={pub.players} />
+                <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />
+              </div>
+            )}
+            {pub.miniGames.length > 0 && !pub.showdown && pub.phase !== 'GAME_OVER' && (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {pub.miniGames.filter((g) => g.kind !== 'blind').map((g) => (
                   <div key={g.id} className="rounded-xl border border-zinc-200 px-3 py-2 text-body">

@@ -196,6 +196,7 @@ export const START_LIVES = 3;
 export const MAX_LIVES = 4;
 export const SHOWDOWN_BONUS_LIVES = 2;
 export const SHOWDOWN_MAX_LIVES = 6;
+export const SHOWDOWN_RESULT_MS = 4_000;
 export const AVATAR_MAX_BYTES = 160 * 1024;
 export const AVATAR_MAX_DATA_URL_CHARS = 240_000;
 export const DISCONNECT_GRACE_MS = 10_000;
@@ -1025,6 +1026,10 @@ export class GameRoom {
   }
 
   skipTimer(now = Date.now()): void {
+    if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE' && this.showdown && this.phaseEndsAt !== null) {
+      this.expirePhase(now);
+      return;
+    }
     if (this.phase !== 'ROUND_SUMMARY_AND_COLLAPSE') this.expirePhase(now);
   }
 
@@ -3294,7 +3299,11 @@ export class GameRoom {
       this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), rpsBudget));
     }
     if (phase === 'ROUND_SUMMARY_AND_COLLAPSE' && (this.roundWashup?.contests.length || this.winnerId)) {
-      this.phaseEndsAt = null;
+      if (this.showdown && !this.winnerId && this.living().length === 2) {
+        this.phaseEndsAt = now + this.scaledMs(SHOWDOWN_RESULT_MS);
+      } else {
+        this.phaseEndsAt = null;
+      }
     }
     if (this.phaseEndsAt !== null) this.phaseEndsAt = Math.max(this.phaseEndsAt, this.presentationEndsAt());
   }
@@ -3966,6 +3975,10 @@ export class GameRoom {
     }
     if (this.phase === 'MINIGAMES_AND_BOXES') {
       this.enterPhase('ROUND_SUMMARY_AND_COLLAPSE', now);
+      if (this.showdown && (this.winnerId || this.living().length <= 1)) {
+        this.winnerId = this.winnerId ?? this.living()[0]?.id ?? null;
+        this.enterPhase('GAME_OVER', now);
+      }
       return;
     }
     if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {

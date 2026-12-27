@@ -199,11 +199,9 @@ describe('centre brawl', () => {
     }
     expect(active.living()).toHaveLength(1);
     expect(active.winnerId).toBe(active.living()[0]!.id);
-    expect(active.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
+    expect(active.phase).toBe('GAME_OVER');
     expect(active.phaseEndsAt).toBeNull();
     active.skipTimer();
-    expect(active.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
-    active.continueRound(active.round);
     expect(active.phase).toBe('GAME_OVER');
   });
 });
