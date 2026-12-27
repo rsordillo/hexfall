@@ -62,7 +62,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       return true;
     }
     bucket.count += 1;
-    return bucket.count <= 20;
+    return bucket.count <= 80;
   }
 
   function emitRoom(room: GameRoom): void {

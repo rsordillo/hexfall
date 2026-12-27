@@ -46,6 +46,14 @@ button, input {
   font-size: var(--fs-body);
 }
 
+.tap-target {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .text-display {
   font-size: var(--fs-display);
   font-weight: 700;
@@ -622,6 +630,22 @@ button, input {
   }
 }
 
+.hex-tap-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.hex-tap-rules li {
+  border-radius: 14px;
+  background: #f4f4f5;
+  padding: 10px 12px;
+  font-size: var(--fs-body);
+  font-weight: 650;
+}
+
 .hex-tap-legend-card {
   display: flex;
   flex-direction: column;
@@ -727,6 +751,11 @@ button, input {
   background: #e4e4e7;
   color: #a1a1aa;
   opacity: 0.55;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .hex-tap-cell.is-gold {

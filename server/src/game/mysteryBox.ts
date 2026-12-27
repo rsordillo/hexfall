@@ -93,7 +93,7 @@ export function mysteryWinCondition(kind: MiniGameKind, reward: string): string 
     case 'card_higher_lower':
       return `Reach ${MYSTERY_CARD_STREAK} correct in a row to win ${reward}!`;
     case 'hex_tap':
-      return `Hit ${HEX_TAP_SOLO_PASS} to win ${reward}!`;
+      return `Tap lit hexes = +1\nRed decoy hexes = -1\nHit ${HEX_TAP_SOLO_PASS} to win ${reward}!`;
     case 'quick_draw':
       return `Wait for TAP!, then tap as fast as you can for 10 seconds. Reach ${MYSTERY_QUICK_DRAW_TAPS} taps to win ${reward}! Tapping early adds a 1s penalty!`;
     case 'blind':

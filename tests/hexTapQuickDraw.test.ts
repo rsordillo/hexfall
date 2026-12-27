@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { applyHexTapScore, generateHexTapSchedule, HEX_TAP_COUNT, HEX_TAP_GOLD_HOLD_MS, HEX_TAP_MS } from '../server/src/game/hexTap.ts';
+import {
+  applyHexTapScore,
+  generateHexTapSchedule,
+  HEX_TAP_COUNT,
+  HEX_TAP_GOLD_HOLD_MS,
+  HEX_TAP_MS,
+  HEX_TAP_SOLO_PASS,
+  hexTapSoloPassed,
+  hexTapWinner,
+} from '../server/src/game/hexTap.ts';
 import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { createRng } from '../server/src/game/rng.ts';
 import {
@@ -55,17 +64,27 @@ function forceKind(kind: MiniGameKind, mode: 'solo' | 'ffa' | '1v1') {
 }
 
 describe('hex tap and quick draw', () => {
-  it('builds a 10s hex schedule with gold and bomb beats', () => {
+  it('builds a rapid 10s hex schedule with 20+ gold taps and red decoys', () => {
     const schedule = generateHexTapSchedule(createRng(7));
-    expect(schedule.length).toBeGreaterThan(8);
+    const golds = schedule.filter((beat) => beat.kind === 'gold');
+    expect(schedule.length).toBeGreaterThanOrEqual(24);
+    expect(golds.length).toBeGreaterThanOrEqual(20);
     expect(schedule.every((beat) => beat.hex >= 0 && beat.hex < HEX_TAP_COUNT)).toBe(true);
-    expect(schedule.some((beat) => beat.kind === 'gold')).toBe(true);
     expect(schedule.some((beat) => beat.kind === 'bomb')).toBe(true);
     expect(schedule.at(-1)!.endMs).toBeLessThanOrEqual(HEX_TAP_MS);
-    expect(schedule.filter((beat) => beat.kind === 'gold').every((beat) => beat.endMs - beat.startMs >= HEX_TAP_GOLD_HOLD_MS - 1 || beat.endMs === HEX_TAP_MS)).toBe(true);
-    expect(HEX_TAP_GOLD_HOLD_MS).toBeGreaterThanOrEqual(1000);
+    expect(golds.every((beat) => beat.endMs - beat.startMs >= HEX_TAP_GOLD_HOLD_MS - 1 || beat.endMs === HEX_TAP_MS)).toBe(true);
+    expect(HEX_TAP_GOLD_HOLD_MS).toBeLessThan(700);
     expect(applyHexTapScore(3, 'gold')).toBe(4);
     expect(applyHexTapScore(3, 'bomb')).toBe(2);
+    expect(applyHexTapScore(0, 'bomb')).toBe(-1);
+    expect(hexTapWinner({ a: 7, b: 7 }, ['a', 'b'])).toBeNull();
+    expect(hexTapWinner({ a: 18, b: 11 }, ['a', 'b'])).toBe('a');
+    expect(hexTapSoloPassed(HEX_TAP_SOLO_PASS)).toBe(true);
+    expect(hexTapSoloPassed(HEX_TAP_SOLO_PASS - 1)).toBe(false);
+    expect(GAME_RULES.hex_tap).toBe('Tap lit hexes = +1\nRed decoy hexes = -1\nHighest score wins');
+    expect(mysteryWinCondition('hex_tap', 'Wood')).toContain('Tap lit hexes = +1');
+    expect(mysteryWinCondition('hex_tap', 'Wood')).toContain('Red decoy hexes = -1');
+    expect(mysteryWinCondition('hex_tap', 'Wood')).toContain(`Hit ${HEX_TAP_SOLO_PASS}`);
   });
 
   it('scores Hex Tap gold and bombs for solo and FFA', () => {
@@ -88,6 +107,61 @@ describe('hex tap and quick draw', () => {
       elapsedMs: bomb.startMs + 10,
     }, ffa.game.startedAt + bomb.startMs + 10);
     expect(ffa.game.hexTap!.scores[ffa.room.players[0]!.id]).toBe(-1);
+  });
+
+  it('lets a fast Hex Tap player score 20+ and subtracts 1 for a red decoy', () => {
+    const solo = forceKind('hex_tap', 'solo');
+    const player = solo.room.players[0]!;
+    const golds = solo.game.hexTap!.schedule.filter((beat) => beat.kind === 'gold');
+    expect(golds.length).toBeGreaterThanOrEqual(20);
+    for (const gold of golds.slice(0, 20)) {
+      solo.room.submitMinigame(player.id, {
+        gameId: solo.game.id,
+        hexTap: gold.hex,
+        elapsedMs: gold.startMs + 20,
+      }, solo.game.playStartsAt + gold.startMs + 20);
+    }
+    expect(solo.game.hexTap!.scores[player.id]).toBe(20);
+    const bomb = solo.game.hexTap!.schedule.find((beat) => beat.kind === 'bomb')!;
+    solo.room.submitMinigame(player.id, {
+      gameId: solo.game.id,
+      hexTap: bomb.hex,
+      elapsedMs: bomb.startMs + 10,
+    }, solo.game.playStartsAt + bomb.startMs + 10);
+    expect(solo.game.hexTap!.scores[player.id]).toBe(19);
+  });
+
+  it('treats equal Hex Tap scores as a Draw on Host wash-up, phones, feed, and lives', () => {
+    const duel = forceKind('hex_tap', '1v1');
+    const [a, b] = duel.game.playerIds;
+    const golds = duel.game.hexTap!.schedule.filter((beat) => beat.kind === 'gold').slice(0, 8);
+    for (const gold of golds) {
+      duel.room.submitMinigame(a!, { gameId: duel.game.id, hexTap: gold.hex, elapsedMs: gold.startMs + 15 }, duel.game.playStartsAt + gold.startMs + 15);
+      duel.room.submitMinigame(b!, { gameId: duel.game.id, hexTap: gold.hex, elapsedMs: gold.startMs + 18 }, duel.game.playStartsAt + gold.startMs + 18);
+    }
+    expect(duel.game.hexTap!.scores[a!]).toBe(duel.game.hexTap!.scores[b!]);
+    const lives = Object.fromEntries(duel.room.players.map((player) => [player.id, player.lives]));
+    duel.room.submitMinigame(a!, { gameId: duel.game.id, hexTapDone: true }, duel.game.playStartsAt + 10_000);
+    duel.room.submitMinigame(b!, { gameId: duel.game.id, hexTapDone: true }, duel.game.playStartsAt + 10_000);
+    expect(duel.game.hexTap!.draw).toBe(true);
+    expect(duel.game.hexTap!.winnerId).toBeNull();
+    for (const id of [a!, b!]) {
+      const phone = duel.room.syncFor(id, false).private?.prompt.miniGame?.hexTap;
+      expect(phone?.draw).toBe(true);
+      expect(phone?.winnerId).toBeNull();
+      expect(phone?.resultMessage).toMatch(/Draw/i);
+      expect(phone?.resultMessage).not.toMatch(/You won/i);
+    }
+    duel.room.tick((duel.game.hexTap!.revealUntil ?? duel.game.playStartsAt) + 1);
+    const washup = duel.room.toPublicState().roundWashup!;
+    expect(washup.contests[0]?.players.every((row) => row.outcome === 'tie')).toBe(true);
+    expect(washup.changes).toEqual([]);
+    expect(duel.room.players.every((player) => player.lives === lives[player.id])).toBe(true);
+    const duelCard = duel.room.toPublicState().lastSummary.find((event) => event.duel)?.duel;
+    expect(duelCard?.draw).toBe(true);
+    expect(duelCard?.sides.every((side) => side.outcome === 'draw')).toBe(true);
+    expect(duel.room.toPublicState().lastSummary.map((event) => event.text).join(' ')).toMatch(/drew/i);
+    expect(duel.room.toPublicState().lastSummary.map((event) => event.text).join(' ')).not.toMatch(/won the duel/i);
   });
 
   it('explains the Wait-then-TAP sprint and solo tap target upfront', () => {

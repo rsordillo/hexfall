@@ -572,6 +572,7 @@ export default function HostApp() {
                             </span>
                           );
                         })}
+                        {g.hexTap.draw && <span className="ml-2">Draw</span>}
                       </p>
                     )}
                     {g.quickDraw && (

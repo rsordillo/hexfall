@@ -198,6 +198,8 @@ export interface PublicMiniGame {
   };
   hexTap?: {
     scores: Record<string, number>;
+    winnerId: string | null;
+    draw: boolean;
   };
   quickDraw?: {
     scores: Record<string, number>;
@@ -349,6 +351,10 @@ export interface HexTapPublic {
   score: number;
   durationMs: number;
   startedAt: number;
+  locked: boolean;
+  winnerId: string | null;
+  draw: boolean;
+  resultMessage?: string;
 }
 
 export interface HotPotatoPublic {

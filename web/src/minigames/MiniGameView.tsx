@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, PlayerPrompt } from '@shared/types';
 import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
+import { roundMs } from '@shared/ms';
+import { HEX_TAP_SOLO_PASS, reactionTapResult, speedTapAccepts } from '@shared/tap';
 import { socket } from '../lib/socket';
 import { formatBlindTarget } from '@shared/blindClock';
 import { gameSounds } from '../lib/gameSounds';
 import HexTapGame from './HexTapGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
+import { tapPressHandlers } from './tapPress';
 
 const FEEDBACK_MS = 1100;
 
@@ -237,7 +240,15 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
         </section>
       );
     }
-    return <HexTapGame gameId={game.id} state={game.hexTap} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
+    return (
+      <HexTapGame
+        gameId={game.id}
+        state={game.hexTap}
+        remainingMs={game.remainingMs}
+        durationMs={game.durationMs}
+        soloTarget={game.mode === 'solo' ? HEX_TAP_SOLO_PASS : null}
+      />
+    );
   }
   if (game.kind === 'quick_draw') {
     if (!game.quickDraw) {
@@ -263,6 +274,14 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
 }
 
 function GameRule({ text }: { text: string }) {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length > 1) {
+    return (
+      <ul className="hex-tap-rules" aria-label="Game rules">
+        {lines.map((line) => <li key={line}>{line}</li>)}
+      </ul>
+    );
+  }
   return <p className="text-body">{text}</p>;
 }
 
@@ -294,7 +313,7 @@ function StartGate({
         {typeof seconds === 'number' && <span className="chip">{seconds}s</span>}
       </div>
       <GameRule text={rule} />
-      <button type="button" onClick={onStart} className="btn btn-primary w-full py-4">
+      <button type="button" className="btn btn-primary tap-target w-full py-4" {...tapPressHandlers(onStart)}>
         Tap to Start
       </button>
     </section>
@@ -598,7 +617,7 @@ function MemoryFlash({
     socket.emit('player:minigame', {
       gameId,
       memoryTap: tile,
-      elapsedMs: performance.now() - clock.current.origin,
+      elapsedMs: roundMs(performance.now() - clock.current.origin),
     });
     if (tile !== sequence[taps.length] || nextTaps.length >= sequence.length) setAttemptOver(true);
   };
@@ -691,7 +710,7 @@ function MathSprint({
   const choose = (index: number) => {
     if (picked !== null) return;
     setPicked(index);
-    socket.emit('player:minigame', { gameId, mathIndex: index, elapsedMs: alreadyElapsed + (performance.now() - started.current) });
+    socket.emit('player:minigame', { gameId, mathIndex: index, elapsedMs: roundMs(alreadyElapsed + (performance.now() - started.current)) });
   };
   return (
     <section className="card space-y-4 p-5">
@@ -738,7 +757,7 @@ function HigherLower({
     socket.emit('player:minigame', {
       gameId,
       higherLowerPick: pick,
-      elapsedMs: alreadyElapsed + (performance.now() - started.current),
+      elapsedMs: roundMs(alreadyElapsed + (performance.now() - started.current)),
     });
   };
   return (
@@ -852,7 +871,7 @@ function TriviaGame({
   const choose = (index: number) => {
     if (picked !== null) return;
     setPicked(index);
-    socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: performance.now() - started.current });
+    socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: roundMs(performance.now() - started.current) });
   };
   return (
     <section className="card space-y-4 p-5">
@@ -1010,7 +1029,7 @@ function BlindClock({
 
   const stop = () => {
     if (!canStop || !clock) return;
-    const stoppedAt = Math.max(0, now - clock.goAt);
+    const stoppedAt = roundMs(Math.max(0, now - clock.goAt));
     setStopped(true);
     const off = Math.abs(stoppedAt - targetMs);
     setLocalResult(`Target: ${target}s · You stopped at ${(stoppedAt / 1000).toFixed(1)}s (off by ${(off / 1000).toFixed(1)}s)`);
@@ -1047,9 +1066,9 @@ function BlindClock({
       )}
       <button
         type="button"
-        onClick={stop}
         disabled={!canStop}
-        className={`btn w-full blind-clock-stop ${canStop ? 'btn-danger' : 'btn-ghost'}`}
+        className={`btn tap-target w-full blind-clock-stop ${canStop ? 'btn-danger' : 'btn-ghost'}`}
+        {...(canStop ? tapPressHandlers(stop) : {})}
       >
         {stopped ? 'Stopped' : canStop ? 'STOP' : running ? 'STOP' : now < (clock.explainUntil) ? 'Get ready...' : 'Wait for GO!'}
       </button>
@@ -1059,21 +1078,25 @@ function BlindClock({
 
 function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: string; delayMs: number; remainingMs: number; durationMs: number }) {
   const gate = useStarted(gameId);
-  const alreadyElapsed = Math.max(0, durationMs - remainingMs);
+  const waitMs = useRef(Math.max(0, delayMs - Math.max(0, durationMs - remainingMs)));
   const [green, setGreen] = useState(false);
   const greenAt = useRef<number | null>(null);
   const done = useRef(false);
 
   useEffect(() => {
     if (!gate.started) return;
+    let raf = 0;
     const t = window.setTimeout(() => {
-      requestAnimationFrame(() => {
+      raf = window.requestAnimationFrame(() => {
         greenAt.current = performance.now();
         setGreen(true);
       });
-    }, delayMs);
-    return () => window.clearTimeout(t);
-  }, [delayMs, gate.started]);
+    }, waitMs.current);
+    return () => {
+      window.clearTimeout(t);
+      window.cancelAnimationFrame(raf);
+    };
+  }, [gate.started]);
 
   if (!gate.started) {
     return <StartGate title="Reaction Duel" rule={GAME_RULES.reaction} onStart={gate.start} />;
@@ -1082,11 +1105,8 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
   const tap = () => {
     if (done.current) return;
     done.current = true;
-    if (!green || greenAt.current === null) {
-      socket.emit('player:minigame', { gameId, falseStart: true, reactionMs: 0 });
-      return;
-    }
-    socket.emit('player:minigame', { gameId, falseStart: false, reactionMs: performance.now() - greenAt.current });
+    const result = reactionTapResult(greenAt.current, performance.now());
+    socket.emit('player:minigame', { gameId, falseStart: result.falseStart, reactionMs: result.reactionMs });
   };
 
   return (
@@ -1096,11 +1116,12 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
         <GameRule text={GAME_RULES.reaction} />
       </div>
       <button
-        onClick={tap}
-        className="flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
+        type="button"
+        className="tap-target flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
         style={{ background: green ? '#bbf7d0' : '#fecaca', color: green ? '#166534' : '#991b1b' }}
+        {...tapPressHandlers(tap)}
       >
-        {green ? 'Go' : 'Wait'}
+        {green ? 'GO!' : 'WAIT'}
       </button>
     </section>
   );
@@ -1231,7 +1252,7 @@ function QuickDrawGame({
             tap();
           }
         }}
-        className="flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
+        className="tap-target flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
         style={{
           background: over ? '#e4e4e7' : waiting || penalized || penaltyFlash ? '#fecaca' : '#bbf7d0',
           color: over ? '#3f3f46' : waiting || penalized || penaltyFlash ? '#991b1b' : '#166534',
@@ -1308,7 +1329,8 @@ function SpeedTapGame({
   }, [game.endsAt, gameId, now]);
   const remain = Math.max(0, game.endsAt - now);
   const tap = () => {
-    if (game.locked || now >= game.endsAt) return;
+    const liveNow = clock.current.serverNow + (performance.now() - clock.current.at);
+    if (!speedTapAccepts(game.locked, liveNow, game.endsAt)) return;
     setTaps((value) => value + 1);
     socket.emit('player:minigame', { gameId, speedTap: true });
   };
@@ -1322,7 +1344,7 @@ function SpeedTapGame({
       <div className="hex-tap-timer" aria-label={`${Math.ceil(remain / 1000)} seconds left`}>
         <div className="hex-tap-timer-fill" style={{ width: `${(remain / game.durationMs) * 100}%` }} />
       </div>
-      <button type="button" onClick={tap} className="btn btn-primary w-full py-16 text-display">
+      <button type="button" className="btn btn-primary tap-target w-full py-16 text-display" {...tapPressHandlers(tap)}>
         TAP!
       </button>
     </section>
