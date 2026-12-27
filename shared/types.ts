@@ -532,6 +532,7 @@ export interface PublicRoomState {
   botCount: number;
   minPlayers: number;
   maxPlayers: number;
+  lobbyWaitingForPlayers: boolean;
 }
 
 export interface StateSyncPayload {

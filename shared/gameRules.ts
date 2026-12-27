@@ -3,6 +3,16 @@ import type { MiniGameKind } from './types.ts';
 export const TAP_TO_START_MS = 15_000;
 export const DUEL_ACCEPT_MS = 10_000;
 export const MYSTERY_COOLDOWN_ROUNDS = 2;
+export const LOBBY_COUNTDOWN_MS = 120_000;
+export const LOBBY_ADD_TIME_MS = 60_000;
+export const LOBBY_WAITING_FOR_PLAYERS = 'Waiting for more players to join...';
+
+export function formatMmSs(remainMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(remainMs / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
 
 export const GAME_TITLES: Record<MiniGameKind, string> = {
   precision: 'Precision Stop',

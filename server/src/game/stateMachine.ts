@@ -93,7 +93,7 @@ import {
 import { CARD_HL_TURN_MS, cardLabel, compareGuess, shuffleDeck, type PlayingCard } from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
 import { SPEED_TAP_MS, speedTapScore } from './speedTap.ts';
-import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, TAP_TO_START_MS } from '../../../shared/gameRules.ts';
+import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS } from '../../../shared/gameRules.ts';
 import {
   applyTicTacToeMove,
   chooseTicTacToeMove,
@@ -167,7 +167,7 @@ export const AVATAR_MAX_DATA_URL_CHARS = 240_000;
 export const DISCONNECT_GRACE_MS = 10_000;
 
 const BASE_TIMERS: Record<Phase, number> = {
-  LOBBY: 30000,
+  LOBBY: LOBBY_COUNTDOWN_MS,
   ROLE_REVEAL: 10000,
   MOVEMENT: 20000,
   REVEAL_AND_BOX: 12000,
@@ -366,6 +366,7 @@ export interface RoomSnapshot {
   round: number;
   phaseEndsAt: number | null;
   phaseStartedAt: number | null;
+  lobbyCountdownExpired?: boolean;
   players: InternalPlayer[];
   map: MapHex[];
   murdererId: string | null;
@@ -445,6 +446,7 @@ export class GameRoom {
   round = 0;
   phaseEndsAt: number | null = null;
   phaseStartedAt: number | null = null;
+  lobbyCountdownExpired = false;
   players: InternalPlayer[] = [];
   map: MapHex[] = [];
   murdererId: string | null = null;
@@ -485,6 +487,7 @@ export class GameRoom {
     this.rngSeed = opts.seed ?? Math.floor(Math.random() * 1_000_000_000);
     this.rng = createRng(this.rngSeed);
     this.timerScale = opts.timerScale ?? Number(process.env.HEXFALL_TIMER_SCALE ?? '1');
+    this.startLobbyCountdown(opts.now ?? Date.now());
   }
 
   static fromSnapshot(snap: RoomSnapshot, timerScale?: number): GameRoom {
@@ -499,6 +502,10 @@ export class GameRoom {
     room.round = snap.round;
     room.phaseEndsAt = snap.phaseEndsAt;
     room.phaseStartedAt = snap.phaseStartedAt ?? null;
+    room.lobbyCountdownExpired = Boolean(snap.lobbyCountdownExpired);
+    if (room.phase === 'LOBBY' && room.phaseEndsAt == null && !room.lobbyCountdownExpired) {
+      room.startLobbyCountdown(Date.now());
+    }
     room.players = snap.players.map((p) => ({
       ...p,
       onboarded: p.onboarded ?? snap.phase !== 'LOBBY',
@@ -572,6 +579,7 @@ export class GameRoom {
       round: this.round,
       phaseEndsAt: this.phaseEndsAt,
       phaseStartedAt: this.phaseStartedAt,
+      lobbyCountdownExpired: this.lobbyCountdownExpired,
       players: this.players,
       map: this.map,
       murdererId: this.murdererId,
@@ -698,7 +706,7 @@ export class GameRoom {
       onboarded: false,
     };
     this.players.push(player);
-    void now;
+    this.onLobbyRosterChanged(now);
     return player;
   }
 
@@ -742,10 +750,11 @@ export class GameRoom {
     }
   }
 
-  completeOnboarding(playerId: string): void {
+  completeOnboarding(playerId: string, now = Date.now()): void {
     const player = this.playerById(playerId);
     if (!player) throw new Error('Unknown player');
     player.onboarded = true;
+    this.maybeStartLobbyCountdown(now);
   }
 
   kickPlayer(playerId: string): void {
@@ -756,6 +765,7 @@ export class GameRoom {
     }
     if (this.phase === 'LOBBY') {
       this.players = this.players.filter((p) => p.id !== playerId);
+      this.maybeStartLobbyCountdown();
       return;
     }
     player.isAlive = false;
@@ -791,6 +801,7 @@ export class GameRoom {
     this.round = 0;
     this.phaseEndsAt = null;
     this.phaseStartedAt = null;
+    this.lobbyCountdownExpired = false;
     this.map = [];
     this.murdererId = null;
     this.pendingPoisons = [];
@@ -853,6 +864,7 @@ export class GameRoom {
       ageBracket: p.ageBracket,
       onboarded: true,
     }));
+    this.startLobbyCountdown(Date.now());
   }
 
   reconnect(token: string): InternalPlayer {
@@ -905,6 +917,7 @@ export class GameRoom {
     const murderer = this.rng.pick(this.players);
     murderer.role = 'MURDERER';
     this.murdererId = murderer.id;
+    this.lobbyCountdownExpired = false;
     this.round = 1;
     this.poisonCooldownUntilRound = 1;
     this.pendingPoisons = [];
@@ -929,16 +942,65 @@ export class GameRoom {
     this.maybeAdvance(now);
   }
 
+  lobbyCountdownMs(): number {
+    return Math.max(400, Math.round(LOBBY_COUNTDOWN_MS * this.timerScale));
+  }
+
+  lobbyAddTimeMs(): number {
+    return Math.max(400, Math.round(LOBBY_ADD_TIME_MS * this.timerScale));
+  }
+
+  startLobbyCountdown(now = Date.now()): void {
+    if (this.phase !== 'LOBBY') return;
+    this.lobbyCountdownExpired = false;
+    this.phaseStartedAt = now;
+    this.phaseEndsAt = now + this.lobbyCountdownMs();
+  }
+
+  addLobbyTime(now = Date.now()): void {
+    if (this.phase !== 'LOBBY') throw new Error('Add time only works in the lobby');
+    const extra = this.lobbyAddTimeMs();
+    if (this.phaseEndsAt == null || this.phaseEndsAt <= now || this.lobbyCountdownExpired) {
+      this.lobbyCountdownExpired = false;
+      this.phaseStartedAt = now;
+      this.phaseEndsAt = now + extra;
+      return;
+    }
+    this.phaseEndsAt += extra;
+  }
+
+  canStartLobby(): boolean {
+    return (
+      this.players.length >= MIN_PLAYERS &&
+      this.players.every((p) => p.isBot || p.onboarded) &&
+      this.players.every((p) => p.isBot || p.connected)
+    );
+  }
+
+  tryStartLobby(now = Date.now()): boolean {
+    if (this.phase !== 'LOBBY' || !this.canStartLobby()) return false;
+    this.startGame(now);
+    return true;
+  }
+
+  expireLobbyCountdown(now = Date.now()): void {
+    if (this.phase !== 'LOBBY') return;
+    for (const player of this.players) player.ready = true;
+    this.lobbyCountdownExpired = true;
+    this.phaseEndsAt = now;
+    this.tryStartLobby(now);
+  }
+
+  onLobbyRosterChanged(now = Date.now()): void {
+    if (this.phase !== 'LOBBY') return;
+    if (this.lobbyCountdownExpired || this.phaseEndsAt == null) this.startLobbyCountdown(now);
+    this.maybeStartLobbyCountdown(now);
+  }
+
   maybeStartLobbyCountdown(now = Date.now()): void {
     if (this.phase !== 'LOBBY') return;
-    const ready = this.players.filter((p) => p.ready).length;
-    if (ready >= MIN_PLAYERS && this.players.length >= MIN_PLAYERS) {
-      if (!this.phaseEndsAt) {
-        this.phaseStartedAt = now;
-        this.phaseEndsAt = now + this.timerMs('LOBBY');
-      }
-      if (this.players.every((p) => p.ready)) this.startGame(now);
-    }
+    if (this.phaseEndsAt == null && !this.lobbyCountdownExpired) this.startLobbyCountdown(now);
+    if (this.players.length >= MIN_PLAYERS && this.players.every((p) => p.ready)) this.tryStartLobby(now);
   }
 
   submitMove(playerId: string, target: Axial, now = Date.now()): void {
@@ -2049,9 +2111,12 @@ export class GameRoom {
         }
       }
     }
-    if (this.phase === 'LOBBY' && this.phaseEndsAt && now >= this.phaseEndsAt && this.players.length >= MIN_PLAYERS) {
-      this.startGame(now);
-      return true;
+    if (this.phase === 'LOBBY' && this.phaseEndsAt && now >= this.phaseEndsAt) {
+      if (!this.lobbyCountdownExpired) {
+        this.expireLobbyCountdown(now);
+        return true;
+      }
+      if (this.tryStartLobby(now)) return true;
     }
     if (this.phaseEndsAt && now >= this.phaseEndsAt && this.phase !== 'LOBBY' && this.phase !== 'GAME_OVER') {
       this.applyTimeoutDefaults();
@@ -2280,7 +2345,7 @@ export class GameRoom {
   expirePhase(now = Date.now()): void {
     if (this.phase === 'GAME_OVER') return;
     if (this.phase === 'LOBBY') {
-      if (this.players.length >= MIN_PLAYERS) this.startGame(now);
+      this.expireLobbyCountdown(now);
       return;
     }
     this.phaseEndsAt = now;
@@ -2448,6 +2513,7 @@ export class GameRoom {
       botCount: this.botCount(),
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
+      lobbyWaitingForPlayers: this.phase === 'LOBBY' && this.players.length < MIN_PLAYERS,
     };
   }
 
