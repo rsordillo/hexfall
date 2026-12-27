@@ -308,6 +308,7 @@ export interface MiniGameSession {
   readyMs: number;
   readyEndsAt: number;
   playStartsAt: number;
+  playStarted: boolean;
   ready: Record<string, boolean>;
   results: Record<string, number>;
   submitted: Record<string, boolean>;
@@ -500,6 +501,7 @@ export class GameRoom {
       readyMs: game.readyMs ?? 0,
       readyEndsAt: game.readyEndsAt ?? game.startedAt,
       playStartsAt: game.playStartsAt ?? game.startedAt,
+      playStarted: game.playStarted ?? ((game.readyMs ?? 0) === 0 || (game.playStartsAt ?? 0) < (game.readyEndsAt ?? 0)),
       ready: game.ready ?? {},
       answerFeedback: game.answerFeedback ?? {},
     }));
@@ -980,12 +982,14 @@ export class GameRoom {
     if (!targets.some((other) => other.id === targetId)) throw new Error('That player cannot be challenged');
     player.duelTargetId = targetId;
     player.duelSkipped = false;
+    const expiresAt = now + this.scaledMs(DUEL_ACCEPT_MS);
     this.pendingDuels.push({
       fromId: player.id,
       toId: targetId,
       status: 'pending',
-      expiresAt: now + this.scaledMs(DUEL_ACCEPT_MS),
+      expiresAt,
     });
+    if (this.phaseEndsAt !== null) this.phaseEndsAt = Math.max(this.phaseEndsAt, expiresAt);
     this.maybeAdvance(now);
   }
 
@@ -995,6 +999,8 @@ export class GameRoom {
     if (!this.isSolo(player)) throw new Error('Only a lone player can skip a duel request');
     if (this.acceptedDuelFor(player.id)) throw new Error('You are already in a duel');
     if (this.incomingDuel(player.id)) throw new Error('Respond to your duel challenge first');
+    const outgoing = this.outgoingDuel(player.id);
+    if (outgoing) outgoing.status = 'declined';
     player.duelSkipped = true;
     player.duelTargetId = null;
     this.maybeAdvance(now);
@@ -1618,10 +1624,11 @@ export class GameRoom {
   }
 
   private beginMiniGamePlay(game: MiniGameSession, now: number, force = false): void {
-    if (game.playStartsAt < game.readyEndsAt) return;
+    if (game.playStarted) return;
     const allReady = game.playerIds.every((id) => game.ready[id] || this.playerById(id)?.isBot);
     if (!force && now < game.readyEndsAt && !allReady) return;
     const startAt = Math.min(Math.max(now, game.startedAt), game.readyEndsAt);
+    game.playStarted = true;
     game.playStartsAt = startAt;
     if (game.ticTacToe) game.ticTacToe.turnEndsAt = startAt + this.turnMs();
     if (game.connectFour) game.connectFour.turnEndsAt = startAt + this.scaledMs(CONNECT_FOUR_TURN_MS);
@@ -1639,7 +1646,7 @@ export class GameRoom {
   private advanceTapToStart(now: number): boolean {
     let changed = false;
     for (const game of this.miniGames) {
-      if (game.playStartsAt < game.readyEndsAt) continue;
+      if (game.playStarted) continue;
       if (now >= game.readyEndsAt || game.playerIds.every((id) => game.ready[id] || this.playerById(id)?.isBot)) {
         this.beginMiniGamePlay(game, Math.min(now, game.readyEndsAt), true);
         changed = true;
@@ -1780,6 +1787,10 @@ export class GameRoom {
 
   private incomingDuel(playerId: string): PendingDuel | undefined {
     return this.pendingDuels.find((duel) => duel.toId === playerId && duel.status === 'pending');
+  }
+
+  private outgoingDuel(playerId: string): PendingDuel | undefined {
+    return this.pendingDuels.find((duel) => duel.fromId === playerId && duel.status === 'pending');
   }
 
   private acceptedDuelFor(playerId: string): PendingDuel | undefined {
@@ -2094,7 +2105,7 @@ export class GameRoom {
       return;
     }
     if (game.kind === 'hex_tap' && game.hexTap) {
-      const elapsed = Math.max(0, now - game.startedAt);
+      const elapsed = Math.max(0, now - game.playStartsAt);
       const open = game.hexTap.schedule.find((beat) => elapsed >= beat.startMs && elapsed <= beat.endMs && !(game.hexTap!.tapped[bot.id] ?? []).includes(beat.id));
       if (open && (open.kind === 'gold' || this.rng.next() < 0.15)) {
         this.submitMinigame(bot.id, { gameId: game.id, hexTap: open.hex, elapsedMs: elapsed }, now);
@@ -2397,18 +2408,20 @@ export class GameRoom {
     if (phase === 'MOVEMENT' && (this.isSuddenDeath() || this.showdown)) {
       this.phaseEndsAt = now + Math.min(this.timerMs(phase), Math.round(2500 * this.timerScale) || 400);
     }
-    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'tic_tac_toe' || g.kind === 'connect_four' || g.kind === 'card_higher_lower')) {
-      this.phaseEndsAt = now + Math.max(this.timerMs(phase), Math.round(90000 * Math.max(this.timerScale, 0.35)));
-    }
-    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'split_or_steal')) {
-      this.phaseEndsAt = now + Math.max(this.timerMs(phase), this.scaledMs(SPLIT_OR_STEAL_MS) + this.revealMs());
-    }
-    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'rps')) {
-      this.phaseEndsAt = now + Math.max(this.timerMs(phase), (this.scaledMs(RPS_THROW_MS) + this.revealMs()) * RPS_MAX_ROUNDS);
-    }
     if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.length > 0) {
       const longest = Math.max(...this.miniGames.map((g) => g.readyMs + g.durationMs), this.timerMs(phase));
       this.phaseEndsAt = now + longest + Math.round(5000 * Math.max(this.timerScale, 0.35));
+    }
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'tic_tac_toe' || g.kind === 'connect_four' || g.kind === 'card_higher_lower')) {
+      this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), Math.round(90000 * Math.max(this.timerScale, 0.35))));
+    }
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'split_or_steal')) {
+      this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), this.scaledMs(SPLIT_OR_STEAL_MS) + this.revealMs()));
+    }
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'rps')) {
+      const readyMs = Math.max(0, ...this.miniGames.map((g) => g.readyMs));
+      const rpsBudget = readyMs + (this.scaledMs(RPS_THROW_MS) + this.revealMs()) * RPS_MAX_ROUNDS;
+      this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), rpsBudget));
     }
     if (phase === 'ROUND_SUMMARY_AND_COLLAPSE' && (this.roundWashup?.contests.length || this.winnerId)) {
       this.phaseEndsAt = null;
@@ -3553,7 +3566,7 @@ export class GameRoom {
                   : kind === 'higher_lower' ? 16000
                     : kind === 'tic_tac_toe' || kind === 'connect_four' || kind === 'card_higher_lower' ? 90000
                       : kind === 'split_or_steal' ? SPLIT_OR_STEAL_MS
-                        : kind === 'rps' ? RPS_THROW_MS * RPS_MAX_ROUNDS
+                        : kind === 'rps' ? (RPS_THROW_MS + 1600) * RPS_MAX_ROUNDS
                           : kind === 'reaction' ? 16000
                             : kind === 'hex_tap' ? HEX_TAP_MS + 2500
                               : kind === 'quick_draw' ? (mode === '1v1' ? 32000 : 16000)
@@ -3607,6 +3620,7 @@ export class GameRoom {
       readyMs,
       readyEndsAt,
       playStartsAt: readyEndsAt,
+      playStarted: readyMs === 0,
       ready: Object.fromEntries(playerIds.map((id) => [id, Boolean(this.playerById(id)?.isBot)])),
       results: {},
       submitted: {},

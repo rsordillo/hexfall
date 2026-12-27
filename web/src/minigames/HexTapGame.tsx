@@ -60,7 +60,7 @@ export default function HexTapGame({
 }) {
   const game = state!;
   const startKey = `hexfall.start.${gameId}`;
-  const [started, setStarted] = useState(() => sessionStorage.getItem(startKey) === '1');
+  const [started, setStarted] = useState(() => sessionStorage.getItem(startKey) === '1' || remainingMs < durationMs);
   const start = useRef(performance.now());
   const [elapsed, setElapsed] = useState(Math.max(0, durationMs - remainingMs));
   const [score, setScore] = useState(game.score);

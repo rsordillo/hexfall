@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { compareGuess, shuffleDeck } from '../server/src/game/cardHigherLower.ts';
 import { BRAWL_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
-import { TAP_TO_START_MS } from '../shared/gameRules.ts';
+import { DUEL_ACCEPT_MS, TAP_TO_START_MS } from '../shared/gameRules.ts';
 import { TIC_TAC_TOE_TURN_MS } from '../server/src/game/ticTacToe.ts';
 import { CONNECT_FOUR_TURN_MS } from '../server/src/game/connectFour.ts';
+import { RPS_MAX_ROUNDS, RPS_THROW_MS } from '../server/src/game/rps.ts';
 import { createRng } from '../server/src/game/rng.ts';
 import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 import type { MiniGameKind } from '../shared/types.ts';
@@ -22,6 +23,33 @@ function forceBrawl(kind: MiniGameKind) {
     if (game) return { room, game };
   }
   throw new Error(`Could not roll ${kind}`);
+}
+
+function pacedRoom(seed: number, playerCount = 3) {
+  const room = new GameRoom({ roomCode: 'PACE', seed, presentationPacing: true });
+  const names = ['Alex', 'Blair', 'Casey', 'Drew'];
+  for (let i = 0; i < playerCount; i++) {
+    const player = room.addPlayer(names[i]!, { type: 'emoji', value: '🦊' }, '19-35');
+    room.completeOnboarding(player.id);
+  }
+  room.startGame(1000);
+  room.expirePhase(8000);
+  readyAll(room, 8100);
+  return room;
+}
+
+function forcePacedBrawl(kind: MiniGameKind) {
+  for (let seed = 10; seed < 180; seed++) {
+    const room = pacedRoom(seed);
+    for (const player of room.players) room.placePlayer(player.id, 0, 0);
+    stayAll(room, 8200);
+    room.recentMiniGameKinds = BRAWL_MINI_GAME_KINDS.filter((item) => item !== kind);
+    skipSolos(room, 8300);
+    resolveEncountersPeacefully(room, 8400);
+    const game = room.miniGames.find((item) => item.kind === kind);
+    if (game) return { room, game };
+  }
+  throw new Error(`Could not roll paced ${kind}`);
 }
 
 function loneTrio(seed = 21) {
@@ -188,5 +216,82 @@ describe('gameplay wave', () => {
     expect(prompt?.readyMs).toBe(15_000);
     expect(prompt?.rules.length).toBeGreaterThan(20);
     expect(prompt?.title).toBeTruthy();
+  });
+
+  it('keeps a late duel challenge open for the advertised accept window', () => {
+    const room = loneTrio(51);
+    const [a, b] = room.players;
+    const originalEnd = room.phaseEndsAt!;
+    const late = originalEnd - 1000;
+    room.requestDuel(a!.id, b!.id, late);
+    expect(room.phaseEndsAt).toBeGreaterThanOrEqual(late + DUEL_ACCEPT_MS);
+    room.tick(originalEnd + 50);
+    expect(room.phase).toBe('ENCOUNTER_DECISION');
+    room.respondDuel(b!.id, true, originalEnd + 100);
+    expect(room.pendingDuels[0]?.status).toBe('accepted');
+  });
+
+  it('cancels an outgoing duel challenge when the challenger skips', () => {
+    const room = loneTrio(52);
+    const [a, b] = room.players;
+    room.requestDuel(a!.id, b!.id);
+    room.skipDuelRequest(a!.id);
+    expect(room.pendingDuels[0]?.status).toBe('declined');
+    expect(() => room.respondDuel(b!.id, true)).toThrow(/No duel challenge/);
+    try { room.skipDuelRequest(b!.id); } catch { /* optional */ }
+    try { room.skipDuelRequest(room.players[2]!.id); } catch { /* optional */ }
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(20_000);
+    expect(room.miniGames.find((game) => game.mode === '1v1')).toBeUndefined();
+  });
+
+  it('rejects skipping after a duel is already accepted', () => {
+    const room = loneTrio(53);
+    const [a, b] = room.players;
+    room.requestDuel(a!.id, b!.id);
+    room.respondDuel(b!.id, true);
+    expect(() => room.skipDuelRequest(a!.id)).toThrow(/already in a duel/);
+    expect(() => room.skipDuelRequest(b!.id)).toThrow(/already in a duel/);
+  });
+
+  it('initializes timed play only once after an automatic start', () => {
+    const { room, game } = forcePacedBrawl('hot_potato');
+    room.tick(game.readyEndsAt);
+    expect(game.playStarted).toBe(true);
+    const holder = game.hotPotato!.holderId;
+    const other = game.playerIds.find((id) => id !== holder)!;
+    room.submitMinigame(holder, { gameId: game.id, hotPotatoPass: other }, game.playStartsAt + 10);
+    const passedAt = game.hotPotato!.lastPassAt;
+    room.tick(game.playStartsAt + 40);
+    expect(game.hotPotato!.lastPassAt).toBe(passedAt);
+    expect(game.hotPotato!.holderId).toBe(other);
+  });
+
+  it('lets Hex Tap bots play from the shared start after a long ready wait', () => {
+    const { room, game } = forcePacedBrawl('hex_tap');
+    const bot = room.players.find((player) => game.playerIds.includes(player.id))!;
+    bot.isBot = true;
+    room.tick(game.readyEndsAt);
+    room.tick(game.playStartsAt + 80);
+    expect(game.submitted[bot.id]).toBeFalsy();
+  });
+
+  it('keeps the RPS phase open through readiness and every throw/reveal cycle', () => {
+    for (let seed = 10; seed < 180; seed++) {
+      const room = pacedRoom(seed, 2);
+      room.placePlayer(room.players[0]!.id, 0, 0);
+      room.placePlayer(room.players[1]!.id, 0, 0);
+      stayAll(room, 8200);
+      room.recentMiniGameKinds = DUEL_MINI_GAME_KINDS.filter((item) => item !== 'rps');
+      skipSolos(room, 8300);
+      room.submitEncounter(room.players[0]!.id, 'fight', 8350);
+      room.submitEncounter(room.players[1]!.id, 'fight', 8350);
+      if (room.phase === 'ENCOUNTER_DECISION') resolveEncountersPeacefully(room, 8400);
+      const game = room.miniGames.find((item) => item.kind === 'rps');
+      if (!game) continue;
+      const needed = game.startedAt + game.readyMs + (RPS_THROW_MS + 1600) * RPS_MAX_ROUNDS;
+      expect(room.phaseEndsAt).toBeGreaterThanOrEqual(needed);
+      return;
+    }
+    throw new Error('Could not roll paced rps');
   });
 });
