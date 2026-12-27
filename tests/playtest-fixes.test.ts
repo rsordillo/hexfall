@@ -44,48 +44,16 @@ describe('playtest fixes', () => {
     expect(room.miniGames[0]?.playerIds).toHaveLength(3);
   });
 
-  it('offers Mystery Games on later rounds when the hex has regenerated and the player is alone', () => {
+  it('does not offer a Mystery Game when players land alone', () => {
     const room = makeRoom(3, 79);
     readyAll(room);
     placeApart(room);
     stayAll(room);
-    expect(room.players.every((player) => player.mysteryOffered)).toBe(true);
+    expect(room.phase).toBe('REVEAL_AND_BOX');
+    expect(room.syncFor(room.players[0]!.id, false).private?.prompt.type).not.toBe('mystery');
+    expect(room.toPublicState().map.every((hex) => !('mysteryAvailable' in hex))).toBe(true);
     skipSolos(room);
-    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    finishSummary(room);
-    readyAll(room, 8_000);
-    placeApart(room);
-    stayAll(room, 9_000);
-    expect(room.players.every((player) => player.mysteryOffered)).toBe(true);
-  });
-
-  it('does not offer a Mystery Game on a contested hex', () => {
-    const contested = makeRoom(3, 81);
-    readyAll(contested);
-    contested.placePlayer(contested.players[0]!.id, 0, 0);
-    contested.placePlayer(contested.players[1]!.id, 0, 0);
-    contested.placePlayer(contested.players[2]!.id, 1, 0);
-    stayAll(contested);
-    expect(contested.players[0]!.mysteryOffered).toBe(false);
-    expect(contested.players[1]!.mysteryOffered).toBe(false);
-  });
-
-  it('always sends an active Mystery Game prompt with Play and Skip available', () => {
-    const room = makeRoom(3, 82);
-    readyAll(room);
-    placeApart(room);
-    stayAll(room);
-    const solo = room.players[0]!;
-    const priv = room.syncFor(solo.id, false).private;
-    expect(priv?.prompt.type).toBe('mystery');
-    expect(priv?.submittedMystery).toBe(false);
-    expect(priv?.mysteryChoice).toBeNull();
-    expect(priv?.mysteryOutcome).toBeNull();
-    expect(priv?.prompt.message).toMatch(/win/i);
-    room.submitMystery(solo.id, 'play');
-    expect(room.syncFor(solo.id, false).private?.submittedMystery).toBe(true);
-    expect(room.syncFor(solo.id, false).private?.mysteryOutcome).toBe('play');
+    expect(room.miniGames.every((game) => game.mode !== 'solo')).toBe(true);
   });
 
   it('records each player previous hex after movement resolves', () => {

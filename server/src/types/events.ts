@@ -4,7 +4,6 @@ import type {
   Axial,
   CraftItem,
   EncounterChoice,
-  MysteryChoice,
   Resources,
   StateSyncPayload,
 } from '../../../shared/types.ts';
@@ -52,10 +51,6 @@ export interface PlayerAccusePayload {
   targetId: string;
 }
 
-export interface PlayerMysteryPayload {
-  choice: MysteryChoice;
-}
-
 export interface PlayerEncounterPayload {
   choice: EncounterChoice;
 }
@@ -73,6 +68,7 @@ export interface MiniGameSubmitPayload {
   reactionMs?: number;
   falseStart?: boolean;
   estimateGuess?: number;
+  guessNearestGuess?: number;
   memoryTap?: number;
   mathIndex?: number;
   higherLowerPick?: 'left' | 'right';
@@ -146,7 +142,6 @@ export interface ClientToServerEvents {
   'player:craft': (payload: PlayerCraftPayload) => void;
   'player:usePower': (payload: { item: 'shield' | 'extraLife' | 'doubleMove' }) => void;
   'player:accuse': (payload: PlayerAccusePayload) => void;
-  'player:mystery': (payload: PlayerMysteryPayload) => void;
   'player:encounter': (payload: PlayerEncounterPayload) => void;
   'player:poison': (payload: PlayerPoisonPayload) => void;
   'player:skipPoison': () => void;

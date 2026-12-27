@@ -369,6 +369,8 @@ try {
   assert.equal(room.showdown, true);
   assert.equal(room.living().length, 2);
   assert.notEqual(room.phaseEndsAt, null);
+  // Keep the recap up long enough to reconnect, but not long enough to replay tribute.
+  room.phaseEndsAt = Date.now() + 5500;
   await host.reload();
   await washup.waitFor({ timeout: 5000 });
   assert.equal(await tribute.count(), 0, 'Late reconnects should show the recap rather than a cut-short tribute');
@@ -380,6 +382,7 @@ try {
     if (room.phase === 'GAME_OVER') break;
     if (i === 0 && !room.winnerId) {
       await waitForPhase(room, 'ROUND_SUMMARY_AND_COLLAPSE');
+      room.phaseEndsAt = Date.now() + 5500;
       await host.reload();
       await washup.waitFor({ timeout: 5000 });
       assert.equal(await tribute.count(), 0, 'Reconnecting must not replay a previous round’s tribute');

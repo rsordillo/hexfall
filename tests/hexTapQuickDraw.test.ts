@@ -9,7 +9,7 @@ import {
   hexTapSoloPassed,
   hexTapWinner,
 } from '../server/src/game/hexTap.ts';
-import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { createRng } from '../server/src/game/rng.ts';
 import {
   QUICK_DRAW_DURATION_MS,
@@ -21,25 +21,15 @@ import {
   quickDrawWinner,
 } from '../server/src/game/quickDraw.ts';
 import { GAME_RULES } from '../shared/gameRules.ts';
-import { mysteryWinCondition } from '../server/src/game/mysteryBox.ts';
 import { makeRoom, readyAll, skipSolos, stayAll } from './helpers.ts';
 import type { MiniGameKind } from '../shared/types.ts';
 
-function forceKind(kind: MiniGameKind, mode: 'solo' | 'ffa' | '1v1') {
+function forceKind(kind: MiniGameKind, mode: 'ffa' | '1v1') {
   for (let seed = 40; seed < 220; seed++) {
-    const count = mode === 'solo' ? 3 : mode === 'ffa' ? 3 : 2;
+    const count = mode === 'ffa' ? 3 : 2;
     const room = makeRoom(count, seed);
     readyAll(room);
-    if (mode === 'solo') {
-      room.placePlayer(room.players[0]!.id, 0, 0);
-      room.placePlayer(room.players[1]!.id, 1, 0);
-      room.placePlayer(room.players[2]!.id, -1, 0);
-      stayAll(room);
-      room.recentSoloKinds[room.players[0]!.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== kind);
-      room.players[0]!.mysteryKind = kind;
-      room.submitMystery(room.players[0]!.id, 'play');
-      skipSolos(room);
-    } else if (mode === 'ffa') {
+    if (mode === 'ffa') {
       for (const player of room.players) room.placePlayer(player.id, 0, 0);
       stayAll(room);
       room.recentMiniGameKinds = FFA_MINI_GAME_KINDS.filter((item) => item !== kind);
@@ -82,53 +72,49 @@ describe('hex tap and quick draw', () => {
     expect(hexTapSoloPassed(HEX_TAP_SOLO_PASS)).toBe(true);
     expect(hexTapSoloPassed(HEX_TAP_SOLO_PASS - 1)).toBe(false);
     expect(GAME_RULES.hex_tap).toBe('Tap lit hexes = +1\nRed decoy hexes = -1\nHighest score wins');
-    expect(mysteryWinCondition('hex_tap', 'Wood')).toContain('Tap lit hexes = +1');
-    expect(mysteryWinCondition('hex_tap', 'Wood')).toContain('Red decoy hexes = -1');
-    expect(mysteryWinCondition('hex_tap', 'Wood')).toContain(`Hit ${HEX_TAP_SOLO_PASS}`);
   });
 
-  it('scores Hex Tap gold and bombs for solo and FFA', () => {
-    const solo = forceKind('hex_tap', 'solo');
-    const gold = solo.game.hexTap!.schedule.find((beat) => beat.kind === 'gold')!;
-    solo.room.submitMinigame(solo.room.players[0]!.id, {
-      gameId: solo.game.id,
+  it('scores Hex Tap gold and bombs for FFA', () => {
+    const ffa = forceKind('hex_tap', 'ffa');
+    const gold = ffa.game.hexTap!.schedule.find((beat) => beat.kind === 'gold')!;
+    ffa.room.submitMinigame(ffa.room.players[0]!.id, {
+      gameId: ffa.game.id,
       hexTap: gold.hex,
       elapsedMs: gold.startMs + 20,
-    }, solo.game.startedAt + gold.startMs + 20);
-    expect(solo.game.hexTap!.scores[solo.room.players[0]!.id]).toBe(1);
-    solo.room.submitMinigame(solo.room.players[0]!.id, { gameId: solo.game.id, hexTapDone: true }, solo.game.startedAt + 10_000);
-    expect(solo.game.submitted[solo.room.players[0]!.id]).toBe(true);
+    }, ffa.game.startedAt + gold.startMs + 20);
+    expect(ffa.game.hexTap!.scores[ffa.room.players[0]!.id]).toBe(1);
+    ffa.room.submitMinigame(ffa.room.players[0]!.id, { gameId: ffa.game.id, hexTapDone: true }, ffa.game.startedAt + 10_000);
+    expect(ffa.game.submitted[ffa.room.players[0]!.id]).toBe(true);
 
-    const ffa = forceKind('hex_tap', 'ffa');
     const bomb = ffa.game.hexTap!.schedule.find((beat) => beat.kind === 'bomb')!;
-    ffa.room.submitMinigame(ffa.room.players[0]!.id, {
+    ffa.room.submitMinigame(ffa.room.players[1]!.id, {
       gameId: ffa.game.id,
       hexTap: bomb.hex,
       elapsedMs: bomb.startMs + 10,
     }, ffa.game.startedAt + bomb.startMs + 10);
-    expect(ffa.game.hexTap!.scores[ffa.room.players[0]!.id]).toBe(-1);
+    expect(ffa.game.hexTap!.scores[ffa.room.players[1]!.id]).toBe(-1);
   });
 
   it('lets a fast Hex Tap player score 20+ and subtracts 1 for a red decoy', () => {
-    const solo = forceKind('hex_tap', 'solo');
-    const player = solo.room.players[0]!;
-    const golds = solo.game.hexTap!.schedule.filter((beat) => beat.kind === 'gold');
+    const ffa = forceKind('hex_tap', 'ffa');
+    const player = ffa.room.players[0]!;
+    const golds = ffa.game.hexTap!.schedule.filter((beat) => beat.kind === 'gold');
     expect(golds.length).toBeGreaterThanOrEqual(20);
     for (const gold of golds.slice(0, 20)) {
-      solo.room.submitMinigame(player.id, {
-        gameId: solo.game.id,
+      ffa.room.submitMinigame(player.id, {
+        gameId: ffa.game.id,
         hexTap: gold.hex,
         elapsedMs: gold.startMs + 20,
-      }, solo.game.playStartsAt + gold.startMs + 20);
+      }, ffa.game.playStartsAt + gold.startMs + 20);
     }
-    expect(solo.game.hexTap!.scores[player.id]).toBe(20);
-    const bomb = solo.game.hexTap!.schedule.find((beat) => beat.kind === 'bomb')!;
-    solo.room.submitMinigame(player.id, {
-      gameId: solo.game.id,
+    expect(ffa.game.hexTap!.scores[player.id]).toBe(20);
+    const bomb = ffa.game.hexTap!.schedule.find((beat) => beat.kind === 'bomb')!;
+    ffa.room.submitMinigame(player.id, {
+      gameId: ffa.game.id,
       hexTap: bomb.hex,
       elapsedMs: bomb.startMs + 10,
-    }, solo.game.playStartsAt + bomb.startMs + 10);
-    expect(solo.game.hexTap!.scores[player.id]).toBe(19);
+    }, ffa.game.playStartsAt + bomb.startMs + 10);
+    expect(ffa.game.hexTap!.scores[player.id]).toBe(19);
   });
 
   it('treats equal Hex Tap scores as a Draw on Host wash-up, phones, feed, and lives', () => {
@@ -166,8 +152,6 @@ describe('hex tap and quick draw', () => {
 
   it('explains the Wait-then-TAP sprint and solo tap target upfront', () => {
     expect(GAME_RULES.quick_draw).toBe('Wait for TAP!, then tap as fast as you can for 12 seconds. Tapping early adds a 1s penalty!');
-    expect(mysteryWinCondition('quick_draw', 'Wood')).toMatch(/35 taps/);
-    expect(mysteryWinCondition('quick_draw', 'Wood')).toMatch(/1s penalty/);
     expect(quickDrawWinner({ a: 24, b: 18 }, ['a', 'b'])).toBe('a');
     expect(quickDrawWinner({ a: 12, b: 12 }, ['a', 'b'])).toBeNull();
     expect(quickDrawSoloPassed(QUICK_DRAW_SOLO_TARGET)).toBe(true);
@@ -231,30 +215,6 @@ describe('hex tap and quick draw', () => {
     expect(() => room.submitMinigame(id!, { gameId: game.id, quickDrawTap: true }, late)).toThrow('Time is up');
     expect(game.quickDraw!.taps[id!]).toBe(0);
     expect(game.quickDraw!.finished).toBe(true);
-  });
-
-  it('lets a solo Mystery Game win at the tap target and lose below it', () => {
-    const win = forceKind('quick_draw', 'solo');
-    const winner = win.game.playerIds[0]!;
-    const winState = win.game.quickDraw!;
-    for (let i = 0; i < QUICK_DRAW_SOLO_TARGET; i++) {
-      win.room.submitMinigame(winner, { gameId: win.game.id, quickDrawTap: true }, winState.goAt + 10 + i);
-    }
-    win.room.tick(winState.endsAt);
-    win.room.tick((win.game.quickDraw!.revealUntil ?? winState.endsAt) + 1);
-    expect(win.game.results[winner]).toBe(QUICK_DRAW_SOLO_TARGET);
-    expect(win.room.players.find((player) => player.id === winner)?.mysteryOutcome).toBe('win');
-
-    const lose = forceKind('quick_draw', 'solo');
-    const loser = lose.game.playerIds[0]!;
-    const loseState = lose.game.quickDraw!;
-    for (let i = 0; i < QUICK_DRAW_SOLO_TARGET - 1; i++) {
-      lose.room.submitMinigame(loser, { gameId: lose.game.id, quickDrawTap: true }, loseState.goAt + 10 + i);
-    }
-    lose.room.tick(loseState.endsAt);
-    lose.room.tick((lose.game.quickDraw!.revealUntil ?? loseState.endsAt) + 1);
-    expect(lose.game.results[loser]).toBe(QUICK_DRAW_SOLO_TARGET - 1);
-    expect(lose.room.players.find((player) => player.id === loser)?.mysteryOutcome).toBe('lose');
   });
 
   it('resolves Brawl Quick Draw by tap count and treats a tie as a draw', () => {

@@ -60,24 +60,7 @@ describe('player match stats', () => {
     expect(statsFor(room, player.id).roundsSurvived).toBe(2);
   });
 
-  it('tracks mystery, duel, and brawl encounters without leaking poison stats', () => {
-    const mystery = makeRoom(3, 31);
-    readyAll(mystery);
-    mystery.placePlayer(mystery.players[0]!.id, 0, 0);
-    mystery.placePlayer(mystery.players[1]!.id, 1, 0);
-    mystery.placePlayer(mystery.players[2]!.id, -1, 0);
-    stayAll(mystery);
-    const solo = mystery.players[0]!;
-    mystery.submitMystery(solo.id, 'play');
-    skipSolos(mystery);
-    resolveEncountersPeacefully(mystery);
-    const game = mystery.miniGames.find((item) => item.mode === 'solo' && item.playerIds.includes(solo.id));
-    expect(game).toBeTruthy();
-    finishMinigamesWithScores(mystery, { [solo.id]: 1000 });
-    const mysteryStats = statsFor(mystery, solo.id);
-    expect(mysteryStats.mystery.played).toBe(1);
-    expect(mysteryStats.encountersPlayed).toBe(1);
-
+  it('tracks duel and brawl encounters without leaking poison stats', () => {
     const duel = makeRoom(3, 12);
     readyAll(duel);
     const a = duel.players[0]!;

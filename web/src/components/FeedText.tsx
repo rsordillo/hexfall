@@ -42,7 +42,6 @@ export default function FeedText({
   while (index < text.length) {
     const match = named.find((player) => {
       if (!text.startsWith(player.name, index) || !isNameBoundary(text, index, player.name.length)) return false;
-      if (player.name === 'Box' && text.slice(Math.max(0, index - 8), index) === 'Mystery ') return false;
       return true;
     });
     if (match) {

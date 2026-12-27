@@ -2,10 +2,10 @@ export default function EncounterBanner({
   kind,
   count,
 }: {
-  kind: 'duel' | 'brawl' | 'mystery';
+  kind: 'duel' | 'brawl';
   count?: number;
 }) {
-  const label = kind === 'brawl' ? 'Brawl' : kind === 'mystery' ? 'Mystery' : 'Duel';
+  const label = kind === 'brawl' ? 'Brawl' : 'Duel';
   const detail = count == null
     ? null
     : `${count} ${count === 1 ? 'encounter' : 'encounters'}`;

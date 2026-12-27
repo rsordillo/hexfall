@@ -7,25 +7,16 @@ import {
   blindClockPhase,
   blindCountdownValue,
 } from '../shared/blindClock.ts';
-import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS, SOLO_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
+import { DUEL_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { makeRoom, readyAll, skipSolos, stayAll } from './helpers.ts';
 import type { MiniGameKind } from '../shared/types.ts';
 
-function forceKind(kind: MiniGameKind, mode: 'solo' | 'ffa' | '1v1') {
+function forceKind(kind: MiniGameKind, mode: 'ffa' | '1v1') {
   for (let seed = 40; seed < 260; seed++) {
-    const count = mode === 'solo' ? 3 : mode === 'ffa' ? 3 : 2;
+    const count = mode === 'ffa' ? 3 : 2;
     const room = makeRoom(count, seed);
     readyAll(room);
-    if (mode === 'solo') {
-      room.placePlayer(room.players[0]!.id, 0, 0);
-      room.placePlayer(room.players[1]!.id, 1, 0);
-      room.placePlayer(room.players[2]!.id, -1, 0);
-      stayAll(room);
-      room.recentSoloKinds[room.players[0]!.id] = SOLO_MINI_GAME_KINDS.filter((item) => item !== kind);
-      room.players[0]!.mysteryKind = kind;
-      room.submitMystery(room.players[0]!.id, 'play');
-      skipSolos(room);
-    } else if (mode === 'ffa') {
+    if (mode === 'ffa') {
       for (const player of room.players) room.placePlayer(player.id, 0, 0);
       stayAll(room);
       room.recentMiniGameKinds = FFA_MINI_GAME_KINDS.filter((item) => item !== kind);

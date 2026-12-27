@@ -10,7 +10,6 @@ import {
   pickRotatingKind,
   quizShare,
   rememberMiniGameKind,
-  SOLO_MINI_GAME_KINDS,
 } from '../server/src/game/miniGameRotation.ts';
 import { hexBoardLabel } from '../server/src/game/mapGen.ts';
 import { createRng } from '../server/src/game/rng.ts';
@@ -54,17 +53,12 @@ describe('expanded banks and new mini-games', () => {
   it('rotates mini-game kinds without back-to-back repeats', () => {
     expect(ALL_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['hex_tap', 'quick_draw', 'hot_potato', 'speed_tap', 'card_higher_lower']));
     expect(FFA_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['hex_tap', 'quick_draw', 'hot_potato', 'speed_tap', 'card_higher_lower']));
-    expect(SOLO_MINI_GAME_KINDS).toContain('hex_tap');
-    expect(SOLO_MINI_GAME_KINDS).toContain('quick_draw');
     expect(DUEL_MINI_GAME_KINDS).toContain('tic_tac_toe');
     expect(DUEL_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['split_or_steal', 'connect_four', 'rps']));
     expect(FFA_MINI_GAME_KINDS).not.toContain('tic_tac_toe');
     expect(FFA_MINI_GAME_KINDS).not.toContain('split_or_steal');
     expect(FFA_MINI_GAME_KINDS).not.toContain('connect_four');
     expect(FFA_MINI_GAME_KINDS).not.toContain('rps');
-    expect(SOLO_MINI_GAME_KINDS).toContain('tic_tac_toe');
-    expect(SOLO_MINI_GAME_KINDS).toContain('connect_four');
-    expect(SOLO_MINI_GAME_KINDS).toContain('card_higher_lower');
     const rng = createRng(99);
     let recent: typeof DUEL_MINI_GAME_KINDS = [];
     const picks: string[] = [];
@@ -76,12 +70,10 @@ describe('expanded banks and new mini-games', () => {
     }
     expect(new Set(picks).size).toBeGreaterThan(4);
     expect(FFA_MINI_GAME_KINDS).toContain('reaction');
-    expect(SOLO_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['blind', 'precision', 'hex_tap', 'quick_draw', 'tic_tac_toe']));
-    expect(SOLO_MINI_GAME_KINDS).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
   });
 
-  it('never picks quiz games in solo, Brawl, duel, or Showdown pools', () => {
-    for (const pool of [SOLO_MINI_GAME_KINDS, FFA_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS]) {
+  it('never picks quiz games in Brawl, duel, or Showdown pools', () => {
+    for (const pool of [FFA_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS]) {
       expect(pool).not.toEqual(expect.arrayContaining(['trivia', 'estimate', 'math']));
       const rng = createRng(2026);
       let recent: typeof pool = [];
@@ -94,28 +86,6 @@ describe('expanded banks and new mini-games', () => {
       }
       expect(quizShare(picks)).toBe(0);
     }
-  });
-
-  it('does not start a trivia contest from a Mystery Game', () => {
-    const { room, solo, game } = (() => {
-      for (let seed = 500; seed < 620; seed++) {
-        const room = makeRoom(3, seed);
-        readyAll(room);
-        const solo = room.players[0]!;
-        room.placePlayer(solo.id, 0, 0);
-        room.placePlayer(room.players[1]!.id, 1, 0);
-        room.placePlayer(room.players[2]!.id, -1, 0);
-        stayAll(room);
-        if (solo.mysteryOffered) room.submitMystery(solo.id, 'play');
-        skipSolos(room);
-        resolveEncountersPeacefully(room);
-        const game = room.miniGames.find((g) => g.mode === 'solo' && g.playerIds.includes(solo.id));
-        if (game) return { room, solo, game };
-      }
-      throw new Error('Could not roll a solo game');
-    })();
-    expect(['trivia', 'estimate', 'math']).not.toContain(game.kind);
-    expect(SOLO_MINI_GAME_KINDS).toContain(game.kind);
   });
 
   it('scores memory, math, and higher-or-lower by correct count then time', () => {

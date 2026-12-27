@@ -7,8 +7,6 @@ import {
   brawlMiniGameKinds,
   DUEL_MINI_GAME_KINDS,
   duelMiniGameKinds,
-  SOLO_MINI_GAME_KINDS,
-  soloMiniGameKinds,
 } from '../server/src/game/miniGameRotation.ts';
 import { createHexfallServer } from '../server/src/server.ts';
 import type { MiniGameKind, StateSyncPayload } from '../shared/types.ts';
@@ -39,21 +37,11 @@ function startedRoom(playerCount: number, seed: number, includeTrivia: boolean):
   return room;
 }
 
-function forceTrivia(mode: 'solo' | '1v1' | 'brawl') {
+function forceTrivia(mode: '1v1' | 'brawl') {
   for (let seed = 20; seed < 220; seed++) {
     const count = mode === '1v1' ? 2 : 3;
     const room = startedRoom(count, seed, true);
-    if (mode === 'solo') {
-      room.placePlayer(room.players[0]!.id, 0, 0);
-      room.placePlayer(room.players[1]!.id, 1, 0);
-      room.placePlayer(room.players[2]!.id, -1, 0);
-      stayAll(room);
-      room.recentSoloKinds[room.players[0]!.id] = soloMiniGameKinds(true).filter((kind) => kind !== 'trivia');
-      room.players[0]!.mysteryKind = 'trivia';
-      room.submitMystery(room.players[0]!.id, 'play');
-      skipSolos(room);
-      resolveEncountersPeacefully(room);
-    } else if (mode === 'brawl') {
+    if (mode === 'brawl') {
       for (const player of room.players) room.placePlayer(player.id, 0, 0);
       stayAll(room);
       room.recentMiniGameKinds = brawlMiniGameKinds(true).filter((kind) => kind !== 'trivia');
@@ -93,10 +81,8 @@ describe('trivia lobby toggle', () => {
     const room = lobbyRoom();
     expect(room.includeTrivia).toBe(false);
     expect(room.toPublicState().includeTrivia).toBe(false);
-    expect(SOLO_MINI_GAME_KINDS).not.toContain('trivia');
     expect(DUEL_MINI_GAME_KINDS).not.toContain('trivia');
     expect(BRAWL_MINI_GAME_KINDS).not.toContain('trivia');
-    expect(soloMiniGameKinds(false)).not.toContain('trivia');
     expect(duelMiniGameKinds(false)).not.toContain('trivia');
     expect(brawlMiniGameKinds(false)).not.toContain('trivia');
   });
@@ -106,7 +92,6 @@ describe('trivia lobby toggle', () => {
     room.setIncludeTrivia(true);
     expect(room.includeTrivia).toBe(true);
     expect(room.toPublicState().includeTrivia).toBe(true);
-    expect(soloMiniGameKinds(true)).toContain('trivia');
     expect(duelMiniGameKinds(true)).toContain('trivia');
     expect(brawlMiniGameKinds(true)).toContain('trivia');
     room.setIncludeTrivia(false);
@@ -123,19 +108,9 @@ describe('trivia lobby toggle', () => {
     expect(room.includeTrivia).toBe(true);
   });
 
-  it('never picks Trivia for Mystery, Duel, or Brawl while the toggle is off', () => {
+  it('never picks Trivia for Duel or Brawl while the toggle is off', () => {
     const kinds: MiniGameKind[] = [];
     for (let seed = 1; seed <= 40; seed++) {
-      const mystery = startedRoom(3, seed, false);
-      mystery.placePlayer(mystery.players[0]!.id, 0, 0);
-      mystery.placePlayer(mystery.players[1]!.id, 1, 0);
-      mystery.placePlayer(mystery.players[2]!.id, -1, 0);
-      stayAll(mystery);
-      if (mystery.players[0]!.mysteryOffered) mystery.submitMystery(mystery.players[0]!.id, 'play');
-      skipSolos(mystery);
-      resolveEncountersPeacefully(mystery);
-      kinds.push(...mystery.miniGames.map((game) => game.kind));
-
       const duel = startedRoom(2, seed + 80, false);
       duel.placePlayer(duel.players[0]!.id, 0, 0);
       duel.placePlayer(duel.players[1]!.id, 0, 0);
@@ -159,22 +134,6 @@ describe('trivia lobby toggle', () => {
 });
 
 describe('trivia play when enabled', () => {
-  it('starts a Mystery Trivia game and lets a human answer both questions', () => {
-    const { room, game } = forceTrivia('solo');
-    const solo = room.players.find((player) => game.playerIds.includes(player.id))!;
-    expect(game.mode).toBe('solo');
-    expect(game.triviaQuestions).toHaveLength(2);
-    const prompt = room.syncFor(solo.id, false).private?.prompt.miniGame;
-    expect(prompt?.kind).toBe('trivia');
-    expect(prompt?.trivia?.questionCount).toBe(2);
-    expect(prompt?.trivia?.options).toHaveLength(4);
-    answerTrivia(room, solo.id, game.id, true, game.playStartsAt + 20);
-    expect(game.submitted[solo.id]).toBe(true);
-    expect(game.triviaCorrect[solo.id]).toBe(2);
-    room.expirePhase(game.playStartsAt + 30_000);
-    expect(solo.mysteryOutcome).toBe('win');
-  });
-
   it('scores a human Trivia duel and reports the winner on the wash-up', () => {
     const { room, game } = forceTrivia('1v1');
     expect(game.mode).toBe('1v1');

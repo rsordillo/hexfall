@@ -92,6 +92,7 @@ describe('life loss causes', () => {
 
     finishSummary(room);
     readyAll(room, 8_000);
+    victim.lives = 3;
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
     room.placePlayer(other.id, 1, 0);
@@ -143,48 +144,16 @@ describe('life loss causes', () => {
   });
 });
 
-describe('mystery box eligibility', () => {
-  it('tells a lone player they can play, and a contested player why they cannot', () => {
+describe('no mystery boxes', () => {
+  it('does not prompt a lone player for a Mystery Game', () => {
     const soloRoom = makeRoom(3, 31);
     readyAll(soloRoom);
     placeApart(soloRoom);
     stayAll(soloRoom);
-    const solo = soloRoom.players[0]!;
-    const soloPriv = soloRoom.syncFor(solo.id, false).private;
-    expect(soloPriv?.mysteryPlayable).toBe(true);
-    expect(soloPriv?.mysteryReason).toMatch(/alone/i);
-    soloRoom.submitMystery(solo.id, 'play');
-    expect(soloRoom.syncFor(solo.id, false).private?.submittedMystery).toBe(true);
-
-    const contested = makeRoom(3, 33);
-    readyAll(contested);
-    contested.placePlayer(contested.players[0]!.id, 0, 0);
-    contested.placePlayer(contested.players[1]!.id, 0, 0);
-    contested.placePlayer(contested.players[2]!.id, 1, 0);
-    stayAll(contested);
-    const blocked = contested.syncFor(contested.players[0]!.id, false).private;
-    expect(blocked?.mysteryPlayable).toBe(false);
-    expect(blocked?.mysteryReason).toBe('Only when alone on a ? hex');
-    expect(() => contested.submitMystery(contested.players[0]!.id, 'play')).toThrow(/alone/i);
-  });
-
-  it('refunds a played Mystery Game if the player then joins a duel', () => {
-    const room = makeRoom(3, 44);
-    readyAll(room);
-    placeApart(room);
-    stayAll(room);
-    const solo = room.players[0]!;
-    const other = room.players[1]!;
-    const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
-    room.submitMystery(solo.id, 'play');
-    skipSolos(room);
-    expect(room.phase).toBe('ENCOUNTER_DECISION');
-    room.requestDuel(other.id, solo.id);
-    room.respondDuel(solo.id, true);
-    resolveEncountersPeacefully(room);
-    expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(false);
-    expect(hex.mysteryAvailableAtRound).toBe(room.round);
-    expect(solo.mysteryNote).toMatch(/duel/i);
+    const soloPriv = soloRoom.syncFor(soloRoom.players[0]!.id, false).private;
+    expect(soloPriv?.prompt.type).not.toBe('mystery');
+    skipSolos(soloRoom);
+    expect(soloRoom.miniGames.every((game) => game.mode !== 'solo')).toBe(true);
   });
 });
 
@@ -214,26 +183,4 @@ describe('round score rank and margin', () => {
     expect(contestMargin(game, a!, game.playerIds, false, 'winner')).toMatch(/Won by/);
   });
 
-  it('shows solo Mystery score against the target threshold', () => {
-    const room = makeRoom(3, 31);
-    readyAll(room);
-    placeApart(room);
-    stayAll(room);
-    const solo = room.players[0]!;
-    solo.mysteryKind = 'hex_tap';
-    room.submitMystery(solo.id, 'play');
-    skipSolos(room);
-    resolveEncountersPeacefully(room);
-    const game = room.miniGames.find((item) => item.mode === 'solo' && item.playerIds.includes(solo.id));
-    expect(game?.kind).toBe('hex_tap');
-    game!.hexTap!.scores[solo.id] = 18;
-    game!.results[solo.id] = 18;
-    game!.submitted[solo.id] = true;
-    solo.miniGameSubmitted = true;
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
-    const row = room.syncFor(solo.id, false).private?.roundResults[0]?.players.find((item) => item.id === solo.id);
-    expect(row?.score).toMatch(/18 taps/);
-    expect(row?.margin).toMatch(/Score 18 \/ 16 — cleared by \+2/);
-    expect(row?.rankLabel).toBe('Cleared');
-  });
 });

@@ -125,10 +125,9 @@ function MatchStatsPanel({ stats, inLobby }: { stats: PlayerMatchStats; inLobby:
       >
         <ProgressBar value={stats.encountersWon} max={Math.max(stats.encountersPlayed, 1)} />
       </StatCard>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <EncounterCard label="Duels" count={stats.duels} />
         <EncounterCard label="Brawls" count={stats.brawls} />
-        <EncounterCard label="Mystery" count={stats.mystery} />
       </div>
       <ResourceCard resources={stats.resourcesGathered} crafted={stats.itemsCrafted} />
       <StatCard label="Accusation" value={accusationLabel(stats.accusation)} />

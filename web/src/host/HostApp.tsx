@@ -466,9 +466,6 @@ export default function HostApp() {
                 count={pub.encounters.length}
               />
             )}
-            {pub.phase === 'REVEAL_AND_BOX' && pub.map.some((hex) => hex.mysteryAvailable && !hex.collapsed) && (
-              <EncounterBanner kind="mystery" />
-            )}
             {hostCenterStage(pub) === 'winner' ? (
               <WinnerCelebration pub={pub} muted={muted} variant="host" />
             ) : hostCenterStage(pub) === 'showdown' ? (
@@ -640,13 +637,57 @@ export default function HostApp() {
                       </p>
                     )}
                     {g.cardHigherLower && (
-                      <p className="mt-2 text-body">Face card {g.cardHigherLower.face.label}</p>
+                      <div className="mt-2 space-y-1">
+                        <p className="text-meta">Higher or Lower · Card {g.cardHigherLower.flipNumber} / {g.cardHigherLower.flipCount}</p>
+                        <p className="text-body">2 low · Ace high</p>
+                        <div className={`playing-card mt-2 ${g.cardHigherLower.phase === 'reveal' ? 'is-flipped' : ''}`}>
+                          {(g.cardHigherLower.phase === 'reveal' && g.cardHigherLower.next ? g.cardHigherLower.next : g.cardHigherLower.face).label}
+                        </div>
+                        <p className="text-meta">{g.cardHigherLower.lockedCount}/{g.cardHigherLower.playerCount} locked in</p>
+                        <p className="text-body">
+                          {g.playerIds.map((id) => {
+                            const player = pub.players.find((entry) => entry.id === id);
+                            return (
+                              <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+                                {player && <AvatarView avatar={player.avatar} size={20} />}
+                                {player?.name} {g.cardHigherLower!.scores[id] ?? 0}
+                              </span>
+                            );
+                          })}
+                        </p>
+                      </div>
                     )}
                     {g.kind === 'trivia' && (
                       <div className="mt-2">
                         <p className="text-meta">Trivia</p>
                         {g.prompt && <p className="text-body mt-1">{g.prompt}</p>}
                         {g.progress && <p className="text-meta mt-1">{g.progress}</p>}
+                      </div>
+                    )}
+                    {g.kind === 'guess_nearest' && g.guessNearest && (
+                      <div className="mt-2 space-y-1">
+                        <p className="text-meta">Guess the Nearest</p>
+                        <p className="text-body">{g.guessNearest.prompt}</p>
+                        {!g.guessNearest.revealed && (
+                          <p className="text-meta">{g.guessNearest.submittedCount}/{g.guessNearest.playerCount} locked in</p>
+                        )}
+                        {g.guessNearest.revealed && (
+                          <>
+                            <p className="text-body"><strong>Correct answer</strong>: {g.guessNearest.answer} {g.guessNearest.unit}</p>
+                            <ul className="grid gap-1">
+                              {(g.guessNearest.rows ?? []).map((row) => (
+                                <li
+                                  key={row.id}
+                                  className="rounded-lg px-2 py-1"
+                                  style={{ background: row.winner ? '#fef08a' : '#f4f4f5' }}
+                                >
+                                  {row.rank != null ? `#${row.rank} ` : ''}{row.name}: {row.guess ?? '—'} {g.guessNearest!.unit}
+                                  {row.offBy != null ? ` · off by ${row.offBy}` : ' · no guess'}
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
                       </div>
                     )}
                     {(g.mode === 'brawl' || g.mode === 'ffa') && (

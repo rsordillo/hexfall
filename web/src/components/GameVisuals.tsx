@@ -148,7 +148,6 @@ type HexLook = {
   picked?: boolean;
   pulse?: boolean;
   crack?: boolean;
-  mystery?: boolean;
   glyph?: 'wood' | 'food' | 'iron' | 'star' | 'none';
 };
 
@@ -204,12 +203,6 @@ export function MiniHex({
           <path d="M-1.8 -2.2 0.2 -0.2 -1.1 0.5 1.7 2.4" fill="none" stroke="#DC2626" strokeWidth="1.2" strokeLinecap="round" />
         </g>
       )}
-      {look.mystery && (
-        <g transform={`translate(${cx - size * 0.42}, ${cy - size * 0.42}) scale(${Math.max(1, size / 18)})`}>
-          <circle r="5" fill="#F5F3FF" stroke="#7C3AED" strokeWidth="1.1" />
-          <text textAnchor="middle" y="2.6" fontSize="7" fontWeight="800" fill="#6D28D9" fontFamily={FONT}>?</text>
-        </g>
-      )}
       {look.picked && (
         <g transform={`translate(${cx + size * 0.42}, ${cy - size * 0.42}) scale(${Math.max(1, size / 18)})`}>
           <circle r="5.2" fill="#18181B" />
@@ -232,7 +225,6 @@ export function HexStateLegend({ compact = false, showMoveStates = false }: { co
     { label: 'Food', look: TILE_LOOK.food! },
     { label: 'Iron', look: TILE_LOOK.iron! },
     { label: 'Out', look: { fill: '#F4F4F5', stroke: '#E4E4E7', ink: '#A1A1AA' } },
-    { label: 'Mystery', look: { fill: '#FEF08A', stroke: '#E4E4E7', mystery: true } },
     { label: 'Falls this round', look: { fill: '#F4F4F5', stroke: '#DC2626', strokeWidth: 2.4, crack: true }, wrapClass: 'hex-cracking' },
   ];
   if (showMoveStates) {
@@ -269,7 +261,7 @@ export function minigameNeedsInput(
   if (game.rps) return !game.rps.youThrow && !game.rps.revealed && !game.rps.winnerId && !game.rps.draw;
   if (game.ticTacToe) return game.ticTacToe.yourTurn && !game.ticTacToe.winner && !game.ticTacToe.draw;
   if (game.connectFour) return game.connectFour.yourTurn && !game.connectFour.winnerId && !game.connectFour.draw;
-  if (game.cardHigherLower) return game.cardHigherLower.yourTurn && !game.cardHigherLower.loserId;
+  if (game.cardHigherLower) return game.cardHigherLower.phase === 'answer' && !game.cardHigherLower.locked;
   if (game.hotPotato) return game.hotPotato.youHold && !game.hotPotato.exploding;
   if (game.hexTap) return !game.hexTap.locked;
   if (game.speedTap) return !game.speedTap.locked;
@@ -280,7 +272,6 @@ export function minigameNeedsInput(
 
 export function phoneNeedsAction({
   prompt,
-  submittedMystery,
   submittedPoison,
   submittedMiniGame,
   ready,
@@ -288,7 +279,6 @@ export function phoneNeedsAction({
   serverNow,
 }: {
   prompt: PlayerPrompt;
-  submittedMystery: boolean;
   submittedPoison: boolean;
   submittedMiniGame: boolean;
   ready: boolean;
@@ -298,7 +288,6 @@ export function phoneNeedsAction({
   if (!alive || prompt.type === 'spectate' || prompt.type === 'summary' || prompt.type === 'wait') return false;
   if (prompt.type === 'lobby' || prompt.type === 'ready' || prompt.type === 'role') return !ready;
   if (prompt.type === 'move') return true;
-  if (prompt.type === 'mystery') return !submittedMystery;
   if (prompt.type === 'poison') return !submittedPoison;
   if (prompt.type === 'duel_request') return prompt.message !== 'Waiting for a duel answer';
   if (prompt.type === 'duel_challenge') return true;
@@ -621,8 +610,8 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'card_higher_lower') {
     return (
-      <DiagramFrame label="Card Higher or Lower diagram">
-        <svg viewBox="0 0 220 70" className="mx-auto h-auto w-full max-w-[220px]" role="img" aria-label="Guess if the next card is higher or lower">
+      <DiagramFrame label="Higher or Lower diagram">
+        <svg viewBox="0 0 220 70" className="mx-auto h-auto w-full max-w-[220px]" role="img" aria-label="Guess if the next card is higher or lower. 2 is low, Ace is high.">
           <rect x="78" y="8" width="64" height="40" rx="8" fill="#fff" stroke="#e4e4e7" />
           <text x="110" y="34" textAnchor="middle" fontSize="16" fontWeight="800" fill="#18181b" fontFamily={FONT}>7</text>
           <text x="48" y="62" textAnchor="middle" fontSize="12" fontWeight="800" fill="#166534" fontFamily={FONT}>Higher</text>
@@ -631,7 +620,7 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
       </DiagramFrame>
     );
   }
-  if (kind === 'estimate') {
+  if (kind === 'estimate' || kind === 'guess_nearest') {
     return (
       <DiagramFrame label="Estimate diagram">
         <svg viewBox="0 0 240 56" className="mx-auto h-auto w-full max-w-[240px]" role="img" aria-label="Guess close to the hidden answer">
@@ -745,22 +734,6 @@ export function RoundLoopDiagram({ compact = false }: { compact?: boolean }) {
         <path d="M363 108c0 16-306 16-306 0" fill="none" stroke="#a1a1aa" strokeWidth="2" />
         <path d="M52 112 58 102 64 112" fill="none" stroke="#a1a1aa" strokeWidth="2" />
       </svg>
-    </div>
-  );
-}
-
-export function MysteryOutcomeTiles() {
-  return (
-    <div className="grid grid-cols-2 gap-2" aria-label="Mystery Game outcomes">
-      <div className="rounded-2xl border border-emerald-200 bg-white px-2 py-2 text-center">
-        <p className="text-meta" style={{ color: '#166534' }}>If you Play</p>
-        <p className="text-body font-bold" style={{ color: '#166534' }}>Win +reward</p>
-        <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#166534' }}>Lose: safe</p>
-      </div>
-      <div className="rounded-2xl border border-zinc-200 bg-white px-2 py-2 text-center">
-        <p className="text-meta">If you Skip</p>
-        <p className="text-body font-bold">leave ? on hex</p>
-      </div>
     </div>
   );
 }
@@ -955,7 +928,6 @@ export function LobbyHexCraftInfographic() {
     { label: 'Food', look: { fill: '#FEF08A', stroke: '#E4E4E7', ink: '#713F12', glyph: 'food' } },
     { label: 'Iron', look: { fill: '#BFDBFE', stroke: '#E4E4E7', ink: '#1E40AF', glyph: 'iron' } },
     { label: 'Out', look: { fill: '#F4F4F5', stroke: '#E4E4E7', ink: '#A1A1AA' } },
-    { label: 'Mystery', look: { fill: '#FEF08A', stroke: '#E4E4E7', mystery: true } },
     { label: 'Falls next', look: { fill: '#BBF7D0', stroke: '#DC2626', strokeWidth: 3.2, ink: '#166534', glyph: 'wood', crack: true } },
   ];
   return (
@@ -998,13 +970,7 @@ export function LobbyHexCraftInfographic() {
 export function LobbyEncounterInfographic() {
   return (
     <div className="lobby-howto-panel" aria-label="Encounter types and stakes">
-      <div className="grid gap-3 md:grid-cols-3">
-        <div className="lobby-howto-stake" style={{ background: '#F5F3FF' }}>
-          <MiniHex look={{ fill: '#FEF08A', stroke: '#7C3AED', strokeWidth: 2.4, mystery: true }} size={40} title="Mystery" />
-          <p className="lobby-howto-stake-title" style={{ color: '#6D28D9' }}>1 · Mystery</p>
-          <p className="lobby-howto-stake-line" style={{ color: '#166534' }}>Win = hex resource or Extra Life</p>
-          <p className="lobby-howto-stake-line" style={{ color: '#3f3f46' }}>See reward, then Play or Skip</p>
-        </div>
+      <div className="grid gap-3 md:grid-cols-2">
         <div className="lobby-howto-stake" style={{ background: '#ECFDF5' }}>
           <svg width="92" height="36" viewBox="0 0 92 36" aria-hidden>
             <MiniAvatar x={18} y={18} fill="#fecaca" ink="#991b1b" />

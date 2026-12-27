@@ -23,7 +23,8 @@ const GAME_LABEL: Record<string, string> = {
   quick_draw: 'Quick Draw',
   hot_potato: 'Hot Potato Bomb',
   speed_tap: 'Speed Tap Race',
-  card_higher_lower: 'Card Higher or Lower',
+  card_higher_lower: 'Higher or Lower',
+  guess_nearest: 'Guess the Nearest',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -167,10 +168,58 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
     );
   }
   if (game.cardHigherLower) {
+    const shown = game.cardHigherLower.phase === 'reveal' && game.cardHigherLower.next
+      ? game.cardHigherLower.next
+      : game.cardHigherLower.face;
     return (
-      <div className="rounded-[28px] border border-zinc-200 bg-white px-6 py-10 text-center">
-        <p className="text-meta">Face card</p>
-        <p className="text-display mt-3">{game.cardHigherLower.face.label}</p>
+      <div className="rounded-[28px] border border-zinc-200 bg-white px-6 py-8 text-center">
+        <p className="text-meta">Higher or Lower · Card {game.cardHigherLower.flipNumber} / {game.cardHigherLower.flipCount}</p>
+        <p className="text-body mt-2">2 low · Ace high</p>
+        <div className={`playing-card mx-auto mt-4 ${game.cardHigherLower.phase === 'reveal' ? 'is-flipped' : ''}`}>
+          <span>{shown.label}</span>
+        </div>
+        <p className="text-meta mt-4">{game.cardHigherLower.lockedCount}/{game.cardHigherLower.playerCount} locked in</p>
+        <div className="mt-4 grid gap-2 md:grid-cols-2">
+          {game.playerIds.map((id) => {
+            const player = players.find((entry) => entry.id === id);
+            return (
+              <div key={id} className="rounded-2xl px-4 py-3" style={{ background: '#f4f4f5' }}>
+                <div className="text-heading">{player?.name}</div>
+                <div className="text-display mt-2">{game.cardHigherLower!.scores[id] ?? 0}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+  if (game.kind === 'guess_nearest' && game.guessNearest) {
+    return (
+      <div className="rounded-[28px] border border-zinc-200 bg-white px-6 py-8 text-center">
+        <p className="text-heading">{game.guessNearest.prompt}</p>
+        {!game.guessNearest.revealed && (
+          <p className="text-meta mt-4">{game.guessNearest.submittedCount}/{game.guessNearest.playerCount} locked in</p>
+        )}
+        {game.guessNearest.revealed && (
+          <div className="mt-4 space-y-3">
+            <p className="text-display">{game.guessNearest.answer} {game.guessNearest.unit}</p>
+            <div className="grid gap-2 md:grid-cols-2">
+              {(game.guessNearest.rows ?? []).map((row) => (
+                <div
+                  key={row.id}
+                  className="rounded-2xl px-4 py-3"
+                  style={{ background: row.winner ? '#fef08a' : '#f4f4f5' }}
+                >
+                  <div className="text-heading">{row.rank != null ? `#${row.rank} ` : ''}{row.name}</div>
+                  <div className="text-body mt-1">
+                    {row.guess ?? '—'} {game.guessNearest!.unit}
+                    {row.offBy != null ? ` · off by ${row.offBy}` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

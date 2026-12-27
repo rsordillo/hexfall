@@ -33,10 +33,9 @@ const STEPS = [
   },
   {
     title: 'Face Others',
-    sentence: 'Two or more on a hex play a Duel or Brawl. Alone on a ? hex, the Mystery Box shows its reward first — that hex’s resource or an Extra Life — then you Play or Skip.',
+    sentence: 'Two players on a hex play a Duel. Three or more play a Brawl. The loser, or the sole last-place player, loses a life.',
     art: (
       <div className="flex items-center justify-center gap-2">
-        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fef08a', color: '#713f12' }}>Mystery</span>
         <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#bbf7d0', color: '#166534' }}>2 Duel</span>
         <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>3+ Brawl</span>
       </div>

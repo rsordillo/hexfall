@@ -3,7 +3,6 @@ import type { ContestResult, MiniGameMode } from '../../../shared/types.ts';
 import { HEX_TAP_SOLO_PASS } from './hexTap.ts';
 import {
   MYSTERY_BLIND_WINDOW_MS,
-  MYSTERY_CARD_STREAK,
   MYSTERY_PRECISION_PASS,
   MYSTERY_QUICK_DRAW_TAPS,
 } from './mysteryBox.ts';
@@ -16,8 +15,9 @@ export function contestAnswers(game: MiniGameSession): ContestResult['answers'] 
   if (game.kind === 'trivia') {
     return game.triviaQuestions.map((q) => ({ prompt: q.prompt, answer: q.options[q.answer]! }));
   }
-  if (game.kind === 'estimate' && game.estimate) {
-    const { prompt, answer, unit } = game.estimate;
+  if ((game.kind === 'estimate' || game.kind === 'guess_nearest') && (game.estimate || game.guessNearest)) {
+    const question = game.guessNearest ?? game.estimate!;
+    const { prompt, answer, unit } = question;
     return [{ prompt, answer: `${answer} ${unit}` }];
   }
   return [];
@@ -37,10 +37,12 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
       return correct(game.higherLowerCorrect[id] ?? 0, game.higherLowerQuestions.length, game.higherLowerElapsed[id] ?? 0);
     case 'memory':
       return correct(game.memoryCorrect[id] ?? 0, (game.memorySequences[id] ?? game.memorySequence).length, game.memoryElapsed[id] ?? 0);
-    case 'estimate': {
+    case 'estimate':
+    case 'guess_nearest': {
       const guess = game.estimateGuesses[id];
-      if (!game.estimate || guess === undefined) return null;
-      const { answer, unit } = game.estimate;
+      const question = game.guessNearest ?? game.estimate;
+      if (!question || guess === undefined) return null;
+      const { answer, unit } = question;
       const scoredError = edge ? ` · scored ${amount((1_000_000 - score) / 1000)} ${unit} off` : '';
       return `${amount(guess)} ${unit} · ${amount(Math.abs(guess - answer))} ${unit} off${scoredError}`;
     }
@@ -61,8 +63,11 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
       return `${score} taps`;
     case 'hot_potato':
       return game.hotPotato?.loserId === id ? 'Held the bomb' : 'Safe';
-    case 'card_higher_lower':
-      return game.cardHigherLower?.loserId === id ? 'Wrong guess' : 'Safe';
+    case 'card_higher_lower': {
+      const points = game.cardHigherLower?.scores[id] ?? 0;
+      const flips = game.cardHigherLower?.flipCount ?? 5;
+      return `${points} / ${flips}`;
+    }
     case 'tic_tac_toe':
       return game.ticTacToe?.draw ? 'Draw' : score > 0 ? 'Three in a row' : null;
     case 'connect_four':
@@ -73,6 +78,8 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     }
     case 'rps':
       return `${game.rps?.scores[id] ?? 0} round wins`;
+    default:
+      return null;
   }
 }
 
@@ -110,10 +117,12 @@ function contestMetric(game: MiniGameSession, id: string): Metric | null {
       return { value: Math.round((score ?? 0) / 10), unit: 'pts', higherBetter: true };
     case 'blind':
       return { value: Math.max(0, 10000 - (score ?? 0)), unit: 'ms', higherBetter: false };
-    case 'estimate': {
+    case 'estimate':
+    case 'guess_nearest': {
       const guess = game.estimateGuesses[id];
-      if (!game.estimate || guess === undefined) return null;
-      return { value: Math.abs(guess - game.estimate.answer), unit: game.estimate.unit, higherBetter: false };
+      const question = game.guessNearest ?? game.estimate;
+      if (!question || guess === undefined) return null;
+      return { value: Math.abs(guess - question.answer), unit: question.unit, higherBetter: false };
     }
     case 'rps':
       return { value: game.rps?.scores[id] ?? 0, unit: 'rounds', higherBetter: true };
@@ -145,9 +154,13 @@ function soloTarget(game: MiniGameSession): { value: number; unit: string; highe
     case 'blind':
       return { value: MYSTERY_BLIND_WINDOW_MS, unit: 'ms', higherBetter: false };
     case 'card_higher_lower':
-      return { value: game.cardHigherLower?.target ?? MYSTERY_CARD_STREAK, unit: 'in a row', higherBetter: true };
+      return { value: game.cardHigherLower?.flipCount ?? 5, unit: 'pts', higherBetter: true };
     case 'speed_tap':
       return { value: 12, unit: 'taps', higherBetter: true };
+    case 'guess_nearest':
+      return game.guessNearest
+        ? { value: game.guessNearest.tolerance, unit: game.guessNearest.unit, higherBetter: false }
+        : null;
     case 'memory':
       return { value: (game.memorySequence ?? []).length, unit: 'steps', higherBetter: true };
     default:
@@ -165,12 +178,9 @@ export function contestMargin(
   if (game.mode === 'solo') {
     const metric = contestMetric(game, id);
     if (game.kind === 'card_higher_lower') {
-      const streak = game.cardHigherLower?.streak ?? 0;
-      const target = game.cardHigherLower?.target ?? MYSTERY_CARD_STREAK;
-      const delta = streak - target;
-      return delta >= 0
-        ? `Score ${streak} / ${target} — cleared by +${delta}`
-        : `Score ${streak} / ${target} — missed by ${Math.abs(delta)}`;
+      const points = game.cardHigherLower?.scores[id] ?? 0;
+      const flips = game.cardHigherLower?.flipCount ?? 5;
+      return `Score ${points} / ${flips}`;
     }
     if (game.kind === 'memory') {
       const correct = game.memoryCorrect[id] ?? 0;
@@ -199,7 +209,11 @@ export function contestMargin(
     return game.hotPotato?.loserId === id ? `Held the bomb after ${passes} passes` : `Safe after ${passes} passes`;
   }
   if (game.kind === 'card_higher_lower') {
-    return game.cardHigherLower?.loserId === id ? 'Wrong guess' : 'Safe';
+    const points = game.cardHigherLower?.scores[id] ?? 0;
+    const best = Math.max(0, ...Object.values(game.cardHigherLower?.scores ?? {}));
+    if (outcome === 'winner') return `Won with ${points}`;
+    if (outcome === 'loser') return `${best - points} behind`;
+    return `${points} points`;
   }
   if (game.kind === 'tic_tac_toe' || game.kind === 'connect_four' || game.kind === 'split_or_steal') {
     if (outcome === 'tie') return 'Draw';

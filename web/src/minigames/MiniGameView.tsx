@@ -61,7 +61,7 @@ export default function MiniGameView({ prompt, serverNow, players = [] }: { prom
     if (!feedbackSeq || feedbackSeq === seenSeq.current) return;
     seenSeq.current = feedbackSeq;
     setHoldFeedback(true);
-    if (game?.kind === 'estimate' || game?.kind === 'blind' || game?.kind === 'memory') return;
+    if (game?.kind === 'estimate' || game?.kind === 'guess_nearest' || game?.kind === 'blind' || game?.kind === 'memory') return;
     const t = window.setTimeout(() => setHoldFeedback(false), FEEDBACK_MS);
     return () => window.clearTimeout(t);
   }, [feedbackSeq, game?.kind]);
@@ -121,7 +121,7 @@ export default function MiniGameView({ prompt, serverNow, players = [] }: { prom
       </section>
     );
   }
-  if (feedback && game.kind !== 'estimate' && game.kind !== 'blind' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
+  if (feedback && game.kind !== 'estimate' && game.kind !== 'guess_nearest' && game.kind !== 'blind' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
   if (game.kind === 'precision') return <PrecisionStop key={game.id} gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
@@ -141,7 +141,7 @@ export default function MiniGameView({ prompt, serverNow, players = [] }: { prom
       />
     );
   }
-  if (game.kind === 'estimate') {
+  if (game.kind === 'estimate' || game.kind === 'guess_nearest') {
     return <EstimateGame gameId={game.id} game={game} />;
   }
   if (game.kind === 'blind') {
@@ -587,6 +587,7 @@ function MemoryFlash({
   }
   const [elapsed, setElapsed] = useState(alreadyElapsed);
   const [taps, setTaps] = useState<number[]>([]);
+  const [tapTile, setTapTile] = useState<number | null>(null);
   const [attemptOver, setAttemptOver] = useState(false);
   const lastCue = useRef<string>('');
   const step = taps.length;
@@ -595,6 +596,7 @@ function MemoryFlash({
     setElapsed(performance.now() - clock.current.origin);
     setTaps([]);
     setAttemptOver(false);
+    setTapTile(null);
     lastCue.current = '';
   }, [gameId]);
 
@@ -638,8 +640,17 @@ function MemoryFlash({
     }
   }, [countdown, lit, phase, watchIndex]);
 
+  const flashTap = (tile: number, node?: HTMLButtonElement | null) => {
+    setTapTile(tile);
+    if (!node) return;
+    node.classList.remove('is-tapped');
+    void node.offsetWidth;
+    node.classList.add('is-tapped');
+  };
+
   const tap = (tile: number) => {
     if (phase !== 'input' || finished) return;
+    flashTap(tile);
     const nextTaps = [...taps, tile];
     setTaps(nextTaps);
     gameSounds.unlock();
@@ -667,7 +678,7 @@ function MemoryFlash({
     if (missed && lastTap === tile) return '#fca5a5';
     if (missed && expectedTap === tile) return '#86efac';
     if (succeeded && lastTap === tile) return '#86efac';
-    if (phase === 'input' && lastTap === tile) return '#bbf7d0';
+    if (phase === 'input' && (tapTile === tile || lastTap === tile)) return '#4ade80';
     if (feedback?.memoryTap === tile) return feedback.correct ? '#86efac' : '#fca5a5';
     return color;
   };
@@ -704,8 +715,11 @@ function MemoryFlash({
             key={tile}
             type="button"
             disabled={phase !== 'input' || finished}
+            onPointerDown={(event) => {
+              if (phase === 'input' && !finished) flashTap(tile, event.currentTarget);
+            }}
             onClick={() => tap(tile)}
-            className={`memory-tile aspect-square rounded-2xl border border-zinc-200${lit === tile ? ' is-lit' : ''}`}
+            className={`memory-tile aspect-square rounded-2xl border border-zinc-200${lit === tile ? ' is-lit' : ''}${tapTile === tile && phase === 'input' ? ' is-tapped' : ''}${missed && lastTap === tile ? ' is-miss' : ''}`}
             style={{
               background: tileBackground(tile, color),
               opacity: phase !== 'input' && lit !== tile ? 0.55 : 1,
@@ -940,23 +954,43 @@ function EstimateGame({
 }) {
   const estimate = game.estimate!;
   const reveal = game.estimateReveal;
-  const [value, setValue] = useState('');
+  const nearest = game.kind === 'guess_nearest';
+  const locked = Boolean(game.guessNearestLocked || game.locked);
+  const [value, setValue] = useState(game.guessNearestGuess != null ? String(game.guessNearestGuess) : '');
+  const [pending, setPending] = useState(false);
+  const allowsDecimal = !nearest || estimate.integer === false;
+  useUnlockUnconfirmed(locked, () => setPending(false));
   const submit = () => {
     const guess = Number(value);
-    if (!Number.isFinite(guess)) return;
-    socket.emit('player:minigame', { gameId, estimateGuess: guess });
+    if (value.trim() === '' || !Number.isFinite(guess) || locked || pending) return;
+    setPending(true);
+    gameSounds.pickup();
+    if (nearest) socket.emit('player:minigame', { gameId, guessNearestGuess: guess, estimateGuess: guess });
+    else socket.emit('player:minigame', { gameId, estimateGuess: guess });
   };
   if (reveal) {
-    return <EstimateRevealBar reveal={reveal} feedback={game.answerFeedback} />;
+    return <EstimateRevealBar reveal={reveal} feedback={game.answerFeedback} title={nearest ? 'Guess the Nearest' : 'Close Enough'} />;
+  }
+  if (locked) {
+    return (
+      <section className="card space-y-4 p-5">
+        <h2 className="text-heading">{nearest ? 'Guess the Nearest' : 'Close Enough'}</h2>
+        <p className="text-body">{estimate.prompt}</p>
+        <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#dcfce7', color: '#166534' }} role="status">
+          Locked in: {game.guessNearestGuess ?? value} {estimate.unit === 'year' ? '' : estimate.unit}
+        </p>
+        <LockedNote locked />
+      </section>
+    );
   }
   return (
     <section className="card space-y-4 p-5">
-      <h2 className="text-heading">Close Enough</h2>
-      <GameRule text={GAME_RULES.estimate} />
+      <h2 className="text-heading">{nearest ? 'Guess the Nearest' : 'Close Enough'}</h2>
+      <GameRule text={nearest ? GAME_RULES.guess_nearest : GAME_RULES.estimate} />
       <p className="text-body">{estimate.prompt}</p>
       {game.mode === 'solo' && (
         <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
-          Within ±{estimate.tolerance} {estimate.unit}
+          Within ±{estimate.tolerance} {estimate.unit === 'year' ? 'years' : estimate.unit}
         </p>
       )}
       {estimate.hint && (
@@ -968,17 +1002,21 @@ function EstimateGame({
         <span className="text-meta">Your guess</span>
         <div className="mt-2 flex items-center gap-2">
           <input
-            inputMode="decimal"
+            inputMode={allowsDecimal ? 'decimal' : 'numeric'}
             value={value}
             onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submit();
+            }}
             className="w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3"
-            aria-label="Estimate guess"
+            aria-label={nearest ? 'Guess the nearest number' : 'Estimate guess'}
+            disabled={pending}
           />
-          <span className="chip shrink-0" style={{ background: '#f4f4f5', color: '#18181b' }}>{estimate.unit}</span>
+          <span className="chip shrink-0" style={{ background: '#f4f4f5', color: '#18181b' }}>{estimate.unit === 'year' ? 'year' : estimate.unit}</span>
         </div>
       </label>
-      <button onClick={submit} className="btn btn-primary w-full">
-        Submit
+      <button onClick={submit} className="btn btn-primary w-full" disabled={pending || !Number.isFinite(Number(value)) || value.trim() === ''}>
+        {pending ? 'Submitting…' : 'Submit'}
       </button>
     </section>
   );
@@ -987,9 +1025,11 @@ function EstimateGame({
 export function EstimateRevealBar({
   reveal,
   feedback,
+  title = 'Close Enough',
 }: {
   reveal: NonNullable<NonNullable<PlayerPrompt['miniGame']>['estimateReveal']>;
   feedback?: AnswerFeedback;
+  title?: string;
 }) {
   const guesses = reveal.markers.map((m) => m.guess);
   const min = Math.min(reveal.answer - reveal.tolerance * 3, ...guesses, reveal.answer);
@@ -998,12 +1038,19 @@ export function EstimateRevealBar({
   const pct = (n: number) => `${((n - min) / span) * 100}%`;
   const offBy = Math.abs(reveal.guess - reveal.answer);
   const tone = feedback?.tone ?? (offBy <= reveal.tolerance ? 'good' : offBy <= reveal.tolerance * 2 ? 'close' : 'bad');
+  const winners = reveal.markers.filter((marker) => marker.winner);
   return (
     <section className="card space-y-4 p-5">
-      <h2 className="text-heading">Close Enough</h2>
+      <h2 className="text-heading">{title}</h2>
+      {reveal.prompt && <p className="text-body">{reveal.prompt}</p>}
       <span className="chip" style={toneStyle(tone)}>
         {feedback?.message ?? `Answer: ${reveal.answer} ${reveal.unit} — You guessed ${reveal.guess} ${reveal.unit} (off by ${Number(offBy.toFixed(3))} ${reveal.unit})`}
       </span>
+      {winners.length > 0 && (
+        <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#fef08a', color: '#713f12' }}>
+          Closest: {winners.map((winner) => winner.name).join(' & ')}
+        </p>
+      )}
       <div className="estimate-bar relative h-12 rounded-full bg-zinc-100">
         <div
           className="absolute top-2 h-8 rounded-full"
@@ -1025,9 +1072,18 @@ export function EstimateRevealBar({
           </div>
         ))}
       </div>
-      <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
-        You guessed {reveal.guess} {reveal.unit}
-      </p>
+      <ul className="grid gap-2">
+        {reveal.markers.map((marker) => (
+          <li
+            key={marker.id}
+            className="rounded-xl px-3 py-2 text-body"
+            style={{ background: marker.winner ? '#fef08a' : '#f4f4f5', color: '#18181b' }}
+          >
+            <strong>{marker.rank != null ? `#${marker.rank} ` : ''}{marker.name}</strong>
+            {` · ${marker.guess} ${reveal.unit} · off by ${Number((marker.offBy ?? Math.abs(marker.guess - reveal.answer)).toFixed(3))} ${reveal.unit}`}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -1429,31 +1485,41 @@ function CardHigherLowerGame({
   state: NonNullable<PlayerPrompt['miniGame']>['cardHigherLower'];
 }) {
   const game = state!;
-  const seconds = useSeconds(game.turnEndsAt);
+  const seconds = useSeconds(game.flipEndsAt);
+  const shown = game.phase === 'reveal' && game.next ? game.next : game.face;
+  const red = shown.suit === 'hearts' || shown.suit === 'diamonds';
+  const lastFlip = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${game.phase}:${game.flipNumber}:${game.next?.label ?? ''}`;
+    if (game.phase === 'reveal' && lastFlip.current !== key) {
+      gameSounds.cardFlip();
+      if (game.lastResult === 'win' || game.lastResult === 'push') gameSounds.cardCorrect();
+      else if (game.lastResult === 'lose' || game.lastResult === 'miss') gameSounds.cardWrong();
+    }
+    lastFlip.current = key;
+  }, [game.phase, game.flipNumber, game.next?.label, game.lastResult]);
   const guess = (cardGuess: 'higher' | 'lower') => {
-    if (!game.yourTurn || game.loserId) return;
+    if (game.phase !== 'answer' || game.locked) return;
     socket.emit('player:minigame', { gameId, cardGuess });
   };
-  const red = game.face.suit === 'hearts' || game.face.suit === 'diamonds';
   return (
-    <section className="card space-y-3 p-5">
+    <section className="card space-y-2 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-heading">Card Higher or Lower</h2>
-        {!game.loserId && <span className="chip">{seconds}s</span>}
+        <h2 className="text-heading">Higher or Lower</h2>
+        {game.phase === 'answer' && <span className="chip">{seconds}s</span>}
       </div>
-      <div
-        className="mx-auto flex h-36 w-28 flex-col items-center justify-center rounded-2xl border border-zinc-200 text-display"
-        style={{ color: red ? '#b91c1c' : '#18181b', background: '#fff' }}
-      >
-        {game.face.label}
+      <p className="text-meta text-center">Card {game.flipNumber} / {game.flipCount} · {game.rankHint}</p>
+      <div className={`playing-card playing-card-phone mx-auto ${game.phase === 'reveal' ? 'is-flipped' : ''}`} style={{ color: red ? '#b91c1c' : '#18181b' }}>
+        <span>{shown.label}</span>
       </div>
-      <p className="text-body text-center">{game.resultMessage ?? (game.yourTurn ? (game.target ? `Reach ${game.target} in a row` : 'Will the next card be higher or lower?') : 'Wait for your turn')}</p>
+      <p className="text-body text-center" role="status">{game.resultMessage ?? 'Will the next card be higher or lower?'}</p>
+      <p className="text-meta text-center">Score {game.yourScore}</p>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('higher')} className="btn btn-primary py-5">
-          Higher
+        <button type="button" disabled={game.phase !== 'answer' || game.locked} onClick={() => guess('higher')} className="btn btn-primary py-5 text-heading">
+          HIGHER
         </button>
-        <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('lower')} className="btn btn-ghost py-5">
-          Lower
+        <button type="button" disabled={game.phase !== 'answer' || game.locked} onClick={() => guess('lower')} className="btn btn-ghost py-5 text-heading">
+          LOWER
         </button>
       </div>
     </section>
