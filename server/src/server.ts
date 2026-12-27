@@ -6,7 +6,7 @@ import { Server, type Socket } from 'socket.io';
 import type { Avatar, PublicRoomState } from '../../shared/types.ts';
 import { decodePhotoAvatar, generateRoomCode, GameRoom, isValidAvatar } from './game/stateMachine.ts';
 import { detectLanIPv4, joinUrlForRoom, listLanCandidates, resolveJoinBaseUrl, type HeaderBag } from './network.ts';
-import { loadSnapshots, saveSnapshots, saveSnapshotsAsync } from './persist.ts';
+import { flushSnapshots, loadSnapshots, queueSnapshots } from './persist.ts';
 import type { ClientToServerEvents, MiniGameSubmitPayload, ServerToClientEvents } from './types/events.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -64,6 +64,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     }
   }
 
+  const roomList = () => [...rooms.values()];
+
   function persist(): void {
     if (!persistEnabled) return;
     persistDirty = false;
@@ -71,7 +73,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       clearTimeout(persistTimer);
       persistTimer = null;
     }
-    saveSnapshots([...rooms.values()]);
+    queueSnapshots(roomList);
   }
 
   function persistSoon(): void {
@@ -82,7 +84,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       persistTimer = null;
       if (!persistDirty) return;
       persistDirty = false;
-      void saveSnapshotsAsync([...rooms.values()]);
+      queueSnapshots(roomList);
     }, PERSIST_DEBOUNCE_MS);
   }
 
@@ -198,8 +200,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     }, TAP_BROADCAST_MS));
   }
 
-  function getRoom(code: string): GameRoom | undefined {
-    return rooms.get(code.toUpperCase());
+  function getRoom(code: unknown): GameRoom | undefined {
+    return typeof code === 'string' ? rooms.get(code.toUpperCase()) : undefined;
   }
 
   function connectedCount(roomCode: string): number {
@@ -627,6 +629,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       persistTimer = null;
     }
     if (persistDirty) persist();
+    await flushSnapshots();
     for (const timer of emitTimers.values()) clearTimeout(timer);
     emitTimers.clear();
     io.close();

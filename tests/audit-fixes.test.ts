@@ -215,7 +215,15 @@ describe('audit server safety', () => {
     const restoredHref = restored.server.rooms.get(roomCode)?.toPublicState().players[0]?.avatar;
     expect(restoredHref && restoredHref.type === 'photo' ? restoredHref.dataUrl.startsWith('data:') : true).toBe(false);
     fs.rmSync(snapshotPath, { force: true });
-    fs.rmSync(`${snapshotPath}.tmp`, { force: true });
+    fs.rmSync(path.join(path.dirname(snapshotPath), 'avatars'), { recursive: true, force: true });
+  });
+
+  it('answers a join without a room code with a clean error', async () => {
+    const { port } = await start();
+    const phone = await connect(port);
+    sockets.push(phone);
+    const ack = await emitAck<{ ok: boolean; message?: string }>(phone, 'player:join', { name: 'Alex' });
+    expect(ack).toEqual({ ok: false, message: 'Room not found' });
   });
 
   it('caps room creation and prunes finished or idle rooms', async () => {
