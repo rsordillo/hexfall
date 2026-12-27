@@ -54,6 +54,17 @@ describe('snapshot persistence', () => {
     expect(loadSnapshots(undefined, dir).map((room) => room.roomCode)).toEqual(['TWO']);
     expect(fs.readdirSync(path.join(dir, 'avatars'))).toHaveLength(0);
     expect(fs.readdirSync(dir).filter((file) => file.endsWith('.tmp'))).toHaveLength(0);
+    expect(fs.readdirSync(path.join(dir, 'avatars')).filter((file) => file.endsWith('.tmp'))).toHaveLength(0);
+  });
+
+  it('clears temp files left by a crashed save when the server starts', async () => {
+    queueSnapshots(() => [photoRoom()], dir);
+    await flushSnapshots();
+    fs.writeFileSync(path.join(dir, 'hexfall-snapshot.json.1.1.tmp'), 'partial');
+    fs.writeFileSync(path.join(dir, 'avatars', 'abc.1.2.tmp'), 'partial');
+    expect(loadSnapshots(undefined, dir)).toHaveLength(1);
+    expect(fs.readdirSync(dir).filter((file) => file.endsWith('.tmp'))).toHaveLength(0);
+    expect(fs.readdirSync(path.join(dir, 'avatars')).filter((file) => file.endsWith('.tmp'))).toHaveLength(0);
   });
 
   it('still loads snapshots written before photos were split out', () => {

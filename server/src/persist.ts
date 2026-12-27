@@ -48,8 +48,22 @@ async function writeSnapshot(rooms: GameRoom[], dir: string): Promise<void> {
 
 async function writeAtomic(file: string, data: string): Promise<void> {
   const tmp = `${file}.${process.pid}.${++tmpSeq}.tmp`;
-  await fs.promises.writeFile(tmp, data, 'utf8');
-  await fs.promises.rename(tmp, file);
+  try {
+    await fs.promises.writeFile(tmp, data, 'utf8');
+    await fs.promises.rename(tmp, file);
+  } catch (err) {
+    await fs.promises.rm(tmp, { force: true });
+    throw err;
+  }
+}
+
+function clearStaleTemps(dir: string): void {
+  for (const folder of [dir, path.join(dir, 'avatars')]) {
+    if (!fs.existsSync(folder)) continue;
+    for (const file of fs.readdirSync(folder)) {
+      if (file.endsWith('.tmp')) fs.rmSync(path.join(folder, file), { force: true });
+    }
+  }
 }
 
 let pending: { rooms: () => GameRoom[]; dir: string } | null = null;
@@ -78,6 +92,7 @@ export async function flushSnapshots(): Promise<void> {
 
 export function loadSnapshots(timerScale?: number, dir = DATA_DIR): GameRoom[] {
   try {
+    clearStaleTemps(dir);
     const file = path.join(dir, SNAPSHOT_FILE);
     if (!fs.existsSync(file)) return [];
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'), (_key, value) => {
