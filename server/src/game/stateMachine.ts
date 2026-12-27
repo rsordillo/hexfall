@@ -182,15 +182,26 @@ export const AVATAR_MAX_BYTES = 160 * 1024;
 export const AVATAR_MAX_DATA_URL_CHARS = 240_000;
 export const DISCONNECT_GRACE_MS = 10_000;
 
+export const PRECISION_MS = 20_000;
+export const TRIVIA_MS = 25_000;
+export const ESTIMATE_MS = 18_000;
+export const MATH_MS = 22_000;
+export const MATH_EDGE_MS = 26_000;
+export const HIGHER_LOWER_MS = 20_000;
+export const BOARD_GAME_MS = 108_000;
+export const REACTION_MS = 20_000;
+export const HOT_POTATO_MS = 25_000;
+export const FALLBACK_MINIGAME_MS = 15_000;
+
 const BASE_TIMERS: Record<Phase, number> = {
   LOBBY: LOBBY_COUNTDOWN_MS,
-  ROLE_REVEAL: 10000,
-  MOVEMENT: 20000,
-  REVEAL_AND_BOX: 12000,
-  ENCOUNTER_DECISION: 18000,
-  MINIGAMES_AND_BOXES: 28000,
-  ROUND_SUMMARY_AND_COLLAPSE: 8000,
-  NEXT_ROUND_READY: 30000,
+  ROLE_REVEAL: 12_000,
+  MOVEMENT: 25_000,
+  REVEAL_AND_BOX: 15_000,
+  ENCOUNTER_DECISION: 22_000,
+  MINIGAMES_AND_BOXES: 34_000,
+  ROUND_SUMMARY_AND_COLLAPSE: 10_000,
+  NEXT_ROUND_READY: 36_000,
   GAME_OVER: 0,
 };
 
@@ -615,7 +626,7 @@ export class GameRoom {
             delayMs: game.quickDraw.delayMs ?? 2000,
             goAt: game.quickDraw.goAt ?? (game.quickDraw as { drawAt?: number }).drawAt ?? game.playStartsAt ?? game.startedAt,
             endsAt: game.quickDraw.endsAt
-              ?? ((game.quickDraw.goAt ?? (game.quickDraw as { drawAt?: number }).drawAt ?? game.startedAt) + 10_000),
+              ?? ((game.quickDraw.goAt ?? (game.quickDraw as { drawAt?: number }).drawAt ?? game.startedAt) + QUICK_DRAW_SPRINT_MS),
             taps: Object.fromEntries(game.playerIds.map((id) => {
               const value = game.quickDraw!.taps?.[id];
               return [id, typeof value === 'number' && value > 0 ? value : 0];
@@ -1454,7 +1465,7 @@ export class GameRoom {
     if (!Number.isInteger(payload.triviaIndex) || payload.triviaIndex! < 0 || payload.triviaIndex! >= view.options.length) {
       throw new Error('Invalid quiz answer');
     }
-    const elapsed = clamp(roundMs(payload.elapsedMs ?? 12000), 0, 20000);
+    const elapsed = clamp(roundMs(payload.elapsedMs ?? TRIVIA_MS), 0, TRIVIA_MS);
     game.triviaElapsed[player.id] = (game.triviaElapsed[player.id] ?? 0) + elapsed;
     const correct = payload.triviaIndex === view.answer;
     if (correct) {
@@ -1522,7 +1533,7 @@ export class GameRoom {
   }
 
   private setBlindFeedback(game: MiniGameSession, player: InternalPlayer, elapsedMs: number): void {
-    const elapsed = clamp(roundMs(elapsedMs), 0, 20000);
+    const elapsed = clamp(roundMs(elapsedMs), 0, BLIND_DURATION_MS);
     const target = 7000;
     const off = Math.abs(elapsed - target);
     const tone = off <= 400 ? 'good' : off <= 1000 ? 'close' : 'bad';
@@ -2194,7 +2205,7 @@ export class GameRoom {
     if (typeof payload.mathIndex !== 'number' || payload.mathIndex < 0 || payload.mathIndex >= view.options.length) {
       throw new Error('Invalid math answer');
     }
-    const elapsed = clamp(roundMs(payload.elapsedMs ?? 18000), 0, 24000);
+    const elapsed = clamp(roundMs(payload.elapsedMs ?? MATH_MS), 0, MATH_EDGE_MS + 4_000);
     game.mathElapsed[player.id] = (game.mathElapsed[player.id] ?? 0) + elapsed;
     const correct = payload.mathIndex === view.answer;
     if (correct) {
@@ -2225,7 +2236,7 @@ export class GameRoom {
     if (payload.higherLowerPick !== 'left' && payload.higherLowerPick !== 'right') {
       throw new Error('Invalid comparison answer');
     }
-    const elapsed = clamp(roundMs(payload.elapsedMs ?? 16000), 0, 22000);
+    const elapsed = clamp(roundMs(payload.elapsedMs ?? HIGHER_LOWER_MS), 0, HIGHER_LOWER_MS + 6_000);
     game.higherLowerElapsed[player.id] = (game.higherLowerElapsed[player.id] ?? 0) + elapsed;
     const pickedIndex = payload.higherLowerPick === 'left' ? 0 : 1;
     const correctIndex = question.answer === 'left' ? 0 : 1;
@@ -2799,7 +2810,7 @@ export class GameRoom {
       this.phaseEndsAt = now + longest + Math.round(5000 * Math.max(this.timerScale, 0.35));
     }
     if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'tic_tac_toe' || g.kind === 'connect_four' || g.kind === 'card_higher_lower')) {
-      this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), Math.round(90000 * Math.max(this.timerScale, 0.35))));
+      this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), Math.round(BOARD_GAME_MS * Math.max(this.timerScale, 0.35))));
     }
     if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'split_or_steal')) {
       this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), this.scaledMs(SPLIT_OR_STEAL_MS) + this.revealMs()));
@@ -3984,22 +3995,22 @@ export class GameRoom {
       mode === 'solo' ? SOLO_MINI_GAME_KINDS.length : mode === 'brawl' || mode === 'ffa' ? BRAWL_MINI_GAME_KINDS.length : DUEL_MINI_GAME_KINDS.length,
     );
     const durationMs =
-      kind === 'precision' ? 16000
-        : kind === 'trivia' ? 20000
-          : kind === 'estimate' ? 15000
+      kind === 'precision' ? PRECISION_MS
+        : kind === 'trivia' ? TRIVIA_MS
+          : kind === 'estimate' ? ESTIMATE_MS
             : kind === 'blind' ? BLIND_DURATION_MS
               : kind === 'memory' ? MEMORY_DURATION_MS
-                : kind === 'math' ? (anyEdge ? 21000 : 18000)
-                  : kind === 'higher_lower' ? 16000
-                    : kind === 'tic_tac_toe' || kind === 'connect_four' || kind === 'card_higher_lower' ? 90000
+                : kind === 'math' ? (anyEdge ? MATH_EDGE_MS : MATH_MS)
+                  : kind === 'higher_lower' ? HIGHER_LOWER_MS
+                    : kind === 'tic_tac_toe' || kind === 'connect_four' || kind === 'card_higher_lower' ? BOARD_GAME_MS
                       : kind === 'split_or_steal' ? SPLIT_OR_STEAL_MS
                         : kind === 'rps' ? (RPS_THROW_MS + 1600) * RPS_MAX_ROUNDS
-                          : kind === 'reaction' ? 16000
+                          : kind === 'reaction' ? REACTION_MS
                             : kind === 'hex_tap' ? HEX_TAP_MS + 2500
                               : kind === 'quick_draw' ? QUICK_DRAW_DURATION_MS
-                                : kind === 'hot_potato' ? 20000
+                                : kind === 'hot_potato' ? HOT_POTATO_MS
                                   : kind === 'speed_tap' ? SPEED_TAP_MS + 1500
-                                    : 12000;
+                                    : FALLBACK_MINIGAME_MS;
     const readyMs = this.presentationPacing ? this.scaledMs(TAP_TO_START_MS) : 0;
     const readyEndsAt = now + readyMs;
     const seatedIds = [...playerIds].sort();
@@ -4331,18 +4342,18 @@ export class GameRoom {
     }
     if (game.kind === 'trivia') {
       const view = game.triviaView[player.id];
-      const elapsed = clamp(roundMs(payload.elapsedMs ?? 12000), 0, 20000);
+      const elapsed = clamp(roundMs(payload.elapsedMs ?? TRIVIA_MS), 0, TRIVIA_MS);
       if (!view || payload.triviaIndex !== view.answer) return 0;
       return 100000 - elapsed;
     }
     if (game.kind === 'blind') {
-      const elapsed = clamp(roundMs(payload.elapsedMs ?? 0), 0, 20000);
+      const elapsed = clamp(roundMs(payload.elapsedMs ?? 0), 0, BLIND_DURATION_MS);
       const buffer = player.usedEdgeThisGame ? 250 : 0;
       const delta = Math.max(0, Math.abs(elapsed - 7000) - buffer);
       return 10000 - delta;
     }
     if (payload.falseStart) return -1;
-    const reaction = clamp(roundMs(payload.reactionMs ?? 5000), 0, 8000);
+    const reaction = clamp(roundMs(payload.reactionMs ?? 5000), 0, 10_000);
     return 10000 - reaction;
   }
 
@@ -4479,14 +4490,14 @@ export class GameRoom {
     const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id] || game.hexTap?.tapped[id]?.length || (game.quickDraw && ((game.quickDraw.taps[id] ?? 0) > 0 || (game.quickDraw.penalties[id] ?? 0) > 0));
     if (!attempted) (game.noShows ??= []).push(id);
     if (game.kind === 'trivia') {
-      game.results[id] = (game.triviaCorrect[id] ?? 0) * 1_000_000 - (game.triviaElapsed[id] ?? 20000);
+      game.results[id] = (game.triviaCorrect[id] ?? 0) * 1_000_000 - (game.triviaElapsed[id] ?? TRIVIA_MS);
     } else if (game.kind === 'memory') {
       const correct = game.memoryCorrect[id] ?? 0;
       game.results[id] = correct > 0 ? correct * 1_000_000 - (game.memoryElapsed[id] ?? MEMORY_DURATION_MS) : game.mode === 'solo' ? -9999 : -5000;
     } else if (game.kind === 'math') {
-      game.results[id] = (game.mathCorrect[id] ?? 0) * 1_000_000 - (game.mathElapsed[id] ?? 18000);
+      game.results[id] = (game.mathCorrect[id] ?? 0) * 1_000_000 - (game.mathElapsed[id] ?? MATH_MS);
     } else if (game.kind === 'higher_lower') {
-      game.results[id] = (game.higherLowerCorrect[id] ?? 0) * 1_000_000 - (game.higherLowerElapsed[id] ?? 16000);
+      game.results[id] = (game.higherLowerCorrect[id] ?? 0) * 1_000_000 - (game.higherLowerElapsed[id] ?? HIGHER_LOWER_MS);
     } else if (game.kind === 'hex_tap') {
       game.results[id] = game.hexTap?.scores[id] ?? (game.mode === 'solo' ? -9999 : -5000);
     } else if (game.kind === 'quick_draw') {
