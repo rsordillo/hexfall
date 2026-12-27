@@ -21,6 +21,7 @@ import type {
   PublicRoomState,
   ResourceKind,
   Resources,
+  MatchStatCounters,
   RoundChange,
   RoundWashup,
   Role,
@@ -29,8 +30,16 @@ import type {
   StateSyncPayload,
   Inventory,
   DuelCard,
+  PlayerMatchStats,
 } from '../../../shared/types.ts';
 import { PRESET_AVATARS, TILE_LABELS } from '../../../shared/types.ts';
+import {
+  emptyMatchStatCounters,
+  encounterTotals,
+  matchStatusFor,
+  normalizeMatchStatCounters,
+  roundsSurvivedFor,
+} from '../../../shared/playerStats.ts';
 import { roundMs } from '../../../shared/ms.ts';
 import {
   crackingDropCount,
@@ -234,6 +243,7 @@ export interface InternalPlayer {
   isBot: boolean;
   ageBracket: AgeBracket;
   onboarded: boolean;
+  matchStats: MatchStatCounters;
 }
 
 export interface PendingPoison {
@@ -419,6 +429,7 @@ export interface RoomSnapshot {
   showdown: boolean;
   showdownStarted: boolean;
   clues: MurderClue[];
+  matchId?: string | null;
 }
 
 export interface PendingDuel {
@@ -527,6 +538,7 @@ export class GameRoom {
   showdown = false;
   showdownStarted = false;
   clues: MurderClue[] = [];
+  matchId: string | null = null;
   joinUrl = '';
   lanCandidates: string[] = [];
   lastActivityAt = Date.now();
@@ -576,6 +588,7 @@ export class GameRoom {
       duelTargetId: p.duelTargetId ?? null,
       duelSkipped: Boolean(p.duelSkipped),
       duelResponded: Boolean(p.duelResponded),
+      matchStats: normalizeMatchStatCounters(p.matchStats),
     }));
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
     room.usedHigherLowerIds = new Set(snap.usedHigherLowerIds ?? []);
@@ -595,6 +608,7 @@ export class GameRoom {
     room.showdown = Boolean(snap.showdown);
     room.showdownStarted = Boolean(snap.showdownStarted);
     room.clues = [...(snap.clues ?? [])];
+    room.matchId = snap.matchId ?? null;
     room.murdererId = snap.murdererId;
     room.pendingPoisons = snap.pendingPoisons;
     room.poisonCooldownUntilRound = snap.poisonCooldownUntilRound;
@@ -695,6 +709,7 @@ export class GameRoom {
       showdown: this.showdown,
       showdownStarted: this.showdownStarted,
       clues: this.clues,
+      matchId: this.matchId,
     };
   }
 
@@ -792,6 +807,7 @@ export class GameRoom {
       isBot: false,
       ageBracket,
       onboarded: false,
+      matchStats: emptyMatchStatCounters(),
     };
     this.players.push(player);
     this.onLobbyRosterChanged(now);
@@ -859,6 +875,7 @@ export class GameRoom {
     player.isAlive = false;
     player.lives = 0;
     player.connected = false;
+    player.matchStats.eliminatedRound = this.round;
     this.clearPlayerMystery(player);
   }
 
@@ -912,6 +929,7 @@ export class GameRoom {
     this.roundChanges = {};
     this.centreClash = 0;
     this.winnerId = null;
+    this.matchId = null;
     this.usedTriviaIds = new Set();
     this.usedEstimateIds = new Set();
     this.usedHigherLowerIds = new Set();
@@ -959,6 +977,7 @@ export class GameRoom {
       usedEdgeThisGame: false,
       ageBracket: p.ageBracket,
       onboarded: true,
+      matchStats: emptyMatchStatCounters(),
     }));
     this.startLobbyCountdown(Date.now());
   }
@@ -1009,7 +1028,9 @@ export class GameRoom {
       p.mysteryOutcome = null;
       p.mysteryKind = null;
       p.mysteryReward = null;
+      p.matchStats = emptyMatchStatCounters();
     });
+    this.matchId = randomUUID();
     const murderer = this.rng.pick(this.players);
     murderer.role = 'MURDERER';
     this.murdererId = murderer.id;
@@ -1119,6 +1140,7 @@ export class GameRoom {
       player.shields = 1;
       player.shieldArmed = true;
       player.inventory.shield = 1;
+      player.matchStats.itemsCrafted += 1;
       return;
     }
     if (item === 'medkit') {
@@ -1126,6 +1148,7 @@ export class GameRoom {
       if (player.resources.food < 2 || player.resources.wood < 1) throw new Error('Need 2 Food and 1 Wood');
       player.resources.food -= 2;
       player.resources.wood -= 1;
+      player.matchStats.itemsCrafted += 1;
       this.restoreLife(player);
       return;
     }
@@ -1169,6 +1192,7 @@ export class GameRoom {
     const target = this.playerById(targetId);
     if (!target || !target.isAlive || target.id === accuser.id) throw new Error('Invalid accusation target');
     accuser.accusationUsed = true;
+    accuser.matchStats.accusation = 'pending';
     this.pendingAccusations.push({ accuserId: accuser.id, targetId: target.id });
     this.maybeAdvance(now);
   }
@@ -1212,6 +1236,7 @@ export class GameRoom {
     if (!targets.some((p) => p.id === targetId)) throw new Error('Target is not on your hex');
     murderer.poisonTargetId = targetId;
     murderer.poisonDecided = true;
+    murderer.matchStats.poisonsPlaced += 1;
     this.maybeAdvance(now);
   }
 
@@ -2685,6 +2710,7 @@ export class GameRoom {
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
       lobbyWaitingForPlayers: this.phase === 'LOBBY' && this.players.length < MIN_PLAYERS,
+      matchId: this.matchId,
     };
   }
 
@@ -2712,7 +2738,123 @@ export class GameRoom {
       submittedPoison: player.poisonDecided,
       submittedMiniGame: player.miniGameSubmitted,
       miniGameAnswerReceived: this.playerAnswerReceived(player),
+      matchStats: this.toPrivateMatchStats(player),
     };
+  }
+
+  private toPrivateMatchStats(player: InternalPlayer): PlayerMatchStats {
+    const counters = normalizeMatchStatCounters(player.matchStats);
+    const totals = encounterTotals(counters);
+    const won = this.phase === 'GAME_OVER' && this.winnerId === player.id;
+    const stats: PlayerMatchStats = {
+      roundsSurvived: roundsSurvivedFor({
+        phase: this.phase,
+        round: this.round,
+        isAlive: player.isAlive,
+        eliminatedRound: counters.eliminatedRound,
+      }),
+      lives: player.lives,
+      maxLives: this.showdown ? SHOWDOWN_MAX_LIVES : MAX_LIVES,
+      isAlive: player.isAlive,
+      status: matchStatusFor({ phase: this.phase, isAlive: player.isAlive, won }),
+      encountersPlayed: totals.played,
+      encountersWon: totals.won,
+      duels: { ...counters.duels },
+      brawls: { ...counters.brawls },
+      mystery: { ...counters.mystery },
+      resourcesGathered: { ...counters.resourcesGathered },
+      itemsCrafted: counters.itemsCrafted,
+      accusation: counters.accusation,
+      finishPlace: this.finishPlaceFor(player.id),
+      won,
+    };
+    if (player.role === 'MURDERER' && this.phase !== 'LOBBY') {
+      stats.poisonsPlaced = counters.poisonsPlaced;
+      stats.poisonsLanded = counters.poisonsLanded;
+    }
+    return stats;
+  }
+
+  private finishPlaceFor(playerId: string): number | null {
+    if (this.phase !== 'GAME_OVER') return null;
+    const ranked = [...this.players].sort((a, b) => {
+      if (this.winnerId) {
+        if (a.id === this.winnerId) return -1;
+        if (b.id === this.winnerId) return 1;
+      }
+      if (a.isAlive !== b.isAlive) return Number(b.isAlive) - Number(a.isAlive);
+      const aRounds = roundsSurvivedFor({
+        phase: this.phase,
+        round: this.round,
+        isAlive: a.isAlive,
+        eliminatedRound: a.matchStats?.eliminatedRound ?? null,
+      });
+      const bRounds = roundsSurvivedFor({
+        phase: this.phase,
+        round: this.round,
+        isAlive: b.isAlive,
+        eliminatedRound: b.matchStats?.eliminatedRound ?? null,
+      });
+      if (bRounds !== aRounds) return bRounds - aRounds;
+      if (b.lives !== a.lives) return b.lives - a.lives;
+      const aRes = a.resources.wood + a.resources.food + a.resources.iron;
+      const bRes = b.resources.wood + b.resources.food + b.resources.iron;
+      if (bRes !== aRes) return bRes - aRes;
+      return a.name.localeCompare(b.name);
+    });
+    const index = ranked.findIndex((player) => player.id === playerId);
+    return index >= 0 ? index + 1 : null;
+  }
+
+  private recordContestStats(
+    game: MiniGameSession,
+    result: {
+      clash: number | null;
+      losers: InternalPlayer[];
+      drawn: boolean;
+      bothLose: boolean;
+      duelWinnerId: string | null;
+      solo: InternalPlayer | undefined;
+      passed: boolean;
+      eligible: InternalPlayer[];
+      first: InternalPlayer | undefined;
+      compare: (a: string, b: string) => number;
+      noShow: (id: string) => boolean;
+    },
+  ): void {
+    if (game.mode === 'solo') {
+      const solo = result.solo;
+      if (!solo) return;
+      solo.matchStats.mystery.played += 1;
+      if (result.passed) solo.matchStats.mystery.won += 1;
+      return;
+    }
+    const bucket = game.mode === '1v1' ? 'duels' : 'brawls';
+    for (const player of result.eligible) {
+      player.matchStats[bucket].played += 1;
+      if (this.contestWon(player, result)) player.matchStats[bucket].won += 1;
+    }
+  }
+
+  private contestWon(
+    player: InternalPlayer,
+    result: {
+      clash: number | null;
+      losers: InternalPlayer[];
+      drawn: boolean;
+      bothLose: boolean;
+      duelWinnerId: string | null;
+      first: InternalPlayer | undefined;
+      compare: (a: string, b: string) => number;
+      noShow: (id: string) => boolean;
+    },
+  ): boolean {
+    if (result.drawn || result.bothLose) return false;
+    if (result.losers.includes(player)) return false;
+    if (result.duelWinnerId) return player.id === result.duelWinnerId;
+    if (result.clash !== null) return true;
+    if (result.noShow(player.id) || !result.first) return false;
+    return result.compare(result.first.id, player.id) === 0;
   }
 
   syncFor(playerId: string | null, youAreHost: boolean, now = Date.now()): StateSyncPayload {
@@ -2921,6 +3063,7 @@ export class GameRoom {
           p.resources.wood -= 1;
           p.resources.food -= 1;
           p.resources.iron -= 1;
+          p.matchStats.itemsCrafted += 1;
         }
       }
       p.doubleMoveArmed = false;
@@ -2942,9 +3085,18 @@ export class GameRoom {
       if (!hex || hex.revealed) continue;
       hex.revealed = true;
       for (const p of group) {
-        if (hex.tile === 'wood') p.resources.wood += 1;
-        if (hex.tile === 'food') p.resources.food += 1;
-        if (hex.tile === 'iron') p.resources.iron += 1;
+        if (hex.tile === 'wood') {
+          p.resources.wood += 1;
+          p.matchStats.resourcesGathered.wood += 1;
+        }
+        if (hex.tile === 'food') {
+          p.resources.food += 1;
+          p.matchStats.resourcesGathered.food += 1;
+        }
+        if (hex.tile === 'iron') {
+          p.resources.iron += 1;
+          p.matchStats.resourcesGathered.iron += 1;
+        }
       }
     }
   }
@@ -3054,12 +3206,16 @@ export class GameRoom {
       const target = this.playerById(accusation.targetId);
       if (!accuser || !target) continue;
       if (target.id === this.murdererId) {
+        accuser.matchStats.accusation = 'correct';
         if (accuser.isAlive) this.restoreLife(accuser);
         if (target.isAlive) {
           this.applyLifeLoss(target, 'accusation', null, false, feed);
         }
-      } else if (accuser.isAlive) {
-        this.applyLifeLoss(accuser, 'accusation', null, false, feed);
+      } else {
+        accuser.matchStats.accusation = 'wrong';
+        if (accuser.isAlive) {
+          this.applyLifeLoss(accuser, 'accusation', null, false, feed);
+        }
       }
     }
     this.pendingAccusations = [];
@@ -3072,6 +3228,8 @@ export class GameRoom {
       const target = this.playerById(poison.targetId);
       if (!target?.isAlive) continue;
       this.applyMurder(target, poison.q, poison.r, feed);
+      const murderer = this.playerById(poison.murdererId);
+      if (murderer) murderer.matchStats.poisonsLanded += 1;
     }
 
     this.damageFeed.push(...feed);
@@ -3159,6 +3317,7 @@ export class GameRoom {
       if (passed) {
         const hex = this.map.find((h) => h.q === solo.q && h.r === solo.r);
         const gained = grantHexMysteryReward(solo.resources, hex?.tile ?? null, this.rng);
+        solo.matchStats.resourcesGathered[gained] += 1;
         solo.mysteryOutcome = 'win';
         solo.mysteryReward = gained;
         feed.push(this.event('info', `${solo.name} won a Mystery Game and earned ${rewardLabel(gained)}.`));
@@ -3199,6 +3358,20 @@ export class GameRoom {
         }
       }
     }
+
+    this.recordContestStats(game, {
+      clash,
+      losers,
+      drawn,
+      bothLose,
+      duelWinnerId,
+      solo,
+      passed,
+      eligible,
+      first,
+      compare,
+      noShow,
+    });
 
     let rank = 0;
     return {
@@ -4543,6 +4716,7 @@ export class GameRoom {
     });
     if (player.lives <= 0) {
       player.isAlive = false;
+      player.matchStats.eliminatedRound = this.round;
       this.clearPlayerMystery(player);
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
@@ -4572,6 +4746,7 @@ export class GameRoom {
     if (text !== null) feed.push(this.event(kind, text));
     if (player.lives <= 0) {
       player.isAlive = false;
+      player.matchStats.eliminatedRound = this.round;
       this.clearPlayerMystery(player);
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
