@@ -187,7 +187,7 @@ try {
       if (kind === 'precision' || kind === 'speed_tap') {
         if (index === 0) {
           await phone.getByRole('button', { name: 'Tap to Start', exact: true }).click();
-          if (kind === 'precision') await phone.getByRole('button', { name: 'Stop', exact: true }).click();
+          if (kind === 'precision') await phone.getByRole('button', { name: 'Stop', exact: true }).click({ timeout: 4000 });
           else {
             await phone.getByRole('button', { name: 'TAP!', exact: true }).click();
             await phone.getByRole('button', { name: 'TAP!', exact: true }).click();

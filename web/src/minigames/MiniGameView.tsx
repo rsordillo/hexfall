@@ -42,7 +42,9 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
   const [holdFeedback, setHoldFeedback] = useState(Boolean(feedback));
   const seenSeq = useRef(0);
   const startKey = game ? `hexfall.start.${game.id}` : '';
-  const [started, setStarted] = useState(() => Boolean(game && (sessionStorage.getItem(startKey) === '1' || serverNow >= game.playStartsAt)));
+  const [ready, setReady] = useState(() => Boolean(game && (sessionStorage.getItem(startKey) === '1' || serverNow >= game.playStartsAt)));
+  const clock = useRef({ serverNow, at: performance.now() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
   const [now, setNow] = useState(serverNow);
 
   useEffect(() => {
@@ -55,17 +57,17 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
   }, [feedback, game?.kind]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 200);
+    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 200);
     return () => window.clearInterval(id);
   }, []);
 
   useEffect(() => {
-    if (!game || started) return;
-    if (now >= game.playStartsAt || now >= game.readyEndsAt) {
+    if (!game || ready) return;
+    if (now >= game.readyEndsAt) {
       sessionStorage.setItem(startKey, '1');
-      setStarted(true);
+      setReady(true);
     }
-  }, [game, now, startKey, started]);
+  }, [game, now, startKey, ready]);
 
   if (!game) {
     return (
@@ -75,19 +77,27 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
       </section>
     );
   }
-  if (!started && now < game.playStartsAt) {
-    const seconds = Math.max(0, Math.ceil((game.readyEndsAt - now) / 1000));
+  if (now < game.playStartsAt) {
+    if (!ready) {
+      const seconds = Math.max(0, Math.ceil((game.readyEndsAt - now) / 1000));
+      return (
+        <StartGate
+          title={game.title || GAME_TITLES[game.kind]}
+          rule={game.rules || GAME_RULES[game.kind]}
+          seconds={seconds}
+          onStart={() => {
+            sessionStorage.setItem(startKey, '1');
+            setReady(true);
+            socket.emit('player:minigame', { gameId: game.id, tapToStart: true });
+          }}
+        />
+      );
+    }
     return (
-      <StartGate
-        title={game.title || GAME_TITLES[game.kind]}
-        rule={game.rules || GAME_RULES[game.kind]}
-        seconds={seconds}
-        onStart={() => {
-          sessionStorage.setItem(startKey, '1');
-          setStarted(true);
-          socket.emit('player:minigame', { gameId: game.id, tapToStart: true });
-        }}
-      />
+      <section className="card space-y-3 p-5">
+        <h2 className="text-heading">{game.title || GAME_TITLES[game.kind]}</h2>
+        <p className="text-body">Waiting for everyone to start…</p>
+      </section>
     );
   }
   if (feedback && game.kind !== 'estimate' && (holdFeedback || game.locked)) {

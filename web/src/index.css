@@ -200,7 +200,8 @@ button, input {
   .hex-cracking .hex-face,
   .hex-you-ring,
   .event-card,
-  .hex-move-trail {
+  .hex-move-trail,
+  .hot-potato-bomb {
     animation: none;
   }
 

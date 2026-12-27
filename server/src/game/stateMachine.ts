@@ -973,6 +973,7 @@ export class GameRoom {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Duel requests happen during Encounters');
     const player = this.requireLiving(playerId);
     if (!this.isSolo(player) || this.isSuddenDeath() || this.showdown) throw new Error('Only a lone player can request a duel');
+    if (this.acceptedDuelFor(player.id)) throw new Error('You are already in a duel');
     if (this.incomingDuel(player.id)) throw new Error('Respond to your duel challenge first');
     if (player.duelTargetId || player.duelSkipped) throw new Error('Duel choice already locked');
     const targets = this.duelRequestTargets(player);
@@ -992,6 +993,7 @@ export class GameRoom {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Duel requests happen during Encounters');
     const player = this.requireLiving(playerId);
     if (!this.isSolo(player)) throw new Error('Only a lone player can skip a duel request');
+    if (this.acceptedDuelFor(player.id)) throw new Error('You are already in a duel');
     if (this.incomingDuel(player.id)) throw new Error('Respond to your duel challenge first');
     player.duelSkipped = true;
     player.duelTargetId = null;
@@ -1067,7 +1069,18 @@ export class GameRoom {
     const quickDrawDeadline = game.quickDraw ? this.quickDrawDeadline(game.quickDraw) : Infinity;
     const deadline = Math.min(this.phaseEndsAt ?? Infinity, quickDrawDeadline,
       game.ticTacToe?.turnEndsAt ?? game.connectFour?.turnEndsAt ??
-      game.splitOrSteal?.endsAt ?? game.rps?.endsAt ?? Infinity);
+      game.splitOrSteal?.endsAt ?? game.rps?.endsAt ??
+      game.cardHigherLower?.turnEndsAt ?? game.hotPotato?.explodeAt ?? game.speedTap?.endsAt ?? Infinity);
+    if (game.kind === 'hot_potato' && game.hotPotato && now >= game.hotPotato.explodeAt) {
+      this.explodeHotPotato(game, now);
+      this.maybeAdvance(now);
+      throw new Error('The bomb already exploded');
+    }
+    if (game.kind === 'card_higher_lower' && game.cardHigherLower?.turnEndsAt && now >= game.cardHigherLower.turnEndsAt) {
+      this.applyCardGuess(game, null, now);
+      this.maybeAdvance(now);
+      throw new Error('Time is up');
+    }
     if (now >= deadline) throw new Error('Time is up');
     if (game.kind === 'trivia') {
       this.submitTriviaAnswer(game, player, payload, now);
@@ -1315,6 +1328,7 @@ export class GameRoom {
   private advanceTicTacToeTimeouts(now: number): boolean {
     let changed = false;
     for (const game of this.miniGames) {
+      if (now < game.playStartsAt) continue;
       const ttt = game.ticTacToe;
       if (game.kind !== 'tic_tac_toe' || !ttt || ttt.winnerId || ttt.draw || !ttt.turnPlayerId || !ttt.turnEndsAt) continue;
       if (now < ttt.turnEndsAt) continue;
@@ -1536,6 +1550,7 @@ export class GameRoom {
   private advanceNewGameTimeouts(now: number): boolean {
     let changed = false;
     for (const game of this.miniGames) {
+      if (now < game.playStartsAt) continue;
       if (game.kind === 'split_or_steal' && game.splitOrSteal && !game.splitOrSteal.revealed) {
         const state = game.splitOrSteal;
         if (state.endsAt && now >= state.endsAt) {
@@ -1641,6 +1656,10 @@ export class GameRoom {
   ): void {
     const state = game.hotPotato;
     if (!state || state.exploding) throw new Error('The bomb already exploded');
+    if (now >= state.explodeAt) {
+      this.explodeHotPotato(game, now);
+      throw new Error('The bomb already exploded');
+    }
     if (state.holderId !== player.id) throw new Error('You are not holding the bomb');
     if (!payload.hotPotatoPass || !game.playerIds.includes(payload.hotPotatoPass) || payload.hotPotatoPass === player.id) {
       throw new Error('Pass the bomb to another player');
@@ -1696,6 +1715,10 @@ export class GameRoom {
   ): void {
     const state = game.cardHigherLower;
     if (!state || state.loserId) throw new Error('Card Higher or Lower is over');
+    if (state.turnEndsAt && now >= state.turnEndsAt) {
+      this.applyCardGuess(game, null, now);
+      throw new Error('Time is up');
+    }
     if (state.turnPlayerId !== player.id) throw new Error('Not your turn');
     if (payload.cardGuess !== 'higher' && payload.cardGuess !== 'lower') throw new Error('Guess Higher or Lower');
     this.applyCardGuess(game, payload.cardGuess, now);
@@ -3183,6 +3206,9 @@ export class GameRoom {
           duelEndsAt: incoming.expiresAt,
         };
       }
+      if (this.acceptedDuelFor(player.id)) {
+        return { type: 'wait', message: 'Duel starting' };
+      }
       if (this.isSolo(player) && !this.isSuddenDeath() && !this.showdown) {
         return {
           type: 'duel_request',
@@ -3536,11 +3562,12 @@ export class GameRoom {
                                     : 12000;
     const readyMs = this.presentationPacing ? this.scaledMs(TAP_TO_START_MS) : 0;
     const readyEndsAt = now + readyMs;
+    const seatedIds = [...playerIds].sort();
     return {
       id: randomUUID(),
       kind,
       mode,
-      playerIds: [...playerIds].sort(),
+      playerIds: seatedIds,
       hex,
       trivia: triviaQuestions[0] ?? null,
       triviaQuestions,
@@ -3565,15 +3592,15 @@ export class GameRoom {
       higherLowerProgress: {},
       higherLowerCorrect: {},
       higherLowerElapsed: {},
-      ticTacToe: kind === 'tic_tac_toe' ? this.createTicTacToeState(playerIds, now) : null,
-      splitOrSteal: kind === 'split_or_steal' ? this.createSplitOrStealState(playerIds, now) : null,
-      connectFour: kind === 'connect_four' ? this.createConnectFourState(playerIds, now) : null,
-      rps: kind === 'rps' ? this.createRpsState(playerIds, now) : null,
-      hexTap: kind === 'hex_tap' ? this.createHexTapState(playerIds) : null,
-      quickDraw: kind === 'quick_draw' ? this.createQuickDrawState(playerIds, mode, now) : null,
-      hotPotato: kind === 'hot_potato' ? this.createHotPotatoState(playerIds, now) : null,
-      speedTap: kind === 'speed_tap' ? this.createSpeedTapState(playerIds, now) : null,
-      cardHigherLower: kind === 'card_higher_lower' ? this.createCardHigherLowerState(playerIds, now) : null,
+      ticTacToe: kind === 'tic_tac_toe' ? this.createTicTacToeState(seatedIds, readyEndsAt) : null,
+      splitOrSteal: kind === 'split_or_steal' ? this.createSplitOrStealState(seatedIds, readyEndsAt) : null,
+      connectFour: kind === 'connect_four' ? this.createConnectFourState(seatedIds, readyEndsAt) : null,
+      rps: kind === 'rps' ? this.createRpsState(seatedIds, readyEndsAt) : null,
+      hexTap: kind === 'hex_tap' ? this.createHexTapState(seatedIds) : null,
+      quickDraw: kind === 'quick_draw' ? this.createQuickDrawState(seatedIds, mode, readyEndsAt) : null,
+      hotPotato: kind === 'hot_potato' ? this.createHotPotatoState(seatedIds, readyEndsAt) : null,
+      speedTap: kind === 'speed_tap' ? this.createSpeedTapState(seatedIds, readyEndsAt) : null,
+      cardHigherLower: kind === 'card_higher_lower' ? this.createCardHigherLowerState(seatedIds, readyEndsAt) : null,
       reactionDelayMs: 2000 + this.rng.int(3000),
       startedAt: now,
       durationMs: Math.max(1500, Math.round(durationMs * Math.max(this.timerScale, 0.35))),
@@ -3593,7 +3620,7 @@ export class GameRoom {
     return {
       holderId: this.rng.pick(playerIds),
       fuseMs,
-      explodeAt: now + this.scaledMs(TAP_TO_START_MS) + this.scaledMs(fuseMs),
+      explodeAt: now + this.scaledMs(fuseMs),
       lastPassAt: 0,
       exploding: false,
       loserId: null,
@@ -3603,7 +3630,7 @@ export class GameRoom {
   private createSpeedTapState(playerIds: string[], now: number): NonNullable<MiniGameSession['speedTap']> {
     return {
       taps: Object.fromEntries(playerIds.map((id) => [id, 0])),
-      endsAt: now + this.scaledMs(TAP_TO_START_MS) + this.scaledMs(SPEED_TAP_MS),
+      endsAt: now + this.scaledMs(SPEED_TAP_MS),
     };
   }
 
@@ -3614,7 +3641,7 @@ export class GameRoom {
       deck,
       face,
       turnPlayerId: playerIds[0] ?? null,
-      turnEndsAt: now + this.scaledMs(TAP_TO_START_MS) + this.scaledMs(CARD_HL_TURN_MS),
+      turnEndsAt: now + this.scaledMs(CARD_HL_TURN_MS),
       turnIndex: 0,
       lastGuess: null,
       lastResult: null,

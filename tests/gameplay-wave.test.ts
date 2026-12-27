@@ -117,6 +117,55 @@ describe('gameplay wave', () => {
     expect(room.miniGames).toHaveLength(3);
   });
 
+  it('rejects a second duel request from a player who already accepted one', () => {
+    const room = loneTrio(47);
+    const [a, b, c] = room.players;
+    room.requestDuel(a!.id, b!.id);
+    room.respondDuel(b!.id, true);
+    expect(() => room.requestDuel(b!.id, c!.id)).toThrow(/already in a duel/);
+  });
+
+  it('explodes an overdue bomb before a late pass can move it', () => {
+    const { room, game } = forceBrawl('hot_potato');
+    const holder = game.hotPotato!.holderId;
+    const other = game.playerIds.find((id) => id !== holder)!;
+    expect(() => room.submitMinigame(holder, { gameId: game.id, hotPotatoPass: other }, game.hotPotato!.explodeAt)).toThrow(/exploded/);
+    expect(game.hotPotato!.loserId).toBe(holder);
+  });
+
+  it('times out a card turn before accepting a late guess', () => {
+    const { room, game } = forceBrawl('card_higher_lower');
+    const first = game.cardHigherLower!.turnPlayerId!;
+    expect(() => room.submitMinigame(first, { gameId: game.id, cardGuess: 'higher' }, game.cardHigherLower!.turnEndsAt!)).toThrow(/Time is up/);
+    expect(game.cardHigherLower!.loserId).toBe(first);
+  });
+
+  it('starts card turns from the sorted contest order', () => {
+    const { game } = forceBrawl('card_higher_lower');
+    expect(game.cardHigherLower!.turnPlayerId).toBe(game.playerIds[0]);
+  });
+
+  it('holds Quick Draw and RPS deadlines until the ready window ends', () => {
+    const room = new GameRoom({ roomCode: 'HOLD', seed: 12, presentationPacing: true });
+    for (const name of ['Alex', 'Blair', 'Casey']) {
+      const player = room.addPlayer(name, { type: 'emoji', value: '🦊' }, '19-35');
+      room.completeOnboarding(player.id);
+    }
+    room.startGame(1000);
+    room.expirePhase(8000);
+    readyAll(room, 8100);
+    for (const player of room.players) room.placePlayer(player.id, 0, 0);
+    stayAll(room, 8200);
+    skipSolos(room, 8300);
+    resolveEncountersPeacefully(room, 8400);
+    const game = room.miniGames[0]!;
+    if (game.quickDraw) expect(game.quickDraw.drawAt).toBeGreaterThanOrEqual(game.readyEndsAt);
+    if (game.rps) expect(game.rps.endsAt).toBeGreaterThanOrEqual(game.readyEndsAt);
+    room.tick(game.startedAt + 1000);
+    expect(game.quickDraw?.winnerId ?? null).toBeNull();
+    expect(game.rps?.revealed ?? false).toBe(false);
+  });
+
   it('gives every live game a 15s Tap to Start window and longer turn timers', () => {
     expect(TAP_TO_START_MS).toBe(15_000);
     expect(TIC_TAC_TOE_TURN_MS).toBeGreaterThanOrEqual(12_000);
