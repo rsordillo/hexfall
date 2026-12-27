@@ -4,6 +4,7 @@ import { NamedPlayer } from '../components/FeedText';
 import { ShieldIcon } from '../components/Icons';
 import { LifePips } from '../components/StatusPips';
 import { OutcomeBadge, WashupHexMap } from '../components/GameVisuals';
+import ConfettiBurst from '../components/ConfettiBurst';
 
 const GAME_NAMES: Record<MiniGameKind, string> = {
   precision: 'Precision Stop',
@@ -43,7 +44,8 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
   }
 
   return (
-    <section aria-labelledby="washup-heading" className="card min-w-0 max-w-full space-y-4 overflow-x-hidden p-5">
+    <section aria-labelledby="washup-heading" className="card relative min-w-0 max-w-full space-y-4 overflow-x-hidden p-5">
+      <ConfettiBurst active={contests.some((contest) => contest.players.some((row) => row.outcome === 'winner'))} />
       <header>
         <h2 id="washup-heading" className="text-heading">Round {round} wash-up</h2>
         {roundWashup.clash && <p className="text-body">

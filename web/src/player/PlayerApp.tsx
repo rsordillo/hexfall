@@ -33,6 +33,9 @@ import {
   RoundLoopDiagram,
   phoneNeedsAction,
 } from '../components/GameVisuals';
+import EncounterBanner from '../components/EncounterBanner';
+import ConfettiBurst from '../components/ConfettiBurst';
+import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -58,6 +61,10 @@ export default function PlayerApp() {
   const handshakeAuth = useRef(false);
   const seated = useRef(false);
   const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
+  const { items: floatItems, push: pushFloat } = useFloatQueue();
+  const prevResources = useRef<{ wood: number; food: number; iron: number } | null>(null);
+  const prevLives = useRef<number | null>(null);
+  const prevShields = useRef<number | null>(null);
 
   useWakeLock(joined);
 
@@ -213,6 +220,7 @@ export default function PlayerApp() {
         savePlayerSession(code, ack.playerToken);
         setJoined(true);
         setError(null);
+        gameSounds.join();
       },
     );
   };
@@ -238,6 +246,25 @@ export default function PlayerApp() {
   const me = useMemo(() => pub?.players.find((p) => p.id === priv?.playerId), [pub, priv]);
   const connectionIssue = !connected || isJoinFirstError(error);
   const moving = Boolean(priv?.prompt.type === 'move' && me && me.q !== null && me.r !== null);
+
+  useEffect(() => {
+    if (!priv || !me) return;
+    if (!prevResources.current) {
+      prevResources.current = { ...priv.resources };
+      prevLives.current = me.lives;
+      prevShields.current = me.shields;
+      return;
+    }
+    if (priv.resources.wood > prevResources.current.wood) pushFloat('+1 Wood', 'wood');
+    if (priv.resources.food > prevResources.current.food) pushFloat('+1 Food', 'food');
+    if (priv.resources.iron > prevResources.current.iron) pushFloat('+1 Iron', 'iron');
+    if (prevLives.current != null && me.lives > prevLives.current) pushFloat('+1 ♥', 'life-up');
+    if (prevLives.current != null && me.lives < prevLives.current) pushFloat('-1 ♥', 'life-down');
+    if (prevShields.current != null && me.shields < prevShields.current) pushFloat('Shield blocked!', 'shield');
+    prevResources.current = { ...priv.resources };
+    prevLives.current = me.lives;
+    prevShields.current = me.shields;
+  }, [priv, me, pushFloat]);
 
   const statusBanner = connectionIssue ? (
     <div className="mb-3 flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: '#fecaca', color: '#991b1b' }}>
@@ -373,7 +400,8 @@ export default function PlayerApp() {
       />
 
       <header className={`flex items-center justify-between gap-2 ${moving ? 'mb-2' : 'mb-4'}`}>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="relative flex min-w-0 items-center gap-2">
+          <FloatBadges items={floatItems} />
           {me && <AvatarView avatar={me.avatar} size={36} />}
           <div className="min-w-0">
             <div className="text-body truncate">{me?.name}</div>
@@ -416,7 +444,7 @@ export default function PlayerApp() {
       </header>
 
       <div className={`flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`}>
-        <div>
+        <div className="relative">
           <ResourceChips resources={priv.resources} />
         </div>
         {prompt.type === 'move' && <>
@@ -441,7 +469,7 @@ export default function PlayerApp() {
       {prompt.type === 'move' && (
         <div className="mb-3 grid grid-cols-3 gap-1.5" aria-label="Powers">
           <button
-            className="btn btn-ghost craft-btn disabled:opacity-35"
+            className="btn btn-ghost craft-btn spring-pop disabled:opacity-35"
             disabled={!prompt.canCraftShield}
             aria-label="Shield"
             onClick={() => socket.emit('player:craft', { item: 'shield' })}
@@ -450,7 +478,7 @@ export default function PlayerApp() {
             <CraftCost wood={2} iron={1} />
           </button>
           <button
-            className="btn btn-ghost craft-btn disabled:opacity-35"
+            className="btn btn-ghost craft-btn spring-pop disabled:opacity-35"
             disabled={!prompt.canCraftMedkit}
             aria-label="Extra Life"
             onClick={() => socket.emit('player:craft', { item: 'medkit' })}
@@ -459,7 +487,7 @@ export default function PlayerApp() {
             <CraftCost food={2} wood={1} />
           </button>
           <button
-            className={`btn craft-btn disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
+            className={`btn craft-btn spring-pop disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
             disabled={!prompt.canCraftDoubleMove}
             aria-label={priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
             onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
@@ -560,7 +588,8 @@ export default function PlayerApp() {
       )}
 
       {me?.isAlive && prompt.type === 'mystery' && !mysteryDismissed && (
-        <section className="card mystery-panel p-4">
+        <section className="card mystery-panel mystery-reveal p-4">
+          <EncounterBanner kind="mystery" count={1} />
           <h2 className="text-heading mb-1">Mystery Game</h2>
           <p className="text-body mb-2">Play to win this hex’s reward, or skip and leave it here.</p>
           <MysteryGamePrompt
@@ -577,6 +606,7 @@ export default function PlayerApp() {
 
       {prompt.type === 'duel_request' && (
         <Card title="Challenge a Duel">
+          <EncounterBanner kind="duel" count={1} />
           <DuelStakeStrip challengeLabel="Challenge" skipLabel="Skip" />
           <p className="text-body mb-3">You are alone. Request a duel with another player, or skip.</p>
           <div className="space-y-2">
@@ -598,6 +628,7 @@ export default function PlayerApp() {
 
       {prompt.type === 'duel_challenge' && (
         <Card title="Duel Challenge">
+          <EncounterBanner kind="duel" count={1} />
           <DuelStakeStrip challengeLabel="Accept" skipLabel="Decline" />
           <p className="text-body mb-3">{prompt.message}</p>
           <div className="grid grid-cols-2 gap-2">
@@ -613,6 +644,11 @@ export default function PlayerApp() {
 
       {(prompt.type === 'encounter' || prompt.type === 'poison' || (prompt.type === 'wait' && prompt.encounterPartners?.length)) && (
         <Card title={prompt.type === 'poison' ? 'Poison' : prompt.encounterPartners?.length ? 'Duel' : 'Wait'}>
+          {prompt.encounterPartners && prompt.encounterPartners.length > 1 ? (
+            <EncounterBanner kind="brawl" count={1} />
+          ) : prompt.encounterPartners?.length ? (
+            <EncounterBanner kind="duel" count={1} />
+          ) : null}
           {prompt.encounterPartners && prompt.encounterPartners.length > 0 && (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               {prompt.encounterPartners.map((partner) => {
@@ -651,7 +687,14 @@ export default function PlayerApp() {
         </Card>
       )}
       {prompt.type === 'spectate' && <Card title="Out">Watch the board</Card>}
-      {pub.phase === 'GAME_OVER' && <Card title="Done">Match over</Card>}
+      {pub.phase === 'GAME_OVER' && (
+        <Card title="Done">
+          <div className="champion-podium relative min-h-16">
+            <ConfettiBurst active />
+            Match over
+          </div>
+        </Card>
+      )}
 
       {drawer && (
         <div className="fixed inset-0 z-20 bg-black/20 p-4" onClick={() => setDrawer(false)}>
@@ -784,7 +827,7 @@ function LockedCard({ received }: { received: boolean }) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="card p-4">
+    <section className="card action-card-pop p-4">
       <h2 className="text-heading mb-3">{title}</h2>
       {children}
     </section>

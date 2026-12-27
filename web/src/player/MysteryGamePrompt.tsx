@@ -34,7 +34,7 @@ export default function MysteryGamePrompt({
   }, [submitted]);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="mystery-reveal flex flex-col gap-3">
       <p className="text-meta">{title}</p>
       <p className="text-body whitespace-pre-line">{winCondition}</p>
       <MysteryOutcomeTiles />
@@ -42,7 +42,7 @@ export default function MysteryGamePrompt({
       <div className="grid gap-2">
         <button
           type="button"
-          className="btn btn-primary min-h-12 disabled:opacity-100"
+          className="btn btn-primary spring-pop min-h-12 disabled:opacity-100"
           disabled={locked}
           onClick={() => {
             if (locked) return;
@@ -54,7 +54,7 @@ export default function MysteryGamePrompt({
         </button>
         <button
           type="button"
-          className="btn btn-ghost min-h-12 disabled:opacity-100"
+          className="btn btn-ghost spring-pop min-h-12 disabled:opacity-100"
           disabled={locked}
           onClick={() => {
             if (locked) return;

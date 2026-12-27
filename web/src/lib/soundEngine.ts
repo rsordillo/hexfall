@@ -234,6 +234,21 @@ class SoundEngine {
       this.reverbSend.gain.setTargetAtTime(this.role === 'host' ? 0.34 : 0.2, now, 0.05);
     }
   }
+
+  resetForTests(): void {
+    try {
+      void this.ctx?.close();
+    } catch {
+      // Context may already be closed in tests.
+    }
+    this.ctx = null;
+    this.input = null;
+    this.reverbSend = null;
+    this.master = null;
+    this.unlocked = false;
+    this.muted = false;
+    this.role = 'host';
+  }
 }
 
 export const soundEngine = new SoundEngine();

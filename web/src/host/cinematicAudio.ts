@@ -291,13 +291,13 @@ class CinematicAudio {
       const g = this.track(ac.createGain());
       const filter = this.track(ac.createBiquadFilter());
       const pan = this.track(ac.createStereoPanner());
-      osc.type = 'sawtooth';
-      osc2.type = 'triangle';
+      osc.type = 'triangle';
+      osc2.type = 'sine';
       osc.frequency.value = cents(freq, -9);
       osc2.frequency.value = cents(freq * 2, 7);
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(280, ac.currentTime);
-      filter.frequency.linearRampToValueAtTime(980, ac.currentTime + 3.6);
+      filter.frequency.linearRampToValueAtTime(720, ac.currentTime + 3.6);
       pan.pan.value = index % 2 === 0 ? -0.28 : 0.28;
       g.gain.value = 0;
       g.gain.linearRampToValueAtTime(gain, ac.currentTime + 2.1);
@@ -337,8 +337,8 @@ class CinematicAudio {
     mix.gain.linearRampToValueAtTime(gain, ac.currentTime + (swell ? 1.25 : 0.16));
 
     for (const [type, detune] of [
-      ['sawtooth', -8],
-      ['sawtooth', 7],
+      ['triangle', -8],
+      ['sine', 7],
       ['triangle', 0],
     ] as const) {
       const osc = this.trackSource(ac.createOscillator());
@@ -386,7 +386,7 @@ class CinematicAudio {
     const rise = this.trackSource(ac.createOscillator());
     const g = this.track(ac.createGain());
     const filter = this.track(ac.createBiquadFilter());
-    rise.type = 'sawtooth';
+    rise.type = 'triangle';
     rise.frequency.setValueAtTime(70 + step * 4, now);
     rise.frequency.exponentialRampToValueAtTime(140 + step * 6, now + 2.4);
     filter.type = 'lowpass';
@@ -447,12 +447,12 @@ class CinematicAudio {
     const osc2 = group ? this.trackSource(ac.createOscillator(), group) : ac.createOscillator();
     const g = group ? this.track(ac.createGain(), group) : ac.createGain();
     const filter = group ? this.track(ac.createBiquadFilter(), group) : ac.createBiquadFilter();
-    osc.type = 'sawtooth';
-    osc2.type = 'triangle';
+    osc.type = 'triangle';
+    osc2.type = 'sine';
     osc.frequency.value = cents(freq, -5);
     osc2.frequency.value = cents(freq, 6);
     filter.type = 'lowpass';
-    filter.frequency.value = 700;
+    filter.frequency.value = 640;
     const now = ac.currentTime;
     g.gain.setValueAtTime(0.0001, now);
     g.gain.exponentialRampToValueAtTime(gain, now + 0.2);
@@ -475,13 +475,13 @@ class CinematicAudio {
       const g = ac.createGain();
       const filter = ac.createBiquadFilter();
       const pan = ac.createStereoPanner();
-      osc.type = 'sawtooth';
-      osc2.type = 'triangle';
+      osc.type = 'triangle';
+      osc2.type = 'sine';
       osc.frequency.value = cents(freq, -6);
       osc2.frequency.value = cents(freq, 5);
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(480, when);
-      filter.frequency.linearRampToValueAtTime(1100, when + 0.28);
+      filter.frequency.setValueAtTime(420, when);
+      filter.frequency.linearRampToValueAtTime(860, when + 0.28);
       pan.pan.value = motif.pan;
       g.gain.setValueAtTime(0.0001, when);
       g.gain.exponentialRampToValueAtTime(0.055 - i * 0.008, when + 0.08 + i * 0.03);
@@ -584,11 +584,11 @@ class CinematicAudio {
       const g = ac.createGain();
       const filter = ac.createBiquadFilter();
       osc.type = 'triangle';
-      osc2.type = 'sawtooth';
+      osc2.type = 'sine';
       osc.frequency.value = freq;
       osc2.frequency.value = cents(freq, 4);
       filter.type = 'lowpass';
-      filter.frequency.value = 820;
+      filter.frequency.value = 640;
       g.gain.setValueAtTime(0.0001, when);
       g.gain.exponentialRampToValueAtTime(0.06, when + 0.24);
       g.gain.exponentialRampToValueAtTime(0.0001, when + 2.3);
