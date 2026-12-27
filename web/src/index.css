@@ -1107,6 +1107,32 @@ button, input {
   gap: 6px;
 }
 
+.trade-dialog {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: min(28rem, calc(100vw - 1.5rem));
+  width: calc(100% - 1.5rem);
+}
+
+.trade-dialog::backdrop {
+  background: rgb(0 0 0 / 0.3);
+}
+
+.trade-offer-pill {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 32px;
+  border-radius: 999px;
+  border: 1px solid #e4e4e7;
+  background: #f4f4f5;
+  color: #3f3f46;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
 .stats-pill {
   display: inline-flex;
   height: 44px;
