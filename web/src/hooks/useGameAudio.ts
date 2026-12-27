@@ -110,6 +110,7 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
   const lastShields = useRef('');
   const lastLives = useRef('');
   const lastLifeMap = useRef<Record<string, number>>({});
+  const lastLobbyCount = useRef(0);
 
   useEffect(() => {
     if (!pub) return;
@@ -137,10 +138,13 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
       lastShields.current = shieldKey;
       lastLives.current = lifeKey;
       lastLifeMap.current = Object.fromEntries(pub.players.map((player) => [player.id, player.lives]));
+      lastLobbyCount.current = pub.players.length;
       return;
     }
 
     if (pub.phase === 'LOBBY') {
+      if (pub.players.length > lastLobbyCount.current) gameSounds.join();
+      lastLobbyCount.current = pub.players.length;
       seenFeed.current.clear();
       lastPhase.current = 'LOBBY';
       lastShowdown.current = false;

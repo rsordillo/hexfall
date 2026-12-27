@@ -1,13 +1,10 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import type { Axial, PublicHex, PublicPlayer, TileKind } from '@shared/types';
 import { FoodIcon, IronIcon, WoodIcon } from '../components/Icons';
+import { prefersReducedMotion } from '../lib/motion';
 
 const SIZE = 46;
 const MOVE_MS = 1000;
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 function hexPixel(q: number, r: number, ox: number, oy: number, size: number) {
   const { x, y } = axialToPixel(q, r, size);
@@ -114,7 +111,10 @@ function HexMap({
   const oy = fitted ? fitted.oy : height / 2;
   const viewBox = fitted ? `${fitted.x} ${fitted.y} ${fitted.w} ${fitted.h}` : `0 0 ${width} ${height}`;
   const [tokens, setTokens] = useState<Record<string, { x: number; y: number }>>({});
+  const [fallingKeys, setFallingKeys] = useState<Set<string>>(new Set());
   const frame = useRef<number>(0);
+  const prevCollapsed = useRef<Set<string>>(new Set());
+  const primedCollapse = useRef(false);
   const legalKeys = new Set(legalMoves.map((h) => `${h.q},${h.r}`));
   const moveKey = players
     .map((p) => `${p.id}:${p.isAlive ? 1 : 0}:${p.prevQ ?? ''},${p.prevR ?? ''}->${p.q ?? ''},${p.r ?? ''}`)
@@ -145,10 +145,11 @@ function HexMap({
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / MOVE_MS);
       const eased = 1 - (1 - t) ** 3;
+      const hop = Math.sin(Math.PI * t) * 16;
       const next: Record<string, { x: number; y: number }> = {};
       for (const [id, dest] of Object.entries(targets)) {
         const src = starts[id] ?? dest;
-        next[id] = { x: src.x + (dest.x - src.x) * eased, y: src.y + (dest.y - src.y) * eased };
+        next[id] = { x: src.x + (dest.x - src.x) * eased, y: src.y + (dest.y - src.y) * eased - hop };
       }
       setTokens(next);
       if (t < 1) frame.current = requestAnimationFrame(tick);
@@ -156,6 +157,21 @@ function HexMap({
     frame.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame.current);
   }, [moveKey, ox, oy, size]);
+
+  useEffect(() => {
+    const next = new Set(map.filter((hex) => hex.collapsed).map((hex) => `${hex.q},${hex.r}`));
+    if (!primedCollapse.current) {
+      primedCollapse.current = true;
+      prevCollapsed.current = next;
+      return;
+    }
+    const newly = [...next].filter((key) => !prevCollapsed.current.has(key));
+    prevCollapsed.current = next;
+    if (!newly.length || prefersReducedMotion()) return;
+    setFallingKeys(new Set(newly));
+    const timer = window.setTimeout(() => setFallingKeys(new Set()), 920);
+    return () => window.clearTimeout(timer);
+  }, [map]);
 
   const herePix = here ? axialToPixel(here.q, here.r, size) : null;
   const selectedPix = selected ? axialToPixel(selected.q, selected.r, size) : null;
@@ -202,7 +218,7 @@ function HexMap({
             data-cracking={cracking ? 'true' : undefined}
             data-mystery={mystery ? 'true' : undefined}
             data-here={showYou ? 'true' : undefined}
-            className={`${cracking ? 'hex-cracking' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
+            className={`${cracking ? 'hex-cracking' : ''} ${fallingKeys.has(`${hex.q},${hex.r}`) ? 'hex-falling' : ''} ${canTap ? 'hex-tappable' : ''} ${canTap && !isHere && !cracking ? 'hex-legal' : ''}`.trim()}
             opacity={hex.collapsed ? 0.55 : unreachable ? 0.6 : 1}
             role={canTap ? 'button' : undefined}
             tabIndex={canTap ? 0 : undefined}
@@ -261,7 +277,7 @@ function HexMap({
               </g>
             )}
             {mystery && (
-              <g transform={`translate(${cx - 14}, ${cy - 16})`} pointerEvents="none" aria-hidden>
+              <g className="hex-mystery-mark" transform={`translate(${cx - 14}, ${cy - 16})`} pointerEvents="none" aria-hidden>
                 <circle r="7.5" fill="#F5F3FF" stroke="#7C3AED" strokeWidth="1.3" />
                 <text textAnchor="middle" y="3.2" fontSize="9" fontWeight="800" fill="#6D28D9" fontFamily="Plus Jakarta Sans">?</text>
               </g>

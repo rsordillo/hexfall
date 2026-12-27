@@ -1,0 +1,214 @@
+@keyframes hex-token-hop {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-7px) scale(1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes hex-fall-tremble {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-1.6px, 0.6px) rotate(-1.4deg); }
+  40% { transform: translate(1.8px, -0.4px) rotate(1.2deg); }
+  60% { transform: translate(-1.2px, 1.4px) rotate(-0.8deg); }
+  80% { transform: translate(1.1px, 2.2px) rotate(0.6deg); }
+}
+
+@keyframes hex-fall-drop {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  35% { transform: translateY(4px) scale(0.98); opacity: 0.9; }
+  100% { transform: translateY(18px) scale(0.72); opacity: 0.45; }
+}
+
+@keyframes hex-danger-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(220, 38, 38, 0.15)); }
+  50% { filter: drop-shadow(0 0 8px rgba(220, 38, 38, 0.85)); }
+}
+
+@keyframes hex-mystery-shimmer {
+  0%, 100% { opacity: 0.72; filter: drop-shadow(0 0 0 rgba(124, 58, 237, 0.2)); }
+  50% { opacity: 1; filter: drop-shadow(0 0 7px rgba(167, 139, 250, 0.95)); }
+}
+
+@keyframes hex-tap-spring {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+
+@keyframes float-badge-rise {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.86); }
+  18% { opacity: 1; transform: translate(-50%, -4px) scale(1.06); }
+  100% { opacity: 0; transform: translate(-50%, -28px) scale(1); }
+}
+
+@keyframes encounter-banner-in {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.94); }
+  70% { opacity: 1; transform: translateY(2px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes mystery-wobble-pop {
+  0% { transform: rotate(0deg) scale(0.92); }
+  25% { transform: rotate(-4deg) scale(1.04); }
+  50% { transform: rotate(3.5deg) scale(1.02); }
+  75% { transform: rotate(-2deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes confetti-fall {
+  0% { opacity: 0; transform: translate3d(0, -12px, 0) rotate(0deg); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 12px), 92px, 0) rotate(220deg); }
+}
+
+@keyframes sparkle-pop {
+  0% { opacity: 0; transform: scale(0.2); }
+  40% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(0.6); }
+}
+
+@keyframes spring-press {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+@keyframes action-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.hex-token-hop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hex-token-hop 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hex-falling {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hex-fall-tremble 0.28s linear, hex-fall-drop 0.62s 0.26s ease-in both;
+}
+
+.hex-cracking .hex-face {
+  animation: crack-pulse 0.95s ease-in-out infinite, hex-danger-glow 1.05s ease-in-out infinite;
+}
+
+.hex-mystery-mark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hex-mystery-shimmer 1.6s ease-in-out infinite;
+}
+
+.hex-tappable:active .hex-face {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hex-tap-spring 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.float-badge-layer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  z-index: 4;
+}
+
+.float-badge {
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.16);
+  animation: float-badge-rise 1.05s ease-out both;
+}
+
+.float-badge-wood { background: #bbf7d0; color: #166534; }
+.float-badge-food { background: #fef08a; color: #713f12; }
+.float-badge-iron { background: #bfdbfe; color: #1e40af; }
+.float-badge-life-up { background: #fecdd3; color: #9f1239; }
+.float-badge-life-down { background: #fecaca; color: #991b1b; }
+.float-badge-shield { background: #dbeafe; color: #1e3a8a; }
+
+.encounter-banner {
+  margin-bottom: 8px;
+  border-radius: 16px;
+  padding: 8px 12px;
+  text-align: center;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  animation: encounter-banner-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.encounter-banner.is-duel { background: #ede9fe; color: #5b21b6; }
+.encounter-banner.is-brawl { background: #fee2e2; color: #991b1b; }
+.encounter-banner.is-mystery { background: #f5f3ff; color: #6d28d9; }
+
+.mystery-panel,
+.mystery-reveal {
+  animation: mystery-wobble-pop 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.confetti-burst {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 5;
+}
+
+.confetti-burst span {
+  position: absolute;
+  top: 8%;
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  animation: confetti-fall 1.15s ease-out both;
+}
+
+.confetti-burst .sparkle {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: sparkle-pop 0.7s ease-out both;
+}
+
+.spring-pop:active:not(:disabled) {
+  animation: spring-press 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.action-card-pop {
+  animation: action-card-in 0.32s ease-out both;
+}
+
+.champion-podium {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hex-token-hop,
+  .hex-falling,
+  .hex-cracking .hex-face,
+  .hex-mystery-mark,
+  .hex-tappable:active .hex-face,
+  .float-badge,
+  .encounter-banner,
+  .mystery-panel,
+  .mystery-reveal,
+  .confetti-burst span,
+  .spring-pop:active:not(:disabled),
+  .action-card-pop {
+    animation: none;
+  }
+
+  .hex-falling {
+    opacity: 0.55;
+  }
+}

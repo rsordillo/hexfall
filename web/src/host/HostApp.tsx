@@ -23,6 +23,9 @@ import CinematicSequence, { type CinematicKind } from './CinematicSequence';
 import { cinematicAudio } from './cinematicAudio';
 import { HostAttentionBadge, RolePoisonDiagram, SplitOrStealGrid, hostWatchPhase } from '../components/GameVisuals';
 import LobbyHowToPlay from './LobbyHowToPlay';
+import EncounterBanner from '../components/EncounterBanner';
+import ConfettiBurst from '../components/ConfettiBurst';
+import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import HotPotatoStage from '../components/HotPotatoStage';
 
 type CinematicState = {
@@ -429,22 +432,7 @@ export default function HostApp() {
         <div className="grid min-h-0 min-w-0 flex-1 gap-2 lg:grid-cols-[minmax(132px,156px)_minmax(0,1fr)_minmax(168px,200px)]">
           <aside className={`grid min-h-0 min-w-0 content-start gap-1.5 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : ''}`}>
             {pub.players.map((p) => (
-              <div key={p.id} className={`card px-2 py-1.5 ${p.isAlive ? '' : 'opacity-45'}`}>
-                <div className="flex items-center gap-2">
-                  <AvatarView avatar={p.avatar} size={24} />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-body truncate">
-                      {p.name}
-                      {p.ready && pub.phase === 'NEXT_ROUND_READY' ? ' · Ready' : ''}
-                      {!p.isAlive ? ' · Out' : ''}
-                    </div>
-                    <div className="mt-1 flex items-center gap-2">
-                      <LifePips lives={p.lives} max={pub.maxLives} />
-                      <ShieldBadge count={p.shields} />
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <HostPlayerCard key={p.id} player={p} maxLives={pub.maxLives} phase={pub.phase} />
             ))}
           </aside>
 
@@ -461,6 +449,15 @@ export default function HostApp() {
               <div className="mb-2 rounded-xl px-3 py-1.5 text-center text-body ring-warn" style={{ background: '#fecaca', color: '#991b1b' }}>
                 Tiles cracking this round
               </div>
+            )}
+            {pub.encounters.length > 0 && (
+              <EncounterBanner
+                kind={pub.encounters.some((encounter) => encounter.kind === 'brawl' || encounter.kind === 'ffa') ? 'brawl' : 'duel'}
+                count={pub.encounters.length}
+              />
+            )}
+            {pub.phase === 'REVEAL_AND_BOX' && pub.map.some((hex) => hex.mysteryAvailable && !hex.collapsed) && (
+              <EncounterBanner kind="mystery" />
             )}
             {pub.showdown ? (
               <div className="min-h-0 flex-1 overflow-y-auto">
@@ -655,7 +652,8 @@ export default function HostApp() {
               ))}
             </div>
             {pub.phase === 'GAME_OVER' && (
-              <div className="mt-4 rounded-2xl px-4 py-4" style={{ background: '#fef08a', color: '#713f12' }}>
+              <div className="champion-podium mt-4 rounded-2xl px-4 py-4" style={{ background: '#fef08a', color: '#713f12' }}>
+                <ConfettiBurst active />
                 <div className="text-meta">Winner</div>
                 <div className="mt-1 flex items-center gap-2 text-heading">
                   {winner && <AvatarView avatar={winner.avatar} size={28} />}
@@ -686,6 +684,48 @@ export default function HostApp() {
           onDone={finishCinematic}
         />
       )}
+    </div>
+  );
+}
+
+function HostPlayerCard({
+  player,
+  maxLives,
+  phase,
+}: {
+  player: PublicPlayer;
+  maxLives: number;
+  phase: string;
+}) {
+  const prev = useRef({ lives: player.lives, shields: player.shields });
+  const { items, push } = useFloatQueue();
+  useEffect(() => {
+    if (phase === 'LOBBY') {
+      prev.current = { lives: player.lives, shields: player.shields };
+      return;
+    }
+    if (player.lives > prev.current.lives) push('+1 ♥', 'life-up');
+    if (player.lives < prev.current.lives) push('-1 ♥', 'life-down');
+    if (player.shields < prev.current.shields) push('Shield blocked!', 'shield');
+    prev.current = { lives: player.lives, shields: player.shields };
+  }, [phase, player.lives, player.shields, push]);
+  return (
+    <div className={`card relative px-2 py-1.5 ${player.isAlive ? '' : 'opacity-45'}`}>
+      <FloatBadges items={items} />
+      <div className="flex items-center gap-2">
+        <AvatarView avatar={player.avatar} size={24} />
+        <div className="min-w-0 flex-1">
+          <div className="text-body truncate">
+            {player.name}
+            {player.ready && phase === 'NEXT_ROUND_READY' ? ' · Ready' : ''}
+            {!player.isAlive ? ' · Out' : ''}
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <LifePips lives={player.lives} max={maxLives} />
+            <ShieldBadge count={player.shields} />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
