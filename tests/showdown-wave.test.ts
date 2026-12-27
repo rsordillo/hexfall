@@ -34,8 +34,8 @@ function startDuel(kind: MiniGameKind, seedStart = 1200) {
 }
 
 describe('split or steal', () => {
-  it('uses a 10s timer and the four outcome rules', () => {
-    expect(SPLIT_OR_STEAL_MS).toBe(15_000);
+  it('uses an 18s timer and the four outcome rules', () => {
+    expect(SPLIT_OR_STEAL_MS).toBe(18_000);
     expect(resolveSplitOrSteal('split', 'split')).toMatchObject({ draw: true, bothLose: false });
     expect(resolveSplitOrSteal('steal', 'split')).toMatchObject({ winnerIndex: 0, loserIndexes: [1] });
     expect(resolveSplitOrSteal('steal', 'steal')).toMatchObject({ bothLose: true, loserIndexes: [0, 1] });
@@ -76,7 +76,7 @@ describe('split or steal', () => {
 
 describe('connect 4 mini', () => {
   it('detects a four-in-a-row and a full-board draw', () => {
-    expect(CONNECT_FOUR_TURN_MS).toBe(15000);
+    expect(CONNECT_FOUR_TURN_MS).toBe(18000);
     let board = emptyConnectFourBoard();
     board = applyConnectFourDrop(board, 0, 'R');
     board = applyConnectFourDrop(board, 0, 'R');
@@ -137,8 +137,8 @@ describe('connect 4 mini', () => {
 });
 
 describe('rock paper scissors', () => {
-  it('uses a 5s throw timer, first to 2, and a 5-round cap', () => {
-    expect(RPS_THROW_MS).toBe(12_000);
+  it('uses a 15s throw timer, first to 2, and a 5-round cap', () => {
+    expect(RPS_THROW_MS).toBe(15_000);
     expect(RPS_MAX_ROUNDS).toBe(5);
     expect(rpsRoundWinner('rock', 'scissors')).toBe(0);
     expect(rpsRoundWinner('paper', 'paper')).toBeNull();
@@ -346,7 +346,7 @@ describe('blind clock feedback', () => {
       room.submitMinigame(room.players[0]!.id, { gameId: game.id, elapsedMs: 6600 }, goAt + 6600);
       const feedback = room.syncFor(room.players[0]!.id, false).private?.prompt.miniGame?.answerFeedback;
       expect(feedback?.message).toBe('Target: 7.0s · You stopped at 6.6s (off by 0.4s)');
-      expect(game.durationMs).toBeGreaterThanOrEqual(19000);
+      expect(game.durationMs).toBeGreaterThanOrEqual(22000);
       return;
     }
     throw new Error('Could not roll a Blind Clock duel');

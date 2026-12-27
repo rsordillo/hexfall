@@ -244,6 +244,92 @@ button, input {
   box-shadow: 0 0 0 3px #dc2626;
 }
 
+.hot-potato-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 16px;
+  background: #fff7ed;
+}
+
+.hot-potato-stage-compact {
+  padding: 12px;
+}
+
+.hot-potato-seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  border-radius: 18px;
+  border: 1px solid #e4e4e7;
+  background: #fff;
+  padding: 8px 10px;
+}
+
+.hot-potato-seat.is-holder {
+  border-color: #dc2626;
+  background: #fecaca;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28), 0 0 18px rgba(249, 115, 22, 0.45);
+  animation: hot-potato-aura 0.8s ease-in-out infinite;
+}
+
+.hot-potato-seat.is-boom {
+  background: #991b1b;
+  color: #fff;
+}
+
+.hot-potato-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #991b1b;
+}
+
+.hot-potato-cue {
+  border-radius: 999px;
+  background: #991b1b;
+  color: #fff;
+  padding: 6px 12px;
+  font-weight: 800;
+}
+
+.hot-potato-flight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  animation: hot-potato-arc 0.46s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes hot-potato-aura {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.02); }
+}
+
+@keyframes hot-potato-arc {
+  0% {
+    transform: translate(calc(var(--hp-x1) - 17px), calc(var(--hp-y1) - 17px)) scale(0.9);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(
+      calc((var(--hp-x1) + var(--hp-x2)) / 2 - 17px),
+      calc((var(--hp-y1) + var(--hp-y2)) / 2 - 46px)
+    ) scale(1.15);
+  }
+  100% {
+    transform: translate(calc(var(--hp-x2) - 17px), calc(var(--hp-y2) - 17px)) scale(1);
+    opacity: 0.15;
+  }
+}
+
 .hex-move-trail {
   fill: none;
   stroke: #18181b;
@@ -272,7 +358,9 @@ button, input {
   .hex-you-ring,
   .event-card,
   .hex-move-trail,
-  .hot-potato-bomb {
+  .hot-potato-bomb,
+  .hot-potato-seat.is-holder,
+  .hot-potato-flight {
     animation: none;
   }
 
@@ -1012,9 +1100,64 @@ button, input {
 
 .phone-utility-row {
   display: flex;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.stats-pill {
+  display: inline-flex;
+  height: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+.stats-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(24 24 27 / 0.28);
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+}
+
+.stats-sheet {
+  display: flex;
+  width: min(100%, 28rem);
+  max-height: min(92dvh, 760px);
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 16px;
+}
+
+.stats-progress {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e4e4e7;
+}
+
+.stats-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #18181b;
 }
 
 .craft-btn {

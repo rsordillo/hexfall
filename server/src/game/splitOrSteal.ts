@@ -1,6 +1,6 @@
 export type SplitOrStealChoice = 'split' | 'steal';
 
-export const SPLIT_OR_STEAL_MS = 15_000;
+export const SPLIT_OR_STEAL_MS = 18_000;
 
 export function isSplitOrStealChoice(value: unknown): value is SplitOrStealChoice {
   return value === 'split' || value === 'steal';

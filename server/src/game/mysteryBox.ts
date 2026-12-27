@@ -1,6 +1,6 @@
-import type { MiniGameKind, MysteryChoice, ResourceKind, Resources, TileKind } from '../../../shared/types.ts';
+import type { MiniGameKind, MysteryChoice, MysteryPrize, ResourceKind, Resources, TileKind } from '../../../shared/types.ts';
 import { HEX_TAP_SOLO_PASS } from './hexTap.ts';
-import { QUICK_DRAW_SOLO_TARGET } from './quickDraw.ts';
+import { QUICK_DRAW_SOLO_TARGET, QUICK_DRAW_SPRINT_MS } from './quickDraw.ts';
 import { pickRotatingKind, SOLO_MINI_GAME_KINDS } from './miniGameRotation.ts';
 import type { Rng } from './rng.ts';
 
@@ -33,6 +33,20 @@ export function hexMysteryAvailable(
   return round >= (hex.mysteryAvailableAtRound ?? 1);
 }
 
+export function mysteryUnavailableReason(opts: {
+  suddenDeath?: boolean;
+  showdown?: boolean;
+  solo: boolean;
+  hexAvailable: boolean;
+  offered: boolean;
+}): string | null {
+  if (opts.suddenDeath || opts.showdown) return 'Not during Centre Brawl';
+  if (!opts.hexAvailable) return 'Already claimed';
+  if (!opts.solo) return 'Only when alone on a ? hex';
+  if (!opts.offered) return 'Not on a ? hex';
+  return null;
+}
+
 export function consumeHexMystery(
   hex: { mysteryAvailableAtRound?: number },
   round: number,
@@ -55,11 +69,27 @@ export function hexMysteryRewardKind(tile: TileKind | null | undefined): Resourc
   return null;
 }
 
-export function rewardLabel(kind: ResourceKind | null): string {
+export function rewardLabel(kind: MysteryPrize | ResourceKind | null): string {
   if (kind === 'wood') return 'Wood';
   if (kind === 'food') return 'Food';
   if (kind === 'iron') return 'Iron';
+  if (kind === 'life') return 'Extra Life';
   return 'a bonus resource';
+}
+
+export function mysteryRewardPreview(kind: MysteryPrize | null): string {
+  return `Mystery Box reward: +1 ${rewardLabel(kind)}`;
+}
+
+export function rollMysteryPrize(
+  tile: TileKind | null | undefined,
+  lives: number,
+  lifeCap: number,
+  rng: Rng,
+): MysteryPrize {
+  const resource = hexMysteryRewardKind(tile) ?? rng.pick(RESOURCE_KINDS);
+  if (lives >= lifeCap) return resource;
+  return rng.next() < 0.5 ? 'life' : resource;
 }
 
 export function grantHexMysteryReward(
@@ -73,6 +103,20 @@ export function grantHexMysteryReward(
     return hexKind;
   }
   return grantRandomResources(resources, rng, 1)[0]!;
+}
+
+export function grantMysteryPrize(
+  player: { resources: Resources; lives: number },
+  prize: MysteryPrize,
+  lifeCap: number,
+  restoreLife: () => boolean,
+): MysteryPrize {
+  if (prize === 'life') {
+    if (player.lives < lifeCap) restoreLife();
+    return 'life';
+  }
+  player.resources[prize] += 1;
+  return prize;
 }
 
 export function pickMysteryGame(rng: Rng, recent: MiniGameKind[] = []): MiniGameKind {
@@ -95,7 +139,7 @@ export function mysteryWinCondition(kind: MiniGameKind, reward: string): string 
     case 'hex_tap':
       return `Tap lit hexes = +1\nRed decoy hexes = -1\nHit ${HEX_TAP_SOLO_PASS} to win ${reward}!`;
     case 'quick_draw':
-      return `Wait for TAP!, then tap as fast as you can for 10 seconds. Reach ${MYSTERY_QUICK_DRAW_TAPS} taps to win ${reward}! Tapping early adds a 1s penalty!`;
+      return `Wait for TAP!, then tap as fast as you can for ${QUICK_DRAW_SPRINT_MS / 1000} seconds. Reach ${MYSTERY_QUICK_DRAW_TAPS} taps to win ${reward}! Tapping early adds a 1s penalty!`;
     case 'blind':
       return `Stop within ${MYSTERY_BLIND_WINDOW_MS / 1000}s of 7 seconds to win ${reward}!`;
     default:

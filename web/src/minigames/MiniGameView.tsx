@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AnswerFeedback, MiniGameKind, PlayerPrompt } from '@shared/types';
+import type { AnswerFeedback, MiniGameKind, PlayerPrompt, PublicPlayer } from '@shared/types';
 import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { roundMs } from '@shared/ms';
 import { HEX_TAP_SOLO_PASS, reactionTapResult, speedTapAccepts } from '@shared/tap';
@@ -11,6 +11,7 @@ import HexTapGame from './HexTapGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 import { tapPressHandlers } from './tapPress';
 import { MinigameDiagram, SplitOrStealGrid } from '../components/GameVisuals';
+import HotPotatoStage from '../components/HotPotatoStage';
 
 const FEEDBACK_MS = 1100;
 
@@ -44,7 +45,7 @@ function AnswerFeedbackCard({ feedback }: { feedback: AnswerFeedback }) {
   );
 }
 
-export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerPrompt; serverNow: number }) {
+export default function MiniGameView({ prompt, serverNow, players = [] }: { prompt: PlayerPrompt; serverNow: number; players?: PublicPlayer[] }) {
   const game = prompt.miniGame;
   const feedback = game?.answerFeedback;
   const [holdFeedback, setHoldFeedback] = useState(Boolean(feedback));
@@ -267,7 +268,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
     return <QuickDrawGame gameId={game.id} state={game.quickDraw} serverNow={serverNow} mode={game.mode} rules={game.rules} />;
   }
   if (game.kind === 'hot_potato') {
-    return <HotPotatoGame gameId={game.id} state={game.hotPotato!} />;
+    return <HotPotatoGame gameId={game.id} state={game.hotPotato!} serverNow={serverNow} players={players} />;
   }
   if (game.kind === 'speed_tap') {
     return <SpeedTapGame gameId={game.id} state={game.speedTap!} serverNow={serverNow} />;
@@ -1308,23 +1309,50 @@ function QuickDrawGame({
 function HotPotatoGame({
   gameId,
   state,
+  serverNow,
+  players,
 }: {
   gameId: string;
   state: NonNullable<PlayerPrompt['miniGame']>['hotPotato'];
+  serverNow: number;
+  players: PublicPlayer[];
 }) {
   const game = state!;
+  const clock = useRef({ serverNow, at: performance.now() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const [now, setNow] = useState(serverNow);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    return () => window.clearInterval(id);
+  }, []);
+  const canPass = game.youHold && !game.exploding && (game.canPass || now >= (game.passReadyAt ?? 0));
   const pass = (targetId: string) => {
-    if (!game.youHold || !game.canPass || game.exploding) return;
+    if (!canPass) return;
     socket.emit('player:minigame', { gameId, hotPotatoPass: targetId });
   };
+  const seats = (game.players ?? game.targets.concat([{ id: game.holderId, name: game.holderName }])).map((seat) => ({
+    ...seat,
+    avatar: players.find((player) => player.id === seat.id)?.avatar,
+  }));
   return (
     <section className={`card space-y-3 p-5 ${game.youHold ? 'hot-potato-bomb' : ''}`}>
       <h2 className="text-heading">Hot Potato Bomb</h2>
+      <HotPotatoStage
+        compact
+        players={seats}
+        holderId={game.holderId}
+        holderName={game.holderName}
+        lastPasserName={game.lastPasserName}
+        passCount={game.passCount}
+        exploding={game.exploding}
+      />
       <p className="text-body">
         {game.exploding
           ? `${game.holderName} was holding the bomb!`
           : game.youHold
-            ? 'You have the bomb! Tap another player to pass it.'
+            ? canPass
+              ? 'You have the bomb! Tap another player to pass it.'
+              : 'You have the bomb! Pass unlocks in a moment.'
             : `${game.holderName} has the bomb.`}
       </p>
       <div className="grid gap-2">
@@ -1332,7 +1360,7 @@ function HotPotatoGame({
           <button
             key={target.id}
             type="button"
-            disabled={!game.youHold || !game.canPass || game.exploding}
+            disabled={!canPass}
             onClick={() => pass(target.id)}
             className="btn btn-danger w-full py-4"
           >
