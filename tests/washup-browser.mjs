@@ -121,6 +121,7 @@ try {
   await waitForPhase(room, 'ROLE_REVEAL');
   const board = host.getByLabel('Hex map', { exact: true });
   const washup = host.getByRole('region', { name: /Round \d+ wash-up/i });
+  const originalMurdererId = room.murdererId;
   for (const kind of ['precision', 'speed_tap', 'quick_draw']) {
     let latePhone, lateSync;
     if (kind === 'speed_tap') {
@@ -152,9 +153,11 @@ try {
     await waitForPhase(room, 'MOVEMENT');
     if (kind === 'precision') {
       assert.equal(await host.getByRole('dialog', { name: 'Cast intro' }).count(), 0);
-      room.playerById(room.murdererId).role = 'SURVIVOR';
-      room.murdererId = phones[0].id;
-      room.playerById(room.murdererId).role = 'MURDERER';
+      if (room.murdererId !== phones[0].id) {
+        room.playerById(room.murdererId).role = 'SURVIVOR';
+        room.murdererId = phones[0].id;
+        room.playerById(room.murdererId).role = 'MURDERER';
+      }
       await host.emulateMedia({ reducedMotion: 'reduce' });
       const help = phone.getByRole('button', { name: 'Craft key', exact: true });
       await help.tap({ timeout: 2000 });
@@ -281,6 +284,11 @@ try {
     await host.getByRole('button', { name: 'Continue', exact: true }).click({ timeout: 2500 });
     await board.waitFor({ timeout: 5000 });
     assert.equal(await washup.count(), 0, 'Ready-up must restore the map');
+    if (kind === 'precision' && originalMurdererId && originalMurdererId !== room.murdererId) {
+      room.playerById(room.murdererId).role = 'SURVIVOR';
+      room.murdererId = originalMurdererId;
+      room.playerById(originalMurdererId).role = 'MURDERER';
+    }
   }
   const skip = host.getByRole('button', { name: 'Skip', exact: true });
   for (const player of room.living()) player.lives = 4;
