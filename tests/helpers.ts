@@ -68,6 +68,11 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
       if (game.submitted[id]) continue;
       game.results[id] = scores[id] ?? (game.mode === 'solo' ? 1000 : 800);
       if (game.kind === 'hex_tap' && game.hexTap) game.hexTap.scores[id] = game.results[id]!;
+      if (game.kind === 'card_higher_lower' && game.cardHigherLower) {
+        game.cardHigherLower.scores[id] = scores[id] ?? 3;
+        game.cardHigherLower.phase = 'done';
+        game.results[id] = (scores[id] ?? 3) * 1_000_000;
+      }
       if (game.mode === 'solo') {
         if (game.kind === 'memory') {
           const sequence = game.memorySequences[id] ?? game.memorySequence;
@@ -84,10 +89,6 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
         }
         if (game.kind === 'connect_four' && game.connectFour) {
           game.connectFour.winnerId = id;
-          game.results[id] = 1;
-        }
-        if (game.kind === 'card_higher_lower' && game.cardHigherLower) {
-          game.cardHigherLower.streak = game.cardHigherLower.target ?? 3;
           game.results[id] = 1;
         }
         if (game.kind === 'quick_draw' && game.quickDraw) {

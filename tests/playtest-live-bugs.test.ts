@@ -92,6 +92,7 @@ describe('life loss causes', () => {
 
     finishSummary(room);
     readyAll(room, 8_000);
+    victim.lives = 3;
     room.placePlayer(murderer.id, 0, 0);
     room.placePlayer(victim.id, 0, 0);
     room.placePlayer(other.id, 1, 0);

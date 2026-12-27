@@ -265,10 +265,13 @@ export interface PublicMiniGame {
   };
   cardHigherLower?: {
     face: { rank: number; suit: string; label: string };
-    turnPlayerId: string | null;
-    loserId: string | null;
-    streak?: number;
-    target?: number | null;
+    next?: { rank: number; suit: string; label: string } | null;
+    flipNumber: number;
+    flipCount: number;
+    phase: 'answer' | 'reveal' | 'done';
+    scores: Record<string, number>;
+    lockedCount: number;
+    playerCount: number;
   };
   blindClock?: BlindClockPublic;
   guessNearest?: GuessNearestPublic;
@@ -438,15 +441,18 @@ export interface SpeedTapPublic {
 export interface CardHigherLowerPublic {
   face: { rank: number; suit: string; label: string };
   next?: { rank: number; suit: string; label: string } | null;
-  turnPlayerId: string | null;
-  yourTurn: boolean;
-  turnEndsAt: number | null;
-  lastGuess: 'higher' | 'lower' | null;
-  lastResult: 'win' | 'lose' | 'push' | null;
-  loserId: string | null;
-  streak?: number;
-  target?: number | null;
+  flipNumber: number;
+  flipCount: number;
+  phase: 'answer' | 'reveal' | 'done';
+  flipEndsAt: number | null;
+  revealUntil: number | null;
+  youGuess: 'higher' | 'lower' | null;
+  locked: boolean;
+  scores: Record<string, number>;
+  yourScore: number;
+  lastResult: 'win' | 'lose' | 'push' | 'miss' | null;
   resultMessage?: string;
+  rankHint: string;
 }
 
 export interface QuickDrawPublic {

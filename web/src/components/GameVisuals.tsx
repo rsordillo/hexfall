@@ -261,7 +261,7 @@ export function minigameNeedsInput(
   if (game.rps) return !game.rps.youThrow && !game.rps.revealed && !game.rps.winnerId && !game.rps.draw;
   if (game.ticTacToe) return game.ticTacToe.yourTurn && !game.ticTacToe.winner && !game.ticTacToe.draw;
   if (game.connectFour) return game.connectFour.yourTurn && !game.connectFour.winnerId && !game.connectFour.draw;
-  if (game.cardHigherLower) return game.cardHigherLower.yourTurn && !game.cardHigherLower.loserId;
+  if (game.cardHigherLower) return game.cardHigherLower.phase === 'answer' && !game.cardHigherLower.locked;
   if (game.hotPotato) return game.hotPotato.youHold && !game.hotPotato.exploding;
   if (game.hexTap) return !game.hexTap.locked;
   if (game.speedTap) return !game.speedTap.locked;
@@ -610,8 +610,8 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'card_higher_lower') {
     return (
-      <DiagramFrame label="Card Higher or Lower diagram">
-        <svg viewBox="0 0 220 70" className="mx-auto h-auto w-full max-w-[220px]" role="img" aria-label="Guess if the next card is higher or lower">
+      <DiagramFrame label="Higher or Lower diagram">
+        <svg viewBox="0 0 220 70" className="mx-auto h-auto w-full max-w-[220px]" role="img" aria-label="Guess if the next card is higher or lower. 2 is low, Ace is high.">
           <rect x="78" y="8" width="64" height="40" rx="8" fill="#fff" stroke="#e4e4e7" />
           <text x="110" y="34" textAnchor="middle" fontSize="16" fontWeight="800" fill="#18181b" fontFamily={FONT}>7</text>
           <text x="48" y="62" textAnchor="middle" fontSize="12" fontWeight="800" fill="#166534" fontFamily={FONT}>Higher</text>

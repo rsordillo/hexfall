@@ -32,11 +32,13 @@ function share(picks: MiniGameKind[], kinds: MiniGameKind[]): number {
 }
 
 describe('minigame weighting', () => {
-  it('puts Guess the Nearest in Duel, Brawl, and Showdown pools without Trivia', () => {
+  it('puts Guess the Nearest and Higher or Lower in Duel, Brawl, and Showdown pools without Trivia', () => {
     expect(DUEL_MINI_GAME_KINDS).toContain('guess_nearest');
     expect(BRAWL_MINI_GAME_KINDS).toContain('guess_nearest');
+    expect(DUEL_MINI_GAME_KINDS).toContain('card_higher_lower');
+    expect(BRAWL_MINI_GAME_KINDS).toContain('card_higher_lower');
     expect(duelMiniGameKinds(false)).toContain('guess_nearest');
-    expect(brawlMiniGameKinds(false)).toContain('guess_nearest');
+    expect(brawlMiniGameKinds(false)).toContain('card_higher_lower');
     expect(duelMiniGameKinds(false)).not.toContain('trivia');
     expect(duelMiniGameKinds(true)).toContain('trivia');
   });
@@ -60,13 +62,17 @@ describe('minigame weighting', () => {
     }
   });
 
-  it('favours Tic-Tac-Toe, Connect 4, and Guess the Nearest in live distributions', () => {
+  it('favours Tic-Tac-Toe, Connect 4, Guess the Nearest, and Higher or Lower in live distributions', () => {
     const duel = simulate(DUEL_MINI_GAME_KINDS, 'duel');
     const brawl = simulate(BRAWL_MINI_GAME_KINDS, 'brawl', 4000, 19);
     expect(share(duel, ['tic_tac_toe', 'connect_four'])).toBeGreaterThan(0.22);
     expect(share(duel, ['guess_nearest'])).toBeGreaterThan(0.08);
-    expect(share(brawl, ['guess_nearest'])).toBeGreaterThan(0.14);
+    expect(share(duel, ['card_higher_lower'])).toBeGreaterThan(0.07);
+    expect(share(brawl, ['guess_nearest'])).toBeGreaterThan(0.12);
+    expect(share(brawl, ['card_higher_lower'])).toBeGreaterThan(0.12);
     expect(share(duel, ['tic_tac_toe'])).toBeGreaterThan(share(duel, ['speed_tap']));
     expect(share(duel, ['connect_four'])).toBeGreaterThan(share(duel, ['hex_tap']));
+    expect(miniGameWeightsFor('duel').card_higher_lower).toBeGreaterThan(miniGameWeightsFor('duel').hex_tap!);
+    expect(miniGameWeightsFor('brawl').card_higher_lower).toBeGreaterThan(miniGameWeightsFor('brawl').speed_tap!);
   });
 });

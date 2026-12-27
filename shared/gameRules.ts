@@ -73,7 +73,7 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
   quick_draw: 'Quick Draw',
   hot_potato: 'Hot Potato Bomb',
   speed_tap: 'Speed Tap Race',
-  card_higher_lower: 'Card Higher or Lower',
+  card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
 };
 
@@ -94,6 +94,6 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   quick_draw: `Wait for TAP!, then tap as fast as you can for ${wholeSeconds(QUICK_DRAW_SPRINT_MS)} seconds. Tapping early adds a 1s penalty!`,
   hot_potato: 'If you hold the bomb, tap another player to pass it. If it blows in your hands, you lose a life.',
   speed_tap: `Tap the big button as many times as you can in ${wholeSeconds(SPEED_TAP_MS)} seconds. Fewest taps loses.`,
-  card_higher_lower: 'On your turn, guess if the next card is Higher or Lower. A tie is safe. A wrong guess loses.',
+  card_higher_lower: '2 is low, Ace is high. Guess Higher or Lower on each flip. A matching rank is a push and still scores. Most points wins.',
   guess_nearest: 'Type a number and submit. Closest guess wins.',
 };

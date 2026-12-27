@@ -101,7 +101,7 @@ try {
   const alex = await joinPhone(target, roomCode, 'Alex');
   const blair = await joinPhone(target, roomCode, 'Blair');
   const page = await openPlayerPage(roomCode, alex.token);
-  await host.getByRole('button', { name: 'Start', exact: true }).click();
+  await host.getByRole('button', { name: /^Start/ }).click();
   await waitForPhase(room, 'ROLE_REVEAL');
   await page.getByRole('button', { name: 'Got it' }).click();
   room.markReady(blair.id);
@@ -111,9 +111,15 @@ try {
   const sequence = duel.memorySequences[alex.id] ?? duel.memorySequence;
   assert.equal(sequence.length, 7);
 
-  await page.getByRole('button', { name: `Box ${sequence[0] + 1}`, exact: true }).click();
+  const firstBox = page.getByRole('button', { name: `Box ${sequence[0] + 1}`, exact: true });
+  await firstBox.click();
   await assertGridVisible(page, 1);
   await page.getByText(`You tapped: Box ${sequence[0] + 1}`).waitFor();
+  assert.equal(
+    await page.getByRole('button', { name: `Box ${sequence[0] + 1}`, exact: true }).evaluate((button) => button.classList.contains('is-tapped')),
+    true,
+    'A Memory Flash tap must light the square immediately',
+  );
 
   for (let i = 1; i < sequence.length; i++) {
     await page.getByRole('button', { name: `Box ${sequence[i] + 1}`, exact: true }).click();
@@ -136,12 +142,15 @@ try {
   await joinPhone(target, brawlCode, 'Drew');
   await joinPhone(target, brawlCode, 'Eden');
   const brawlPage = await openPlayerPage(brawlCode, casey.token);
-  await brawlHost.getByRole('button', { name: 'Start', exact: true }).click();
+  await brawlHost.getByRole('button', { name: /^Start/ }).click();
   await waitForPhase(brawlRoom, 'ROLE_REVEAL');
+  const brawlIntro = brawlHost.getByRole('button', { name: 'Skip Intro', exact: true });
+  if (await brawlIntro.count()) await brawlIntro.click();
   await brawlPage.getByRole('button', { name: 'Got it' }).click();
   for (const player of brawlRoom.living()) {
     if (player.id !== casey.id) brawlRoom.markReady(player.id);
   }
+  if (brawlRoom.phase === 'ROLE_REVEAL') brawlRoom.expirePhase();
   await waitForPhase(brawlRoom, 'MOVEMENT');
 
   const brawl = await startMemoryContest(brawlRoom, brawlHost, brawlPage, casey.id, BRAWL_MINI_GAME_KINDS);
@@ -150,6 +159,11 @@ try {
   await brawlPage.getByRole('button', { name: `Box ${wrong + 1}`, exact: true }).click();
   await assertGridVisible(brawlPage, 1);
   await brawlPage.getByText(`Wrong — Box ${brawlSeq[0] + 1} was next`).waitFor();
+  assert.equal(
+    await brawlPage.getByRole('button', { name: `Box ${wrong + 1}`, exact: true }).evaluate((button) => button.classList.contains('is-miss')),
+    true,
+    'A wrong Memory Flash tap must keep the miss highlight',
+  );
   await brawlPage.getByText(`You tapped: Box ${wrong + 1}`).waitFor();
   assert.equal(brawl.submitted[casey.id], true);
 } finally {

@@ -587,6 +587,7 @@ function MemoryFlash({
   }
   const [elapsed, setElapsed] = useState(alreadyElapsed);
   const [taps, setTaps] = useState<number[]>([]);
+  const [tapTile, setTapTile] = useState<number | null>(null);
   const [attemptOver, setAttemptOver] = useState(false);
   const lastCue = useRef<string>('');
   const step = taps.length;
@@ -595,6 +596,7 @@ function MemoryFlash({
     setElapsed(performance.now() - clock.current.origin);
     setTaps([]);
     setAttemptOver(false);
+    setTapTile(null);
     lastCue.current = '';
   }, [gameId]);
 
@@ -638,8 +640,17 @@ function MemoryFlash({
     }
   }, [countdown, lit, phase, watchIndex]);
 
+  const flashTap = (tile: number, node?: HTMLButtonElement | null) => {
+    setTapTile(tile);
+    if (!node) return;
+    node.classList.remove('is-tapped');
+    void node.offsetWidth;
+    node.classList.add('is-tapped');
+  };
+
   const tap = (tile: number) => {
     if (phase !== 'input' || finished) return;
+    flashTap(tile);
     const nextTaps = [...taps, tile];
     setTaps(nextTaps);
     gameSounds.unlock();
@@ -667,7 +678,7 @@ function MemoryFlash({
     if (missed && lastTap === tile) return '#fca5a5';
     if (missed && expectedTap === tile) return '#86efac';
     if (succeeded && lastTap === tile) return '#86efac';
-    if (phase === 'input' && lastTap === tile) return '#bbf7d0';
+    if (phase === 'input' && (tapTile === tile || lastTap === tile)) return '#4ade80';
     if (feedback?.memoryTap === tile) return feedback.correct ? '#86efac' : '#fca5a5';
     return color;
   };
@@ -704,8 +715,11 @@ function MemoryFlash({
             key={tile}
             type="button"
             disabled={phase !== 'input' || finished}
+            onPointerDown={(event) => {
+              if (phase === 'input' && !finished) flashTap(tile, event.currentTarget);
+            }}
             onClick={() => tap(tile)}
-            className={`memory-tile aspect-square rounded-2xl border border-zinc-200${lit === tile ? ' is-lit' : ''}`}
+            className={`memory-tile aspect-square rounded-2xl border border-zinc-200${lit === tile ? ' is-lit' : ''}${tapTile === tile && phase === 'input' ? ' is-tapped' : ''}${missed && lastTap === tile ? ' is-miss' : ''}`}
             style={{
               background: tileBackground(tile, color),
               opacity: phase !== 'input' && lit !== tile ? 0.55 : 1,
@@ -1470,31 +1484,41 @@ function CardHigherLowerGame({
   state: NonNullable<PlayerPrompt['miniGame']>['cardHigherLower'];
 }) {
   const game = state!;
-  const seconds = useSeconds(game.turnEndsAt);
+  const seconds = useSeconds(game.flipEndsAt);
+  const shown = game.phase === 'reveal' && game.next ? game.next : game.face;
+  const red = shown.suit === 'hearts' || shown.suit === 'diamonds';
+  const lastFlip = useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${game.phase}:${game.flipNumber}:${game.next?.label ?? ''}`;
+    if (game.phase === 'reveal' && lastFlip.current !== key) {
+      gameSounds.cardFlip();
+      if (game.lastResult === 'win' || game.lastResult === 'push') gameSounds.cardCorrect();
+      else if (game.lastResult === 'lose' || game.lastResult === 'miss') gameSounds.cardWrong();
+    }
+    lastFlip.current = key;
+  }, [game.phase, game.flipNumber, game.next?.label, game.lastResult]);
   const guess = (cardGuess: 'higher' | 'lower') => {
-    if (!game.yourTurn || game.loserId) return;
+    if (game.phase !== 'answer' || game.locked) return;
     socket.emit('player:minigame', { gameId, cardGuess });
   };
-  const red = game.face.suit === 'hearts' || game.face.suit === 'diamonds';
   return (
-    <section className="card space-y-3 p-5">
+    <section className="card space-y-2 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-heading">Card Higher or Lower</h2>
-        {!game.loserId && <span className="chip">{seconds}s</span>}
+        <h2 className="text-heading">Higher or Lower</h2>
+        {game.phase === 'answer' && <span className="chip">{seconds}s</span>}
       </div>
-      <div
-        className="mx-auto flex h-36 w-28 flex-col items-center justify-center rounded-2xl border border-zinc-200 text-display"
-        style={{ color: red ? '#b91c1c' : '#18181b', background: '#fff' }}
-      >
-        {game.face.label}
+      <p className="text-meta text-center">Card {game.flipNumber} / {game.flipCount} · {game.rankHint}</p>
+      <div className={`playing-card playing-card-phone mx-auto ${game.phase === 'reveal' ? 'is-flipped' : ''}`} style={{ color: red ? '#b91c1c' : '#18181b' }}>
+        <span>{shown.label}</span>
       </div>
-      <p className="text-body text-center">{game.resultMessage ?? (game.yourTurn ? (game.target ? `Reach ${game.target} in a row` : 'Will the next card be higher or lower?') : 'Wait for your turn')}</p>
+      <p className="text-body text-center" role="status">{game.resultMessage ?? 'Will the next card be higher or lower?'}</p>
+      <p className="text-meta text-center">Score {game.yourScore}</p>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('higher')} className="btn btn-primary py-5">
-          Higher
+        <button type="button" disabled={game.phase !== 'answer' || game.locked} onClick={() => guess('higher')} className="btn btn-primary py-5 text-heading">
+          HIGHER
         </button>
-        <button type="button" disabled={!game.yourTurn || Boolean(game.loserId)} onClick={() => guess('lower')} className="btn btn-ghost py-5">
-          Lower
+        <button type="button" disabled={game.phase !== 'answer' || game.locked} onClick={() => guess('lower')} className="btn btn-ghost py-5 text-heading">
+          LOWER
         </button>
       </div>
     </section>

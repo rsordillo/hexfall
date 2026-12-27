@@ -3,7 +3,6 @@ import type { ContestResult, MiniGameMode } from '../../../shared/types.ts';
 import { HEX_TAP_SOLO_PASS } from './hexTap.ts';
 import {
   MYSTERY_BLIND_WINDOW_MS,
-  MYSTERY_CARD_STREAK,
   MYSTERY_PRECISION_PASS,
   MYSTERY_QUICK_DRAW_TAPS,
 } from './mysteryBox.ts';
@@ -64,8 +63,11 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
       return `${score} taps`;
     case 'hot_potato':
       return game.hotPotato?.loserId === id ? 'Held the bomb' : 'Safe';
-    case 'card_higher_lower':
-      return game.cardHigherLower?.loserId === id ? 'Wrong guess' : 'Safe';
+    case 'card_higher_lower': {
+      const points = game.cardHigherLower?.scores[id] ?? 0;
+      const flips = game.cardHigherLower?.flipCount ?? 5;
+      return `${points} / ${flips}`;
+    }
     case 'tic_tac_toe':
       return game.ticTacToe?.draw ? 'Draw' : score > 0 ? 'Three in a row' : null;
     case 'connect_four':
@@ -152,7 +154,7 @@ function soloTarget(game: MiniGameSession): { value: number; unit: string; highe
     case 'blind':
       return { value: MYSTERY_BLIND_WINDOW_MS, unit: 'ms', higherBetter: false };
     case 'card_higher_lower':
-      return { value: game.cardHigherLower?.target ?? MYSTERY_CARD_STREAK, unit: 'in a row', higherBetter: true };
+      return { value: game.cardHigherLower?.flipCount ?? 5, unit: 'pts', higherBetter: true };
     case 'speed_tap':
       return { value: 12, unit: 'taps', higherBetter: true };
     case 'guess_nearest':
@@ -176,12 +178,9 @@ export function contestMargin(
   if (game.mode === 'solo') {
     const metric = contestMetric(game, id);
     if (game.kind === 'card_higher_lower') {
-      const streak = game.cardHigherLower?.streak ?? 0;
-      const target = game.cardHigherLower?.target ?? MYSTERY_CARD_STREAK;
-      const delta = streak - target;
-      return delta >= 0
-        ? `Score ${streak} / ${target} — cleared by +${delta}`
-        : `Score ${streak} / ${target} — missed by ${Math.abs(delta)}`;
+      const points = game.cardHigherLower?.scores[id] ?? 0;
+      const flips = game.cardHigherLower?.flipCount ?? 5;
+      return `Score ${points} / ${flips}`;
     }
     if (game.kind === 'memory') {
       const correct = game.memoryCorrect[id] ?? 0;
@@ -210,7 +209,11 @@ export function contestMargin(
     return game.hotPotato?.loserId === id ? `Held the bomb after ${passes} passes` : `Safe after ${passes} passes`;
   }
   if (game.kind === 'card_higher_lower') {
-    return game.cardHigherLower?.loserId === id ? 'Wrong guess' : 'Safe';
+    const points = game.cardHigherLower?.scores[id] ?? 0;
+    const best = Math.max(0, ...Object.values(game.cardHigherLower?.scores ?? {}));
+    if (outcome === 'winner') return `Won with ${points}`;
+    if (outcome === 'loser') return `${best - points} behind`;
+    return `${points} points`;
   }
   if (game.kind === 'tic_tac_toe' || game.kind === 'connect_four' || game.kind === 'split_or_steal') {
     if (outcome === 'tie') return 'Draw';

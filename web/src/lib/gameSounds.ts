@@ -163,6 +163,21 @@ export const gameSounds = {
     playWoodPluck(196, 0, 0.03);
   },
 
+  cardFlip(): void {
+    playWoodPluck(196, 0, 0.04, 0.1);
+    playHarp(392, 0.06, 0.03);
+  },
+
+  cardCorrect(): void {
+    playHarp(523.25, 0, 0.04);
+    playHornSwell([392, 493.9], 0.28, 0.04);
+  },
+
+  cardWrong(): void {
+    playTaiko(0, 46, 0.22, 0.16);
+    playWarmChord([110, 130.8], 0.28, 0.035);
+  },
+
   coinFlip(): void {
     const ticks = [0, 0.07, 0.15, 0.24, 0.34, 0.46, 0.6, 0.76, 0.92];
     ticks.forEach((when, index) => {

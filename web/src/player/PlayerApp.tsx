@@ -560,7 +560,7 @@ export default function PlayerApp() {
         </button>
       )}
 
-      {priv.role === 'MURDERER' && me?.isAlive && sync && (
+      {priv.role === 'MURDERER' && me?.isAlive && sync && prompt.type !== 'minigame' && (
         <MurdererActionPanel sync={sync} />
       )}
 

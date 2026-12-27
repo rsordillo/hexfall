@@ -19,7 +19,7 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   quick_draw: 'Quick Draw',
   hot_potato: 'Hot Potato',
   speed_tap: 'Speed Tap',
-  card_higher_lower: 'Cards',
+  card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Nearest',
 };
 

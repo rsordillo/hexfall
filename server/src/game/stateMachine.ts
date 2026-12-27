@@ -68,7 +68,6 @@ import {
 import { classifyGroup, groupLivingByHex } from './encounters.ts';
 import {
   MYSTERY_BLIND_WINDOW_MS,
-  MYSTERY_CARD_STREAK,
   MYSTERY_COMPUTER_ID,
   MYSTERY_PRECISION_PASS,
   MYSTERY_QUICK_DRAW_TAPS,
@@ -97,7 +96,23 @@ import {
   pickRotatingKind,
   rememberMiniGameKind,
 } from './miniGameRotation.ts';
-import { CARD_HL_TURN_MS, cardLabel, compareGuess, shuffleDeck, type PlayingCard } from './cardHigherLower.ts';
+import {
+  CARD_HL_DURATION_MS,
+  CARD_HL_FLIP_MS,
+  CARD_HL_FLIPS,
+  CARD_HL_REVEAL_MS,
+  botCardDelayMs,
+  botCardGuess,
+  cardFlipScore,
+  cardHigherLowerResultScore,
+  cardLabel,
+  compareGuess,
+  publicCard,
+  shuffleDeck,
+  type CardFlipResult,
+  type CardGuess,
+  type PlayingCard,
+} from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, hotPotatoPassReadyAt, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
 import { SPEED_TAP_MS, speedTapScore } from './speedTap.ts';
 import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS } from '../../../shared/gameRules.ts';
@@ -389,15 +404,18 @@ export interface MiniGameSession {
   cardHigherLower: {
     deck: PlayingCard[];
     face: PlayingCard;
-    turnPlayerId: string | null;
-    turnEndsAt: number | null;
-    turnIndex: number;
-    lastGuess: 'higher' | 'lower' | null;
-    lastResult: 'win' | 'lose' | 'push' | null;
+    flipIndex: number;
+    flipCount: number;
+    phase: 'answer' | 'reveal' | 'done';
+    flipEndsAt: number | null;
+    revealUntil: number | null;
+    guesses: Record<string, CardGuess>;
+    guessAt: Record<string, number>;
+    scores: Record<string, number>;
+    answerMs: Record<string, number>;
     lastCard: PlayingCard | null;
-    loserId: string | null;
-    streak: number;
-    target: number | null;
+    lastResults: Record<string, CardFlipResult>;
+    botGuessAt: Record<string, number>;
   } | null;
   reactionDelayMs: number;
   startedAt: number;
@@ -738,7 +756,18 @@ export class GameRoom {
       hotPotato: game.hotPotato ?? null,
       speedTap: game.speedTap ?? null,
       cardHigherLower: game.cardHigherLower
-        ? { ...game.cardHigherLower, streak: game.cardHigherLower.streak ?? 0, target: game.cardHigherLower.target ?? null }
+        ? {
+            ...game.cardHigherLower,
+            flipIndex: game.cardHigherLower.flipIndex ?? 0,
+            flipCount: game.cardHigherLower.flipCount ?? CARD_HL_FLIPS,
+            phase: game.cardHigherLower.phase ?? 'answer',
+            guesses: game.cardHigherLower.guesses ?? {},
+            guessAt: game.cardHigherLower.guessAt ?? {},
+            scores: game.cardHigherLower.scores ?? {},
+            answerMs: game.cardHigherLower.answerMs ?? {},
+            lastResults: game.cardHigherLower.lastResults ?? {},
+            botGuessAt: game.cardHigherLower.botGuessAt ?? {},
+          }
         : null,
       guessNearest: game.guessNearest ?? null,
       guessNearestBotAt: game.guessNearestBotAt ?? {},
@@ -1619,14 +1648,15 @@ export class GameRoom {
     const deadline = Math.min(this.phaseEndsAt ?? Infinity, quickDrawDeadline,
       game.ticTacToe?.turnEndsAt ?? game.connectFour?.turnEndsAt ??
       game.splitOrSteal?.endsAt ?? game.rps?.endsAt ??
-      game.cardHigherLower?.turnEndsAt ?? game.hotPotato?.explodeAt ?? game.speedTap?.endsAt ?? Infinity);
+      (game.cardHigherLower?.phase === 'answer' ? game.cardHigherLower.flipEndsAt : null) ??
+      game.hotPotato?.explodeAt ?? game.speedTap?.endsAt ?? Infinity);
     if (game.kind === 'hot_potato' && game.hotPotato && now >= game.hotPotato.explodeAt) {
       this.explodeHotPotato(game, now);
       this.maybeAdvance(now);
       throw new Error('The bomb already exploded');
     }
-    if (game.kind === 'card_higher_lower' && game.cardHigherLower?.turnEndsAt && now >= game.cardHigherLower.turnEndsAt) {
-      this.applyCardGuess(game, null, now);
+    if (game.kind === 'card_higher_lower' && game.cardHigherLower?.phase === 'answer' && game.cardHigherLower.flipEndsAt && now >= game.cardHigherLower.flipEndsAt) {
+      this.revealCardHigherLower(game, now);
       this.maybeAdvance(now);
       throw new Error('Time is up');
     }
@@ -2187,9 +2217,8 @@ export class GameRoom {
         this.finishSpeedTap(game, now);
         changed = true;
       }
-      if (game.kind === 'card_higher_lower' && game.cardHigherLower && !game.cardHigherLower.loserId && game.cardHigherLower.turnEndsAt && now >= game.cardHigherLower.turnEndsAt && !game.playerIds.every((id) => game.submitted[id])) {
-        this.applyCardGuess(game, null, now);
-        changed = true;
+      if (game.kind === 'card_higher_lower' && game.cardHigherLower && game.cardHigherLower.phase !== 'done') {
+        if (this.tickCardHigherLower(game, now)) changed = true;
       }
       if (game.kind === 'rps' && game.rps) {
         const state = game.rps;
@@ -2233,7 +2262,11 @@ export class GameRoom {
       game.hotPotato.passUnlockSent = true;
     }
     if (game.speedTap) game.speedTap.endsAt = startAt + this.scaledMs(SPEED_TAP_MS);
-    if (game.cardHigherLower) game.cardHigherLower.turnEndsAt = startAt + this.scaledMs(CARD_HL_TURN_MS);
+    if (game.cardHigherLower) {
+      game.cardHigherLower.phase = 'answer';
+      game.cardHigherLower.flipEndsAt = startAt + this.scaledMs(CARD_HL_FLIP_MS);
+      game.cardHigherLower.revealUntil = null;
+    }
     if (game.blindClock) {
       const anchored = this.createBlindClockState(game.playerIds, startAt, game.durationMs);
       game.blindClock.explainUntil = anchored.explainUntil;
@@ -2323,62 +2356,84 @@ export class GameRoom {
     now: number,
   ): void {
     const state = game.cardHigherLower;
-    if (!state || state.loserId) throw new Error('Card Higher or Lower is over');
-    if (state.turnEndsAt && now >= state.turnEndsAt) {
-      this.applyCardGuess(game, null, now);
+    if (!state || state.phase === 'done') throw new Error('Higher or Lower is over');
+    if (state.phase !== 'answer') throw new Error('Wait for the next card');
+    if (state.flipEndsAt && now >= state.flipEndsAt) {
+      this.revealCardHigherLower(game, now);
       throw new Error('Time is up');
     }
-    if (state.turnPlayerId !== player.id) throw new Error('Not your turn');
+    if (state.guesses[player.id]) throw new Error('Already locked in');
     if (payload.cardGuess !== 'higher' && payload.cardGuess !== 'lower') throw new Error('Guess Higher or Lower');
-    this.applyCardGuess(game, payload.cardGuess, now);
+    state.guesses[player.id] = payload.cardGuess;
+    state.guessAt[player.id] = now;
+    const started = (state.flipEndsAt ?? now) - this.scaledMs(CARD_HL_FLIP_MS);
+    state.answerMs[player.id] = (state.answerMs[player.id] ?? 0) + Math.max(0, now - started);
+    if (game.playerIds.every((id) => state.guesses[id])) this.revealCardHigherLower(game, now);
   }
 
-  private applyCardGuess(game: MiniGameSession, guess: 'higher' | 'lower' | null, now: number): void {
+  private tickCardHigherLower(game: MiniGameSession, now: number): boolean {
     const state = game.cardHigherLower;
-    if (!state || state.loserId) return;
+    if (!state || state.phase === 'done') return false;
+    if (state.phase === 'answer' && state.flipEndsAt && now >= state.flipEndsAt) {
+      this.revealCardHigherLower(game, now);
+      return true;
+    }
+    if (state.phase === 'reveal' && state.revealUntil && now >= state.revealUntil) {
+      this.advanceCardHigherLower(game, now);
+      return true;
+    }
+    return false;
+  }
+
+  private revealCardHigherLower(game: MiniGameSession, now: number): void {
+    const state = game.cardHigherLower;
+    if (!state || state.phase !== 'answer') return;
     const next = state.deck.shift();
     if (!next) {
-      state.loserId = state.turnPlayerId;
       this.finishCardHigherLower(game, now);
       return;
     }
-    const result = guess ? compareGuess(state.face, next, guess) : 'lose';
-    state.lastGuess = guess;
-    state.lastResult = result;
     state.lastCard = next;
-    state.face = next;
-    if (result === 'lose') {
-      state.loserId = state.turnPlayerId;
+    state.lastResults = {};
+    for (const id of game.playerIds) {
+      const guess = state.guesses[id];
+      const result: CardFlipResult = guess ? compareGuess(state.face, next, guess) : 'miss';
+      state.lastResults[id] = result;
+      state.scores[id] = (state.scores[id] ?? 0) + cardFlipScore(result);
+    }
+    state.phase = 'reveal';
+    state.flipEndsAt = null;
+    state.revealUntil = now + this.scaledMs(CARD_HL_REVEAL_MS);
+  }
+
+  private advanceCardHigherLower(game: MiniGameSession, now: number): void {
+    const state = game.cardHigherLower;
+    if (!state || state.phase !== 'reveal') return;
+    if (state.lastCard) state.face = state.lastCard;
+    state.flipIndex += 1;
+    state.guesses = {};
+    state.guessAt = {};
+    state.botGuessAt = {};
+    state.lastResults = {};
+    if (state.flipIndex >= state.flipCount) {
       this.finishCardHigherLower(game, now);
       return;
     }
-    if (result === 'win') state.streak = (state.streak ?? 0) + 1;
-    if (game.mode === 'solo' && state.target && state.streak >= state.target) {
-      this.finishCardHigherLower(game, now);
-      return;
-    }
-    if (game.mode === 'solo') {
-      state.turnPlayerId = game.playerIds[0] ?? null;
-      state.turnEndsAt = now + this.scaledMs(CARD_HL_TURN_MS);
-      return;
-    }
-    state.turnIndex = (state.turnIndex + 1) % game.playerIds.length;
-    state.turnPlayerId = game.playerIds[state.turnIndex] ?? null;
-    state.turnEndsAt = now + this.scaledMs(CARD_HL_TURN_MS);
+    state.phase = 'answer';
+    state.revealUntil = null;
+    state.flipEndsAt = now + this.scaledMs(CARD_HL_FLIP_MS);
   }
 
   private finishCardHigherLower(game: MiniGameSession, now: number): void {
     const state = game.cardHigherLower;
     if (!state) return;
-    state.turnPlayerId = null;
-    state.turnEndsAt = null;
+    state.phase = 'done';
+    state.flipEndsAt = null;
+    state.revealUntil = null;
     for (const id of game.playerIds) {
       const seated = this.playerById(id);
       if (!seated) continue;
-      const won = game.mode === 'solo'
-        ? !state.loserId && Boolean(state.target && state.streak >= state.target)
-        : id !== state.loserId;
-      this.lockMiniGame(game, seated, won ? 1 : 0, now);
+      this.lockMiniGame(game, seated, cardHigherLowerResultScore(state.scores[id] ?? 0, state.answerMs[id] ?? CARD_HL_DURATION_MS), now);
     }
   }
 
@@ -2798,8 +2853,13 @@ export class GameRoom {
       return;
     }
     if (game.kind === 'card_higher_lower' && game.cardHigherLower) {
-      if (game.cardHigherLower.turnPlayerId !== bot.id || game.cardHigherLower.loserId) return;
-      this.submitMinigame(bot.id, { gameId: game.id, cardGuess: this.rng.next() < 0.55 ? 'higher' : 'lower' }, now);
+      const state = game.cardHigherLower;
+      if (state.phase !== 'answer' || state.guesses[bot.id]) return;
+      const started = (state.flipEndsAt ?? now) - this.scaledMs(CARD_HL_FLIP_MS);
+      const due = state.botGuessAt[bot.id] ?? (started + botCardDelayMs(this.rng));
+      state.botGuessAt[bot.id] = due;
+      if (now < due) return;
+      this.submitMinigame(bot.id, { gameId: game.id, cardGuess: botCardGuess(this.rng, state.face) }, now);
       return;
     }
     if (game.kind === 'blind') {
@@ -2934,11 +2994,16 @@ export class GameRoom {
         speedTap: g.speedTap ? { scores: { ...g.speedTap.taps }, endsAt: g.speedTap.endsAt } : undefined,
         cardHigherLower: g.cardHigherLower
           ? {
-              face: { rank: g.cardHigherLower.face.rank, suit: g.cardHigherLower.face.suit, label: cardLabel(g.cardHigherLower.face) },
-              turnPlayerId: g.cardHigherLower.turnPlayerId,
-              loserId: g.cardHigherLower.loserId,
-              streak: g.cardHigherLower.streak ?? 0,
-              target: g.cardHigherLower.target ?? null,
+              face: publicCard(g.cardHigherLower.face),
+              next: g.cardHigherLower.phase === 'reveal' || g.cardHigherLower.phase === 'done'
+                ? (g.cardHigherLower.lastCard ? publicCard(g.cardHigherLower.lastCard) : null)
+                : null,
+              flipNumber: Math.min(g.cardHigherLower.flipIndex + 1, g.cardHigherLower.flipCount),
+              flipCount: g.cardHigherLower.flipCount,
+              phase: g.cardHigherLower.phase,
+              scores: { ...g.cardHigherLower.scores },
+              lockedCount: Object.keys(g.cardHigherLower.guesses).length,
+              playerCount: g.playerIds.length,
             }
           : undefined,
         guessNearest: this.publicGuessNearest(g),
@@ -3223,7 +3288,7 @@ export class GameRoom {
       const longest = Math.max(...this.miniGames.map((g) => g.readyMs + g.durationMs), this.timerMs(phase));
       this.phaseEndsAt = now + longest + Math.round(5000 * Math.max(this.timerScale, 0.35));
     }
-    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'tic_tac_toe' || g.kind === 'connect_four' || g.kind === 'card_higher_lower')) {
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'tic_tac_toe' || g.kind === 'connect_four')) {
       this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), Math.round(BOARD_GAME_MS * Math.max(this.timerScale, 0.35))));
     }
     if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'split_or_steal')) {
@@ -3546,8 +3611,6 @@ export class GameRoom {
                 : game.kind === 'hex_tap' && game.mode === '1v1' ? game.hexTap?.winnerId ?? null
                   : game.mode === '1v1' && game.kind === 'hot_potato' && game.hotPotato?.loserId
                     ? game.playerIds.find((id) => id !== game.hotPotato!.loserId) ?? null
-                    : game.mode === '1v1' && game.kind === 'card_higher_lower' && game.cardHigherLower?.loserId
-                      ? game.playerIds.find((id) => id !== game.cardHigherLower!.loserId) ?? null
                       : null;
     const drawn =
       (game.kind === 'tic_tac_toe' && game.ticTacToe?.draw) ||
@@ -3777,6 +3840,7 @@ export class GameRoom {
         if (g.kind === 'quick_draw' && g.quickDraw?.revealUntil && now < g.quickDraw.revealUntil) return false;
         if (g.kind === 'hex_tap' && g.hexTap && !g.hexTap.finished) return false;
         if (g.kind === 'hex_tap' && g.hexTap?.revealUntil && now < g.hexTap.revealUntil) return false;
+        if (g.kind === 'card_higher_lower' && g.cardHigherLower && g.cardHigherLower.phase !== 'done') return false;
         return g.playerIds.every((id) => g.submitted[id]);
       });
     }
@@ -4260,37 +4324,22 @@ export class GameRoom {
             : undefined,
           cardHigherLower: game.cardHigherLower
             ? {
-                face: {
-                  rank: game.cardHigherLower.face.rank,
-                  suit: game.cardHigherLower.face.suit,
-                  label: cardLabel(game.cardHigherLower.face),
-                },
-                next: game.cardHigherLower.lastCard
-                  ? {
-                      rank: game.cardHigherLower.lastCard.rank,
-                      suit: game.cardHigherLower.lastCard.suit,
-                      label: cardLabel(game.cardHigherLower.lastCard),
-                    }
+                face: publicCard(game.cardHigherLower.face),
+                next: game.cardHigherLower.phase === 'reveal' || game.cardHigherLower.phase === 'done'
+                  ? (game.cardHigherLower.lastCard ? publicCard(game.cardHigherLower.lastCard) : null)
                   : null,
-                turnPlayerId: game.cardHigherLower.turnPlayerId,
-                yourTurn: game.cardHigherLower.turnPlayerId === player.id,
-                turnEndsAt: game.cardHigherLower.turnEndsAt,
-                lastGuess: game.cardHigherLower.lastGuess,
-                lastResult: game.cardHigherLower.lastResult,
-                loserId: game.cardHigherLower.loserId,
-                streak: game.cardHigherLower.streak ?? 0,
-                target: game.cardHigherLower.target ?? null,
-                resultMessage: game.cardHigherLower.loserId
-                  ? game.cardHigherLower.loserId === player.id
-                    ? game.mode === 'solo' ? 'Wrong guess. No reward this time.' : 'Wrong guess. You lose a life.'
-                    : `${this.playerById(game.cardHigherLower.loserId)?.name ?? 'A player'} missed.`
-                  : game.mode === 'solo' && game.cardHigherLower.target && (game.cardHigherLower.streak ?? 0) >= game.cardHigherLower.target
-                    ? `Streak ${game.cardHigherLower.streak}! You win.`
-                    : game.cardHigherLower.lastResult === 'push'
-                      ? 'Tie! Safe.'
-                      : game.mode === 'solo'
-                        ? `Streak ${game.cardHigherLower.streak ?? 0} / ${game.cardHigherLower.target ?? MYSTERY_CARD_STREAK}`
-                        : undefined,
+                flipNumber: Math.min(game.cardHigherLower.flipIndex + 1, game.cardHigherLower.flipCount),
+                flipCount: game.cardHigherLower.flipCount,
+                phase: game.cardHigherLower.phase,
+                flipEndsAt: game.cardHigherLower.flipEndsAt,
+                revealUntil: game.cardHigherLower.revealUntil,
+                youGuess: game.cardHigherLower.guesses[player.id] ?? null,
+                locked: Boolean(game.cardHigherLower.guesses[player.id]) || game.cardHigherLower.phase !== 'answer',
+                scores: { ...game.cardHigherLower.scores },
+                yourScore: game.cardHigherLower.scores[player.id] ?? 0,
+                lastResult: game.cardHigherLower.lastResults[player.id] ?? null,
+                resultMessage: this.cardHigherLowerMessage(game, player.id),
+                rankHint: '2 low · Ace high',
               }
             : undefined,
           blindClock: this.publicBlindClock(game),
@@ -4424,7 +4473,8 @@ export class GameRoom {
               : kind === 'memory' ? MEMORY_DURATION_MS
                 : kind === 'math' ? (anyEdge ? MATH_EDGE_MS : MATH_MS)
                   : kind === 'higher_lower' ? HIGHER_LOWER_MS
-                    : kind === 'tic_tac_toe' || kind === 'connect_four' || kind === 'card_higher_lower' ? BOARD_GAME_MS
+                    : kind === 'card_higher_lower' ? CARD_HL_DURATION_MS
+                    : kind === 'tic_tac_toe' || kind === 'connect_four' ? BOARD_GAME_MS
                       : kind === 'split_or_steal' ? SPLIT_OR_STEAL_MS
                         : kind === 'rps' ? (RPS_THROW_MS + 1600) * RPS_MAX_ROUNDS
                           : kind === 'reaction' ? REACTION_MS
@@ -4521,21 +4571,38 @@ export class GameRoom {
     };
   }
 
-  private createCardHigherLowerState(playerIds: string[], now: number, mode: MiniGameMode = '1v1'): NonNullable<MiniGameSession['cardHigherLower']> {
+  private cardHigherLowerMessage(game: MiniGameSession, playerId: string): string | undefined {
+    const state = game.cardHigherLower;
+    if (!state) return undefined;
+    if (state.phase === 'done') return `Final score ${state.scores[playerId] ?? 0} / ${state.flipCount}`;
+    if (state.phase !== 'reveal') {
+      return state.guesses[playerId] ? 'Locked in. Waiting for the others…' : 'Will the next card be higher or lower?';
+    }
+    const result = state.lastResults[playerId];
+    if (result === 'push') return 'Same rank. Push — everyone who answered scores.';
+    if (result === 'win') return 'Correct! +1';
+    if (result === 'miss') return 'No guess. No point this flip.';
+    return 'Wrong guess.';
+  }
+
+  private createCardHigherLowerState(playerIds: string[], now: number, _mode: MiniGameMode = '1v1'): NonNullable<MiniGameSession['cardHigherLower']> {
     const deck = shuffleDeck(this.rng);
     const face = deck.shift()!;
     return {
       deck,
       face,
-      turnPlayerId: playerIds[0] ?? null,
-      turnEndsAt: now + this.scaledMs(CARD_HL_TURN_MS),
-      turnIndex: 0,
-      lastGuess: null,
-      lastResult: null,
+      flipIndex: 0,
+      flipCount: CARD_HL_FLIPS,
+      phase: 'answer',
+      flipEndsAt: now + this.scaledMs(CARD_HL_FLIP_MS),
+      revealUntil: null,
+      guesses: {},
+      guessAt: {},
+      scores: Object.fromEntries(playerIds.map((id) => [id, 0])),
+      answerMs: Object.fromEntries(playerIds.map((id) => [id, 0])),
       lastCard: null,
-      loserId: null,
-      streak: 0,
-      target: mode === 'solo' ? MYSTERY_CARD_STREAK : null,
+      lastResults: {},
+      botGuessAt: {},
     };
   }
 
@@ -4675,7 +4742,7 @@ export class GameRoom {
       return holder ? `Hot Potato · ${holder} holds the bomb` : 'Hot Potato Bomb';
     }
     if (game.kind === 'speed_tap') return 'Speed Tap Race';
-    if (game.kind === 'card_higher_lower') return game.cardHigherLower ? `Card Higher or Lower · ${cardLabel(game.cardHigherLower.face)}` : 'Card Higher or Lower';
+    if (game.kind === 'card_higher_lower') return game.cardHigherLower ? `Higher or Lower · ${cardLabel(game.cardHigherLower.face)}` : 'Higher or Lower';
     if (game.kind === 'blind') {
       const clock = this.publicBlindClock(game);
       if (!clock) return 'Blind Clock';
@@ -4811,7 +4878,7 @@ export class GameRoom {
     if (game.kind === 'speed_tap') return score >= 12;
     if (game.kind === 'tic_tac_toe') return game.ticTacToe?.winnerId === player.id;
     if (game.kind === 'connect_four') return game.connectFour?.winnerId === player.id;
-    if (game.kind === 'card_higher_lower') return (game.cardHigherLower?.streak ?? 0) >= (game.cardHigherLower?.target ?? MYSTERY_CARD_STREAK);
+    if (game.kind === 'card_higher_lower') return (game.cardHigherLower?.scores[player.id] ?? 0) >= 3;
     if (game.kind === 'quick_draw') {
       return quickDrawSoloPassed(game.quickDraw?.taps[player.id] ?? score, MYSTERY_QUICK_DRAW_TAPS);
     }
@@ -4878,11 +4945,12 @@ export class GameRoom {
     if (game.kind === 'speed_tap' && game.speedTap && !game.playerIds.every((id) => game.submitted[id])) {
       this.finishSpeedTap(game, now);
     }
-    if (game.kind === 'card_higher_lower' && game.cardHigherLower && !game.cardHigherLower.loserId && !game.playerIds.every((id) => game.submitted[id])) {
+    if (game.kind === 'card_higher_lower' && game.cardHigherLower) {
       let guard = 0;
-      while (!game.cardHigherLower.loserId && guard < 52) {
+      while (guard < 20 && !game.playerIds.every((id) => game.submitted[id])) {
         guard += 1;
-        this.applyCardGuess(game, null, now);
+        if (game.cardHigherLower.phase === 'answer') this.revealCardHigherLower(game, now);
+        else this.advanceCardHigherLower(game, now);
       }
     }
     if (game.kind === 'rps' && game.rps && !game.rps.winnerId && !game.rps.draw) {
@@ -5030,7 +5098,7 @@ export class GameRoom {
     } else if (game.kind === 'hot_potato') {
       game.results[id] = game.hotPotato?.loserId === id ? 0 : 1;
     } else if (game.kind === 'card_higher_lower') {
-      game.results[id] = game.cardHigherLower?.loserId === id ? 0 : 1;
+      game.results[id] = cardHigherLowerResultScore(game.cardHigherLower?.scores[id] ?? 0, game.cardHigherLower?.answerMs[id] ?? CARD_HL_DURATION_MS);
     } else {
       game.results[id] = game.mode === 'solo' ? -9999 : -5000;
     }

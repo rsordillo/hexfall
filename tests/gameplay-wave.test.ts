@@ -104,19 +104,26 @@ describe('gameplay wave', () => {
     expect(game.results[c!]).toBe(1);
   });
 
-  it('eliminates the first wrong Card Higher or Lower guess and treats ties as safe', () => {
+  it('scores a Higher or Lower flip for every player and treats a matching rank as a push', () => {
     const deck = shuffleDeck(createRng(4));
     expect(deck).toHaveLength(52);
     expect(compareGuess({ rank: 10, suit: 'hearts' }, { rank: 10, suit: 'spades' }, 'higher')).toBe('push');
     expect(compareGuess({ rank: 14, suit: 'clubs' }, { rank: 13, suit: 'clubs' }, 'higher')).toBe('lose');
     const { room, game } = forceBrawl('card_higher_lower');
     const state = game.cardHigherLower!;
-    const first = state.turnPlayerId!;
     const next = state.deck[0]!;
-    const guess = next.rank === state.face.rank ? 'higher' : next.rank > state.face.rank ? 'lower' : 'higher';
-    room.submitMinigame(first, { gameId: game.id, cardGuess: guess }, game.playStartsAt + 20);
-    if (next.rank === state.face.rank || game.cardHigherLower!.loserId) {
-      expect(game.cardHigherLower!.loserId === first || game.cardHigherLower!.lastResult === 'push').toBe(true);
+    const right = next.rank === state.face.rank ? 'higher' : next.rank > state.face.rank ? 'higher' : 'lower';
+    const wrong = right === 'higher' ? 'lower' : 'higher';
+    room.submitMinigame(game.playerIds[0]!, { gameId: game.id, cardGuess: right }, game.playStartsAt + 20);
+    room.submitMinigame(game.playerIds[1]!, { gameId: game.id, cardGuess: wrong }, game.playStartsAt + 40);
+    room.submitMinigame(game.playerIds[2]!, { gameId: game.id, cardGuess: right }, game.playStartsAt + 60);
+    expect(game.cardHigherLower!.phase).toBe('reveal');
+    if (next.rank === state.face.rank) {
+      expect(game.cardHigherLower!.scores[game.playerIds[0]!]).toBe(1);
+      expect(game.cardHigherLower!.scores[game.playerIds[1]!]).toBe(1);
+    } else {
+      expect(game.cardHigherLower!.scores[game.playerIds[0]!]).toBe(1);
+      expect(game.cardHigherLower!.scores[game.playerIds[1]!]).toBe(0);
     }
   });
 
@@ -161,16 +168,19 @@ describe('gameplay wave', () => {
     expect(game.hotPotato!.loserId).toBe(holder);
   });
 
-  it('times out a card turn before accepting a late guess', () => {
+  it('times out a Higher or Lower flip before accepting a late guess', () => {
     const { room, game } = forceBrawl('card_higher_lower');
-    const first = game.cardHigherLower!.turnPlayerId!;
-    expect(() => room.submitMinigame(first, { gameId: game.id, cardGuess: 'higher' }, game.cardHigherLower!.turnEndsAt!)).toThrow(/Time is up/);
-    expect(game.cardHigherLower!.loserId).toBe(first);
+    const first = game.playerIds[0]!;
+    expect(() => room.submitMinigame(first, { gameId: game.id, cardGuess: 'higher' }, game.cardHigherLower!.flipEndsAt!)).toThrow(/Time is up/);
+    expect(game.cardHigherLower!.phase).toBe('reveal');
+    expect(game.cardHigherLower!.lastResults[first]).toBe('miss');
   });
 
-  it('starts card turns from the sorted contest order', () => {
+  it('starts Higher or Lower with every contestant on the same face card', () => {
     const { game } = forceBrawl('card_higher_lower');
-    expect(game.cardHigherLower!.turnPlayerId).toBe(game.playerIds[0]);
+    expect(game.cardHigherLower!.phase).toBe('answer');
+    expect(game.cardHigherLower!.flipCount).toBe(5);
+    expect(game.cardHigherLower!.face.rank).toBeGreaterThanOrEqual(2);
   });
 
   it('holds Quick Draw and RPS deadlines until the ready window ends', () => {

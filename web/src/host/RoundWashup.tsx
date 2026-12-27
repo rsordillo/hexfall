@@ -40,7 +40,7 @@ const GAME_NAMES: Record<MiniGameKind, string> = {
   quick_draw: 'Quick Draw',
   hot_potato: 'Hot Potato Bomb',
   speed_tap: 'Speed Tap Race',
-  card_higher_lower: 'Card Higher or Lower',
+  card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
 };
 

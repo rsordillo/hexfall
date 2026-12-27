@@ -623,7 +623,25 @@ export default function HostApp() {
                       </p>
                     )}
                     {g.cardHigherLower && (
-                      <p className="mt-2 text-body">Face card {g.cardHigherLower.face.label}</p>
+                      <div className="mt-2 space-y-1">
+                        <p className="text-meta">Higher or Lower · Card {g.cardHigherLower.flipNumber} / {g.cardHigherLower.flipCount}</p>
+                        <p className="text-body">2 low · Ace high</p>
+                        <div className={`playing-card mt-2 ${g.cardHigherLower.phase === 'reveal' ? 'is-flipped' : ''}`}>
+                          {(g.cardHigherLower.phase === 'reveal' && g.cardHigherLower.next ? g.cardHigherLower.next : g.cardHigherLower.face).label}
+                        </div>
+                        <p className="text-meta">{g.cardHigherLower.lockedCount}/{g.cardHigherLower.playerCount} locked in</p>
+                        <p className="text-body">
+                          {g.playerIds.map((id) => {
+                            const player = pub.players.find((entry) => entry.id === id);
+                            return (
+                              <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+                                {player && <AvatarView avatar={player.avatar} size={20} />}
+                                {player?.name} {g.cardHigherLower!.scores[id] ?? 0}
+                              </span>
+                            );
+                          })}
+                        </p>
+                      </div>
                     )}
                     {g.kind === 'trivia' && (
                       <div className="mt-2">

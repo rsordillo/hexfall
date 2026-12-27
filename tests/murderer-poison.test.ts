@@ -39,8 +39,9 @@ describe('Murderer poison rules', () => {
     resolveEncountersPeacefully(room);
     finishMinigamesWithScores(room, {});
     expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
-    expect(victim.lives).toBe(livesBefore);
     expect(room.lastSummary.some((event) => event.kind === 'murder')).toBe(false);
+    expect(room.syncFor(victim.id, false).private?.lifeNotices.some((notice) => notice.cause === 'Poisoned')).toBe(false);
+    expect(victim.lives).toBeGreaterThanOrEqual(livesBefore - 1);
     expect(room.lastSummary.some((event) => event.text.includes('was murdered'))).toBe(false);
     expect(JSON.stringify(room.toPublicState())).not.toContain('poisonLockedTarget');
   });
