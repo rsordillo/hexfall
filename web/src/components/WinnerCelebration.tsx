@@ -5,9 +5,10 @@ import AvatarView from './AvatarView';
 import ConfettiBurst from './ConfettiBurst';
 import { prefersReducedMotion } from '../lib/motion';
 import { playVictoryFanfare, stopVictoryFanfare } from '../lib/victoryFanfare';
+import { rivalOutCount } from '../host/hostStage';
 
 function matchHighlights(pub: PublicRoomState, winner: PublicPlayer | undefined): string[] {
-  const fallen = pub.players.filter((player) => !player.isAlive).length;
+  const fallen = rivalOutCount(pub.players, pub.winnerId);
   const lines = [
     `Round ${Math.max(1, pub.round)}`,
     fallen === 1 ? '1 rival out' : `${fallen} rivals out`,

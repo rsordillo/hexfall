@@ -318,7 +318,7 @@ export default function HostApp() {
             className={`btn ${showingWashup ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => {
               if (!hostAuth) return;
-              if (showingWashup && !showdownAutoWashup) socket.emit('host:continueRound', { ...hostAuth, round: pub.round });
+              if (showingWashup) socket.emit('host:continueRound', { ...hostAuth, round: pub.round });
               else socket.emit('host:skipTimer', hostAuth);
             }}
           >

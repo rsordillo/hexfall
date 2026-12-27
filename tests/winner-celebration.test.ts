@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { onlyOneHexRemains } from '../server/src/game/mapGen.ts';
 import { SHOWDOWN_RESULT_MS } from '../server/src/game/stateMachine.ts';
-import { hostCenterStage } from '../web/src/host/hostStage.ts';
+import { hostCenterStage, rivalOutCount } from '../web/src/host/hostStage.ts';
 import {
   finishMinigamesWithScores,
   finishSummary,
@@ -69,6 +69,32 @@ describe('showdown winner celebration', () => {
     expect(pub.showdown).toBe(true);
     expect(hostCenterStage(pub)).toBe('winner');
     expect(hostCenterStage(pub)).not.toBe('showdown');
+  });
+
+  it('ignores a stale Showdown wash-up continue after the next minigame has already started', () => {
+    const room = makeRoom(2, 88);
+    playUntilShowdown(room);
+    if (room.phase === 'ROUND_SUMMARY_AND_COLLAPSE' && room.phaseEndsAt != null) room.tick(room.phaseEndsAt);
+    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+    const scores = Object.fromEntries(room.living().map((player, index) => [player.id, 960 - index * 80]));
+    finishMinigamesWithScores(room, scores, 12_000);
+    expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
+    const washupRound = room.round;
+    room.tick(room.phaseEndsAt!);
+    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+    const gameId = room.miniGames[0]?.id;
+    const lives = room.living().map((player) => player.lives);
+    room.continueRound(washupRound);
+    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+    expect(room.miniGames[0]?.id).toBe(gameId);
+    expect(room.living().map((player) => player.lives)).toEqual(lives);
+  });
+
+  it('does not count a fallen champion as a rival out', () => {
+    expect(rivalOutCount([
+      { id: 'a', isAlive: false },
+      { id: 'b', isAlive: false },
+    ], 'a')).toBe(1);
   });
 
   it('sends the host centre stage to the winner view for every match-ending path', () => {
