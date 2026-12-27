@@ -24,6 +24,12 @@ export interface HostSetJoinUrlPayload {
   joinUrl: string | null;
 }
 
+export interface HostSetIncludeTriviaPayload {
+  roomCode: string;
+  hostToken: string;
+  includeTrivia: boolean;
+}
+
 export interface PlayerJoinPayload {
   roomCode: string;
   name: string;
@@ -108,6 +114,7 @@ export interface ClientToServerEvents {
   'host:setJoinUrl': (payload: HostSetJoinUrlPayload) => void;
   'host:fillBots': (payload: HostStartPayload) => void;
   'host:setBotCount': (payload: HostStartPayload & { count: number }) => void;
+  'host:setIncludeTrivia': (payload: HostSetIncludeTriviaPayload) => void;
   'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;

@@ -151,7 +151,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 
 ## 4. Mini-Games (Latency-Tolerant, Not Cheat-Proof)
 
-**Quick-Fire Trivia (1v1, FFA, Solo).** Use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Solo Mystery Game trivia is unused; live Mystery Games use hands-on targets. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
+**Quick-Fire Trivia (1v1, Brawl, Solo).** Hosts can turn Trivia **On** or **Off** in the lobby. The default is **Off**, and Trivia never enters Mystery, Duel, Brawl, or Showdown pools while it is off. When it is on, use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Solo Mystery Trivia passes only if both answers are correct. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
 
 **Close Enough / Estimate (1v1, FFA, Solo).** Use a bank of 50+ real-world numeric questions with a verified answer, unit, and a generous ±tolerance of about 12–20% of the answer. Solo passes if `|guess - answer| <= tolerance`; Edge widens solo tolerance by 50%. In normal 1v1/FFA rounds, closest absolute error wins and the furthest loses 1 life. Equal adjusted errors share a rank; no-shows rank below every guess. Edge reduces competitive error by 20% and can show a bracket hint. The phone uses a numeric input, unit badge, and an animated reveal bar.
 
