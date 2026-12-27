@@ -8,6 +8,7 @@ import {
 import type { BlindClockPublic, PublicMiniGame, PublicPlayer } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { gameSounds } from '../lib/gameSounds';
+import { MinigameDiagram } from '../components/GameVisuals';
 
 export function useBlindServerNow(serverNow: number): number {
   const [clock, setClock] = useState(() => ({ serverNow, offset: performance.now() - serverNow }));
@@ -58,6 +59,7 @@ export function BlindClockBoard({
     return (
       <div className={`blind-clock-stage ${host ? 'is-host' : ''}`}>
         <p className="text-meta">Blind Clock</p>
+        <MinigameDiagram kind="blind" />
         <p className="text-heading">Target: {target} seconds</p>
         <p className="text-body">Count in your head once GO appears.</p>
         <p className="text-body">The timer stays hidden.</p>

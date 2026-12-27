@@ -11,7 +11,7 @@ export default function MuteButton({
     <button
       type="button"
       className={compact
-        ? 'flex h-10 min-w-10 items-center justify-center rounded-full border border-zinc-200 bg-white px-2 text-meta'
+        ? 'phone-utility-btn px-2 text-meta'
         : 'btn btn-ghost'}
       onClick={onToggle}
       aria-pressed={muted}

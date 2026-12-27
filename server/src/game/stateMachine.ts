@@ -3611,6 +3611,7 @@ export class GameRoom {
         return { type: 'wait', message: 'Duel starting' };
       }
       if (this.isSolo(player) && !this.isSuddenDeath() && !this.showdown) {
+        if (player.duelSkipped) return { type: 'wait', message: 'Waiting' };
         return {
           type: 'duel_request',
           message: player.duelTargetId ? 'Waiting for a duel answer' : 'Challenge another player or skip',

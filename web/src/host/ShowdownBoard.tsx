@@ -3,6 +3,7 @@ import type { PublicMiniGame, PublicPlayer, PublicRoomState } from '@shared/type
 import AvatarView from '../components/AvatarView';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
+import { SplitOrStealGrid } from '../components/GameVisuals';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -185,25 +186,37 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
     );
   }
   if (game.splitOrSteal) {
+    const [firstId, secondId] = game.playerIds;
+    const first = players.find((p) => p.id === firstId);
+    const second = players.find((p) => p.id === secondId);
+    const revealed = game.splitOrSteal.revealed;
     return (
-      <div className="grid gap-4 md:grid-cols-2">
-        {game.playerIds.map((id) => {
-          const player = players.find((p) => p.id === id);
-          const choice = game.splitOrSteal!.revealed ? game.splitOrSteal!.choices[id] : game.splitOrSteal!.choices[id] ? 'Locked' : '…';
-          return (
-            <div
-              key={id}
-              className="rounded-3xl px-4 py-8 text-center"
-              style={{
-                background: choice === 'steal' ? '#fecaca' : choice === 'split' ? '#bbf7d0' : '#f4f4f5',
-                color: choice === 'steal' ? '#991b1b' : choice === 'split' ? '#166534' : '#18181b',
-              }}
-            >
-              <div className="text-heading">{player?.name}</div>
-              <div className="text-display mt-3 capitalize">{choice ?? '…'}</div>
-            </div>
-          );
-        })}
+      <div className="space-y-4">
+        <SplitOrStealGrid
+          youChoice={revealed ? game.splitOrSteal.choices[firstId ?? ''] ?? null : null}
+          themChoice={revealed ? game.splitOrSteal.choices[secondId ?? ''] ?? null : null}
+          rowLabel={first?.name ?? 'You'}
+          colLabel={second?.name ?? 'Them'}
+        />
+        <div className="grid gap-4 md:grid-cols-2">
+          {game.playerIds.map((id) => {
+            const player = players.find((p) => p.id === id);
+            const choice = game.splitOrSteal!.revealed ? game.splitOrSteal!.choices[id] : game.splitOrSteal!.choices[id] ? 'Locked' : '…';
+            return (
+              <div
+                key={id}
+                className="rounded-3xl px-4 py-8 text-center"
+                style={{
+                  background: choice === 'steal' ? '#fecaca' : choice === 'split' ? '#bbf7d0' : '#f4f4f5',
+                  color: choice === 'steal' ? '#991b1b' : choice === 'split' ? '#166534' : '#18181b',
+                }}
+              >
+                <div className="text-heading">{player?.name}</div>
+                <div className="text-display mt-3 capitalize">{choice ?? '…'}</div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   }

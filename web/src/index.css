@@ -913,6 +913,68 @@ button, input {
   letter-spacing: 0.08em;
 }
 
+.phone-attention {
+  min-height: 44px;
+}
+
+.host-attention-badge {
+  min-height: 44px;
+}
+
+.phone-utility-btn {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+
+.phone-utility-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.craft-btn {
+  display: flex;
+  min-height: 52px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+.washup-change-card {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  padding: 12px;
+}
+
+.washup-change-card.is-out .feed-name {
+  filter: grayscale(1);
+}
+
+.washup-contest-row td,
+.washup-contest-row th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 18px;
+}
+
 @keyframes blind-clock-pop {
   from {
     opacity: 0.2;

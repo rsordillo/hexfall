@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AnswerFeedback, PlayerPrompt } from '@shared/types';
+import type { AnswerFeedback, MiniGameKind, PlayerPrompt } from '@shared/types';
 import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { roundMs } from '@shared/ms';
 import { HEX_TAP_SOLO_PASS, reactionTapResult, speedTapAccepts } from '@shared/tap';
@@ -10,6 +10,7 @@ import { useUnlockUnconfirmed } from '../lib/useUnlockOnError';
 import HexTapGame from './HexTapGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 import { tapPressHandlers } from './tapPress';
+import { MinigameDiagram, SplitOrStealGrid } from '../components/GameVisuals';
 
 const FEEDBACK_MS = 1100;
 
@@ -100,6 +101,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
       <StartGate
         title={game.title || GAME_TITLES[game.kind]}
         rule={game.rules || GAME_RULES[game.kind]}
+        kind={game.kind}
         seconds={seconds}
         onStart={() => {
           sessionStorage.setItem(startKey, '1');
@@ -309,11 +311,13 @@ function useStarted(gameId: string) {
 function StartGate({
   title,
   rule,
+  kind,
   seconds,
   onStart,
 }: {
   title: string;
   rule: string;
+  kind?: MiniGameKind;
   seconds?: number;
   onStart: () => void;
 }) {
@@ -323,6 +327,7 @@ function StartGate({
         <h2 className="text-heading">{title}</h2>
         {typeof seconds === 'number' && <span className="chip">{seconds}s</span>}
       </div>
+      {kind && <MinigameDiagram kind={kind} />}
       <GameRule text={rule} />
       <button type="button" className="btn btn-primary tap-target w-full py-4" {...tapPressHandlers(onStart)}>
         Tap to Start
@@ -364,6 +369,7 @@ function SplitOrStealGame({
         {!game.revealed && <span className="chip">{seconds}s</span>}
       </div>
       <GameRule text={GAME_RULES.split_or_steal} />
+      <SplitOrStealGrid youChoice={game.revealed ? game.youChose : null} themChoice={game.revealed ? game.opponentChose : null} />
       {game.revealed ? (
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.youChose === 'steal' ? '#fecaca' : '#bbf7d0' }}>
@@ -853,7 +859,7 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
   }, [gate.started, stopped]);
 
   if (!gate.started) {
-    return <StartGate title="Precision Stop" rule={GAME_RULES.precision} onStart={gate.start} />;
+    return <StartGate title="Precision Stop" rule={GAME_RULES.precision} kind="precision" onStart={gate.start} />;
   }
 
   const stop = () => {
@@ -1132,7 +1138,7 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
   }, [gate.started]);
 
   if (!gate.started) {
-    return <StartGate title="Reaction Duel" rule={GAME_RULES.reaction} onStart={gate.start} />;
+    return <StartGate title="Reaction Duel" rule={GAME_RULES.reaction} kind="reaction" onStart={gate.start} />;
   }
 
   const tap = () => {

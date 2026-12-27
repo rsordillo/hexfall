@@ -23,6 +23,16 @@ import CluesPanel from '../components/CluesPanel';
 import MuteButton from '../components/MuteButton';
 import { usePhoneGameAudio } from '../hooks/useGameAudio';
 import { gameSounds } from '../lib/gameSounds';
+import {
+  AccuseStakeStrip,
+  CraftCost,
+  DuelStakeStrip,
+  PhoneAttentionBanner,
+  PoisonStakeStrip,
+  RolePoisonDiagram,
+  RoundLoopDiagram,
+  phoneNeedsAction,
+} from '../components/GameVisuals';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -350,6 +360,18 @@ export default function PlayerApp() {
 
   return (
     <main className={`player-shell relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-x-hidden overflow-y-auto px-4 ${moving ? 'py-3' : 'py-4'}`}>
+      <PhoneAttentionBanner
+        lookAtTv={!phoneNeedsAction({
+          prompt,
+          submittedMystery: priv.submittedMystery,
+          submittedPoison: priv.submittedPoison,
+          submittedMiniGame: priv.submittedMiniGame,
+          ready: Boolean(me?.ready),
+          alive: Boolean(me?.isAlive),
+          serverNow: pub.serverNow,
+        })}
+      />
+
       <header className={`flex items-center justify-between gap-2 ${moving ? 'mb-2' : 'mb-4'}`}>
         <div className="flex min-w-0 items-center gap-2">
           {me && <AvatarView avatar={me.avatar} size={36} />}
@@ -361,7 +383,7 @@ export default function PlayerApp() {
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="phone-utility-row">
           {pub.phase !== 'LOBBY' && (
             <TimerBar
               compact
@@ -375,7 +397,7 @@ export default function PlayerApp() {
           <button
             aria-label="How to play"
             onClick={() => setShowGuide(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white text-body"
+            className="phone-utility-btn text-body"
           >
             ?
           </button>
@@ -383,7 +405,7 @@ export default function PlayerApp() {
             <button
               aria-label="Map"
               onClick={() => setMapOpen(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white"
+              className="phone-utility-btn"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
                 <polygon points="12,3 20,8 20,16 12,21 4,16 4,8" stroke="#18181B" strokeWidth="1.8" />
@@ -396,7 +418,6 @@ export default function PlayerApp() {
       <div className={`flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`}>
         <div>
           <ResourceChips resources={priv.resources} />
-          {priv.edge > 0 && <span className="chip ml-2" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Edge</span>}
         </div>
         {prompt.type === 'move' && <>
           <button type="button" className="btn btn-ghost px-2 py-1" popoverTarget="phone-craft-key">Craft key</button>
@@ -420,25 +441,31 @@ export default function PlayerApp() {
       {prompt.type === 'move' && (
         <div className="mb-3 grid grid-cols-3 gap-1.5" aria-label="Powers">
           <button
-            className="btn btn-ghost px-2 py-2 disabled:opacity-35"
+            className="btn btn-ghost craft-btn disabled:opacity-35"
             disabled={!prompt.canCraftShield}
+            aria-label="Shield"
             onClick={() => socket.emit('player:craft', { item: 'shield' })}
           >
             Shield
+            <CraftCost wood={2} iron={1} />
           </button>
           <button
-            className="btn btn-ghost px-2 py-2 disabled:opacity-35"
+            className="btn btn-ghost craft-btn disabled:opacity-35"
             disabled={!prompt.canCraftMedkit}
+            aria-label="Extra Life"
             onClick={() => socket.emit('player:craft', { item: 'medkit' })}
           >
             Extra Life
+            <CraftCost food={2} wood={1} />
           </button>
           <button
-            className={`btn px-2 py-2 disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
+            className={`btn craft-btn disabled:opacity-35 ${priv.doubleMoveArmed ? 'btn-primary' : 'btn-ghost'}`}
             disabled={!prompt.canCraftDoubleMove}
+            aria-label={priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
             onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
           >
             {priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
+            <CraftCost wood={1} food={1} iron={1} light={priv.doubleMoveArmed} />
           </button>
         </div>
       )}
@@ -452,6 +479,9 @@ export default function PlayerApp() {
             serverNow={pub.serverNow}
             waitingForPlayers={pub.lobbyWaitingForPlayers}
           />
+          <div className="mt-3">
+            <RoundLoopDiagram compact />
+          </div>
           <p className="text-body mt-3">{pub.readyCount}/{pub.readyNeeded} ready</p>
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready" />
         </Card>
@@ -468,6 +498,9 @@ export default function PlayerApp() {
       {prompt.type === 'role' && (
         <Card title="Your role">
           <p className="text-display">{priv.role === 'MURDERER' ? 'Murderer' : 'Survivor'}</p>
+          <div className="mt-3">
+            <RolePoisonDiagram role={priv.role} />
+          </div>
           <p className="text-body mt-3">{prompt.message}</p>
           {priv.role === 'MURDERER' ? (
             <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
@@ -492,7 +525,7 @@ export default function PlayerApp() {
             <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
               <h2 className="text-heading">{pub.suddenDeath ? 'Centre' : 'Move'}</h2>
               <p className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>
-                {priv.submittedMove ? 'Locked in' : 'Tap a hex to move'}
+                {priv.submittedMove ? 'Tap to change' : 'Tap a hex to move'}
               </p>
             </div>
             <HexMap
@@ -508,7 +541,7 @@ export default function PlayerApp() {
               youId={priv.playerId}
             />
             <div className="mt-2">
-              <TileLegend compact />
+              <TileLegend compact showMoveStates />
             </div>
           </section>
           <div className="mt-auto flex flex-col gap-2 pt-3 pb-[env(safe-area-inset-bottom)]">
@@ -544,6 +577,7 @@ export default function PlayerApp() {
 
       {prompt.type === 'duel_request' && (
         <Card title="Challenge a Duel">
+          <DuelStakeStrip challengeLabel="Challenge" skipLabel="Skip" />
           <p className="text-body mb-3">You are alone. Request a duel with another player, or skip.</p>
           <div className="space-y-2">
             {(prompt.duelTargets ?? []).map((target) => (
@@ -564,6 +598,7 @@ export default function PlayerApp() {
 
       {prompt.type === 'duel_challenge' && (
         <Card title="Duel Challenge">
+          <DuelStakeStrip challengeLabel="Accept" skipLabel="Decline" />
           <p className="text-body mb-3">{prompt.message}</p>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn btn-primary" onClick={() => socket.emit('player:duelRespond', { accept: true })}>
@@ -593,7 +628,10 @@ export default function PlayerApp() {
           )}
           {prompt.type !== 'poison' && <p className="text-body">{prompt.message ?? 'Game starting'}</p>}
           {prompt.poisonTargets && prompt.poisonTargets.length > 0 && (
-            <PoisonChoices key={`${pub.round}:${prompt.type}`} targets={prompt.poisonTargets} submitted={priv.submittedPoison} />
+            <>
+              <PoisonStakeStrip />
+              <PoisonChoices key={`${pub.round}:${prompt.type}`} targets={prompt.poisonTargets} submitted={priv.submittedPoison} />
+            </>
           )}
         </Card>
       )}
@@ -626,22 +664,28 @@ export default function PlayerApp() {
               disabled={!prompt.canCraftShield}
               onClick={() => socket.emit('player:craft', { item: 'shield' })}
               className="btn btn-ghost mt-4 w-full disabled:opacity-40"
+              aria-label="Shield"
             >
               Shield
+              <CraftCost wood={2} iron={1} />
             </button>
             <button
               disabled={!prompt.canCraftMedkit}
               onClick={() => socket.emit('player:craft', { item: 'medkit' })}
               className="btn btn-ghost mt-2 w-full disabled:opacity-40"
+              aria-label="Extra Life"
             >
               Extra Life
+              <CraftCost food={2} wood={1} />
             </button>
             <button
               disabled={!prompt.canCraftDoubleMove}
               onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
               className="btn btn-ghost mt-2 w-full disabled:opacity-40"
+              aria-label="Double Move"
             >
               Double Move
+              <CraftCost wood={1} food={1} iron={1} />
             </button>
           </div>
         </div>
@@ -758,6 +802,9 @@ function AccuseButton({ targets, clues, players }: { targets: { id: string; name
         <div className="fixed inset-0 z-20 bg-black/20 p-4" onClick={() => setOpen(false)}>
           <div className="card mx-auto mt-16 max-w-md p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-heading">Accuse</h3>
+            <div className="mt-3">
+              <AccuseStakeStrip />
+            </div>
             <div className="mt-3">
               <CluesPanel clues={clues} players={players} />
             </div>

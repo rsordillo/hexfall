@@ -21,6 +21,7 @@ import ShowdownBoard from './ShowdownBoard';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import CinematicSequence, { type CinematicKind } from './CinematicSequence';
 import { cinematicAudio, prefersReducedMotion } from './cinematicAudio';
+import { HostAttentionBadge, RolePoisonDiagram, RoundLoopDiagram, SplitOrStealGrid, hostWatchPhase } from '../components/GameVisuals';
 
 type CinematicState = {
   kind: CinematicKind;
@@ -277,6 +278,7 @@ export default function HostApp() {
           <p className="text-meta">Hexfall</p>
           <h1 className="text-heading tracking-[0.18em]">{pub.roomCode}</h1>
         </div>
+        <HostAttentionBadge watchHere={hostWatchPhase(pub.phase, Boolean(cinematic))} />
         <div className="flex items-center gap-4">
           <h2 id="host-phase-heading" tabIndex={-1} className="card px-4 py-2 text-body">
             {PHASE_LABELS[pub.phase]}
@@ -393,6 +395,9 @@ export default function HostApp() {
           </section>
           <section className="card p-6">
             <h2 className="text-heading mb-4">Players</h2>
+            <div className="mb-4">
+              <RoundLoopDiagram />
+            </div>
             <div className="grid max-h-[70vh] gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {pub.players.map((p) => (
                 <div key={p.id} className="flex items-center gap-2 rounded-2xl border border-zinc-200 px-2 py-2">
@@ -441,6 +446,9 @@ export default function HostApp() {
             {pub.phase === 'ROLE_REVEAL' && (
               <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
                 <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Damage lands next round. Survivors: watch Clues and Accuse.
+                <div className="mt-2">
+                  <RolePoisonDiagram role={null} />
+                </div>
               </div>
             )}
             {pub.outerWarning && !pub.showdown && !pub.suddenDeath && (
@@ -535,18 +543,28 @@ export default function HostApp() {
                         )}
                       </div>
                     )}
-                    {g.splitOrSteal?.revealed && (
-                      <p className="mt-2 text-body">
-                        {g.playerIds.map((id) => {
-                          const player = pub.players.find((p) => p.id === id);
-                          return (
-                            <span key={id} className="mr-2 inline-flex items-center gap-1.5">
-                              {player && <AvatarView avatar={player.avatar} size={20} />}
-                              {player?.name}: {g.splitOrSteal!.choices[id]}
-                            </span>
-                          );
-                        })}
-                      </p>
+                    {g.splitOrSteal && (
+                      <div className="mt-2">
+                        <SplitOrStealGrid
+                          youChoice={g.splitOrSteal.revealed ? g.splitOrSteal.choices[g.playerIds[0] ?? ''] ?? null : null}
+                          themChoice={g.splitOrSteal.revealed ? g.splitOrSteal.choices[g.playerIds[1] ?? ''] ?? null : null}
+                          rowLabel={pub.players.find((p) => p.id === g.playerIds[0])?.name ?? 'You'}
+                          colLabel={pub.players.find((p) => p.id === g.playerIds[1])?.name ?? 'Them'}
+                        />
+                        {g.splitOrSteal.revealed && (
+                          <p className="mt-2 text-body">
+                            {g.playerIds.map((id) => {
+                              const player = pub.players.find((p) => p.id === id);
+                              return (
+                                <span key={id} className="mr-2 inline-flex items-center gap-1.5">
+                                  {player && <AvatarView avatar={player.avatar} size={20} />}
+                                  {player?.name}: {g.splitOrSteal!.choices[id]}
+                                </span>
+                              );
+                            })}
+                          </p>
+                        )}
+                      </div>
                     )}
                     {g.rps && (
                       <p className="mt-2 text-body">

@@ -1,6 +1,9 @@
 import type { ContestResult, MiniGameKind, PublicPlayer, PublicRoomState } from '@shared/types';
 import FeedCard from '../components/FeedCard';
 import { NamedPlayer } from '../components/FeedText';
+import { ShieldIcon } from '../components/Icons';
+import { LifePips } from '../components/StatusPips';
+import { OutcomeBadge, WashupHexMap } from '../components/GameVisuals';
 
 const GAME_NAMES: Record<MiniGameKind, string> = {
   precision: 'Precision Stop',
@@ -22,12 +25,8 @@ const GAME_NAMES: Record<MiniGameKind, string> = {
   card_higher_lower: 'Card Higher or Lower',
 };
 
-const OUTCOMES: Record<ContestResult['players'][number]['outcome'], string> = {
-  winner: 'Winner', loser: 'Loser', tie: 'Tie', safe: 'Safe', passed: 'Passed', failed: 'Failed', out: 'Out before scoring',
-};
-
 export default function RoundWashup({ state }: { state: PublicRoomState }) {
-  const { round, players, roundWashup, lastSummary } = state;
+  const { round, players, roundWashup, lastSummary, map, maxLives } = state;
   const contests = roundWashup?.contests ?? [];
   const changes = roundWashup?.changes ?? [];
   const collapsed = roundWashup?.collapsed ?? [];
@@ -53,23 +52,46 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
       </header>
       <section aria-labelledby="changes-heading">
         <h3 id="changes-heading" className="text-heading">What changed</h3>
-        {collapsed.length > 0 && <p className="mt-1 text-body">Collapsed tiles: {collapsed.join(', ')}</p>}
+        {collapsed.length > 0 && (
+          <div className="mt-2 rounded-2xl border border-zinc-200 p-3">
+            <p className="text-body">{collapsed.length === 1 ? `Tile ${collapsed[0]} fell` : `Tiles ${collapsed.join(', ')} fell`}</p>
+            <WashupHexMap map={map} collapsed={collapsed} />
+          </div>
+        )}
         {changes.length === 0 && <p className="mt-1">No lives or shields changed.</p>}
         {changes.length > 0 && (
           <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {changes.map(({ id, livesLost, livesGained, shieldsUsed }) => {
-              const dead = players.find((player) => player.id === id)?.isAlive === false;
+              const player = players.find((entry) => entry.id === id);
+              const dead = player?.isAlive === false;
+              const livesAfter = player?.lives ?? 0;
+              const livesBefore = Math.max(0, livesAfter + livesLost - livesGained);
               const details = [
                 livesLost > 0 ? `Lost ${livesLost} ${livesLost === 1 ? 'life' : 'lives'}` : null,
                 livesGained > 0 ? `Gained ${livesGained} ${livesGained === 1 ? 'life' : 'lives'}` : null,
                 shieldsUsed > 0 ? `Used ${shieldsUsed} ${shieldsUsed === 1 ? 'shield' : 'shields'}` : null,
                 dead ? 'Died' : null,
               ].filter(Boolean);
-              const player = players.find((entry) => entry.id === id);
-              return <li key={id} className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-zinc-200 p-3">
-                {player ? <NamedPlayer player={player} size={24} /> : <strong className="break-words">{name(id)}</strong>}
-                <span>· {details.join(' · ')}</span>
-              </li>;
+              return (
+                <li key={id} className={`washup-change-card ${dead ? 'is-out' : ''}`}>
+                  <div className="min-w-0 flex-1">
+                    {player ? <NamedPlayer player={player} size={40} /> : <strong className="break-words">{name(id)}</strong>}
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <LifePips lives={livesBefore} max={maxLives} />
+                      <span className="text-heading" aria-hidden>→</span>
+                      <LifePips lives={livesAfter} max={maxLives} />
+                      {shieldsUsed > 0 && (
+                        <span className="inline-flex items-center gap-1 text-body" style={{ color: '#1e3a8a' }}>
+                          <ShieldIcon size={18} />
+                          Shield
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-body mt-1">{details.join(' · ')}</p>
+                    {dead && <p className="text-body font-bold" style={{ color: '#991b1b' }}>Out</p>}
+                  </div>
+                </li>
+              );
             })}
           </ul>
         )}
@@ -122,16 +144,18 @@ function ContestCard({ contest, name, players }: { contest: ContestResult; name:
           </thead>
           <tbody>
             {contest.players.map((row) => (
-              <tr key={row.id} className="border-b border-zinc-100 last:border-0">
+              <tr key={row.id} className="washup-contest-row border-b border-zinc-100 last:border-0">
                 <td className="py-1 pr-2 align-middle">{row.rank ?? '—'}</td>
                 <th scope="row" className="min-w-0 py-1 pr-2 align-middle font-medium">
                   {(() => {
                     const player = players.find((entry) => entry.id === row.id);
-                    return player ? <NamedPlayer player={player} size={24} /> : name(row.id);
+                    return player ? <NamedPlayer player={player} size={32} /> : name(row.id);
                   })()}
                 </th>
                 <td className="py-1 pr-2 align-middle break-words">{row.score ?? (row.noShow ? 'No-show' : '—')}{row.edge && row.score && ' · Edge'}</td>
-                <td className="py-1 align-middle whitespace-nowrap">{OUTCOMES[row.outcome]}</td>
+                <td className="py-1 align-middle">
+                  <OutcomeBadge outcome={row.outcome} />
+                </td>
               </tr>
             ))}
           </tbody>
