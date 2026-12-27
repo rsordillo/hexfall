@@ -73,13 +73,14 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
     for (const id of game.playerIds) {
       if (game.submitted[id]) continue;
       game.results[id] = scores[id] ?? (game.mode === 'solo' ? 1000 : 800);
+      if (game.kind === 'hex_tap' && game.hexTap) game.hexTap.scores[id] = game.results[id]!;
       if (game.mode === 'solo') {
         if (game.kind === 'memory') {
           const sequence = game.memorySequences[id] ?? game.memorySequence;
           game.memoryCorrect[id] = sequence.length;
           game.memoryTaps[id] = [...sequence];
         }
-        if (game.kind === 'hex_tap' && game.hexTap) game.hexTap.scores[id] = 10;
+        if (game.kind === 'hex_tap' && game.hexTap) game.hexTap.scores[id] = 20;
         if (game.kind === 'precision') game.results[id] = 1000;
         if (game.kind === 'blind') game.results[id] = 10000;
         if (game.kind === 'reaction') game.results[id] = 9000;

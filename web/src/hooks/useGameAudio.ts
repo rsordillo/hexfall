@@ -270,7 +270,7 @@ export function usePhoneGameAudio(
     const collapsed = pub.map.filter((hex) => hex.collapsed).length;
     const feed = pub.phase === 'GAME_OVER' || priv.prompt.type === 'summary' ? pub.lastSummary : pub.damageFeed;
     const miniKey = priv.prompt.miniGame
-      ? `${priv.prompt.miniGame.id}:${priv.prompt.miniGame.answerFeedback?.seq ?? ''}:${priv.prompt.miniGame.rps?.winnerId ?? ''}:${priv.prompt.miniGame.ticTacToe?.winner ?? ''}:${priv.prompt.miniGame.splitOrSteal?.winnerId ?? ''}:${priv.prompt.miniGame.connectFour?.winnerId ?? ''}:${priv.prompt.miniGame.quickDraw?.winnerId ?? ''}`
+      ? `${priv.prompt.miniGame.id}:${priv.prompt.miniGame.answerFeedback?.seq ?? ''}:${priv.prompt.miniGame.rps?.winnerId ?? ''}:${priv.prompt.miniGame.ticTacToe?.winner ?? ''}:${priv.prompt.miniGame.splitOrSteal?.winnerId ?? ''}:${priv.prompt.miniGame.connectFour?.winnerId ?? ''}:${priv.prompt.miniGame.quickDraw?.winnerId ?? ''}:${priv.prompt.miniGame.hexTap?.winnerId ?? ''}:${priv.prompt.miniGame.hexTap?.draw ? 'draw' : ''}`
       : null;
 
     if (!primed.current) {
@@ -354,9 +354,9 @@ export function usePhoneGameAudio(
         if (feedback.tone === 'good') gameSounds.win();
         else if (feedback.tone === 'close') gameSounds.draw();
         else gameSounds.loss();
-      } else if (game?.rps?.winnerId || game?.ticTacToe?.winner || game?.connectFour?.winnerId || game?.quickDraw?.winnerId || game?.splitOrSteal?.revealed) {
-        const winnerId = game.rps?.winnerId ?? game.connectFour?.winnerId ?? game.quickDraw?.winnerId ?? game.splitOrSteal?.winnerId;
-        const draw = Boolean(game.rps?.draw || game.ticTacToe?.draw || game.connectFour?.draw || game.quickDraw?.draw || game.splitOrSteal?.draw);
+      } else if (game?.rps?.winnerId || game?.ticTacToe?.winner || game?.connectFour?.winnerId || game?.quickDraw?.winnerId || game?.quickDraw?.draw || game?.hexTap?.winnerId || game?.hexTap?.draw || game?.splitOrSteal?.revealed) {
+        const winnerId = game.rps?.winnerId ?? game.connectFour?.winnerId ?? game.quickDraw?.winnerId ?? game.hexTap?.winnerId ?? game.splitOrSteal?.winnerId;
+        const draw = Boolean(game.rps?.draw || game.ticTacToe?.draw || game.connectFour?.draw || game.quickDraw?.draw || game.hexTap?.draw || game.splitOrSteal?.draw);
         if (draw) gameSounds.draw();
         else if (winnerId && winnerId === priv.playerId) gameSounds.win();
         else if (game.ticTacToe?.winner) {

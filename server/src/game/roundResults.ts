@@ -1,7 +1,8 @@
+import { formatMs, reactionMsFromScore, roundMs } from '../../../shared/ms.ts';
 import type { ContestResult } from '../../../shared/types.ts';
 import type { MiniGameSession } from './stateMachine.ts';
 
-const seconds = (ms: number) => `${Number((ms / 1000).toFixed(3))} s`;
+const seconds = (ms: number) => `${Number((roundMs(ms) / 1000).toFixed(3))} s`;
 const amount = (value: number) => Number(value.toFixed(3)).toString();
 
 export function contestAnswers(game: MiniGameSession): ContestResult['answers'] {
@@ -41,7 +42,7 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     case 'blind':
       return `${seconds(10000 - score)} off target`;
     case 'reaction':
-      return score === -1 ? 'False start' : `${10000 - score} ms`;
+      return score === -1 ? 'False start' : formatMs(reactionMsFromScore(score));
     case 'quick_draw': {
       const taps = game.quickDraw?.taps[id] ?? score;
       const penalties = game.quickDraw?.penalties[id] ?? 0;
