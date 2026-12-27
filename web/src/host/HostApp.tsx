@@ -23,6 +23,7 @@ import CinematicSequence, { type CinematicKind } from './CinematicSequence';
 import { cinematicAudio } from './cinematicAudio';
 import { HostAttentionBadge, RolePoisonDiagram, SplitOrStealGrid, hostWatchPhase } from '../components/GameVisuals';
 import LobbyHowToPlay from './LobbyHowToPlay';
+import HotPotatoStage from '../components/HotPotatoStage';
 
 type CinematicState = {
   kind: CinematicKind;
@@ -598,9 +599,17 @@ export default function HostApp() {
                       <QuickDrawHostProgress game={g} players={pub.players} serverNow={pub.serverNow} />
                     )}
                     {g.hotPotato && (
-                      <p className="mt-2 text-body hot-potato-bomb rounded-xl px-3 py-2">
-                        Bomb: {g.hotPotato.holderName}{g.hotPotato.exploding ? ' · BOOM!' : ''}
-                      </p>
+                      <div className="mt-2">
+                        <HotPotatoStage
+                          compact
+                          players={g.playerIds.map((id) => pub.players.find((player) => player.id === id)).filter((player): player is PublicPlayer => Boolean(player))}
+                          holderId={g.hotPotato.holderId}
+                          holderName={g.hotPotato.holderName}
+                          lastPasserName={g.hotPotato.lastPasserName}
+                          passCount={g.hotPotato.passCount}
+                          exploding={g.hotPotato.exploding}
+                        />
+                      </div>
                     )}
                     {g.speedTap && (
                       <p className="mt-2 text-body">

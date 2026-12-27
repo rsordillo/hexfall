@@ -72,6 +72,7 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
                 shieldsUsed > 0 ? `Used ${shieldsUsed} ${shieldsUsed === 1 ? 'shield' : 'shields'}` : null,
                 dead ? 'Died' : null,
               ].filter(Boolean);
+              const causes = changes.find((change) => change.id === id)?.causes ?? [];
               return (
                 <li key={id} className={`washup-change-card ${dead ? 'is-out' : ''}`}>
                   <div className="min-w-0 flex-1">
@@ -88,6 +89,13 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
                       )}
                     </div>
                     <p className="text-body mt-1">{details.join(' · ')}</p>
+                    {causes.length > 0 && (
+                      <p className="mt-1 flex flex-wrap gap-1">
+                        {causes.map((cause) => (
+                          <span key={cause} className="chip" style={{ background: '#fecaca', color: '#991b1b' }}>{cause}</span>
+                        ))}
+                      </p>
+                    )}
                     {dead && <p className="text-body font-bold" style={{ color: '#991b1b' }}>Out</p>}
                   </div>
                 </li>
@@ -129,23 +137,25 @@ function ContestCard({ contest, name, players }: { contest: ContestResult; name:
       <div className="mt-2 w-full min-w-0">
         <table aria-label={`${title} results`} className="w-full table-fixed text-left text-body">
           <colgroup>
-            <col className="w-14" />
+            <col className="w-[7.5rem]" />
             <col />
-            <col className="w-[30%]" />
-            <col className="w-[11.5rem]" />
+            <col className="w-[22%]" />
+            <col className="w-[28%]" />
+            <col className="w-[7.5rem]" />
           </colgroup>
           <thead>
             <tr className="border-b border-zinc-200">
               <th scope="col" className="py-1 pr-2">Rank</th>
               <th scope="col" className="py-1 pr-2">Player</th>
               <th scope="col" className="py-1 pr-2">Score</th>
+              <th scope="col" className="py-1 pr-2">Margin</th>
               <th scope="col" className="py-1 whitespace-nowrap">Result</th>
             </tr>
           </thead>
           <tbody>
             {contest.players.map((row) => (
               <tr key={row.id} className="washup-contest-row border-b border-zinc-100 last:border-0">
-                <td className="py-1 pr-2 align-middle">{row.rank ?? '—'}</td>
+                <td className="py-1 pr-2 align-middle">{row.rankLabel ?? row.rank ?? '—'}</td>
                 <th scope="row" className="min-w-0 py-1 pr-2 align-middle font-medium">
                   {(() => {
                     const player = players.find((entry) => entry.id === row.id);
@@ -153,6 +163,7 @@ function ContestCard({ contest, name, players }: { contest: ContestResult; name:
                   })()}
                 </th>
                 <td className="py-1 pr-2 align-middle break-words">{row.score ?? (row.noShow ? 'No-show' : '—')}{row.edge && row.score && ' · Edge'}</td>
+                <td className="py-1 pr-2 align-middle break-words">{row.margin ?? '—'}</td>
                 <td className="py-1 align-middle">
                   <OutcomeBadge outcome={row.outcome} />
                 </td>
