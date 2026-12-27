@@ -66,6 +66,18 @@ export interface Resources {
   iron: number;
 }
 
+export type TradeOfferStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+
+export interface TradeOffer {
+  id: string;
+  fromPlayerId: string;
+  toPlayerId: string;
+  offer: Resources;
+  request: Resources;
+  status: TradeOfferStatus;
+  createdAt: number;
+}
+
 export type Avatar =
   | { type: 'emoji'; value: string }
   | { type: 'photo'; dataUrl: string };
@@ -515,6 +527,7 @@ export interface PrivatePlayerState {
   submittedPoison: boolean;
   submittedMiniGame: boolean;
   miniGameAnswerReceived: boolean;
+  trades: TradeOffer[];
 }
 
 export interface PublicRoomState {

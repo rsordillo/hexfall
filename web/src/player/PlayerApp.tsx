@@ -21,6 +21,7 @@ import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
 import MuteButton from '../components/MuteButton';
+import TradeModal from '../components/TradeModal';
 import { usePhoneGameAudio } from '../hooks/useGameAudio';
 import { gameSounds } from '../lib/gameSounds';
 import {
@@ -53,6 +54,8 @@ export default function PlayerApp() {
   const [sessionEnded, setSessionEnded] = useState<string | null>(null);
   const [mysteryFlash, setMysteryFlash] = useState<string | null>(null);
   const [mysteryDismissed, setMysteryDismissed] = useState(false);
+  const [tradeOpen, setTradeOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ageOptions = useRef<HTMLDivElement>(null);
   const handshakeAuth = useRef(false);
@@ -98,6 +101,19 @@ export default function PlayerApp() {
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [mysteryFlash]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    const priv = sync?.private;
+    const alive = Boolean(sync?.public.players.find((player) => player.id === priv?.playerId)?.isAlive);
+    const phase = sync?.public.phase;
+    if (!priv || !alive || phase === 'LOBBY' || phase === 'GAME_OVER') setTradeOpen(false);
+  }, [sync]);
 
   const rejoin = useCallback(() => {
     const token = loadPlayerToken(code);
@@ -164,6 +180,9 @@ export default function PlayerApp() {
       }, 250);
     };
     const onDisconnect = () => setConnected(false);
+    const onToast = (payload: { message: string }) => {
+      setToast(payload.message);
+    };
     setConnected(socket.connected);
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
@@ -176,6 +195,7 @@ export default function PlayerApp() {
     socket.on('session:ended', onSessionEnded);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
+    socket.on('toast', onToast);
     document.addEventListener('visibilitychange', onVisible);
 
     if (socket.connected && loadPlayerToken(code) && !handshakeAuth.current) rejoin();
@@ -191,6 +211,7 @@ export default function PlayerApp() {
       socket.off('session:ended', onSessionEnded);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.off('toast', onToast);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [code, forceReconnect, rejoin]);
@@ -339,6 +360,12 @@ export default function PlayerApp() {
   }
 
   const prompt = priv.prompt;
+  const trades = priv.trades ?? [];
+  const incomingTrades = trades.filter((trade) => trade.toPlayerId === priv.playerId && trade.status === 'pending');
+  const canTrade = Boolean(me?.isAlive) && pub.phase !== 'LOBBY' && pub.phase !== 'GAME_OVER';
+  const incomingFrom = incomingTrades[0]
+    ? pub.players.find((player) => player.id === incomingTrades[0]!.fromPlayerId)?.name ?? 'A player'
+    : null;
 
   if (showGuide || (pub.phase === 'LOBBY' && me && me.onboarded === false)) {
     return (
@@ -416,8 +443,26 @@ export default function PlayerApp() {
       </header>
 
       <div className={`flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`}>
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <ResourceChips resources={priv.resources} />
+          {canTrade && (
+            <button
+              type="button"
+              className="btn btn-ghost relative px-3 py-1"
+              onClick={() => setTradeOpen(true)}
+            >
+              Trade
+              {incomingTrades.length > 0 && (
+                <span
+                  className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-meta"
+                  style={{ background: '#991b1b', color: '#fff', textTransform: 'none', letterSpacing: 0 }}
+                  aria-label={`${incomingTrades.length} incoming trade offer${incomingTrades.length === 1 ? '' : 's'}`}
+                >
+                  {incomingTrades.length}
+                </span>
+              )}
+            </button>
+          )}
         </div>
         {prompt.type === 'move' && <>
           <button type="button" className="btn btn-ghost px-2 py-1" popoverTarget="phone-craft-key">Craft key</button>
@@ -471,6 +516,23 @@ export default function PlayerApp() {
       )}
 
       {statusBanner}
+
+      {toast && (
+        <div role="status" className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#e0e7ff', color: '#312e81' }}>
+          {toast}
+        </div>
+      )}
+
+      {canTrade && incomingTrades.length > 0 && !tradeOpen && (
+        <button
+          type="button"
+          className="mb-3 w-full rounded-2xl px-3 py-2 text-left text-body"
+          style={{ background: '#fef08a', color: '#713f12' }}
+          onClick={() => setTradeOpen(true)}
+        >
+          {incomingFrom} offered a trade. Tap to review.
+        </button>
+      )}
 
       {prompt.type === 'lobby' && (
         <Card title="Lobby">
@@ -689,6 +751,19 @@ export default function PlayerApp() {
             </button>
           </div>
         </div>
+      )}
+
+      {tradeOpen && canTrade && (
+        <TradeModal
+          youId={priv.playerId}
+          players={pub.players}
+          resources={priv.resources}
+          trades={trades}
+          onClose={() => setTradeOpen(false)}
+          onOffer={(toPlayerId, offer, request) => socket.emit('player:tradeOffer', { toPlayerId, offer, request })}
+          onRespond={(offerId, action) => socket.emit('player:tradeRespond', { offerId, action })}
+          onCancel={(offerId) => socket.emit('player:tradeCancel', { offerId })}
+        />
       )}
 
       {mapOpen && (

@@ -154,6 +154,22 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       const youAreHost = Boolean(meta.hostToken && meta.hostToken === room.hostToken);
       sock.emit('state:sync', syncPayload(room, publicState, meta.playerId ?? null, youAreHost));
     }
+    flushTradeNotices(room);
+  }
+
+  function flushTradeNotices(room: GameRoom): void {
+    for (const notice of room.takeTradeNotices()) {
+      for (const [socketId, meta] of socketMeta) {
+        if (meta.roomCode !== room.roomCode) continue;
+        const sock = io.sockets.sockets.get(socketId);
+        if (!sock) continue;
+        if (notice.playerIds === 'room') {
+          if (meta.seat === 'host') sock.emit('toast', { message: notice.message });
+        } else if (meta.playerId && notice.playerIds.includes(meta.playerId)) {
+          sock.emit('toast', { message: notice.message });
+        }
+      }
+    }
   }
 
   function syncPayload(
@@ -545,6 +561,17 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('player:duelRequest', (payload) => withPlayer((room, id) => room.requestDuel(id, payload.targetId)));
     socket.on('player:duelSkip', () => withPlayer((room, id) => room.skipDuelRequest(id)));
     socket.on('player:duelRespond', (payload) => withPlayer((room, id) => room.respondDuel(id, payload.accept)));
+    socket.on('player:tradeOffer', (payload) => withPlayer((room, id) => {
+      room.offerTrade(id, payload?.toPlayerId, payload?.offer, payload?.request);
+    }));
+    socket.on('player:tradeRespond', (payload) => withPlayer((room, id) => {
+      if (payload?.action !== 'accept' && payload?.action !== 'decline') throw new Error('Choose accept or decline');
+      if (typeof payload.offerId !== 'string' || !payload.offerId) throw new Error('No trade offer to respond to');
+      room.respondTrade(id, payload.offerId, payload.action);
+    }));
+    socket.on('player:tradeCancel', (payload) => withPlayer((room, id) => {
+      room.cancelTrade(id, payload?.offerId);
+    }));
     socket.on('player:minigame', (payload) => {
       if (!rateLimit(socket.id)) {
         socket.emit('room:error', { message: 'Too many taps, slow down' });

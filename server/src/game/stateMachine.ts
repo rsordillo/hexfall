@@ -29,6 +29,7 @@ import type {
   StateSyncPayload,
   Inventory,
   DuelCard,
+  TradeOffer,
 } from '../../../shared/types.ts';
 import { PRESET_AVATARS, TILE_LABELS } from '../../../shared/types.ts';
 import { roundMs } from '../../../shared/ms.ts';
@@ -181,6 +182,7 @@ export const SHOWDOWN_MAX_LIVES = 6;
 export const AVATAR_MAX_BYTES = 160 * 1024;
 export const AVATAR_MAX_DATA_URL_CHARS = 240_000;
 export const DISCONNECT_GRACE_MS = 10_000;
+export const BOT_TRADE_DELAY_MS = 900;
 
 const BASE_TIMERS: Record<Phase, number> = {
   LOBBY: LOBBY_COUNTDOWN_MS,
@@ -413,6 +415,7 @@ export interface RoomSnapshot {
   recentMiniGameKinds: MiniGameKind[];
   recentSoloKinds: Record<string, MiniGameKind[]>;
   pendingDuels?: PendingDuel[];
+  tradeOffers?: InternalTradeOffer[];
   rngSeed: number;
   eventSeq: number;
   startingPlayerCount: number;
@@ -428,6 +431,10 @@ export interface PendingDuel {
   expiresAt: number;
 }
 
+export interface InternalTradeOffer extends TradeOffer {
+  botRespondAt: number | null;
+}
+
 export interface GameRoomOptions {
   presentationPacing?: boolean;
   roomCode: string;
@@ -439,6 +446,56 @@ export interface GameRoomOptions {
 
 function cloneResources(r: Resources): Resources {
   return { wood: r.wood, food: r.food, iron: r.iron };
+}
+
+function resourceTotal(resources: Resources): number {
+  return resources.wood + resources.food + resources.iron;
+}
+
+function hasResources(owned: Resources, needed: Resources): boolean {
+  return owned.wood >= needed.wood && owned.food >= needed.food && owned.iron >= needed.iron;
+}
+
+function subtractResources(owned: Resources, spent: Resources): void {
+  owned.wood -= spent.wood;
+  owned.food -= spent.food;
+  owned.iron -= spent.iron;
+}
+
+function addResources(owned: Resources, gained: Resources): void {
+  owned.wood += gained.wood;
+  owned.food += gained.food;
+  owned.iron += gained.iron;
+}
+
+function parseTradeAmount(value: unknown, label: string): number {
+  if (value == null) return 0;
+  if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+    throw new Error(`${label} amounts must be whole numbers of 0 or more`);
+  }
+  return value;
+}
+
+function parseTradeBundle(raw: unknown, label: string): Resources {
+  if (!raw || typeof raw !== 'object') throw new Error(`${label} needs Wood, Food, and Iron amounts`);
+  const bundle = raw as Record<string, unknown>;
+  return {
+    wood: parseTradeAmount(bundle.wood, label),
+    food: parseTradeAmount(bundle.food, label),
+    iron: parseTradeAmount(bundle.iron, label),
+  };
+}
+
+function publicTradeOffer(trade: InternalTradeOffer): TradeOffer {
+  return {
+    id: trade.id,
+    fromPlayerId: trade.fromPlayerId,
+    toPlayerId: trade.toPlayerId,
+    offer: cloneResources(trade.offer),
+    request: cloneResources(trade.request),
+    status: trade.status,
+    createdAt: trade.createdAt,
+  };
 }
 
 function defaultAvatar(): Avatar {
@@ -518,6 +575,8 @@ export class GameRoom {
   recentMiniGameKinds: MiniGameKind[] = [];
   recentSoloKinds: Record<string, MiniGameKind[]> = {};
   pendingDuels: PendingDuel[] = [];
+  tradeOffers: InternalTradeOffer[] = [];
+  private tradeNotices: { playerIds: string[] | 'room'; message: string }[] = [];
   freshlyRevealedKeys = new Set<string>();
   rng: Rng;
   rngSeed: number;
@@ -644,6 +703,12 @@ export class GameRoom {
       answerFeedback: game.answerFeedback ?? {},
     }));
     room.pendingDuels = [...(snap.pendingDuels ?? [])];
+    room.tradeOffers = (snap.tradeOffers ?? []).map((offer) => ({
+      ...offer,
+      offer: cloneResources(offer.offer),
+      request: cloneResources(offer.request),
+      botRespondAt: offer.botRespondAt ?? null,
+    }));
     room.damageFeed = snap.damageFeed;
     room.lastSummary = snap.lastSummary;
     room.roundWashup = snap.roundWashup ?? null;
@@ -689,6 +754,11 @@ export class GameRoom {
       recentMiniGameKinds: [...this.recentMiniGameKinds],
       recentSoloKinds: { ...this.recentSoloKinds },
       pendingDuels: [...this.pendingDuels],
+      tradeOffers: this.tradeOffers.map((offer) => ({
+        ...offer,
+        offer: cloneResources(offer.offer),
+        request: cloneResources(offer.request),
+      })),
       rngSeed: this.rngSeed,
       eventSeq: this.eventSeq,
       startingPlayerCount: this.startingPlayerCount,
@@ -860,6 +930,7 @@ export class GameRoom {
     player.lives = 0;
     player.connected = false;
     this.clearPlayerMystery(player);
+    this.pruneTradeOffers();
   }
 
   kickAfk(): void {
@@ -918,6 +989,8 @@ export class GameRoom {
     this.recentMiniGameKinds = [];
     this.recentSoloKinds = {};
     this.pendingDuels = [];
+    this.tradeOffers = [];
+    this.tradeNotices = [];
     this.startingPlayerCount = 0;
     this.showdown = false;
     this.showdownStarted = false;
@@ -1018,6 +1091,7 @@ export class GameRoom {
     this.poisonCooldownUntilRound = 1;
     this.pendingPoisons = [];
     this.pendingAccusations = [];
+    this.tradeOffers = [];
     this.showdown = false;
     this.showdownStarted = false;
     this.clues = [];
@@ -1261,6 +1335,130 @@ export class GameRoom {
     player.duelSkipped = true;
     player.duelTargetId = null;
     this.maybeAdvance(now);
+  }
+
+  offerTrade(
+    fromPlayerId: string,
+    toPlayerId: string,
+    offerRaw: unknown,
+    requestRaw: unknown,
+    now = Date.now(),
+  ): TradeOffer {
+    this.assertTradingOpen();
+    this.pruneTradeOffers();
+    const from = this.requireLiving(fromPlayerId);
+    if (typeof toPlayerId !== 'string' || !toPlayerId) throw new Error('Pick a player to trade with');
+    if (toPlayerId === from.id) throw new Error('You cannot trade with yourself');
+    const to = this.playerById(toPlayerId);
+    if (!to || !to.isAlive) throw new Error('That player is not available to trade');
+    const offer = parseTradeBundle(offerRaw, 'You give');
+    const request = parseTradeBundle(requestRaw, 'You want');
+    if (resourceTotal(offer) < 1) throw new Error('Offer at least 1 resource');
+    if (resourceTotal(request) < 1) throw new Error('Ask for at least 1 resource');
+    if (!hasResources(from.resources, offer)) throw new Error('You do not have those resources');
+
+    for (const existing of this.tradeOffers) {
+      if (existing.fromPlayerId === from.id && existing.status === 'pending') existing.status = 'cancelled';
+    }
+
+    const trade: InternalTradeOffer = {
+      id: randomUUID(),
+      fromPlayerId: from.id,
+      toPlayerId: to.id,
+      offer,
+      request,
+      status: 'pending',
+      createdAt: now,
+      botRespondAt: to.isBot ? now + this.botTradeDelayMs() : null,
+    };
+    this.tradeOffers.push(trade);
+    this.tradeNotices.push({
+      playerIds: [to.id],
+      message: `${from.name} offered you a trade`,
+    });
+    return publicTradeOffer(trade);
+  }
+
+  respondTrade(playerId: string, offerId: string, action: 'accept' | 'decline', now = Date.now()): TradeOffer {
+    this.assertTradingOpen();
+    this.pruneTradeOffers();
+    const player = this.requireLiving(playerId);
+    if (action !== 'accept' && action !== 'decline') throw new Error('Choose accept or decline');
+    const trade = this.tradeOffers.find((item) => item.id === offerId && item.status === 'pending');
+    if (!trade || trade.toPlayerId !== player.id) throw new Error('No trade offer to respond to');
+    if (action === 'decline') {
+      trade.status = 'declined';
+      this.tradeNotices.push({
+        playerIds: [trade.fromPlayerId],
+        message: `${player.name} declined your trade`,
+      });
+      return publicTradeOffer(trade);
+    }
+
+    const from = this.playerById(trade.fromPlayerId);
+    if (!from?.isAlive || !player.isAlive) {
+      trade.status = 'cancelled';
+      throw new Error('Trade cancelled because a player is no longer in the match');
+    }
+    if (!hasResources(from.resources, trade.offer) || !hasResources(player.resources, trade.request)) {
+      trade.status = 'cancelled';
+      this.tradeNotices.push({
+        playerIds: [from.id, player.id],
+        message: 'Trade cancelled because the resources are no longer available',
+      });
+      throw new Error('Trade cancelled because the resources are no longer available');
+    }
+
+    subtractResources(from.resources, trade.offer);
+    subtractResources(player.resources, trade.request);
+    addResources(from.resources, trade.request);
+    addResources(player.resources, trade.offer);
+    trade.status = 'accepted';
+    this.tradeNotices.push({
+      playerIds: [from.id],
+      message: `Trade complete with ${player.name}`,
+    });
+    this.tradeNotices.push({
+      playerIds: [player.id],
+      message: `Trade complete with ${from.name}`,
+    });
+    this.tradeNotices.push({
+      playerIds: 'room',
+      message: `${from.name} traded with ${player.name}`,
+    });
+    void now;
+    return publicTradeOffer(trade);
+  }
+
+  cancelTrade(playerId: string, offerId?: string): TradeOffer {
+    this.assertTradingOpen();
+    this.pruneTradeOffers();
+    const player = this.requireLiving(playerId);
+    const trade = offerId
+      ? this.tradeOffers.find((item) => item.id === offerId)
+      : this.tradeOffers.find((item) => item.fromPlayerId === player.id && item.status === 'pending');
+    if (!trade || trade.fromPlayerId !== player.id || trade.status !== 'pending') {
+      throw new Error('No pending trade to cancel');
+    }
+    trade.status = 'cancelled';
+    this.tradeNotices.push({
+      playerIds: [trade.toPlayerId],
+      message: `${player.name} cancelled a trade offer`,
+    });
+    return publicTradeOffer(trade);
+  }
+
+  takeTradeNotices(): { playerIds: string[] | 'room'; message: string }[] {
+    const notices = this.tradeNotices;
+    this.tradeNotices = [];
+    return notices;
+  }
+
+  pendingTradesFor(playerId: string): TradeOffer[] {
+    this.pruneTradeOffers();
+    return this.tradeOffers
+      .filter((offer) => offer.status === 'pending' && (offer.fromPlayerId === playerId || offer.toPlayerId === playerId))
+      .map(publicTradeOffer);
   }
 
   respondDuel(playerId: string, accept: boolean, now = Date.now()): void {
@@ -2287,8 +2485,11 @@ export class GameRoom {
       return true;
     }
     if (this.actBots(now)) changed = true;
+    if (this.resolveBotTrades(now)) changed = true;
+    if (this.pruneTradeOffers()) changed = true;
     const before = this.phase;
     this.maybeAdvance(now);
+    if (this.phase === 'GAME_OVER' && this.pruneTradeOffers()) changed = true;
     return changed || this.phase !== before;
   }
 
@@ -2712,6 +2913,7 @@ export class GameRoom {
       submittedPoison: player.poisonDecided,
       submittedMiniGame: player.miniGameSubmitted,
       miniGameAnswerReceived: this.playerAnswerReceived(player),
+      trades: this.pendingTradesFor(player.id),
     };
   }
 
@@ -2775,7 +2977,10 @@ export class GameRoom {
     this.resetPhaseInputs();
     this.phaseStartedAt = now;
     this.presentationSkippedFor = null;
-    if (phase === 'GAME_OVER') this.phaseEndsAt = null;
+    if (phase === 'GAME_OVER') {
+      this.phaseEndsAt = null;
+      this.pruneTradeOffers();
+    }
     else if (phase === 'LOBBY') this.phaseEndsAt = null;
     else this.phaseEndsAt = now + this.timerMs(phase);
 
@@ -4544,6 +4749,7 @@ export class GameRoom {
     if (player.lives <= 0) {
       player.isAlive = false;
       this.clearPlayerMystery(player);
+      this.pruneTradeOffers();
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
   }
@@ -4573,8 +4779,59 @@ export class GameRoom {
     if (player.lives <= 0) {
       player.isAlive = false;
       this.clearPlayerMystery(player);
+      this.pruneTradeOffers();
       feed.push(this.event('elim', `${player.name} has been eliminated.`));
     }
+  }
+
+  private assertTradingOpen(): void {
+    if (this.phase === 'LOBBY' || this.phase === 'GAME_OVER') {
+      throw new Error('Trading is only available during a match');
+    }
+  }
+
+  private botTradeDelayMs(): number {
+    return Math.max(400, Math.round(BOT_TRADE_DELAY_MS * Math.max(this.timerScale, 0.35)));
+  }
+
+  pruneTradeOffers(): boolean {
+    let changed = false;
+    const matchOver = this.phase === 'LOBBY' || this.phase === 'GAME_OVER';
+    for (const trade of this.tradeOffers) {
+      if (trade.status !== 'pending') continue;
+      const from = this.playerById(trade.fromPlayerId);
+      const to = this.playerById(trade.toPlayerId);
+      if (matchOver || !from?.isAlive || !to?.isAlive) {
+        trade.status = 'cancelled';
+        changed = true;
+        const involved = [trade.fromPlayerId, trade.toPlayerId].filter((id) => this.playerById(id)?.isAlive);
+        if (involved.length > 0) {
+          this.tradeNotices.push({
+            playerIds: involved,
+            message: 'A trade offer was cancelled',
+          });
+        }
+      }
+    }
+    return changed;
+  }
+
+  private resolveBotTrades(now: number): boolean {
+    if (this.phase === 'LOBBY' || this.phase === 'GAME_OVER') return false;
+    let changed = false;
+    for (const trade of this.tradeOffers) {
+      if (trade.status !== 'pending' || trade.botRespondAt == null || now < trade.botRespondAt) continue;
+      const bot = this.playerById(trade.toPlayerId);
+      if (!bot?.isBot || !bot.isAlive) continue;
+      const accept = hasResources(bot.resources, trade.request) && resourceTotal(trade.offer) >= resourceTotal(trade.request);
+      try {
+        this.respondTrade(bot.id, trade.id, accept ? 'accept' : 'decline', now);
+      } catch {
+        if (trade.status === 'pending') trade.status = 'cancelled';
+      }
+      changed = true;
+    }
+    return changed;
   }
 
   private changeFor(id: string): RoundChange {

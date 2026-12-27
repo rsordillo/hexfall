@@ -1,0 +1,255 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { io, type Socket } from 'socket.io-client';
+import type { AddressInfo } from 'node:net';
+import { BOT_TRADE_DELAY_MS, GameRoom } from '../server/src/game/stateMachine.ts';
+import { createHexfallServer } from '../server/src/server.ts';
+import type { Resources, StateSyncPayload } from '../shared/types.ts';
+import { makeRoom } from './helpers.ts';
+
+const bundle = (wood = 0, food = 0, iron = 0): Resources => ({ wood, food, iron });
+
+function livingPair(room: GameRoom) {
+  const from = room.players[0]!;
+  const to = room.players[1]!;
+  from.resources = bundle(3, 2, 1);
+  to.resources = bundle(1, 3, 2);
+  return { from, to };
+}
+
+describe('player trading', () => {
+  it('creates a pending offer when both players are alive and the sender owns the resources', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    const trade = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_000);
+    expect(trade.status).toBe('pending');
+    expect(trade.fromPlayerId).toBe(from.id);
+    expect(trade.toPlayerId).toBe(to.id);
+    expect(trade.offer).toEqual(bundle(1, 0, 0));
+    expect(trade.request).toEqual(bundle(0, 1, 0));
+    expect(room.toPrivateState(from.id)?.trades).toEqual([trade]);
+    expect(room.toPrivateState(to.id)?.trades).toEqual([trade]);
+    expect(room.toPrivateState(room.players[2]!.id)?.trades).toEqual([]);
+  });
+
+  it('rejects insufficient resources, self-trade, eliminated players, and invalid amounts', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    from.resources = bundle(1, 0, 0);
+
+    expect(() => room.offerTrade(from.id, to.id, bundle(2, 0, 0), bundle(0, 1, 0))).toThrow(/do not have those resources/);
+    expect(() => room.offerTrade(from.id, from.id, bundle(1, 0, 0), bundle(0, 1, 0))).toThrow(/yourself/);
+    expect(() => room.offerTrade(from.id, to.id, bundle(0, 0, 0), bundle(0, 1, 0))).toThrow(/at least 1 resource/);
+    expect(() => room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 0, 0))).toThrow(/at least 1 resource/);
+    expect(() => room.offerTrade(from.id, to.id, bundle(-1, 0, 0), bundle(0, 1, 0))).toThrow(/whole numbers/);
+    expect(() => room.offerTrade(from.id, to.id, { wood: 1.5, food: 0, iron: 0 }, bundle(0, 1, 0))).toThrow(/whole numbers/);
+
+    to.isAlive = false;
+    expect(() => room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0))).toThrow(/not available/);
+    to.isAlive = true;
+    from.isAlive = false;
+    expect(() => room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0))).toThrow(/not active/);
+  });
+
+  it('replaces a sender’s previous pending outgoing offer', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    const first = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_000);
+    const second = room.offerTrade(from.id, room.players[2]!.id, bundle(0, 1, 0), bundle(1, 0, 0), 2_100);
+    expect(room.tradeOffers.find((offer) => offer.id === first.id)?.status).toBe('cancelled');
+    expect(second.status).toBe('pending');
+    expect(room.pendingTradesFor(from.id)).toHaveLength(1);
+  });
+
+  it('atomically swaps resources when the recipient accepts', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    const trade = room.offerTrade(from.id, to.id, bundle(2, 0, 0), bundle(0, 1, 1), 2_000);
+    room.respondTrade(to.id, trade.id, 'accept', 2_200);
+    expect(from.resources).toEqual(bundle(1, 3, 2));
+    expect(to.resources).toEqual(bundle(3, 2, 1));
+    expect(room.tradeOffers.find((offer) => offer.id === trade.id)?.status).toBe('accepted');
+    expect(room.pendingTradesFor(from.id)).toEqual([]);
+  });
+
+  it('cancels accept when either player no longer has the required resources', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    const trade = room.offerTrade(from.id, to.id, bundle(2, 0, 0), bundle(0, 1, 0), 2_000);
+    from.resources.wood = 1;
+    expect(() => room.respondTrade(to.id, trade.id, 'accept', 2_200)).toThrow(/no longer available/);
+    expect(room.tradeOffers.find((offer) => offer.id === trade.id)?.status).toBe('cancelled');
+    expect(from.resources).toEqual(bundle(1, 2, 1));
+    expect(to.resources).toEqual(bundle(1, 3, 2));
+  });
+
+  it('lets the recipient decline and the sender cancel', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    const declined = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_000);
+    room.respondTrade(to.id, declined.id, 'decline', 2_100);
+    expect(room.tradeOffers.find((offer) => offer.id === declined.id)?.status).toBe('declined');
+    expect(from.resources).toEqual(bundle(3, 2, 1));
+
+    const cancelled = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_200);
+    room.cancelTrade(from.id, cancelled.id);
+    expect(room.tradeOffers.find((offer) => offer.id === cancelled.id)?.status).toBe('cancelled');
+    expect(() => room.cancelTrade(to.id, cancelled.id)).toThrow(/No pending trade/);
+  });
+
+  it('clears pending offers when a player is eliminated or the match ends', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    const trade = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_000);
+    to.isAlive = false;
+    to.lives = 0;
+    room.tick(2_100);
+    expect(room.tradeOffers.find((offer) => offer.id === trade.id)?.status).toBe('cancelled');
+
+    to.isAlive = true;
+    to.lives = 3;
+    const again = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_200);
+    room.phase = 'GAME_OVER';
+    room.tick(2_300);
+    expect(room.tradeOffers.find((offer) => offer.id === again.id)?.status).toBe('cancelled');
+  });
+
+  it('has a bot accept a fair trade and decline a losing or unaffordable one after a short delay', () => {
+    const room = makeRoom(3, 7);
+    const { from, to } = livingPair(room);
+    to.isBot = true;
+    to.resources = bundle(0, 2, 0);
+
+    const fair = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_000);
+    room.tick(2_000 + BOT_TRADE_DELAY_MS - 50);
+    expect(room.tradeOffers.find((offer) => offer.id === fair.id)?.status).toBe('pending');
+    room.tick(2_000 + Math.max(400, BOT_TRADE_DELAY_MS));
+    expect(room.tradeOffers.find((offer) => offer.id === fair.id)?.status).toBe('accepted');
+    expect(from.resources).toEqual(bundle(2, 3, 1));
+    expect(to.resources).toEqual(bundle(1, 1, 0));
+
+    from.resources = bundle(3, 2, 1);
+    to.resources = bundle(0, 2, 0);
+    const greedy = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 2, 0), 4_000);
+    room.tick(4_000 + Math.max(400, BOT_TRADE_DELAY_MS));
+    expect(room.tradeOffers.find((offer) => offer.id === greedy.id)?.status).toBe('declined');
+
+    from.resources = bundle(3, 2, 1);
+    to.resources = bundle(0, 0, 0);
+    const broke = room.offerTrade(from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 6_000);
+    room.tick(6_000 + Math.max(400, BOT_TRADE_DELAY_MS));
+    expect(room.tradeOffers.find((offer) => offer.id === broke.id)?.status).toBe('declined');
+  });
+});
+
+describe('trade sockets', () => {
+  let closeServer: (() => Promise<void>) | null = null;
+  const sockets: Socket[] = [];
+
+  afterEach(async () => {
+    for (const socket of sockets) socket.close();
+    sockets.length = 0;
+    if (closeServer) await closeServer();
+    closeServer = null;
+  });
+
+  function connect(port: number): Promise<Socket> {
+    return new Promise((resolve, reject) => {
+      const socket = io(`http://127.0.0.1:${port}`, { transports: ['websocket'], forceNew: true });
+      const timer = setTimeout(() => reject(new Error('socket connect timeout')), 4000);
+      socket.on('connect', () => {
+        clearTimeout(timer);
+        resolve(socket);
+      });
+      socket.on('connect_error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  function emitAck<T>(socket: Socket, event: string, payload: unknown): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`${event} ack timeout`)), 4000);
+      socket.emit(event, payload, (ack: T) => {
+        clearTimeout(timer);
+        resolve(ack);
+      });
+    });
+  }
+
+  function waitForSync(socket: Socket, pred: (payload: StateSyncPayload) => boolean, label: string): Promise<StateSyncPayload> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.off('state:sync', onSync);
+        reject(new Error(`timed out waiting for ${label}`));
+      }, 6000);
+      const onSync = (payload: StateSyncPayload) => {
+        if (!pred(payload)) return;
+        clearTimeout(timer);
+        socket.off('state:sync', onSync);
+        resolve(payload);
+      };
+      socket.on('state:sync', onSync);
+    });
+  }
+
+  function waitForError(socket: Socket): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timed out waiting for room:error')), 3000);
+      socket.once('room:error', (payload: { message: string }) => {
+        clearTimeout(timer);
+        resolve(payload.message);
+      });
+    });
+  }
+
+  it('offers, accepts, and rejects invalid trades over Socket.IO', async () => {
+    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+
+    const host = await connect(port);
+    sockets.push(host);
+    const created = await emitAck<{ ok: boolean; roomCode?: string; hostToken?: string }>(host, 'host:create', {});
+    const roomCode = created.roomCode!;
+    const hostToken = created.hostToken!;
+
+    async function join(name: string, emoji: string) {
+      const socket = await connect(port);
+      sockets.push(socket);
+      const ack = await emitAck<{ ok: boolean; playerId?: string }>(socket, 'player:join', {
+        roomCode,
+        name,
+        avatar: { type: 'emoji', value: emoji },
+        ageBracket: '19-35',
+      });
+      socket.emit('player:onboarded');
+      return { socket, playerId: ack.playerId! };
+    }
+
+    const alex = await join('Alex', '🦊');
+    const blair = await join('Blair', '🐻');
+    host.emit('host:start', { roomCode, hostToken });
+    await waitForSync(alex.socket, (payload) => payload.public.phase === 'ROLE_REVEAL', 'match start');
+
+    const room = server.rooms.get(roomCode)!;
+    room.playerById(alex.playerId)!.resources = bundle(2, 1, 0);
+    room.playerById(blair.playerId)!.resources = bundle(0, 2, 1);
+
+    const invalid = waitForError(alex.socket);
+    alex.socket.emit('player:tradeOffer', { toPlayerId: alex.playerId, offer: bundle(1, 0, 0), request: bundle(0, 1, 0) });
+    expect(await invalid).toMatch(/yourself/);
+
+    const incoming = waitForSync(blair.socket, (payload) => (payload.private?.trades.length ?? 0) === 1, 'incoming offer');
+    alex.socket.emit('player:tradeOffer', { toPlayerId: blair.playerId, offer: bundle(1, 0, 0), request: bundle(0, 1, 0) });
+    const offered = await incoming;
+    const offerId = offered.private!.trades[0]!.id;
+
+    const swapped = waitForSync(alex.socket, (payload) => payload.private?.resources.food === 2, 'accepted swap');
+    blair.socket.emit('player:tradeRespond', { offerId, action: 'accept' });
+    const after = await swapped;
+    expect(after.private?.resources).toEqual(bundle(1, 2, 0));
+    expect(room.playerById(blair.playerId)!.resources).toEqual(bundle(1, 1, 1));
+  });
+});

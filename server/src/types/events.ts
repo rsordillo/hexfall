@@ -5,6 +5,7 @@ import type {
   CraftItem,
   EncounterChoice,
   MysteryChoice,
+  Resources,
   StateSyncPayload,
 } from '../../../shared/types.ts';
 
@@ -93,6 +94,21 @@ export interface PlayerDuelRespondPayload {
   accept: boolean;
 }
 
+export interface PlayerTradeOfferPayload {
+  toPlayerId: string;
+  offer: Resources;
+  request: Resources;
+}
+
+export interface PlayerTradeRespondPayload {
+  offerId: string;
+  action: 'accept' | 'decline';
+}
+
+export interface PlayerTradeCancelPayload {
+  offerId?: string;
+}
+
 export interface ServerToClientEvents {
   'state:sync': (payload: StateSyncPayload) => void;
   'room:error': (payload: { message: string }) => void;
@@ -130,6 +146,9 @@ export interface ClientToServerEvents {
   'player:duelRequest': (payload: PlayerDuelRequestPayload) => void;
   'player:duelSkip': () => void;
   'player:duelRespond': (payload: PlayerDuelRespondPayload) => void;
+  'player:tradeOffer': (payload: PlayerTradeOfferPayload) => void;
+  'player:tradeRespond': (payload: PlayerTradeRespondPayload) => void;
+  'player:tradeCancel': (payload?: PlayerTradeCancelPayload) => void;
 }
 
 export interface HostAck {
