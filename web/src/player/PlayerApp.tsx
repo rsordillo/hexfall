@@ -348,6 +348,7 @@ export default function PlayerApp() {
           submittedMiniGame: priv.submittedMiniGame,
           ready: Boolean(me?.ready),
           alive: Boolean(me?.isAlive),
+          serverNow: pub.serverNow,
         })}
       />
 
@@ -444,7 +445,7 @@ export default function PlayerApp() {
             onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
           >
             {priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
-            <CraftCost wood={1} food={1} iron={1} />
+            <CraftCost wood={1} food={1} iron={1} light={priv.doubleMoveArmed} />
           </button>
         </div>
       )}

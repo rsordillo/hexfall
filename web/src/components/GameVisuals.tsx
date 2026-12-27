@@ -261,6 +261,28 @@ export function HexStateLegend({ compact = false, showMoveStates = false }: { co
   );
 }
 
+export function minigameNeedsInput(
+  prompt: PlayerPrompt,
+  submittedMiniGame: boolean,
+  serverNow: number,
+): boolean {
+  const game = prompt.miniGame;
+  if (!game) return false;
+  if (serverNow < game.readyEndsAt) return true;
+  if (serverNow < game.playStartsAt) return false;
+  if (game.splitOrSteal) return !game.splitOrSteal.youChose && !game.splitOrSteal.revealed;
+  if (game.rps) return !game.rps.youThrow && !game.rps.revealed && !game.rps.winnerId && !game.rps.draw;
+  if (game.ticTacToe) return game.ticTacToe.yourTurn && !game.ticTacToe.winner && !game.ticTacToe.draw;
+  if (game.connectFour) return game.connectFour.yourTurn && !game.connectFour.winnerId && !game.connectFour.draw;
+  if (game.cardHigherLower) return game.cardHigherLower.yourTurn && !game.cardHigherLower.loserId;
+  if (game.hotPotato) return game.hotPotato.youHold && !game.hotPotato.exploding;
+  if (game.hexTap) return !game.hexTap.locked;
+  if (game.speedTap) return !game.speedTap.locked;
+  if (game.quickDraw) return !game.quickDraw.locked && game.quickDraw.phase !== 'done';
+  if (game.locked || submittedMiniGame) return false;
+  return true;
+}
+
 export function phoneNeedsAction({
   prompt,
   submittedMystery,
@@ -268,6 +290,7 @@ export function phoneNeedsAction({
   submittedMiniGame,
   ready,
   alive,
+  serverNow,
 }: {
   prompt: PlayerPrompt;
   submittedMystery: boolean;
@@ -275,6 +298,7 @@ export function phoneNeedsAction({
   submittedMiniGame: boolean;
   ready: boolean;
   alive: boolean;
+  serverNow: number;
 }): boolean {
   if (!alive || prompt.type === 'spectate' || prompt.type === 'summary' || prompt.type === 'wait') return false;
   if (prompt.type === 'lobby' || prompt.type === 'ready' || prompt.type === 'role') return !ready;
@@ -283,13 +307,13 @@ export function phoneNeedsAction({
   if (prompt.type === 'poison') return !submittedPoison;
   if (prompt.type === 'duel_request') return prompt.message !== 'Waiting for a duel answer';
   if (prompt.type === 'duel_challenge') return true;
-  if (prompt.type === 'minigame') return !submittedMiniGame;
+  if (prompt.type === 'minigame') return minigameNeedsInput(prompt, submittedMiniGame, serverNow);
   if (prompt.type === 'encounter') return false;
   return false;
 }
 
 export function hostWatchPhase(phase: Phase, cinematic: boolean): boolean {
-  return cinematic || phase === 'ROUND_SUMMARY_AND_COLLAPSE' || phase === 'GAME_OVER' || phase === 'REVEAL_AND_BOX';
+  return cinematic || phase === 'ROUND_SUMMARY_AND_COLLAPSE' || phase === 'GAME_OVER';
 }
 
 export function PhoneAttentionBanner({ lookAtTv }: { lookAtTv: boolean }) {
@@ -420,9 +444,20 @@ export function SplitOrStealGrid({
   colLabel?: string;
 }) {
   const highlight = youChoice && themChoice ? `${youChoice}-${themChoice}` : null;
+  const payoff = [
+    `${rowLabel} Split and ${colLabel} Split: both hearts stay.`,
+    `${rowLabel} Split and ${colLabel} Steal: ${rowLabel} loses 1 heart, ${colLabel} keeps theirs.`,
+    `${rowLabel} Steal and ${colLabel} Split: ${rowLabel} keeps their heart, ${colLabel} loses 1 heart.`,
+    `${rowLabel} Steal and ${colLabel} Steal: both lose 1 heart.`,
+  ].join(' ');
+  const result = highlight
+    ? ` Result: ${rowLabel} ${youChoice}, ${colLabel} ${themChoice}.`
+    : '';
+  const description = `${payoff}${result}`;
   return (
     <div className="overflow-x-hidden" aria-label="Split or Steal payoff grid">
-      <svg viewBox="0 0 280 196" className="mx-auto h-auto w-full max-w-[280px]" role="img" aria-label="Heart outcomes for Split or Steal">
+      <p className="sr-only">{description}</p>
+      <svg viewBox="0 0 280 196" className="mx-auto h-auto w-full max-w-[280px]" role="img" aria-label={description}>
         <text x="168" y="16" textAnchor="middle" fontSize="11" fontWeight="700" fill="#71717a" fontFamily={FONT}>{colLabel}</text>
         <text x="132" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#166534" fontFamily={FONT}>Split</text>
         <text x="214" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#991b1b" fontFamily={FONT}>Steal</text>
@@ -797,25 +832,30 @@ export function CraftCost({
   wood = 0,
   food = 0,
   iron = 0,
+  light = false,
 }: {
   wood?: number;
   food?: number;
   iron?: number;
+  light?: boolean;
 }) {
+  const woodInk = light ? '#dcfce7' : '#166534';
+  const foodInk = light ? '#fecdd3' : '#991b1b';
+  const ironInk = light ? '#dbeafe' : '#1e40af';
   return (
     <span className="mt-0.5 inline-flex items-center justify-center gap-1" aria-hidden>
       {wood > 0 && (
-        <span className="inline-flex items-center gap-0.5" style={{ color: '#166534' }}>
+        <span className="inline-flex items-center gap-0.5" style={{ color: woodInk }}>
           <WoodIcon size={11} />{wood}
         </span>
       )}
       {food > 0 && (
-        <span className="inline-flex items-center gap-0.5" style={{ color: '#991b1b' }}>
+        <span className="inline-flex items-center gap-0.5" style={{ color: foodInk }}>
           <FoodIcon size={11} />{food}
         </span>
       )}
       {iron > 0 && (
-        <span className="inline-flex items-center gap-0.5" style={{ color: '#1e40af' }}>
+        <span className="inline-flex items-center gap-0.5" style={{ color: ironInk }}>
           <IronIcon size={11} />{iron}
         </span>
       )}
@@ -835,11 +875,6 @@ export function OutcomeBadge({ outcome }: { outcome: 'winner' | 'loser' | 'tie' 
       <span className="rounded-full px-2.5 py-1 text-body font-bold" style={{ background: style.background, color: style.color }}>
         {style.label}
       </span>
-      {outcome === 'loser' && (
-        <span className="inline-flex items-center gap-1 text-body font-bold" style={{ color: '#991b1b' }}>
-          <HeartIcon filled size={16} /> -1 heart
-        </span>
-      )}
     </span>
   );
 }
