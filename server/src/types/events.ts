@@ -73,6 +73,7 @@ export interface MiniGameSubmitPayload {
   splitChoice?: 'split' | 'steal';
   connectFourCol?: number;
   rpsThrow?: 'rock' | 'paper' | 'scissors';
+  rpsRound?: number;
   hexTap?: number;
   hexTapDone?: boolean;
   quickDrawTap?: boolean;

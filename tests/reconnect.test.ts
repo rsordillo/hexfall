@@ -209,6 +209,38 @@ describe('socket reconnect', () => {
     expect(ready.public.players.find((pl) => pl.id === alex.playerId)?.ready).toBe(true);
   }, 20000);
 
+  it('applies a tap queued while offline once the phone reconnects with its seat token', async () => {
+    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+    const host = await connect(port);
+    sockets.push(host);
+    const { roomCode } = await emitAck<{ roomCode: string }>(host, 'host:create', {});
+    const first = await connect(port);
+    sockets.push(first);
+    const joined = await emitAck<{ ok: boolean; playerToken: string; playerId: string }>(first, 'player:join', {
+      roomCode, name: 'Alex', avatar: { type: 'emoji', value: '🦊' }, ageBracket: '19-35',
+    });
+    first.close();
+    await new Promise((r) => setTimeout(r, 80));
+
+    // Socket.IO flushes emits buffered while offline before any 'connect' handler can rejoin.
+    const phone = io(`http://127.0.0.1:${port}`, {
+      transports: ['websocket'], forceNew: true, autoConnect: false,
+      auth: { roomCode, playerToken: joined.playerToken },
+    });
+    sockets.push(phone);
+    const errors: string[] = [];
+    phone.on('room:error', (payload: { message: string }) => errors.push(payload.message));
+    const readySync = waitForSync(phone, (p) => Boolean(p.public.players.find((pl) => pl.id === joined.playerId)?.ready), 'queued ready');
+    phone.emit('player:ready');
+    phone.connect();
+    const synced = await readySync;
+    expect(synced.private?.playerId).toBe(joined.playerId);
+    expect(errors).toEqual([]);
+  }, 10000);
+
   it('keeps a high-resolution photo avatar across join, broadcast, and reconnect', async () => {
     const server = createHexfallServer({ persist: false, timerScale: 1 });
     closeServer = server.close;

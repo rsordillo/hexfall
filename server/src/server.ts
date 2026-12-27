@@ -2,7 +2,7 @@ import express from 'express';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Server } from 'socket.io';
+import { Server, type Socket } from 'socket.io';
 import type { Avatar } from '../../shared/types.ts';
 import { generateRoomCode, GameRoom, isValidAvatar } from './game/stateMachine.ts';
 import { detectLanIPv4, joinUrlForRoom, listLanCandidates, resolveJoinBaseUrl, type HeaderBag } from './network.ts';
@@ -129,7 +129,25 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     }
   }
 
+  function rebindPlayer(socket: Socket<ClientToServerEvents, ServerToClientEvents>, room: GameRoom, token: string): ReturnType<GameRoom['playerByToken']> {
+    const existing = room.playerByToken(token);
+    if (!existing) return existing;
+    room.reconnect(token);
+    replaceSeat(room.roomCode, 'player', socket.id, existing.id);
+    socket.join(room.roomCode);
+    socketMeta.set(socket.id, { roomCode: room.roomCode, playerId: existing.id, seat: 'player' });
+    emitRoom(room);
+    return existing;
+  }
+
   io.on('connection', (socket) => {
+    // Bind the seat before Socket.IO delivers taps buffered while the phone was offline.
+    const auth = socket.handshake.auth as { roomCode?: unknown; playerToken?: unknown } | undefined;
+    if (typeof auth?.roomCode === 'string' && typeof auth.playerToken === 'string') {
+      const room = getRoom(auth.roomCode);
+      if (room) rebindPlayer(socket, room, auth.playerToken);
+    }
+
     socket.on('host:create', (payload, ack) => {
       try {
         if (socketMeta.get(socket.id)?.seat === 'player') {
@@ -258,13 +276,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
         const room = getRoom(payload.roomCode);
         if (!room) throw new Error('Room not found');
         if (payload.playerToken) {
-          const existing = room.playerByToken(payload.playerToken);
+          const existing = rebindPlayer(socket, room, payload.playerToken);
           if (existing) {
-            room.reconnect(payload.playerToken);
-            replaceSeat(room.roomCode, 'player', socket.id, existing.id);
-            socket.join(room.roomCode);
-            socketMeta.set(socket.id, { roomCode: room.roomCode, playerId: existing.id, seat: 'player' });
-            emitRoom(room);
             ack?.({ ok: true, playerToken: existing.token, playerId: existing.id, roomCode: room.roomCode });
             return;
           }

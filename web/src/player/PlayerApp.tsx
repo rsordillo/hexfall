@@ -6,6 +6,7 @@ import { socket } from '../lib/socket';
 import { downscaleAvatar } from '../lib/avatar';
 import { isJoinFirstError, loadPlayerToken, savePlayerSession } from '../lib/session';
 import { useWakeLock } from '../lib/wakeLock';
+import { useUnlockUnconfirmed } from '../lib/useUnlockOnError';
 import AvatarView from '../components/AvatarView';
 import CraftKey from '../components/CraftKey';
 import TimerBar from '../components/TimerBar';
@@ -47,6 +48,16 @@ export default function PlayerApp() {
   const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
 
   useWakeLock(joined);
+
+  useEffect(() => {
+    socket.auth = (cb) => {
+      const playerToken = loadPlayerToken(code);
+      cb(playerToken ? { roomCode: code, playerToken } : {});
+    };
+    return () => {
+      socket.auth = {};
+    };
+  }, [code]);
 
   useEffect(() => {
     const priv = sync?.private;
@@ -422,13 +433,7 @@ export default function PlayerApp() {
             waitingForPlayers={pub.lobbyWaitingForPlayers}
           />
           <p className="text-body mt-3">{pub.readyCount}/{pub.readyNeeded} ready</p>
-          <button
-            disabled={Boolean(pub.players.find((p) => p.id === priv.playerId)?.ready)}
-            onClick={() => socket.emit('player:ready')}
-            className="btn btn-primary mt-4 w-full disabled:opacity-40"
-          >
-            Ready
-          </button>
+          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready" />
         </Card>
       )}
 
@@ -436,13 +441,7 @@ export default function PlayerApp() {
         <Card title={pub.suddenDeath ? 'Centre brawl' : 'Next round'}>
           {pub.suddenDeath && <p>The bottom half take {pub.centreDamage ?? 1} damage. A shield absorbs one point.</p>}
           <p className="text-body">{pub.readyCount}/{pub.readyNeeded} ready</p>
-          <button
-            disabled={Boolean(pub.players.find((p) => p.id === priv.playerId)?.ready)}
-            onClick={() => socket.emit('player:ready')}
-            className="btn btn-primary mt-4 w-full disabled:opacity-40"
-          >
-            Ready for Next Round
-          </button>
+          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready for Next Round" />
         </Card>
       )}
 
@@ -463,13 +462,7 @@ export default function PlayerApp() {
               <li>Watch the Clues log and use Accuse.</li>
             </ul>
           )}
-          <button
-            disabled={me?.ready}
-            onClick={() => socket.emit('player:ready')}
-            className="btn btn-primary mt-5 w-full disabled:opacity-50"
-          >
-            {me?.ready ? 'Ready — watch the host screen' : 'Got it'}
-          </button>
+          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Got it" readyLabel="Ready — watch the host screen" />
         </Card>
       )}
 
@@ -580,31 +573,13 @@ export default function PlayerApp() {
           )}
           {prompt.type !== 'poison' && <p className="text-body">{prompt.message ?? 'Game starting'}</p>}
           {prompt.poisonTargets && prompt.poisonTargets.length > 0 && (
-            <div className="mt-4 space-y-2">
-              {prompt.poisonTargets.map((t) => (
-                <button
-                  key={t.id}
-                  disabled={priv.submittedPoison}
-                  onClick={() => socket.emit('player:poison', { targetId: t.id })}
-                  className="btn btn-ghost w-full"
-                >
-                  {t.name}
-                </button>
-              ))}
-              <button
-                disabled={priv.submittedPoison}
-                onClick={() => socket.emit('player:skipPoison')}
-                className="btn btn-ghost w-full"
-              >
-                Skip
-              </button>
-            </div>
+            <PoisonChoices key={`${pub.round}:${prompt.type}`} targets={prompt.poisonTargets} submitted={priv.submittedPoison} />
           )}
         </Card>
       )}
 
       {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && <Card title="Locked">Waiting</Card>}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && <LockedCard received={priv.miniGameAnswerReceived} />}
       {prompt.type === 'wait' && !prompt.encounterPartners?.length && <Card title="Wait">{prompt.message}</Card>}
       {prompt.type === 'summary' && prompt.estimateReveal && <EstimateRevealBar reveal={prompt.estimateReveal} />}
       {prompt.type === 'summary' && (
@@ -676,6 +651,70 @@ export default function PlayerApp() {
         </div>
       )}
     </main>
+  );
+}
+
+function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others' }: { ready: boolean; label: string; readyLabel?: string }) {
+  const [pending, setPending] = useState(false);
+  useUnlockUnconfirmed(ready, () => setPending(false));
+  const status = ready ? readyLabel : pending ? 'Sending…' : '';
+  return (
+    <>
+      <button
+        disabled={ready || pending}
+        onClick={() => {
+          setPending(true);
+          socket.emit('player:ready');
+        }}
+        className={`btn btn-primary mt-4 w-full ${ready || pending ? 'is-locked' : ''}`}
+      >
+        {ready && <span aria-hidden>✓ </span>}
+        {status || label}
+      </button>
+      <p role="status" className="sr-only">{status}</p>
+    </>
+  );
+}
+
+function PoisonChoices({ targets, submitted }: { targets: { id: string; name: string }[]; submitted: boolean }) {
+  const [picked, setPicked] = useState<string | null | undefined>();
+  useUnlockUnconfirmed(submitted, () => {
+    if (!submitted) setPicked(undefined);
+  });
+  return (
+    <div className="mt-4 space-y-2">
+      {[...targets, { id: null, name: 'Skip' }].map(({ id, name }) => (
+        <button
+          key={id ?? 'skip'}
+          disabled={submitted || picked !== undefined}
+          aria-pressed={picked === id}
+          onClick={() => {
+            setPicked(id);
+            if (id === null) socket.emit('player:skipPoison');
+            else socket.emit('player:poison', { targetId: id });
+          }}
+          className={`btn btn-ghost w-full ${picked === id ? 'is-locked' : ''}`}
+        >
+          {name}
+        </button>
+      ))}
+      <p role="status" className={submitted || picked !== undefined ? 'text-body' : 'sr-only'}>
+        {submitted ? 'Locked in. Watch the host screen.' : picked !== undefined ? 'Sending…' : ''}
+      </p>
+    </div>
+  );
+}
+
+function LockedCard({ received }: { received: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <section className="card p-4">
+      <h2 ref={heading} tabIndex={-1} aria-describedby="locked-answer" className="text-heading mb-3">{received ? 'Locked in' : 'Waiting'}</h2>
+      <p id="locked-answer" className="text-body">
+        {received ? <><span aria-hidden>✓ </span>Answer received. Waiting for the other players…</> : 'Waiting for the other players…'}
+      </p>
+    </section>
   );
 }
 
