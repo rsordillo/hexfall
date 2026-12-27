@@ -219,7 +219,25 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     };
 
     socket.on('host:fillBots', (payload) => withHost(payload, (room) => room.fillBots(6)));
-    socket.on('host:setBotCount', (payload) => withHost(payload, (room) => room.setBotCount(payload.count)));
+    socket.on('host:setBotCount', (payload, ack) => {
+      const room = getRoom(payload.roomCode);
+      const meta = socketMeta.get(socket.id);
+      if (!room || room.hostToken !== payload.hostToken || meta?.seat !== 'host') {
+        socket.emit('room:error', { message: 'Host only' });
+        ack?.({ ok: false, requestId: payload.requestId, message: 'Host only' });
+        return;
+      }
+      try {
+        room.setBotCount(payload.count);
+        persist();
+        emitRoom(room);
+        ack?.({ ok: true, botCount: room.botCount(), requestId: payload.requestId });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Host action failed';
+        socket.emit('room:error', { message });
+        ack?.({ ok: false, requestId: payload.requestId, message });
+      }
+    });
     socket.on('host:kick', (payload) => withHost(payload, (room) => room.kickPlayer(payload.playerId)));
     socket.on('host:kickAfk', (payload) => withHost(payload, (room) => room.kickAfk()));
     socket.on('host:skipTimer', (payload) => withHost(payload, (room) => room.skipTimer()));

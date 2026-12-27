@@ -203,6 +203,21 @@ describe('lobby bot count sockets', () => {
     const afterRapid = await rapid;
     expect(afterRapid.public.botCount).toBe(3);
 
+    const plusAck = await emitAck<{ ok: boolean; botCount?: number; requestId?: number }>(host, 'host:setBotCount', {
+      roomCode: created.roomCode,
+      hostToken: created.hostToken,
+      count: 4,
+      requestId: 11,
+    });
+    expect(plusAck).toMatchObject({ ok: true, botCount: 4, requestId: 11 });
+    const minusAck = await emitAck<{ ok: boolean; botCount?: number; requestId?: number }>(host, 'host:setBotCount', {
+      roomCode: created.roomCode,
+      hostToken: created.hostToken,
+      count: 3,
+      requestId: 12,
+    });
+    expect(minusAck).toMatchObject({ ok: true, botCount: 3, requestId: 12 });
+
     const legacyFill = waitForSync(host, (payload) => payload.public.playerCount >= 5, 'legacy fill');
     host.emit('host:fillBots', { roomCode: created.roomCode, hostToken: created.hostToken });
     const legacy = await legacyFill;

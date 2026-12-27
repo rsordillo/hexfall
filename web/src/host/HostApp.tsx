@@ -321,7 +321,19 @@ export default function HostApp() {
               humanCount={pub.humanCount}
               maxPlayers={pub.maxPlayers}
               resetKey={error}
-              onChange={(count) => hostAuth && socket.emit('host:setBotCount', { ...hostAuth, count })}
+              onChange={(count, requestId) => {
+                if (!hostAuth) return Promise.resolve();
+                return new Promise<void>((resolve) => {
+                  socket.timeout(2000).emit(
+                    'host:setBotCount',
+                    { ...hostAuth, count, requestId },
+                    (err: Error | null) => {
+                      if (err) setError('No response from the host server.');
+                      resolve();
+                    },
+                  );
+                });
+              }}
             />
             <p className="text-meta mt-3 text-center">
               {pub.playerCount}/{pub.maxPlayers}
@@ -590,26 +602,41 @@ function BotCountControl({
   humanCount: number;
   maxPlayers: number;
   resetKey: string | null;
-  onChange: (count: number) => void;
+  onChange: (count: number, requestId: number) => Promise<void> | void;
 }) {
   const maxBots = Math.max(0, maxPlayers - humanCount);
   const [draft, setDraft] = useState<number | null>(null);
+  const [ackTick, setAckTick] = useState(0);
+  const latestRequest = useRef(0);
+  const ackedRequest = useRef(0);
   const shown = Math.max(0, Math.min(draft ?? botCount, maxBots));
   const openSeats = Math.max(0, maxPlayers - humanCount - shown);
 
   useEffect(() => {
+    latestRequest.current += 1;
+    ackedRequest.current = latestRequest.current;
     setDraft(null);
   }, [resetKey]);
 
   useEffect(() => {
     if (draft === null) return;
-    if (botCount === draft || draft > maxBots) setDraft(null);
-  }, [botCount, draft, maxBots]);
+    if (draft > maxBots) {
+      setDraft(null);
+      return;
+    }
+    if (ackedRequest.current === latestRequest.current && botCount === draft) setDraft(null);
+  }, [ackTick, botCount, draft, maxBots]);
 
   const apply = (count: number) => {
     const next = Math.max(0, Math.min(count, maxBots));
+    const requestId = latestRequest.current + 1;
+    latestRequest.current = requestId;
     setDraft(next);
-    onChange(next);
+    void Promise.resolve(onChange(next, requestId)).finally(() => {
+      if (latestRequest.current !== requestId) return;
+      ackedRequest.current = requestId;
+      setAckTick((tick) => tick + 1);
+    });
   };
 
   return (

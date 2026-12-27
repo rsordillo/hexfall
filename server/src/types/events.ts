@@ -104,7 +104,7 @@ export interface ClientToServerEvents {
   'host:start': (payload: HostStartPayload) => void;
   'host:setJoinUrl': (payload: HostSetJoinUrlPayload) => void;
   'host:fillBots': (payload: HostStartPayload) => void;
-  'host:setBotCount': (payload: HostStartPayload & { count: number }) => void;
+  'host:setBotCount': (payload: HostStartPayload & { count: number; requestId?: number }, ack?: (res: BotCountAck) => void) => void;
   'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;
@@ -132,6 +132,13 @@ export interface HostAck {
   ok: boolean;
   roomCode?: string;
   hostToken?: string;
+  message?: string;
+}
+
+export interface BotCountAck {
+  ok: boolean;
+  botCount?: number;
+  requestId?: number;
   message?: string;
 }
 
