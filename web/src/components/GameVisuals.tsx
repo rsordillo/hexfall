@@ -1002,8 +1002,8 @@ export function LobbyEncounterInfographic() {
         <div className="lobby-howto-stake" style={{ background: '#F5F3FF' }}>
           <MiniHex look={{ fill: '#FEF08A', stroke: '#7C3AED', strokeWidth: 2.4, mystery: true }} size={40} title="Mystery" />
           <p className="lobby-howto-stake-title" style={{ color: '#6D28D9' }}>1 · Mystery</p>
-          <p className="lobby-howto-stake-line" style={{ color: '#166534' }}>Win = reward</p>
-          <p className="lobby-howto-stake-line" style={{ color: '#3f3f46' }}>Lose = safe</p>
+          <p className="lobby-howto-stake-line" style={{ color: '#166534' }}>Win = hex resource or Extra Life</p>
+          <p className="lobby-howto-stake-line" style={{ color: '#3f3f46' }}>See reward, then Play or Skip</p>
         </div>
         <div className="lobby-howto-stake" style={{ background: '#ECFDF5' }}>
           <svg width="92" height="36" viewBox="0 0 92 36" aria-hidden>

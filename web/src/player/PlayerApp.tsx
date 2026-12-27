@@ -18,6 +18,8 @@ import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
 import MysteryGamePrompt from './MysteryGamePrompt';
+import LifeNoticeBanner from '../components/LifeNoticeBanner';
+import RoundResultCard from '../components/RoundResultCard';
 import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
@@ -500,6 +502,7 @@ export default function PlayerApp() {
       )}
 
       {statusBanner}
+      <LifeNoticeBanner notices={priv.lifeNotices ?? []} />
 
       {prompt.type === 'lobby' && (
         <Card title="Lobby">
@@ -548,6 +551,13 @@ export default function PlayerApp() {
         </Card>
       )}
 
+      {prompt.type === 'move' && priv.mysteryReason && (
+        <section className="card mb-3 p-3" data-mystery-hint="true">
+          <h2 className="text-heading mb-1">Mystery Game</h2>
+          <p className="text-body">{priv.mysteryReason}</p>
+        </section>
+      )}
+
       {prompt.type === 'move' && me && me.q !== null && me.r !== null && (
         <>
           <section className="card p-3">
@@ -588,16 +598,23 @@ export default function PlayerApp() {
         </>
       )}
 
-      {me?.isAlive && prompt.type === 'mystery' && !mysteryDismissed && (
+      {me?.isAlive && (prompt.type === 'mystery' || (pub.phase === 'REVEAL_AND_BOX' && priv.mysteryReason)) && (
         <section className="card mystery-panel p-4">
           <h2 className="text-heading mb-1">Mystery Game</h2>
-          <p className="text-body mb-2">Play to win this hex’s reward, or skip and leave it here.</p>
+          <p className="text-body mb-2">
+            {priv.mysteryPlayable
+              ? 'You can play: alone on a ? hex. Check the reward, then Play or Skip.'
+              : (priv.mysteryReason ?? 'You cannot play this Mystery Game right now.')}
+          </p>
           <MysteryGamePrompt
             submitted={priv.submittedMystery}
             choice={priv.mysteryChoice}
             outcome={priv.mysteryOutcome}
             kind={prompt.mysteryKind ?? priv.mysteryKind}
             winCondition={prompt.message ?? 'Win the Mystery Game to earn this hex’s reward.'}
+            playable={Boolean(priv.mysteryPlayable) && prompt.type === 'mystery'}
+            reason={priv.mysteryReason}
+            rewardPreview={priv.mysteryReward}
             onPlay={() => socket.emit('player:mystery', { choice: 'play' })}
             onSkip={() => socket.emit('player:mystery', { choice: 'skip' })}
           />
@@ -665,9 +682,17 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} />}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} players={pub.players} />}
       {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && <LockedCard received={priv.miniGameAnswerReceived} />}
-      {prompt.type === 'wait' && !prompt.encounterPartners?.length && <Card title="Wait">{prompt.message}</Card>}
+      {prompt.type === 'wait' && !prompt.encounterPartners?.length && pub.phase !== 'REVEAL_AND_BOX' && <Card title="Wait">{prompt.message}</Card>}
+      {(prompt.type === 'summary' || prompt.type === 'ready' || prompt.type === 'spectate') && (priv.roundResults?.length ?? 0) > 0 && (
+        <div className="mb-3 grid gap-3" data-round-results="true">
+          <h2 className="text-heading">Your round results</h2>
+          {priv.roundResults.map((contest) => (
+            <RoundResultCard key={contest.id} contest={contest} players={pub.players} youId={priv.playerId} />
+          ))}
+        </div>
+      )}
       {prompt.type === 'summary' && prompt.estimateReveal && <EstimateRevealBar reveal={prompt.estimateReveal} />}
       {prompt.type === 'summary' && (
         <Card title="Summary">

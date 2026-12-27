@@ -38,7 +38,7 @@ describe('host round wash-up', () => {
       { id: c!.id, rank: 3, noShow: false, outcome: 'safe' },
       { id: away!.id, rank: null, noShow: true, outcome: 'loser' },
     ]);
-    expect(washup.changes).toContainEqual({ id: away!.id, livesLost: 1, livesGained: 0, shieldsUsed: 0 });
+    expect(washup.changes).toContainEqual({ id: away!.id, livesLost: 1, livesGained: 0, shieldsUsed: 0, causes: ['Missed game'] });
     expect(GameRoom.fromSnapshot(room.toSnapshot(), 1).toPublicState().roundWashup).toEqual(washup);
     room.continueRound(room.round);
     expect(room.toPublicState().roundWashup).toBeNull();
@@ -151,7 +151,7 @@ describe('host round wash-up', () => {
     const state = room.toPublicState();
     expect(state.roundWashup?.contests.length).toBe(0);
     expect(state.roundWashup?.collapsed).toEqual([state.map.find((hex) => hex.q === 0 && hex.r === 1)?.label]);
-    expect(state.roundWashup?.changes).toContainEqual({ id: accuser!.id, livesLost: 0, livesGained: 1, shieldsUsed: 0 });
+    expect(state.roundWashup?.changes).toContainEqual({ id: accuser!.id, livesLost: 0, livesGained: 1, shieldsUsed: 0, causes: [] });
     expect(state.lastSummary.map((event) => event.text).join(' ')).not.toMatch(/accus|murderer/i);
     const host = room.syncFor(null, true).public;
     const phone = room.syncFor(other!.id, false).public;
@@ -159,6 +159,7 @@ describe('host round wash-up', () => {
       expect(view.lastSummary.every((event) => event.kind !== 'accusation' && !/accus|murderer/i.test(event.text))).toBe(true);
     }
     expect(phone.roundWashup).toBeNull();
+    expect(room.syncFor(murderer.id, false).private?.lifeNotices.some((notice) => notice.cause === 'Accused')).toBe(true);
   });
 });
 

@@ -69,6 +69,32 @@ describe('mystery game play and skip', () => {
     expect(normalizeMysteryChoice('nope')).toBeNull();
   });
 
+  it('shows the rolled Mystery Box reward before Play or Skip', () => {
+    const { room, solo } = offerSoloGame(31);
+    expect(['wood', 'food', 'iron', 'life']).toContain(solo.mysteryReward);
+    const preview = room.syncFor(solo.id, false).private?.mysteryReward;
+    expect(preview).toMatch(/^Mystery Box reward: \+1 (Wood|Food|Iron|Extra Life)$/);
+    expect(room.syncFor(solo.id, false).private?.prompt.mysteryReward).toBe(preview);
+    expect(room.syncFor(solo.id, false).private?.mysteryPlayable).toBe(true);
+  });
+
+  it('never offers Extra Life when the player is already at the life cap', () => {
+    const { room, solo } = offerSoloGame(32);
+    solo.lives = 4;
+    room['offerMysteryBoxes']();
+    expect(solo.mysteryReward).not.toBe('life');
+  });
+
+  it('awards the previewed Extra Life on a Mystery Game win', () => {
+    const { room, solo, game } = forceMysteryKind('precision', 111);
+    solo.mysteryReward = 'life';
+    solo.lives = 3;
+    room.submitMinigame(solo.id, { gameId: game.id, precisionPos: 0.5 }, game.playStartsAt + 40);
+    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
+    expect(solo.lives).toBe(4);
+    expect(solo.mysteryOutcome).toBe('win');
+  });
+
   it('offers a Mystery Game only when the player is alone on the hex', () => {
     const { room, solo } = offerSoloGame(31);
     expect(room.syncFor(solo.id, false).private?.prompt.type).toBe('mystery');
@@ -98,8 +124,7 @@ describe('mystery game play and skip', () => {
 
   it('awards the hex resource after winning a Mystery Game vs AI', () => {
     const { room, solo, game } = forceMysteryKind('tic_tac_toe', 90);
-    const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
-    hex.tile = 'wood';
+    solo.mysteryReward = 'wood';
     const before = solo.resources.wood;
     game.ticTacToe!.winnerId = solo.id;
     game.results[solo.id] = 1;
@@ -115,6 +140,7 @@ describe('mystery game play and skip', () => {
     const { room, solo, game } = forceMysteryKind('precision', 110);
     const hex = room.map.find((item) => item.q === solo.q && item.r === solo.r)!;
     hex.tile = 'iron';
+    solo.mysteryReward = 'iron';
     const before = solo.resources.iron;
     room.submitMinigame(solo.id, { gameId: game.id, precisionPos: 0.5 }, game.playStartsAt + 40);
     if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(20_000);
@@ -142,6 +168,7 @@ describe('mystery game play and skip', () => {
     expect(hexMysteryAvailable(hex, room.round)).toBe(true);
     skipSolos(room);
     expect(room.phase).not.toBe('REVEAL_AND_BOX');
+    expect(room.syncFor(solo.id, false).private?.prompt.type).not.toBe('mystery');
     resolveEncountersPeacefully(room);
     expect(room.miniGames.some((game) => game.mode === 'solo' && game.playerIds.includes(solo.id))).toBe(false);
     finishMinigamesWithScores(room, {});

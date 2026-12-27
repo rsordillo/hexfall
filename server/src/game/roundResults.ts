@@ -1,5 +1,12 @@
 import { formatMs, reactionMsFromScore, roundMs } from '../../../shared/ms.ts';
-import type { ContestResult } from '../../../shared/types.ts';
+import type { ContestResult, MiniGameMode } from '../../../shared/types.ts';
+import { HEX_TAP_SOLO_PASS } from './hexTap.ts';
+import {
+  MYSTERY_BLIND_WINDOW_MS,
+  MYSTERY_CARD_STREAK,
+  MYSTERY_PRECISION_PASS,
+  MYSTERY_QUICK_DRAW_TAPS,
+} from './mysteryBox.ts';
 import type { MiniGameSession } from './stateMachine.ts';
 
 const seconds = (ms: number) => `${Number((roundMs(ms) / 1000).toFixed(3))} s`;
@@ -67,4 +74,149 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     case 'rps':
       return `${game.rps?.scores[id] ?? 0} round wins`;
   }
+}
+
+export function contestRankLabel(
+  rank: number | null,
+  fieldSize: number,
+  outcome: ContestResult['players'][number]['outcome'],
+  mode: MiniGameMode,
+): string {
+  if (outcome === 'passed') return 'Cleared';
+  if (outcome === 'failed') return 'Missed target';
+  if (rank == null) return '—';
+  if (mode === 'solo') return 'Cleared';
+  if (fieldSize <= 1) return `#${rank}`;
+  if (rank === 1) return fieldSize === 2 ? 'Winner' : `#1 of ${fieldSize}`;
+  if (rank === fieldSize) return `Last · #${rank} of ${fieldSize}`;
+  const suffix = rank === 2 ? '2nd' : rank === 3 ? '3rd' : `${rank}th`;
+  return `${suffix} · #${rank} of ${fieldSize}`;
+}
+
+type Metric = { value: number; unit: string; higherBetter: boolean };
+
+function contestMetric(game: MiniGameSession, id: string): Metric | null {
+  const score = game.results[id];
+  switch (game.kind) {
+    case 'hex_tap':
+      return { value: game.hexTap?.scores[id] ?? score ?? 0, unit: 'taps', higherBetter: true };
+    case 'speed_tap':
+    case 'quick_draw':
+      return { value: game.kind === 'quick_draw' ? (game.quickDraw?.taps[id] ?? score ?? 0) : (score ?? 0), unit: 'taps', higherBetter: true };
+    case 'reaction':
+      if (score === -1 || score === undefined) return null;
+      return { value: reactionMsFromScore(score), unit: 'ms', higherBetter: false };
+    case 'precision':
+      return { value: Math.round((score ?? 0) / 10), unit: 'pts', higherBetter: true };
+    case 'blind':
+      return { value: Math.max(0, 10000 - (score ?? 0)), unit: 'ms', higherBetter: false };
+    case 'estimate': {
+      const guess = game.estimateGuesses[id];
+      if (!game.estimate || guess === undefined) return null;
+      return { value: Math.abs(guess - game.estimate.answer), unit: game.estimate.unit, higherBetter: false };
+    }
+    case 'rps':
+      return { value: game.rps?.scores[id] ?? 0, unit: 'rounds', higherBetter: true };
+    case 'trivia':
+    case 'math':
+    case 'higher_lower':
+    case 'memory':
+      return { value: score ?? 0, unit: 'pts', higherBetter: true };
+    default:
+      return score === undefined ? null : { value: score, unit: 'pts', higherBetter: true };
+  }
+}
+
+function formatDelta(delta: number, unit: string): string {
+  const rounded = unit === 'ms' || unit === 'taps' || unit === 'pts' || unit === 'rounds'
+    ? Math.round(delta)
+    : Number(delta.toFixed(3));
+  return `${rounded} ${unit}`;
+}
+
+function soloTarget(game: MiniGameSession): { value: number; unit: string; higherBetter: boolean } | null {
+  switch (game.kind) {
+    case 'hex_tap':
+      return { value: HEX_TAP_SOLO_PASS, unit: 'taps', higherBetter: true };
+    case 'quick_draw':
+      return { value: MYSTERY_QUICK_DRAW_TAPS, unit: 'taps', higherBetter: true };
+    case 'precision':
+      return { value: Math.round(MYSTERY_PRECISION_PASS / 10), unit: 'pts', higherBetter: true };
+    case 'blind':
+      return { value: MYSTERY_BLIND_WINDOW_MS, unit: 'ms', higherBetter: false };
+    case 'card_higher_lower':
+      return { value: game.cardHigherLower?.target ?? MYSTERY_CARD_STREAK, unit: 'in a row', higherBetter: true };
+    case 'speed_tap':
+      return { value: 12, unit: 'taps', higherBetter: true };
+    case 'memory':
+      return { value: (game.memorySequence ?? []).length, unit: 'steps', higherBetter: true };
+    default:
+      return null;
+  }
+}
+
+export function contestMargin(
+  game: MiniGameSession,
+  id: string,
+  rankedIds: string[],
+  _edge: boolean,
+  outcome: ContestResult['players'][number]['outcome'],
+): string | null {
+  if (game.mode === 'solo') {
+    const metric = contestMetric(game, id);
+    if (game.kind === 'card_higher_lower') {
+      const streak = game.cardHigherLower?.streak ?? 0;
+      const target = game.cardHigherLower?.target ?? MYSTERY_CARD_STREAK;
+      const delta = streak - target;
+      return delta >= 0
+        ? `Score ${streak} / ${target} — cleared by +${delta}`
+        : `Score ${streak} / ${target} — missed by ${Math.abs(delta)}`;
+    }
+    if (game.kind === 'memory') {
+      const correct = game.memoryCorrect[id] ?? 0;
+      const target = (game.memorySequences[id] ?? game.memorySequence).length;
+      const delta = correct - target;
+      return delta >= 0
+        ? `Score ${correct} / ${target} — cleared by +${delta}`
+        : `Score ${correct} / ${target} — missed by ${Math.abs(delta)}`;
+    }
+    const target = soloTarget(game);
+    if (metric && target) {
+      const delta = target.higherBetter ? metric.value - target.value : target.value - metric.value;
+      const scoreText = `${metric.value} / ${target.value}`;
+      return delta >= 0
+        ? `Score ${scoreText} — cleared by +${formatDelta(delta, metric.unit)}`
+        : `Score ${scoreText} — missed by ${formatDelta(Math.abs(delta), metric.unit)}`;
+    }
+    if (game.kind === 'tic_tac_toe' || game.kind === 'connect_four') {
+      return outcome === 'passed' ? 'Beat the bot' : 'Lost to the bot';
+    }
+    return outcome === 'passed' ? 'Cleared the target' : 'Missed the target';
+  }
+
+  if (game.kind === 'hot_potato') {
+    const passes = game.hotPotato?.passCount ?? 0;
+    return game.hotPotato?.loserId === id ? `Held the bomb after ${passes} passes` : `Safe after ${passes} passes`;
+  }
+  if (game.kind === 'card_higher_lower') {
+    return game.cardHigherLower?.loserId === id ? 'Wrong guess' : 'Safe';
+  }
+  if (game.kind === 'tic_tac_toe' || game.kind === 'connect_four' || game.kind === 'split_or_steal') {
+    if (outcome === 'tie') return 'Draw';
+    if (outcome === 'winner') return 'Won the duel';
+    if (outcome === 'loser') return 'Lost the duel';
+    return null;
+  }
+
+  const mine = contestMetric(game, id);
+  if (!mine) return outcome === 'tie' ? 'Tied' : null;
+  const others = rankedIds.filter((other) => other !== id).map((other) => contestMetric(game, other)).filter((item): item is Metric => Boolean(item));
+  if (others.length === 0) return null;
+  const bestOther = mine.higherBetter
+    ? Math.max(...others.map((item) => item.value))
+    : Math.min(...others.map((item) => item.value));
+  const delta = mine.higherBetter ? mine.value - bestOther : bestOther - mine.value;
+  if (delta === 0) return 'Tied on score';
+  if (delta > 0) return `Won by ${formatDelta(delta, mine.unit)}`;
+  return `Lost by ${formatDelta(Math.abs(delta), mine.unit)}`;
 }

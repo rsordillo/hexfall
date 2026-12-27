@@ -33,7 +33,7 @@ const STEPS = [
   },
   {
     title: 'Face Others',
-    sentence: 'Two or more on a hex play a Duel or Brawl. Alone on a hex with a Mystery Game, you may Play or Skip.',
+    sentence: 'Two or more on a hex play a Duel or Brawl. Alone on a ? hex, the Mystery Box shows its reward first — that hex’s resource or an Extra Life — then you Play or Skip.',
     art: (
       <div className="flex items-center justify-center gap-2">
         <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fef08a', color: '#713f12' }}>Mystery</span>
