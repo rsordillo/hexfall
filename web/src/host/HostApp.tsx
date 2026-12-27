@@ -386,6 +386,10 @@ export default function HostApp() {
             >
               Add Time
             </button>
+            <TriviaToggle
+              includeTrivia={Boolean(pub.includeTrivia)}
+              onToggle={(includeTrivia) => hostAuth && socket.emit('host:setIncludeTrivia', { ...hostAuth, includeTrivia })}
+            />
             <BotCountControl
               botCount={pub.botCount}
               humanCount={pub.humanCount}
@@ -624,6 +628,13 @@ export default function HostApp() {
                     {g.cardHigherLower && (
                       <p className="mt-2 text-body">Face card {g.cardHigherLower.face.label}</p>
                     )}
+                    {g.kind === 'trivia' && (
+                      <div className="mt-2">
+                        <p className="text-meta">Trivia</p>
+                        {g.prompt && <p className="text-body mt-1">{g.prompt}</p>}
+                        {g.progress && <p className="text-meta mt-1">{g.progress}</p>}
+                      </div>
+                    )}
                     {(g.mode === 'brawl' || g.mode === 'ffa') && (
                       <p className="mt-1 text-meta">Brawl</p>
                     )}
@@ -715,6 +726,33 @@ function HostPlayerCard({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function TriviaToggle({
+  includeTrivia,
+  onToggle,
+}: {
+  includeTrivia: boolean;
+  onToggle: (includeTrivia: boolean) => void;
+}) {
+  const label = includeTrivia ? 'Trivia: On' : 'Trivia: Off';
+  return (
+    <div className="trivia-toggle mt-2">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={includeTrivia}
+        aria-label={label}
+        className={`trivia-switch ${includeTrivia ? 'is-on' : ''}`}
+        onClick={() => onToggle(!includeTrivia)}
+      >
+        <span className="trivia-switch-track" aria-hidden="true">
+          <span className="trivia-switch-thumb" />
+        </span>
+        <span className="trivia-switch-label">{label}</span>
+      </button>
     </div>
   );
 }

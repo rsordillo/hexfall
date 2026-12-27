@@ -547,6 +547,7 @@ export default function PlayerApp() {
             <RoundLoopDiagram compact />
           </div>
           <p className="text-body mt-3">{pub.readyCount}/{pub.readyNeeded} ready</p>
+          <p className="text-meta mt-2">{pub.includeTrivia ? 'Trivia: On' : 'Trivia: Off'}</p>
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready" />
         </Card>
       )}

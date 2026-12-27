@@ -56,14 +56,15 @@ export default function MiniGameView({ prompt, serverNow, players = [] }: { prom
   if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
   const [now, setNow] = useState(serverNow);
 
+  const feedbackSeq = feedback?.seq ?? 0;
   useEffect(() => {
-    if (!feedback || feedback.seq === seenSeq.current) return;
-    seenSeq.current = feedback.seq;
+    if (!feedbackSeq || feedbackSeq === seenSeq.current) return;
+    seenSeq.current = feedbackSeq;
     setHoldFeedback(true);
     if (game?.kind === 'estimate' || game?.kind === 'blind' || game?.kind === 'memory') return;
     const t = window.setTimeout(() => setHoldFeedback(false), FEEDBACK_MS);
     return () => window.clearTimeout(t);
-  }, [feedback, game?.kind]);
+  }, [feedbackSeq, game?.kind]);
 
   const needsReadyClock = Boolean(game && (!ready || now < game.playStartsAt));
   useEffect(() => {

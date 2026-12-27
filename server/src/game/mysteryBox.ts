@@ -1,7 +1,7 @@
 import type { MiniGameKind, MysteryChoice, MysteryPrize, ResourceKind, Resources, TileKind } from '../../../shared/types.ts';
 import { HEX_TAP_SOLO_PASS } from './hexTap.ts';
 import { QUICK_DRAW_SOLO_TARGET, QUICK_DRAW_SPRINT_MS } from './quickDraw.ts';
-import { pickRotatingKind, SOLO_MINI_GAME_KINDS } from './miniGameRotation.ts';
+import { pickRotatingKind, soloMiniGameKinds } from './miniGameRotation.ts';
 import type { Rng } from './rng.ts';
 
 export type NormalizedMysteryChoice = 'play' | 'skip';
@@ -119,8 +119,8 @@ export function grantMysteryPrize(
   return prize;
 }
 
-export function pickMysteryGame(rng: Rng, recent: MiniGameKind[] = []): MiniGameKind {
-  return pickRotatingKind(rng, SOLO_MINI_GAME_KINDS, recent);
+export function pickMysteryGame(rng: Rng, recent: MiniGameKind[] = [], includeTrivia = false): MiniGameKind {
+  return pickRotatingKind(rng, soloMiniGameKinds(includeTrivia), recent);
 }
 
 export function pickSoloChallenge(rng: Rng, recent: MiniGameKind[] = []): MiniGameKind {
@@ -142,6 +142,8 @@ export function mysteryWinCondition(kind: MiniGameKind, reward: string): string 
       return `Wait for TAP!, then tap as fast as you can for ${QUICK_DRAW_SPRINT_MS / 1000} seconds. Reach ${MYSTERY_QUICK_DRAW_TAPS} taps to win ${reward}! Tapping early adds a 1s penalty!`;
     case 'blind':
       return `Stop within ${MYSTERY_BLIND_WINDOW_MS / 1000}s of 7 seconds to win ${reward}!`;
+    case 'trivia':
+      return `Answer both questions correctly to win ${reward}!`;
     default:
       return `Win the Mystery Game to earn ${reward}!`;
   }
