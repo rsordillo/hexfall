@@ -52,7 +52,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
     if (!feedback || feedback.seq === seenSeq.current) return;
     seenSeq.current = feedback.seq;
     setHoldFeedback(true);
-    if (game?.kind === 'estimate' || game?.kind === 'blind') return;
+    if (game?.kind === 'estimate' || game?.kind === 'blind' || game?.kind === 'memory') return;
     const t = window.setTimeout(() => setHoldFeedback(false), FEEDBACK_MS);
     return () => window.clearTimeout(t);
   }, [feedback, game?.kind]);
@@ -109,7 +109,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
       </section>
     );
   }
-  if (feedback && game.kind !== 'estimate' && (holdFeedback || game.locked)) {
+  if (feedback && game.kind !== 'estimate' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
   if (game.kind === 'precision') return <PrecisionStop gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
@@ -144,6 +144,7 @@ export default function MiniGameView({ prompt, serverNow }: { prompt: PlayerProm
         stepOffMs={game.memory?.stepOffMs ?? 100}
         remainingMs={game.remainingMs}
         durationMs={game.durationMs}
+        locked={Boolean(game.locked)}
         feedback={game.answerFeedback}
       />
     );
@@ -502,6 +503,7 @@ function MemoryFlash({
   stepOffMs,
   remainingMs,
   durationMs,
+  locked,
   feedback,
 }: {
   gameId: string;
@@ -512,6 +514,7 @@ function MemoryFlash({
   stepOffMs: number;
   remainingMs: number;
   durationMs: number;
+  locked: boolean;
   feedback?: AnswerFeedback;
 }) {
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
@@ -522,14 +525,15 @@ function MemoryFlash({
     clock.current = { gameId, origin: performance.now() - alreadyElapsed };
   }
   const [elapsed, setElapsed] = useState(alreadyElapsed);
-  const [step, setStep] = useState(0);
-  const locked = useRef(false);
+  const [taps, setTaps] = useState<number[]>([]);
+  const [attemptOver, setAttemptOver] = useState(false);
   const lastCue = useRef<string>('');
+  const step = taps.length;
 
   useEffect(() => {
     setElapsed(performance.now() - clock.current.origin);
-    setStep(0);
-    locked.current = false;
+    setTaps([]);
+    setAttemptOver(false);
     lastCue.current = '';
   }, [gameId]);
 
@@ -549,6 +553,11 @@ function MemoryFlash({
       ? (sequence[watchIndex] ?? null)
       : null;
   const countdown = Math.max(1, Math.ceil(((introMs - elapsed) / introMs) * 3));
+  const lastTap = taps.length > 0 ? taps[taps.length - 1]! : null;
+  const expectedTap = taps.length > 0 ? sequence[taps.length - 1] : undefined;
+  const missed = lastTap !== null && expectedTap !== undefined && lastTap !== expectedTap;
+  const finished = attemptOver || locked || missed || (sequence.length > 0 && taps.length >= sequence.length);
+  const succeeded = finished && !missed && taps.length >= sequence.length && sequence.length > 0;
 
   useEffect(() => {
     if (phase === 'ready') {
@@ -569,16 +578,16 @@ function MemoryFlash({
   }, [countdown, lit, phase, watchIndex]);
 
   const tap = (tile: number) => {
-    if (phase !== 'input' || locked.current) return;
-    const next = step + 1;
-    setStep(next);
+    if (phase !== 'input' || finished) return;
+    const nextTaps = [...taps, tile];
+    setTaps(nextTaps);
     gameSounds.unlock();
     socket.emit('player:minigame', {
       gameId,
       memoryTap: tile,
       elapsedMs: performance.now() - clock.current.origin,
     });
-    if (tile !== sequence[step] || next >= sequence.length) locked.current = true;
+    if (tile !== sequence[taps.length] || nextTaps.length >= sequence.length) setAttemptOver(true);
   };
 
   const prompt =
@@ -586,7 +595,21 @@ function MemoryFlash({
       ? GAME_RULES.memory
       : phase === 'watch'
         ? `Watch carefully... ${Math.max(1, watchIndex + 1)} / ${sequence.length}`
-        : `Your turn! Repeat the ${sequence.length}-box pattern`;
+        : missed
+          ? `Wrong — Box ${(expectedTap ?? 0) + 1} was next`
+          : succeeded
+            ? 'Correct! You repeated the pattern'
+            : `Your turn! Repeat the ${sequence.length}-box pattern`;
+
+  const tileBackground = (tile: number, color: string) => {
+    if (phase === 'watch' && lit === tile) return '#16A34A';
+    if (missed && lastTap === tile) return '#fca5a5';
+    if (missed && expectedTap === tile) return '#86efac';
+    if (succeeded && lastTap === tile) return '#86efac';
+    if (phase === 'input' && lastTap === tile) return '#bbf7d0';
+    if (feedback?.memoryTap === tile) return feedback.correct ? '#86efac' : '#fca5a5';
+    return color;
+  };
 
   return (
     <section className="card space-y-4 p-5">
@@ -606,23 +629,24 @@ function MemoryFlash({
           {step} / {sequence.length} tapped
         </p>
       )}
+      {phase === 'input' && taps.length > 0 && (
+        <p className="text-body" aria-label="Your tapped boxes">
+          You tapped: {taps.map((tile) => `Box ${tile + 1}`).join(', ')}
+        </p>
+      )}
+      {finished && feedback?.message && (
+        <p className="text-body" aria-live="polite">{feedback.message}</p>
+      )}
       <div className="grid grid-cols-3 gap-2">
         {MEMORY_COLORS.map((color, tile) => (
           <button
             key={tile}
             type="button"
-            disabled={phase !== 'input' || locked.current}
+            disabled={phase !== 'input' || finished}
             onClick={() => tap(tile)}
             className={`memory-tile aspect-square rounded-2xl border border-zinc-200${lit === tile ? ' is-lit' : ''}`}
             style={{
-              background:
-                feedback?.memoryTap === tile
-                  ? feedback.correct
-                    ? '#86efac'
-                    : '#fca5a5'
-                  : lit === tile
-                    ? '#16A34A'
-                    : color,
+              background: tileBackground(tile, color),
               opacity: phase !== 'input' && lit !== tile ? 0.55 : 1,
             }}
             aria-label={`Box ${tile + 1}`}
