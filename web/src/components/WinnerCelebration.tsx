@@ -46,13 +46,13 @@ export default function WinnerCelebration({
   }, [pub.winnerId, pub.matchId]);
 
   useEffect(() => {
-    if (muted) {
+    if (!dancing || muted) {
       stopVictoryFanfare();
       return;
     }
     const handle = playVictoryFanfare();
     return () => handle.stop();
-  }, [muted, pub.winnerId, pub.matchId]);
+  }, [dancing, muted, pub.winnerId, pub.matchId]);
 
   return (
     <section

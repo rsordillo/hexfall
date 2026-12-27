@@ -12,6 +12,7 @@ type SourceNode = OscillatorNode | AudioBufferSourceNode;
 interface FanfareSession {
   gen: number;
   bus: GainNode;
+  wet: GainNode;
   sources: SourceNode[];
   nodes: AudioNode[];
   stopped: boolean;
@@ -71,9 +72,8 @@ function envGain(
   return gain;
 }
 
-function connectBus(session: FanfareSession, node: AudioNode, wet: number): void {
+function connectBus(session: FanfareSession, node: AudioNode, _wet = 0): void {
   node.connect(session.bus);
-  if (wet > 0) soundEngine.connect(node, wet);
 }
 
 function trumpet(
@@ -332,6 +332,11 @@ function releaseSession(session: FanfareSession, fadeSec: number): void {
     } catch {
       // Ignore disconnect races.
     }
+    try {
+      session.wet.disconnect();
+    } catch {
+      // Ignore disconnect races.
+    }
   };
   if (typeof window !== 'undefined') {
     window.setTimeout(disconnect, Math.ceil((fadeSec + 0.05) * 1000));
@@ -356,12 +361,17 @@ export function playVictoryFanfare(): VictoryFanfareHandle {
   const { ctx } = g;
   const bus = ctx.createGain();
   bus.gain.value = 1;
-  soundEngine.connect(bus, 0.42);
+  bus.connect(g.input);
+  const wet = ctx.createGain();
+  wet.gain.value = 0.42;
+  bus.connect(wet);
+  wet.connect(g.reverbSend);
 
   generation += 1;
   const session: FanfareSession = {
     gen: generation,
     bus,
+    wet,
     sources: [],
     nodes: [],
     stopped: false,
