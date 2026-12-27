@@ -74,6 +74,16 @@ describe('lobby bot count', () => {
     expect(room.players.some((p) => p.name === 'Blair')).toBe(true);
   });
 
+  it('does not remove a bot when a full-room join is rejected', () => {
+    const room = lobbyRoom(1);
+    room.setBotCount(MAX_PLAYERS);
+    const before = room.players.map((p) => p.id);
+    expect(() => room.addPlayer('   ', emoji('🐻'), '19-35')).toThrow(/Name required/);
+    expect(() => room.addPlayer('Blair', { type: 'emoji', value: '' }, '19-35')).toThrow(/Invalid avatar/);
+    expect(room.players.map((p) => p.id)).toEqual(before);
+    expect(room.botCount()).toBe(MAX_PLAYERS - 1);
+  });
+
   it('keeps bots when a human joins an open seat, and refuses a join when every seat is human', () => {
     const room = lobbyRoom(1);
     room.setBotCount(2);
@@ -186,6 +196,12 @@ describe('lobby bot count sockets', () => {
     host.emit('host:setBotCount', { roomCode: created.roomCode, hostToken: created.hostToken, count: 1 });
     const trimmed = await oneBot;
     expect(trimmed.public.playerCount).toBe(1);
+
+    const rapid = waitForSync(host, (payload) => payload.public.botCount === 3, 'rapid bot counts');
+    host.emit('host:setBotCount', { roomCode: created.roomCode, hostToken: created.hostToken, count: 2 });
+    host.emit('host:setBotCount', { roomCode: created.roomCode, hostToken: created.hostToken, count: 3 });
+    const afterRapid = await rapid;
+    expect(afterRapid.public.botCount).toBe(3);
 
     const legacyFill = waitForSync(host, (payload) => payload.public.playerCount >= 5, 'legacy fill');
     host.emit('host:fillBots', { roomCode: created.roomCode, hostToken: created.hostToken });

@@ -651,11 +651,11 @@ export class GameRoom {
 
   addPlayer(name: string, avatar: Avatar, ageBracket: AgeBracket = '19-35', now = Date.now()): InternalPlayer {
     if (this.phase !== 'LOBBY') throw new Error('Match already started');
-    if (this.players.length >= MAX_PLAYERS && !this.replaceLastBot()) throw new Error('Room is full');
     if (!isValidAvatar(avatar)) throw new Error('Invalid avatar');
     if (!isAgeBracket(ageBracket)) throw new Error('Pick an age bracket');
     const trimmed = name.trim().slice(0, 16);
     if (!trimmed) throw new Error('Name required');
+    if (this.players.length >= MAX_PLAYERS && !this.replaceLastBot()) throw new Error('Room is full');
     const player: InternalPlayer = {
       id: randomUUID(),
       token: randomUUID(),

@@ -320,6 +320,7 @@ export default function HostApp() {
               botCount={pub.botCount}
               humanCount={pub.humanCount}
               maxPlayers={pub.maxPlayers}
+              resetKey={error}
               onChange={(count) => hostAuth && socket.emit('host:setBotCount', { ...hostAuth, count })}
             />
             <p className="text-meta mt-3 text-center">
@@ -582,15 +583,35 @@ function BotCountControl({
   botCount,
   humanCount,
   maxPlayers,
+  resetKey,
   onChange,
 }: {
   botCount: number;
   humanCount: number;
   maxPlayers: number;
+  resetKey: string | null;
   onChange: (count: number) => void;
 }) {
   const maxBots = Math.max(0, maxPlayers - humanCount);
-  const openSeats = Math.max(0, maxPlayers - humanCount - botCount);
+  const [draft, setDraft] = useState<number | null>(null);
+  const shown = Math.max(0, Math.min(draft ?? botCount, maxBots));
+  const openSeats = Math.max(0, maxPlayers - humanCount - shown);
+
+  useEffect(() => {
+    setDraft(null);
+  }, [resetKey]);
+
+  useEffect(() => {
+    if (draft === null) return;
+    if (botCount === draft || draft > maxBots) setDraft(null);
+  }, [botCount, draft, maxBots]);
+
+  const apply = (count: number) => {
+    const next = Math.max(0, Math.min(count, maxBots));
+    setDraft(next);
+    onChange(next);
+  };
+
   return (
     <div className="bot-count mt-4">
       <div className="flex items-center justify-between gap-3">
@@ -602,21 +623,21 @@ function BotCountControl({
           type="button"
           className="btn btn-ghost bot-stepper-btn"
           aria-label="Remove a bot"
-          disabled={botCount <= 0}
-          onClick={() => onChange(botCount - 1)}
+          disabled={shown <= 0}
+          onClick={() => apply(shown - 1)}
         >
           −
         </button>
         <div className="bot-stepper-value" aria-live="polite">
-          <span className="text-heading">{botCount}</span>
+          <span className="text-heading">{shown}</span>
           <span className="text-meta">of {maxBots}</span>
         </div>
         <button
           type="button"
           className="btn btn-ghost bot-stepper-btn"
           aria-label="Add a bot"
-          disabled={botCount >= maxBots}
-          onClick={() => onChange(botCount + 1)}
+          disabled={shown >= maxBots}
+          onClick={() => apply(shown + 1)}
         >
           +
         </button>
@@ -624,8 +645,8 @@ function BotCountControl({
       <button
         type="button"
         className="btn btn-ghost mt-2 w-full"
-        disabled={botCount >= maxBots}
-        onClick={() => onChange(maxBots)}
+        disabled={shown >= maxBots}
+        onClick={() => apply(maxBots)}
       >
         Fill remaining seats
       </button>
