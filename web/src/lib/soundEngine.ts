@@ -231,6 +231,7 @@ class SoundEngine {
     this.unlocked = true;
     const primer = createMedia('/audio/sfx/tap-light.mp3');
     if (!primer) return;
+    primer.muted = true;
     setMediaVolume(primer, 0);
     void playMedia(primer);
     if (typeof window !== 'undefined') {
