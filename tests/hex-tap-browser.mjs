@@ -126,6 +126,15 @@ try {
   await host.getByRole('button', { name: 'Audio settings', exact: true }).click();
   assert.equal(await host.getByRole('slider', { name: 'Music volume', exact: true }).inputValue(), '40');
   assert.equal(await host.getByRole('slider', { name: 'Sound FX volume', exact: true }).inputValue(), '25');
+  await setRange(host, 'Music volume', 1);
+  await setRange(host, 'Sound FX volume', 1);
+  await host.reload();
+  await host.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).innerText({ timeout: 5000 });
+  await host.getByRole('button', { name: 'Audio settings', exact: true }).click();
+  assert.equal(await host.getByRole('slider', { name: 'Music volume', exact: true }).inputValue(), '1');
+  assert.equal(await host.getByRole('slider', { name: 'Sound FX volume', exact: true }).inputValue(), '1');
+  await setRange(host, 'Music volume', 40);
+  await setRange(host, 'Sound FX volume', 25);
   await host.keyboard.press('Escape');
 
   const alex = await joinPhone(target, liveCode, 'Alex');
@@ -160,7 +169,11 @@ try {
     const golds = page.locator('[data-hex-tap-tone="gold"]');
     const count = await golds.count();
     for (let i = 0; i < count; i++) {
-      await golds.nth(i).tap({ force: true });
+      try {
+        await golds.nth(i).tap({ force: true, timeout: 250 });
+      } catch {
+        // The lit hex can expire between counting and tapping.
+      }
     }
     await delay(30);
   }
@@ -171,6 +184,23 @@ try {
   const goldCount = game.hexTap.schedule.filter((beat) => beat.kind === 'gold').length;
   assert.ok(serverTaps >= Math.min(16, goldCount), `Expected rapid Hex Tap logging, got ${serverTaps} taps of ${goldCount} golds`);
   assert.equal(clientScore, serverScore, `Client score ${clientScore} drifted from server ${serverScore}`);
+  assert.ok(await page.locator('[data-hex-tap-board="true"]').count(), 'Hex Tap board should still be visible for the narrow-phone hit-target check');
+  await page.setViewportSize({ width: 320, height: 700 });
+  const slotBoxes = await page.locator('.hex-tap-slot').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+    }),
+  );
+  assert.equal(slotBoxes.length, 7);
+  for (let i = 0; i < slotBoxes.length; i++) {
+    for (let j = i + 1; j < slotBoxes.length; j++) {
+      const a = slotBoxes[i];
+      const b = slotBoxes[j];
+      const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      assert.equal(overlap, false, `Hex Tap hit targets ${i} and ${j} overlap on a 320px phone`);
+    }
+  }
   assert.equal(hostErrors.length, 0, hostErrors.join('\n'));
   assert.equal(errors.length, 0, errors.join('\n'));
 } finally {

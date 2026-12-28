@@ -53,6 +53,30 @@ describe('music and sound FX volumes', () => {
     expect(gameSounds.isMuted()).toBe(false);
   });
 
+  it('keeps a 1% slider setting after reload instead of treating it as full volume', () => {
+    gameSounds.configure('host');
+    gameSounds.setMusicVolume(0.01);
+    gameSounds.setSfxVolume(0.01);
+    expect(localStorage.getItem('hexfall.host.music')).toBe('1');
+    expect(localStorage.getItem('hexfall.host.sfx')).toBe('1');
+    soundEngine.resetForTests();
+    gameSounds.configure('host');
+    expect(gameSounds.musicVolume()).toBeCloseTo(0.01);
+    expect(gameSounds.sfxVolume()).toBeCloseTo(0.01);
+  });
+
+  it('keeps buzzing-cue trim when the SFX slider moves', () => {
+    gameSounds.configure('host');
+    gameSounds.setMuted(false);
+    playSfx('hex-collapse');
+    const played = createdAudio().at(-1);
+    expect(played?.volume).toBeCloseTo(soundEngine.sfxOutputLevel() * 0.5);
+    gameSounds.setSfxVolume(0.8);
+    expect(played?.volume).toBeCloseTo(soundEngine.sfxOutputLevel() * 0.5);
+    gameSounds.setMusicVolume(0.1);
+    expect(played?.volume).toBeCloseTo(soundEngine.sfxOutputLevel() * 0.5);
+  });
+
   it('plays SFX at half output by default and keeps mute independent from the sliders', () => {
     gameSounds.configure('host');
     gameSounds.setMuted(false);

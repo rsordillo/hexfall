@@ -54,7 +54,12 @@ class CinematicAudio {
   applyMusicVolume(): void {
     if (!this.bed || !this.playing) return;
     const base = this.playing === 'cast' ? 0.4 : 0.36;
-    this.bed.volume = Math.max(0, Math.min(1, base * soundEngine.intensity() * soundEngine.musicLevel()));
+    const target = Math.max(0, Math.min(1, base * soundEngine.intensity() * soundEngine.musicLevel()));
+    if (this.fadeTimer != null) {
+      this.fadeTo(this.bed, target, 0.12);
+      return;
+    }
+    this.bed.volume = target;
   }
 
   stop(): void {

@@ -71,7 +71,7 @@ export function playVictoryFanfare(): VictoryFanfareHandle {
   const audio = createMedia(MUSIC_TRACKS.victory);
   if (!audio) return NOOP_HANDLE;
   audio.loop = false;
-  audio.volume = Math.min(0.7, 0.62 * soundEngine.intensity() * soundEngine.musicLevel());
+  audio.volume = victoryVolume();
   active = audio;
   playMedia(audio);
   const handle: VictoryFanfareHandle = {
@@ -93,6 +93,15 @@ export function playVictoryFanfare(): VictoryFanfareHandle {
   return handle;
 }
 
+function victoryVolume(): number {
+  return Math.min(0.7, 0.62 * soundEngine.intensity() * soundEngine.musicLevel());
+}
+
 soundEngine.onMuteChange((muted) => {
   if (muted) stopVictoryFanfare();
+});
+
+soundEngine.onVolumeChange(() => {
+  if (!active || fadeTimer != null) return;
+  active.volume = victoryVolume();
 });

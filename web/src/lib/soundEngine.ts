@@ -38,7 +38,7 @@ function readVolume(key: string, fallback: number): number {
     if (raw == null || raw === '') return fallback;
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return fallback;
-    return clampVolume(parsed > 1 ? parsed / 100 : parsed);
+    return clampVolume(parsed / 100);
   } catch {
     return fallback;
   }

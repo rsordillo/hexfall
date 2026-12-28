@@ -10,6 +10,7 @@ export interface PlaySfxOptions {
 const playLog: SfxId[] = [];
 const templates = new Map<SfxId, HTMLAudioElement>();
 const active: HTMLAudioElement[] = [];
+const activeGain = new Map<HTMLAudioElement, number>();
 
 export function recordedSfx(): readonly SfxId[] {
   return playLog;
@@ -50,6 +51,7 @@ function halt(audio: HTMLAudioElement): void {
 
 export function stopAllSfx(): void {
   for (const audio of active.splice(0, active.length)) halt(audio);
+  activeGain.clear();
 }
 
 export function playSfx(id: SfxId, options: PlaySfxOptions = {}): void {
@@ -67,9 +69,11 @@ export function playSfx(id: SfxId, options: PlaySfxOptions = {}): void {
   node.volume = Math.max(0, Math.min(1, soundEngine.sfxOutputLevel() * gain));
   node.playbackRate = options.rate ?? 1;
   active.push(node);
+  activeGain.set(node, gain);
   const cleanup = () => {
     const index = active.indexOf(node);
     if (index >= 0) active.splice(index, 1);
+    activeGain.delete(node);
   };
   node.addEventListener('ended', cleanup);
   playMedia(node);
@@ -85,7 +89,8 @@ soundEngine.onMuteChange((muted) => {
 
 soundEngine.onVolumeChange(() => {
   for (const audio of active) {
-    audio.volume = Math.max(0, Math.min(1, soundEngine.sfxOutputLevel()));
+    const gain = activeGain.get(audio) ?? 1;
+    audio.volume = Math.max(0, Math.min(1, soundEngine.sfxOutputLevel() * gain));
   }
 });
 
