@@ -12,7 +12,7 @@ export default function Landing() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-16">
+    <main className="landing-shell mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-16">
       <p className="text-meta">Hexfall</p>
       <h1 className="text-display mt-2">Play together</h1>
       <div className="mt-10 grid gap-4">

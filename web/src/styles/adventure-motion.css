@@ -133,12 +133,12 @@
   animation: float-badge-rise 1.05s ease-out both;
 }
 
-.float-badge-wood { background: #bbf7d0; color: #166534; }
-.float-badge-food { background: #fef08a; color: #713f12; }
-.float-badge-iron { background: #bfdbfe; color: #1e40af; }
+.float-badge-wood { background: #3ddc64; color: #053d14; }
+.float-badge-food { background: #ffc107; color: #5c2200; }
+.float-badge-iron { background: #8aa4c8; color: #12203a; }
 .float-badge-life-up { background: #fecdd3; color: #9f1239; }
-.float-badge-life-down { background: #fecaca; color: #991b1b; }
-.float-badge-shield { background: #dbeafe; color: #1e3a8a; }
+.float-badge-life-down { background: #ff8a8a; color: #6b0f0f; }
+.float-badge-shield { background: #dbeafe; color: #12203a; }
 
 .encounter-banner {
   margin-bottom: 8px;
@@ -152,7 +152,7 @@
 }
 
 .encounter-banner.is-duel { background: #ede9fe; color: #5b21b6; }
-.encounter-banner.is-brawl { background: #fee2e2; color: #991b1b; }
+.encounter-banner.is-brawl { background: #ff8a8a; color: #6b0f0f; }
 .encounter-banner.is-mystery { background: #f5f3ff; color: #6d28d9; }
 
 .fighter-lineup {
@@ -254,7 +254,7 @@
   background:
     radial-gradient(circle at 50% 28%, rgba(254, 240, 138, 0.95), rgba(253, 224, 71, 0.35) 42%, rgba(255, 255, 255, 0.92) 72%),
     #fffbeb;
-  color: #713f12;
+  color: #5c2200;
 }
 
 .winner-celebration.is-phone {

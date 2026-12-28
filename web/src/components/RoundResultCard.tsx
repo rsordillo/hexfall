@@ -41,7 +41,7 @@ export default function RoundResultCard({
         <p className="mt-1 text-body">{contest.answers[0].prompt} <strong>Correct answer</strong>: {contest.answers[0].answer}</p>
       )}
       {you && (
-        <p className="mt-2 rounded-xl px-3 py-2 text-body" style={{ background: '#f4f4f5' }} data-your-result="true">
+        <p className="mt-2 rounded-xl px-3 py-2 text-body" style={{ background: '#efe6c8' }} data-your-result="true">
           <strong>{you.rankLabel ?? (you.rank != null ? `#${you.rank}` : 'Result')}</strong>
           {you.score ? ` · ${you.score}` : you.noShow ? ' · No-show' : ''}
           {you.margin ? ` · ${you.margin}` : ''}

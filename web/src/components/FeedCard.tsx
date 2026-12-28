@@ -47,7 +47,7 @@ export default function FeedCard({
           <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>
             {GAME_LABEL[duel.gameKind] ?? 'Duel'}
           </span>
-          {duel.draw && <span className="chip" style={{ background: '#f4f4f5', color: '#3f3f46' }}>Draw</span>}
+          {duel.draw && <span className="chip" style={{ background: '#efe6c8', color: '#3f3f46' }}>Draw</span>}
         </div>
         <div className="grid min-w-0 gap-2">
           {duel.sides.map((side, index) => (
@@ -56,7 +56,7 @@ export default function FeedCard({
               <div
                 className={`flex min-w-0 items-center gap-1.5 rounded-xl px-2 py-1 ${side.outcome === 'win' ? '' : 'opacity-55'}`}
                 style={{
-                  background: side.outcome === 'win' ? '#dcfce7' : '#f4f4f5',
+                  background: side.outcome === 'win' ? '#3ddc64' : '#efe6c8',
                   boxShadow: side.outcome === 'win' ? 'inset 0 0 0 2px #16a34a' : undefined,
                 }}
               >
@@ -80,9 +80,9 @@ export default function FeedCard({
       data-feed-kind={event.kind}
       style={{
         animationDelay: `${delayMs}ms`,
-        background: murder ? '#FEE2E2' : roundUp ? '#EDE9FE' : undefined,
-        border: murder ? '1.5px solid #DC2626' : roundUp ? '1.5px solid #7C3AED' : '1px solid #e4e4e7',
-        color: murder ? '#991B1B' : roundUp ? '#5B21B6' : undefined,
+        background: murder ? '#ff8a8a' : roundUp ? '#EDE9FE' : undefined,
+        border: murder ? '1.5px solid #DC2626' : roundUp ? '1.5px solid #7C3AED' : '1px solid #111111',
+        color: murder ? '#6b0f0f' : roundUp ? '#5B21B6' : undefined,
         fontWeight: murder || roundUp ? 650 : undefined,
       }}
     >

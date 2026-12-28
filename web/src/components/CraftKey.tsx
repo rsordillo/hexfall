@@ -26,9 +26,9 @@ function CostPill({
 function CostPills({ cost }: { cost: Resources }) {
   return (
     <>
-      <CostPill count={cost.wood} fill="#BBF7D0" ink="#166534" Icon={WoodIcon} />
-      <CostPill count={cost.food} fill="#FEF08A" ink="#713F12" Icon={FoodIcon} />
-      <CostPill count={cost.iron} fill="#BFDBFE" ink="#1E40AF" Icon={IronIcon} />
+      <CostPill count={cost.wood} fill="#3DDC64" ink="#053d14" Icon={WoodIcon} />
+      <CostPill count={cost.food} fill="#FFC107" ink="#5c2200" Icon={FoodIcon} />
+      <CostPill count={cost.iron} fill="#8AA4C8" ink="#12203a" Icon={IronIcon} />
     </>
   );
 }
@@ -39,7 +39,7 @@ export default function CraftKey() {
       <p className="text-meta mb-1.5">Craft Key</p>
       <div className="grid gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#1e3a8a' }}>
+          <span className="inline-flex items-center gap-1 text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#12203a' }}>
             <ShieldIcon size={12} />
             Shield
           </span>
@@ -47,7 +47,7 @@ export default function CraftKey() {
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Blocks 1 hit</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#166534' }}>Extra Life</span>
+          <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#053d14' }}>Extra Life</span>
           <CostPills cost={CRAFT_COSTS.extraLife} />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>+1 Life (max 4)</span>
         </div>

@@ -20,7 +20,7 @@ export function LifePips({ lives, max = 4 }: { lives: number; max?: number }) {
 export function ShieldBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <span className="chip" style={{ background: '#bfdbfe', color: '#1e3a8a' }}>
+    <span className="chip" style={{ background: '#8aa4c8', color: '#12203a' }}>
       <ShieldIcon />
       {count}
     </span>
@@ -38,20 +38,20 @@ function Bar({ value, max, color }: { value: number; max: number; color: string 
 export function ResourceChips({ resources }: { resources: Resources }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span className="chip" style={{ background: '#bbf7d0', color: '#166534' }}>
+      <span className="chip" style={{ background: '#3ddc64', color: '#053d14' }}>
         <WoodIcon size={12} />
         {resources.wood}
-        <Bar value={resources.wood} max={6} color="#166534" />
+        <Bar value={resources.wood} max={6} color="#053d14" />
       </span>
-      <span className="chip" style={{ background: '#fef08a', color: '#713f12' }}>
+      <span className="chip" style={{ background: '#ffc107', color: '#5c2200' }}>
         <FoodIcon size={12} />
         {resources.food}
-        <Bar value={resources.food} max={6} color="#713f12" />
+        <Bar value={resources.food} max={6} color="#5c2200" />
       </span>
-      <span className="chip" style={{ background: '#bfdbfe', color: '#1e40af' }}>
+      <span className="chip" style={{ background: '#8aa4c8', color: '#12203a' }}>
         <IronIcon size={12} />
         {resources.iron}
-        <Bar value={resources.iron} max={6} color="#1e40af" />
+        <Bar value={resources.iron} max={6} color="#12203a" />
       </span>
     </span>
   );

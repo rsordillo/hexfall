@@ -10,10 +10,10 @@ import {
 
 const CARDS = [
   { id: 'round', tab: 'Round', title: 'Each round', Panel: LobbyRoundLoopInfographic },
-  { id: 'hexes', tab: 'Hexes', title: 'Hexes & craft', Panel: LobbyHexCraftInfographic },
-  { id: 'roundup', tab: 'Round-up', title: 'Round-up boxes', Panel: LobbyRoundUpInfographic },
-  { id: 'meet', tab: 'Meet', title: 'Encounters', Panel: LobbyEncounterInfographic },
-  { id: 'murderer', tab: 'Murderer', title: 'Secret Murderer', Panel: LobbyMurdererInfographic },
+  { id: 'hexes', tab: 'Hexes', title: 'Hexes and craft', Panel: LobbyHexCraftInfographic },
+  { id: 'roundup', tab: 'Round-up', title: 'Round-up', Panel: LobbyRoundUpInfographic },
+  { id: 'meet', tab: 'Meet', title: 'Fights', Panel: LobbyEncounterInfographic },
+  { id: 'murderer', tab: 'Murderer', title: 'Murderer', Panel: LobbyMurdererInfographic },
   { id: 'accuse', tab: 'Accuse', title: 'Accuse once', Panel: LobbyAccuseInfographic },
 ] as const;
 

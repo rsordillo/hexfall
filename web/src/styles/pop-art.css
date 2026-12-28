@@ -1,0 +1,361 @@
+/* Dark midnight pop-art chrome. Cards stay cream so tiles and type stay readable. */
+
+.host-shell,
+.player-shell,
+.landing-shell {
+  color: var(--ink);
+}
+
+.host-shell header,
+.player-shell header,
+.landing-shell {
+  color: var(--ink);
+}
+
+.host-shell header .text-heading,
+.host-shell header .text-display,
+.player-shell .text-display,
+.landing-shell .text-display,
+.landing-shell .text-heading {
+  color: var(--pop-yellow);
+  text-shadow: 3px 3px 0 #111;
+}
+
+.card,
+.card .text-heading,
+.card .text-display,
+.card .text-body,
+.bg-white,
+.bg-white .text-heading,
+.bg-white .text-display,
+.bg-white .text-body,
+section[aria-label="Murderer actions"],
+section[aria-label="Murderer actions"] .text-body,
+section[aria-label="Fallen"],
+[data-life-notices] .text-body,
+[data-life-notices] .text-meta,
+[data-round-result] {
+  color: #16120c;
+  text-shadow: none;
+}
+
+.card .text-meta,
+.bg-white .text-meta,
+section[aria-label="Murderer actions"] .text-meta,
+[data-round-result] .text-meta {
+  color: #4a4338;
+}
+
+.player-shell .craft-disabled-reason {
+  color: #ffb4b4;
+}
+
+input,
+textarea,
+select {
+  color: #16120c;
+  background: #fff6d8;
+  border: 3px solid #111 !important;
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 #111;
+}
+
+.bg-white,
+.bg-zinc-50,
+.bg-zinc-100 {
+  background-color: #fff6d8 !important;
+  color: #16120c;
+}
+
+.border-zinc-200,
+.border-zinc-100,
+.border-red-200 {
+  border-color: #111 !important;
+  border-width: 2px;
+}
+
+.text-zinc-900 {
+  color: #16120c !important;
+}
+
+.bg-zinc-900 {
+  background-color: #111 !important;
+}
+
+.phone-attention,
+.host-attention-badge {
+  border: 3px solid #111;
+  box-shadow: 4px 4px 0 #111;
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+}
+
+.phone-attention {
+  min-height: 52px;
+  font-size: 22px;
+}
+
+.phone-utility-btn,
+.stats-pill {
+  border: 3px solid #111;
+  background: #fff6d8;
+  color: #111;
+  box-shadow: 3px 3px 0 #111;
+}
+
+.timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 3px solid #111;
+  border-radius: 999px;
+  background: #fff6d8;
+  color: #111;
+  padding: 2px 8px 2px 4px;
+  box-shadow: 3px 3px 0 #111;
+}
+
+.timer-chip .text-meta {
+  color: #111;
+}
+
+.bot-count,
+.trivia-switch,
+.lobby-howto-step,
+.lobby-howto-craft,
+.lobby-howto-stake,
+.hot-potato-seat,
+.washup-change-card,
+.playing-card,
+.host-fight-card,
+.host-fight-pill,
+.fighter-lineup,
+.hex-tap-legend-card,
+.blind-clock-stage,
+.stats-sheet {
+  border: 3px solid #111;
+  box-shadow: 3px 3px 0 #111;
+}
+
+.trivia-switch,
+.lobby-howto-tab,
+.trade-offer-pill {
+  background: #fff6d8;
+  color: #16120c;
+  border: 2px solid #111;
+}
+
+.trivia-switch.is-on {
+  background: var(--wood-fill);
+  border-color: #111;
+}
+
+.lobby-howto-tab.is-active {
+  background: var(--pop-yellow);
+  border-color: #111;
+  color: #111;
+}
+
+.lobby-howto-stage {
+  background:
+    radial-gradient(circle, rgba(17, 17, 17, 0.08) 1.1px, transparent 1.3px),
+    #ffe9a0;
+  background-size: 10px 10px;
+  border: 3px solid #111;
+}
+
+.lobby-howto-heading,
+.lobby-howto-title,
+.fighter-title,
+.host-fight-title,
+.winner-banner,
+.winner-name,
+.cinematic-title,
+.cinematic-name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fighter-lineup.is-duel,
+.fighter-lineup.is-brawl,
+.host-fight-card.is-stage,
+.encounter-banner {
+  background-image:
+    radial-gradient(circle, rgba(17, 17, 17, 0.12) 1.2px, transparent 1.4px);
+  background-size: 9px 9px;
+}
+
+.fighter-lineup.is-duel {
+  background-color: #d8b4fe;
+  color: #2e1065;
+}
+
+.fighter-lineup.is-brawl {
+  background-color: #ff8a8a;
+  color: #4c0519;
+}
+
+.fighter-vs,
+.host-fight-kicker,
+.fighter-kicker {
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+}
+
+.fighter-avatar-frame {
+  border: 3px solid #111;
+  box-shadow: 3px 3px 0 #111;
+}
+
+.host-fight-card {
+  background: #fff6d8;
+  color: #16120c;
+}
+
+.host-fight-pill.is-active {
+  border-color: #111;
+  background: #d8b4fe;
+}
+
+.encounter-banner {
+  border: 3px solid #111;
+  box-shadow: 4px 4px 0 #111;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+
+.encounter-banner.is-duel { background-color: #d8b4fe; color: #2e1065; }
+.encounter-banner.is-brawl { background-color: #ff8a8a; color: #4c0519; }
+.encounter-banner.is-mystery { background-color: #c4b5fd; color: #2e1065; }
+
+.float-badge {
+  border: 2px solid #111;
+  box-shadow: 3px 3px 0 #111;
+}
+
+.float-badge-wood { background: var(--wood-fill); color: var(--wood-ink); }
+.float-badge-food { background: var(--food-fill); color: var(--food-ink); }
+.float-badge-iron { background: var(--iron-fill); color: var(--iron-ink); }
+
+.hex-face {
+  stroke: #111;
+}
+
+.hex-you-ring {
+  stroke: #111;
+  filter: none;
+}
+
+.guess-nearest-submit {
+  background: linear-gradient(180deg, rgb(11 16 32 / 0), #0b1020 28%);
+}
+
+.player-shell .guess-nearest-submit {
+  background: linear-gradient(180deg, rgb(11 16 32 / 0), #0b1020 28%);
+}
+
+.card .guess-nearest-submit,
+.guess-nearest-play .guess-nearest-submit {
+  background: linear-gradient(180deg, rgb(255 246 216 / 0), #fff6d8 28%);
+}
+
+.hot-potato-stage {
+  background:
+    radial-gradient(circle, rgba(17, 17, 17, 0.1) 1.1px, transparent 1.3px),
+    #ffb703;
+  background-size: 10px 10px;
+  border: 3px solid #111;
+  box-shadow: 4px 4px 0 #111;
+}
+
+.winner-celebration {
+  border: 3px solid #111;
+  box-shadow: 6px 6px 0 #111;
+  background:
+    radial-gradient(circle, rgba(17, 17, 17, 0.12) 1.2px, transparent 1.4px),
+    radial-gradient(circle at 50% 28%, #ffe14a, #ffb703 46%, #fff6d8 78%);
+  background-size: 10px 10px, auto;
+  color: #5c2200;
+}
+
+.winner-highlights li {
+  border: 2px solid #111;
+  background: #fff6d8;
+}
+
+.cinematic-overlay {
+  background:
+    radial-gradient(circle, rgba(255, 225, 74, 0.12) 1.2px, transparent 1.4px),
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--cinematic-accent, #ffe14a) 28%, transparent), transparent 52%),
+    linear-gradient(180deg, #070914 0%, #12182c 55%, #070914 100%);
+  background-size: 12px 12px, auto, auto;
+}
+
+.cinematic-title,
+.cinematic-name {
+  text-shadow: 4px 4px 0 #111;
+}
+
+.cinematic-btn {
+  background: #ffe14a;
+  color: #111;
+  border: 3px solid #111;
+  box-shadow: 3px 3px 0 #111;
+}
+
+.cinematic-frame {
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 4px #111,
+    6px 6px 0 #111;
+}
+
+.blind-clock-count,
+.blind-clock-hidden,
+.text-display,
+.host-fight-progress {
+  font-variant-numeric: tabular-nums;
+}
+
+.blind-clock-count,
+.blind-clock-hidden {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.hex-tap-cell,
+.hex-tap-mini {
+  filter: drop-shadow(2px 2px 0 #111);
+}
+
+.memory-tile {
+  border: 3px solid #111 !important;
+  box-shadow: 3px 3px 0 #111;
+}
+
+.away-badge {
+  border: 2px solid #111;
+  box-shadow: 2px 2px 0 #111;
+}
+
+.stats-sheet-backdrop,
+.trade-dialog::backdrop {
+  background: rgb(7 9 20 / 0.72);
+}
+
+.craft-disabled-reason {
+  color: #9f1239;
+}
+
+.btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 #111;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active:not(:disabled) {
+    transform: translate(2px, 2px) scale(1);
+  }
+}

@@ -56,8 +56,8 @@ function QuickDrawStage({ game, players, serverNow }: { game: PublicMiniGame; pl
       <div
         className="rounded-[28px] px-6 py-10 text-center text-display"
         style={{
-          background: over ? '#e4e4e7' : waiting ? '#fecaca' : '#bbf7d0',
-          color: over ? '#3f3f46' : waiting ? '#991b1b' : '#166534',
+          background: over ? '#d5d9e4' : waiting ? '#ff8a8a' : '#3ddc64',
+          color: over ? '#16120c' : waiting ? '#6b0f0f' : '#053d14',
         }}
       >
         {over ? 'Quick Draw over' : waiting ? 'WAIT...' : `TAP! · ${(remain / 1000).toFixed(1)}s`}
@@ -87,8 +87,8 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
             key={index}
             className="flex aspect-square items-center justify-center rounded-3xl text-display"
             style={{
-              background: cell === 'X' ? '#fecaca' : cell === 'O' ? '#bfdbfe' : '#f4f4f5',
-              color: cell === 'X' ? '#991b1b' : '#1e40af',
+              background: cell === 'X' ? '#ff8a8a' : cell === 'O' ? '#8aa4c8' : '#efe6c8',
+              color: cell === 'X' ? '#6b0f0f' : '#12203a',
             }}
           >
             {cell ?? ''}
@@ -183,7 +183,7 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
           {game.playerIds.map((id) => {
             const player = players.find((entry) => entry.id === id);
             return (
-              <div key={id} className="rounded-2xl px-4 py-3" style={{ background: '#f4f4f5' }}>
+              <div key={id} className="rounded-2xl px-4 py-3" style={{ background: '#efe6c8' }}>
                 <div className="text-heading">{player?.name}</div>
                 <div className="text-display mt-2">{game.cardHigherLower!.scores[id] ?? 0}</div>
               </div>
@@ -208,7 +208,7 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
                 <div
                   key={row.id}
                   className="rounded-2xl px-4 py-3"
-                  style={{ background: row.winner ? '#fef08a' : '#f4f4f5' }}
+                  style={{ background: row.winner ? '#ffc107' : '#efe6c8' }}
                 >
                   <div className="text-heading">{row.rank != null ? `#${row.rank} ` : ''}{row.name}</div>
                   <div className="text-body mt-1">
@@ -261,8 +261,8 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
                 key={id}
                 className="rounded-3xl px-4 py-8 text-center"
                 style={{
-                  background: choice === 'steal' ? '#fecaca' : choice === 'split' ? '#bbf7d0' : '#f4f4f5',
-                  color: choice === 'steal' ? '#991b1b' : choice === 'split' ? '#166534' : '#18181b',
+                  background: choice === 'steal' ? '#ff8a8a' : choice === 'split' ? '#3ddc64' : '#efe6c8',
+                  color: choice === 'steal' ? '#6b0f0f' : choice === 'split' ? '#053d14' : '#111111',
                 }}
               >
                 <div className="text-heading">{player?.name}</div>

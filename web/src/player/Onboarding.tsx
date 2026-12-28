@@ -6,12 +6,12 @@ import { MiniHex, RolePoisonDiagram, RoundLoopDiagram } from '../components/Game
 const STEPS = [
   {
     title: 'The Murderer',
-    sentence: 'With 4 or more players, one player is secretly the Murderer. They can poison someone on their hex; the hit lands next round. With 8 or more players, a Murderer on 4 lives can Recruit once. Matches with 2 or 3 players have no Murderer.',
+    sentence: '4+ players: one secret Murderer. Poison hits next round. 8+ : Recruit once at 4 lives. 2–3 players: no Murderer.',
     art: (
       <div className="space-y-3">
         <div className="flex items-center justify-center gap-2">
-          <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>Murderer</span>
-          <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#bbf7d0', color: '#166534' }}>Survivors</span>
+          <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>Murderer</span>
+          <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#3ddc64', color: '#053d14' }}>Survivors</span>
         </div>
         <RolePoisonDiagram role="SURVIVOR" />
       </div>
@@ -19,50 +19,50 @@ const STEPS = [
   },
   {
     title: 'Move & Gather',
-    sentence: 'Finish each round on a Wood, Food, or Iron hex to earn that resource. First visits gather too.',
+    sentence: 'End a round on Wood, Food, or Iron to earn that resource.',
     art: (
       <div className="space-y-3">
         <RoundLoopDiagram compact />
         <div className="flex items-center justify-center gap-3">
-          <span className="chip" style={{ background: '#bbf7d0', color: '#166534' }}><WoodIcon size={18} /></span>
-          <span className="chip" style={{ background: '#fef08a', color: '#713f12' }}><FoodIcon size={18} /></span>
-          <span className="chip" style={{ background: '#bfdbfe', color: '#1e40af' }}><IronIcon size={18} /></span>
+          <span className="chip" style={{ background: '#3ddc64', color: '#053d14' }}><WoodIcon size={18} /></span>
+          <span className="chip" style={{ background: '#ffc107', color: '#5c2200' }}><FoodIcon size={18} /></span>
+          <span className="chip" style={{ background: '#8aa4c8', color: '#12203a' }}><IronIcon size={18} /></span>
         </div>
       </div>
     ),
   },
   {
     title: 'Face Others',
-    sentence: 'Two players on a hex play a Duel. Three or more play a Brawl. Wrong answers all lose a life. If everyone is right, the slowest lock-in still loses.',
+    sentence: '2 on a hex: Duel. 3+: Brawl. Wrong answers lose a life. All right? Slowest still loses.',
     art: (
       <div className="flex items-center justify-center gap-2">
-        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#bbf7d0', color: '#166534' }}>2 Duel</span>
-        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>3+ Brawl</span>
+        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#3ddc64', color: '#053d14' }}>2 Duel</span>
+        <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>3+ Brawl</span>
       </div>
     ),
   },
   {
     title: 'Unlock Powers',
-    sentence: `Spend resources on your phone: Shield (${formatCraftCost(CRAFT_COSTS.shield)}), Extra Life (${formatCraftCost(CRAFT_COSTS.extraLife)}), or Double Move (${formatCraftCost(CRAFT_COSTS.doubleMove)}).`,
+    sentence: `Spend resources: Shield, Extra Life, or Double Move.`,
     art: (
       <div className="flex flex-col items-center justify-center gap-2">
-        <span className="chip" style={{ background: '#bfdbfe', color: '#1e3a8a' }}><ShieldIcon size={18} /> Shield · {formatCraftCost(CRAFT_COSTS.shield)}</span>
-        <span className="chip" style={{ background: '#fecaca', color: '#991b1b' }}><HeartIcon filled /> Extra Life · {formatCraftCost(CRAFT_COSTS.extraLife)}</span>
+        <span className="chip" style={{ background: '#8aa4c8', color: '#12203a' }}><ShieldIcon size={18} /> Shield · {formatCraftCost(CRAFT_COSTS.shield)}</span>
+        <span className="chip" style={{ background: '#ff8a8a', color: '#6b0f0f' }}><HeartIcon filled /> Extra Life · {formatCraftCost(CRAFT_COSTS.extraLife)}</span>
         <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Double Move · {formatCraftCost(CRAFT_COSTS.doubleMove)}</span>
       </div>
     ),
   },
   {
     title: 'Stay Inside',
-    sentence: 'A solid red border means that hex falls next round. Twice a match, a Round-up box appears: step on it to pull everyone else to the centre. Last player standing wins.',
+    sentence: 'Red border = falls next round. Round-up box pulls everyone else to the centre. Last with hearts wins.',
     art: (
       <div className="flex items-center justify-center gap-3">
         <span className="inline-flex items-center gap-1.5">
-          <MiniHex look={{ fill: '#BBF7D0', stroke: '#DC2626', strokeWidth: 2.4, ink: '#166534', glyph: 'wood', crack: true }} size={16} title="Falls this round" />
+          <MiniHex look={{ fill: '#3DDC64', stroke: '#E11D2E', strokeWidth: 2.6, ink: '#053d14', glyph: 'wood', crack: true }} size={16} title="Falls this round" />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Falls</span>
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <MiniHex look={{ fill: '#F4F4F5', stroke: '#E4E4E7', ink: '#A1A1AA' }} size={16} title="Out" />
+          <MiniHex look={{ fill: '#d5d9e4', stroke: '#111111', ink: '#3a4154' }} size={16} title="Out" />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Out</span>
         </span>
       </div>
@@ -76,7 +76,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
   const last = step === STEPS.length - 1;
 
   return (
-    <main className="mx-auto flex h-[100dvh] max-w-md flex-col justify-start overflow-y-auto px-5 py-4">
+    <main className="player-shell mx-auto flex h-[100dvh] max-w-md flex-col justify-start overflow-y-auto px-5 py-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-meta">How to play</p>
         <button className="btn btn-ghost px-3 py-2" onClick={onDone}>
@@ -92,7 +92,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
             <span
               key={i}
               className="h-2 w-2 rounded-full"
-              style={{ background: i === step ? '#18181b' : '#e4e4e7' }}
+              style={{ background: i === step ? '#111111' : '#111111' }}
             />
           ))}
         </div>

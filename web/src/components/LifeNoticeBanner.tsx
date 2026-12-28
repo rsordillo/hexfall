@@ -9,8 +9,8 @@ export default function LifeNoticeBanner({ notices }: { notices: LifeNotice[] })
           key={`${notice.cause}-${index}`}
           className="rounded-xl px-3 py-2"
           style={{
-            background: notice.shielded ? '#dbeafe' : '#fecaca',
-            color: notice.shielded ? '#1e3a8a' : '#991b1b',
+            background: notice.shielded ? '#dbeafe' : '#ff8a8a',
+            color: notice.shielded ? '#12203a' : '#6b0f0f',
           }}
           role="status"
         >

@@ -221,7 +221,7 @@ export default function HostApp() {
 
   if (!pub || !hostAuth || reconnecting) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center text-body">
+      <div className="host-shell flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center text-body">
         <p role="status">{reconnecting ? 'Host disconnected. Reconnecting…' : error ?? 'Loading'}</p>
         {recovery && !reconnecting && (
           <button type="button" className="btn btn-primary" onClick={() => {
@@ -243,7 +243,7 @@ export default function HostApp() {
 
   return (
     <div
-      className={`overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}
+      className={`host-shell overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}
       data-score-cue={scoreCue}
       data-score-playing={scorePlaying ? 'true' : 'false'}
     >
@@ -314,7 +314,7 @@ export default function HostApp() {
           </button>
         </div>
 
-      {error && <div className="mb-4 rounded-xl px-4 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>{error}</div>}
+      {error && <div className="mb-4 rounded-xl px-4 py-2 text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>{error}</div>}
 
       {pub.phase === 'LOBBY' ? (
         <div className="lobby-layout grid min-h-0 flex-1 gap-3 overflow-hidden">
@@ -418,7 +418,7 @@ export default function HostApp() {
 
           <section className="card flex min-h-0 min-w-0 flex-col overflow-y-auto p-2">
             {pub.phase === 'ROLE_REVEAL' && (
-              <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
+              <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>
                 {pub.hasMurderer ? (
                   <>
                     <strong>One player is the Murderer.</strong> Poison stays secret until next round.
@@ -442,7 +442,7 @@ export default function HostApp() {
               </div>
             )}
             {pub.outerWarning && !pub.showdown && !pub.suddenDeath && (
-              <div className="mb-2 rounded-xl px-3 py-1.5 text-center text-body ring-warn" style={{ background: '#fecaca', color: '#991b1b' }}>
+              <div className="mb-2 rounded-xl px-3 py-1.5 text-center text-body ring-warn" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>
                 Tiles cracking this round
               </div>
             )}
@@ -511,7 +511,7 @@ export default function HostApp() {
               ))}
             </div>
             {pub.phase === 'GAME_OVER' && (
-              <div className="champion-podium mt-4 rounded-2xl px-4 py-4" style={{ background: '#fef08a', color: '#713f12' }}>
+              <div className="champion-podium mt-4 rounded-2xl px-4 py-4" style={{ background: '#ffc107', color: '#5c2200' }}>
                 <ConfettiBurst active />
                 <div className="text-meta">Winner</div>
                 <div className="mt-1 flex items-center gap-2 text-heading">

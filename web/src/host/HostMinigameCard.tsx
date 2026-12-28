@@ -32,8 +32,8 @@ function QuickDrawHostProgress({
       <p
         className={`rounded-xl px-3 py-2 text-center ${large ? 'text-display' : 'text-heading'}`}
         style={{
-          background: over ? '#e4e4e7' : waiting ? '#fecaca' : '#bbf7d0',
-          color: over ? '#3f3f46' : waiting ? '#991b1b' : '#166534',
+          background: over ? '#d5d9e4' : waiting ? '#ff8a8a' : '#3ddc64',
+          color: over ? '#16120c' : waiting ? '#6b0f0f' : '#053d14',
         }}
       >
         {over ? 'Quick Draw over' : waiting ? 'WAIT...' : `TAP! · ${(remain / 1000).toFixed(1)}s`}
@@ -105,8 +105,8 @@ export default function HostMinigameCard({
               key={index}
               className={`flex aspect-square items-center justify-center rounded-md ${large ? 'text-heading' : 'text-meta'}`}
               style={{
-                background: cell === 'X' ? '#fecaca' : cell === 'O' ? '#bfdbfe' : '#f4f4f5',
-                color: cell === 'X' ? '#991b1b' : '#1e3a8a',
+                background: cell === 'X' ? '#ff8a8a' : cell === 'O' ? '#8aa4c8' : '#efe6c8',
+                color: cell === 'X' ? '#6b0f0f' : '#12203a',
                 textTransform: 'none',
               }}
             >
@@ -125,7 +125,7 @@ export default function HostMinigameCard({
                 <div
                   key={`${row}-${col}`}
                   className="aspect-square rounded-full"
-                  style={{ background: cell === 'R' ? '#fb7185' : cell === 'Y' ? '#facc15' : '#f4f4f5' }}
+                  style={{ background: cell === 'R' ? '#fb7185' : cell === 'Y' ? '#facc15' : '#efe6c8' }}
                 />
               );
             }),
@@ -252,7 +252,7 @@ export default function HostMinigameCard({
                   <li
                     key={row.id}
                     className="rounded-lg px-2 py-1"
-                    style={{ background: row.winner ? '#fef08a' : '#f4f4f5' }}
+                    style={{ background: row.winner ? '#ffc107' : '#efe6c8' }}
                   >
                     {row.rank != null ? `#${row.rank} ` : ''}{row.name}: {row.guess ?? '—'} {game.guessNearest!.unit}
                     {row.offBy != null ? ` · off by ${row.offBy}` : ' · no guess'}

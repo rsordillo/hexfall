@@ -17,9 +17,9 @@ import HotPotatoStage from '../components/HotPotatoStage';
 const FEEDBACK_MS = 1100;
 
 function toneStyle(tone: AnswerFeedback['tone']) {
-  if (tone === 'good') return { background: '#dcfce7', color: '#166534' };
+  if (tone === 'good') return { background: '#3ddc64', color: '#053d14' };
   if (tone === 'close') return { background: '#fef3c7', color: '#92400e' };
-  return { background: '#fee2e2', color: '#991b1b' };
+  return { background: '#ff8a8a', color: '#6b0f0f' };
 }
 
 function AnswerFeedbackCard({ feedback }: { feedback: AnswerFeedback }) {
@@ -32,8 +32,8 @@ function AnswerFeedbackCard({ feedback }: { feedback: AnswerFeedback }) {
           {feedback.options.map((opt, i) => {
             const isCorrect = i === feedback.correctIndex;
             const isPick = i === feedback.pickedIndex;
-            const background = isCorrect ? '#bbf7d0' : isPick ? '#fecaca' : '#f4f4f5';
-            const color = isCorrect ? '#166534' : isPick ? '#991b1b' : '#18181b';
+            const background = isCorrect ? '#3ddc64' : isPick ? '#ff8a8a' : '#efe6c8';
+            const color = isCorrect ? '#053d14' : isPick ? '#6b0f0f' : '#111111';
             return (
               <div key={`${opt}-${i}`} className="btn text-left" style={{ background, color }}>
                 {opt}
@@ -392,11 +392,11 @@ function SplitOrStealGame({
       <SplitOrStealGrid youChoice={game.revealed ? game.youChose : null} themChoice={game.revealed ? game.opponentChose : null} />
       {game.revealed ? (
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.youChose === 'steal' ? '#fecaca' : '#bbf7d0' }}>
+          <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.youChose === 'steal' ? '#ff8a8a' : '#3ddc64' }}>
             <p className="text-meta">You</p>
             <p className="text-heading capitalize">{game.youChose}</p>
           </div>
-          <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.opponentChose === 'steal' ? '#fecaca' : '#bbf7d0' }}>
+          <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.opponentChose === 'steal' ? '#ff8a8a' : '#3ddc64' }}>
             <p className="text-meta">Them</p>
             <p className="text-heading capitalize">{game.opponentChose}</p>
           </div>
@@ -404,7 +404,7 @@ function SplitOrStealGame({
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <button disabled={Boolean(picked)} aria-pressed={picked === 'split'} onClick={() => pick('split')} className={`btn py-6 ${picked === 'split' ? 'is-locked' : ''}`} style={{ background: '#bbf7d0', color: '#166534' }}>
+          <button disabled={Boolean(picked)} aria-pressed={picked === 'split'} onClick={() => pick('split')} className={`btn py-6 ${picked === 'split' ? 'is-locked' : ''}`} style={{ background: '#3ddc64', color: '#053d14' }}>
             Split
           </button>
           <button disabled={Boolean(picked)} aria-pressed={picked === 'steal'} onClick={() => pick('steal')} className={`btn btn-danger py-6 ${picked === 'steal' ? 'is-locked' : ''}`}>
@@ -558,8 +558,8 @@ function TicTacToeGame({
             onClick={() => play(index)}
             className="aspect-square rounded-2xl text-display"
             style={{
-              background: cell === 'X' ? '#fecaca' : cell === 'O' ? '#bfdbfe' : '#f4f4f5',
-              color: cell === 'X' ? '#991b1b' : '#1e3a8a',
+              background: cell === 'X' ? '#ff8a8a' : cell === 'O' ? '#8aa4c8' : '#efe6c8',
+              color: cell === 'X' ? '#6b0f0f' : '#12203a',
             }}
             aria-label={`Square ${index + 1}`}
           >
@@ -571,7 +571,7 @@ function TicTacToeGame({
   );
 }
 
-const MEMORY_COLORS = ['#FED7AA', '#BBF7D0', '#BFDBFE', '#FEF08A', '#E9D5FF', '#FECACA', '#FDE68A', '#A7F3D0', '#C7D2FE'];
+const MEMORY_COLORS = ['#FED7AA', '#3DDC64', '#8AA4C8', '#FFC107', '#E9D5FF', '#FECACA', '#FDE68A', '#A7F3D0', '#C7D2FE'];
 
 function MemoryFlash({
   gameId,
@@ -777,7 +777,7 @@ function MathSprint({
     <section className="card space-y-4 p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-heading">Math</h2>
-        <span className="chip" style={{ background: '#dbeafe', color: '#1e3a8a' }}>
+        <span className="chip" style={{ background: '#dbeafe', color: '#12203a' }}>
           Q{math.questionNumber} / {math.questionCount}
         </span>
       </div>
@@ -825,7 +825,7 @@ function HigherLower({
     <section className="card space-y-4 p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-heading">Higher or Lower</h2>
-        <span className="chip" style={{ background: '#fef08a', color: '#713f12' }}>
+        <span className="chip" style={{ background: '#ffc107', color: '#5c2200' }}>
           Q{question.questionNumber} / {question.questionCount}
         </span>
       </div>
@@ -847,7 +847,7 @@ function HigherLower({
         <button
           onClick={() => choose('right')}
           className={`btn py-5 ${picked === 'right' ? 'btn-primary' : 'btn-ghost'}`}
-          style={picked === 'right' ? undefined : { background: '#dbeafe', color: '#1e3a8a' }}
+          style={picked === 'right' ? undefined : { background: '#dbeafe', color: '#12203a' }}
         >
           {question.right}
         </button>
@@ -909,7 +909,7 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
       <div className="relative h-10 rounded-full bg-zinc-100">
         <div
           className="absolute top-0 h-10 rounded-full"
-          style={{ left: `${50 - (edge ? 16 : 10)}%`, width: `${edge ? 32 : 20}%`, background: '#fef08a' }}
+          style={{ left: `${50 - (edge ? 16 : 10)}%`, width: `${edge ? 32 : 20}%`, background: '#ffc107' }}
         />
         <div className="absolute top-0 h-10 w-1 bg-zinc-900" style={{ left: `${pos * 100}%` }} />
       </div>
@@ -996,7 +996,7 @@ function EstimateGame({
       <section className="card space-y-4 p-5">
         <h2 className="text-heading">{nearest ? 'Guess the Nearest' : 'Close Enough'}</h2>
         <p className="text-body">{estimate.prompt}</p>
-        <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#dcfce7', color: '#166534' }} role="status">
+        <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#3ddc64', color: '#053d14' }} role="status">
           Locked in: {game.guessNearestGuess ?? value} {estimate.unit === 'year' ? '' : estimate.unit}
         </p>
         <LockedNote locked />
@@ -1037,7 +1037,7 @@ function EstimateGame({
             aria-label={nearest ? 'Guess the nearest number' : 'Estimate guess'}
             disabled={pending}
           />
-          <span className="chip shrink-0" style={{ background: '#f4f4f5', color: '#18181b' }}>{estimate.unit === 'year' ? 'year' : estimate.unit}</span>
+          <span className="chip shrink-0" style={{ background: '#efe6c8', color: '#111111' }}>{estimate.unit === 'year' ? 'year' : estimate.unit}</span>
         </div>
       </label>
       <div
@@ -1078,7 +1078,7 @@ export function EstimateRevealBar({
         {feedback?.message ?? `Answer: ${reveal.answer} ${reveal.unit} — You guessed ${reveal.guess} ${reveal.unit} (off by ${Number(offBy.toFixed(3))} ${reveal.unit})`}
       </span>
       {winners.length > 0 && (
-        <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#fef08a', color: '#713f12' }}>
+        <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#ffc107', color: '#5c2200' }}>
           Closest: {winners.map((winner) => winner.name).join(' & ')}
         </p>
       )}
@@ -1088,7 +1088,7 @@ export function EstimateRevealBar({
           style={{
             left: pct(reveal.answer - reveal.tolerance),
             width: `${((reveal.tolerance * 2) / span) * 100}%`,
-            background: '#bbf7d0',
+            background: '#3ddc64',
           }}
         />
         <div className="absolute top-1 h-10 w-0.5 bg-zinc-900" style={{ left: pct(reveal.answer) }} />
@@ -1108,7 +1108,7 @@ export function EstimateRevealBar({
           <li
             key={marker.id}
             className="rounded-xl px-3 py-2 text-body"
-            style={{ background: marker.winner ? '#fef08a' : '#f4f4f5', color: '#18181b' }}
+            style={{ background: marker.winner ? '#ffc107' : '#efe6c8', color: '#111111' }}
           >
             <strong>{marker.rank != null ? `#${marker.rank} ` : ''}{marker.name}</strong>
             {` · ${marker.guess} ${reveal.unit} · off by ${Number((marker.offBy ?? Math.abs(marker.guess - reveal.answer)).toFixed(3))} ${reveal.unit}`}
@@ -1172,7 +1172,7 @@ function BlindClock({
     <section className="card space-y-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-heading">Blind Clock</h2>
-        <span className="chip" style={{ background: '#f4f4f5', color: '#18181b' }}>Target {target}s</span>
+        <span className="chip" style={{ background: '#efe6c8', color: '#111111' }}>Target {target}s</span>
       </div>
       {stopped ? (
         <div className="blind-clock-stage">
@@ -1248,7 +1248,7 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
         type="button"
         disabled={locked}
         className="tap-target flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
-        style={{ background: green ? '#bbf7d0' : '#fecaca', color: green ? '#166534' : '#991b1b' }}
+        style={{ background: green ? '#3ddc64' : '#ff8a8a', color: green ? '#053d14' : '#6b0f0f' }}
         {...tapPressHandlers(tap)}
       >
         {locked ? 'Locked in' : green ? 'GO!' : 'WAIT'}
@@ -1355,7 +1355,7 @@ function QuickDrawGame({
       <div className="card p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-heading">Quick Draw</h2>
-          <span className="chip" style={{ background: '#f4f4f5', color: '#18181b' }}>
+          <span className="chip" style={{ background: '#efe6c8', color: '#111111' }}>
             {over ? '0.0s' : waiting ? 'WAIT' : `${(remain / 1000).toFixed(1)}s`}
           </span>
         </div>
@@ -1364,7 +1364,7 @@ function QuickDrawGame({
           <p className="text-body mt-2">Win target: {game.target} taps</p>
         )}
         <p className="text-display text-center mt-3">{taps} taps</p>
-        {penaltyFlash && waiting && <p className="text-body mt-2" style={{ color: '#991b1b' }}>Too early! +1s penalty</p>}
+        {penaltyFlash && waiting && <p className="text-body mt-2" style={{ color: '#6b0f0f' }}>Too early! +1s penalty</p>}
         {penalized && (
           <p className="text-body mt-2">Penalty! Wait {(penaltyRemain / 1000).toFixed(1)}s...</p>
         )}
@@ -1384,8 +1384,8 @@ function QuickDrawGame({
         }}
         className="tap-target flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
         style={{
-          background: over ? '#e4e4e7' : waiting || penalized || penaltyFlash ? '#fecaca' : '#bbf7d0',
-          color: over ? '#3f3f46' : waiting || penalized || penaltyFlash ? '#991b1b' : '#166534',
+          background: over ? '#d5d9e4' : waiting || penalized || penaltyFlash ? '#ff8a8a' : '#3ddc64',
+          color: over ? '#3f3f46' : waiting || penalized || penaltyFlash ? '#6b0f0f' : '#053d14',
         }}
       >
         {buttonLabel}
@@ -1540,7 +1540,7 @@ function CardHigherLowerGame({
         {game.phase === 'answer' && <span className="chip">{seconds}s</span>}
       </div>
       <p className="text-meta text-center">Card {game.flipNumber} / {game.flipCount} · {game.rankHint}</p>
-      <div className={`playing-card playing-card-phone mx-auto ${game.phase === 'reveal' ? 'is-flipped' : ''}`} style={{ color: red ? '#b91c1c' : '#18181b' }}>
+      <div className={`playing-card playing-card-phone mx-auto ${game.phase === 'reveal' ? 'is-flipped' : ''}`} style={{ color: red ? '#b91c1c' : '#111111' }}>
         <span>{shown.label}</span>
       </div>
       <p className="text-body text-center" role="status">{game.resultMessage ?? 'Will the next card be higher or lower?'}</p>

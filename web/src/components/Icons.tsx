@@ -48,7 +48,7 @@ export function HeartIcon({ filled = true, size = 14 }: { filled?: boolean; size
 export function ShieldIcon({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M12 3 5 6v6c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6l-7-3Z" fill="#1e3a8a" />
+      <path d="M12 3 5 6v6c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6l-7-3Z" fill="#12203a" />
     </svg>
   );
 }

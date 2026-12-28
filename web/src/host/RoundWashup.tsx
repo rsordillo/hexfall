@@ -9,10 +9,10 @@ const RESOURCE_LABEL: Record<ResourceKind, string> = { wood: 'Wood', food: 'Food
 function ResourceGainChip({ kind }: { kind: ResourceKind }) {
   const Icon = kind === 'wood' ? WoodIcon : kind === 'food' ? FoodIcon : IronIcon;
   const style = kind === 'wood'
-    ? { background: '#bbf7d0', color: '#166534' }
+    ? { background: '#3ddc64', color: '#053d14' }
     : kind === 'food'
-      ? { background: '#fef08a', color: '#713f12' }
-      : { background: '#bfdbfe', color: '#1e40af' };
+      ? { background: '#ffc107', color: '#5c2200' }
+      : { background: '#8aa4c8', color: '#12203a' };
   return (
     <span className="chip" style={style}>
       <Icon size={14} />
@@ -121,7 +121,7 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
                       <span className="text-heading" aria-hidden>→</span>
                       <LifePips lives={livesAfter} max={maxLives} />
                       {shieldsUsed > 0 && (
-                        <span className="inline-flex items-center gap-1 text-body" style={{ color: '#1e3a8a' }}>
+                        <span className="inline-flex items-center gap-1 text-body" style={{ color: '#12203a' }}>
                           <ShieldIcon size={18} />
                           Shield
                         </span>
@@ -131,11 +131,11 @@ export default function RoundWashup({ state }: { state: PublicRoomState }) {
                     {causes.length > 0 && (
                       <p className="mt-1 flex flex-wrap gap-1">
                         {causes.map((cause) => (
-                          <span key={cause} className="chip" style={{ background: '#fecaca', color: '#991b1b' }}>{cause}</span>
+                          <span key={cause} className="chip" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>{cause}</span>
                         ))}
                       </p>
                     )}
-                    {dead && <p className="text-body font-bold" style={{ color: '#991b1b' }}>Out</p>}
+                    {dead && <p className="text-body font-bold" style={{ color: '#6b0f0f' }}>Out</p>}
                   </div>
                 </li>
               );
