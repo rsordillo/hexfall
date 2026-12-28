@@ -57,6 +57,17 @@ describe('detectLifeLoss', () => {
     expect(detectLifeLoss(null, snap({ lives: 1, phase: 'MOVEMENT' }))).toBeNull();
   });
 
+  it('ignores a reconnect sync that reports lives lost while the phone was offline', () => {
+    const primedAfterReconnect = null;
+    expect(detectLifeLoss(primedAfterReconnect, snap({ lives: 1, phase: 'ROUND_SUMMARY_AND_COLLAPSE' }))).toBeNull();
+    expect(detectLifeLoss(snap({ lives: 1 }), snap({ lives: 0 }))).toEqual({
+      previousLives: 1,
+      remainingLives: 0,
+      lost: 1,
+      eliminated: true,
+    });
+  });
+
   it('ignores joining a room when the player or room identity changes', () => {
     expect(detectLifeLoss(snap({ playerId: 'p1', lives: 3 }), snap({ playerId: 'p2', lives: 2 }))).toBeNull();
     expect(detectLifeLoss(snap({ roomCode: 'ABCD', lives: 3 }), snap({ roomCode: 'WXYZ', lives: 2 }))).toBeNull();

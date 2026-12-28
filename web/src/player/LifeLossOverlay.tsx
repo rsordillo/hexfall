@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from '../lib/motion';
-import { gameSounds } from '../lib/gameSounds';
 import {
   detectLifeLoss,
   lifeLossCallout,
@@ -81,20 +80,20 @@ export function useLifeLossOverlay({
   phase,
   playerId,
   roomCode,
-  muted,
+  connected,
 }: {
   lives: number | undefined;
   phase: string | undefined;
   playerId: string | undefined;
   roomCode: string | undefined;
-  muted: boolean;
+  connected: boolean;
 }): { event: LifeLossEvent | null; dismiss: () => void } {
   const snapshot = useRef<LifeSnapshot | null>(null);
   const [event, setEvent] = useState<LifeLossEvent | null>(null);
   const dismiss = useCallback(() => setEvent(null), []);
 
   useEffect(() => {
-    if (lives == null || !phase || !playerId || !roomCode) {
+    if (!connected || lives == null || !phase || !playerId || !roomCode) {
       snapshot.current = null;
       setEvent(null);
       return;
@@ -108,8 +107,7 @@ export function useLifeLossOverlay({
     }
     if (!loss) return;
     setEvent(loss);
-    if (!muted) gameSounds.loss();
-  }, [lives, phase, playerId, roomCode, muted]);
+  }, [lives, phase, playerId, roomCode, connected]);
 
   return { event, dismiss };
 }

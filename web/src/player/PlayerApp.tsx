@@ -269,8 +269,15 @@ export default function PlayerApp() {
     phase: pub?.phase,
     playerId: priv?.playerId,
     roomCode: pub?.roomCode ?? code,
-    muted,
+    connected,
   });
+
+  useEffect(() => {
+    if (!lifeLoss) return;
+    setTradeOpen(false);
+    setStatsOpen(false);
+    setMapOpen(false);
+  }, [lifeLoss]);
 
   useEffect(() => {
     if (!priv || !me) return;
