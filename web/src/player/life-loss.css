@@ -11,6 +11,9 @@
   padding: 28px 20px calc(28px + env(safe-area-inset-bottom));
   border: 0;
   width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
   min-height: 100dvh;
   cursor: pointer;
   color: #fff7ed;
@@ -19,6 +22,10 @@
     radial-gradient(circle at 50% 100%, #7f1d1d, #18080c 64%);
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+
+.life-loss-overlay::backdrop {
+  background: #18080c;
 }
 
 .life-loss-overlay.is-eliminated {

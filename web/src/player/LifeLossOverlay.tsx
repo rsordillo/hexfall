@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from '../lib/motion';
 import {
   detectLifeLoss,
+  lifeLossBaselineAction,
   lifeLossCallout,
   lifeLossDurationMs,
   type LifeLossEvent,
@@ -38,6 +39,19 @@ export default function LifeLossOverlay({
 }) {
   const reduced = prefersReducedMotion();
   const copy = lifeLossCallout(event.lost, event.remainingLives);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const restoreFocus = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    restoreFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    dialog?.focus();
+    return () => {
+      if (dialog?.open) dialog.close();
+      restoreFocus.current?.focus();
+    };
+  }, [event]);
 
   useEffect(() => {
     const timer = window.setTimeout(onDismiss, lifeLossDurationMs(reduced));
@@ -45,15 +59,20 @@ export default function LifeLossOverlay({
   }, [event, onDismiss, reduced]);
 
   return (
-    <button
-      type="button"
+    <dialog
+      ref={dialogRef}
       className={`life-loss-overlay ${reduced ? 'is-reduced' : ''} ${event.eliminated ? 'is-eliminated' : ''}`}
       data-life-loss-overlay="true"
       data-lives-lost={event.lost}
       data-lives-left={event.remainingLives}
       aria-live="assertive"
       aria-label={`${copy.headline}. ${copy.detail}. Tap to dismiss.`}
+      tabIndex={-1}
       onClick={onDismiss}
+      onCancel={(cancelEvent) => {
+        cancelEvent.preventDefault();
+        onDismiss();
+      }}
     >
       <p className="life-loss-kicker">{event.eliminated ? 'Eliminated' : 'Hit!'}</p>
       <p className="life-loss-headline">{copy.headline}</p>
@@ -71,7 +90,7 @@ export default function LifeLossOverlay({
       </div>
       <p className="life-loss-detail">{copy.detail}</p>
       <p className="life-loss-hint">Tap to skip</p>
-    </button>
+    </dialog>
   );
 }
 
@@ -81,24 +100,45 @@ export function useLifeLossOverlay({
   playerId,
   roomCode,
   connected,
+  syncSeq,
 }: {
   lives: number | undefined;
   phase: string | undefined;
   playerId: string | undefined;
   roomCode: string | undefined;
   connected: boolean;
-}): { event: LifeLossEvent | null; dismiss: () => void } {
+  syncSeq: number;
+}): { event: (LifeLossEvent & { id: number }) | null; dismiss: () => void } {
   const snapshot = useRef<LifeSnapshot | null>(null);
-  const [event, setEvent] = useState<LifeLossEvent | null>(null);
+  const primed = useRef(false);
+  const staleSeq = useRef<number | null>(null);
+  const eventId = useRef(0);
+  const [event, setEvent] = useState<(LifeLossEvent & { id: number }) | null>(null);
   const dismiss = useCallback(() => setEvent(null), []);
 
   useEffect(() => {
-    if (!connected || lives == null || !phase || !playerId || !roomCode) {
+    const action = lifeLossBaselineAction({
+      connected,
+      hasSnapshotData: lives != null && Boolean(phase) && Boolean(playerId) && Boolean(roomCode),
+      primed: primed.current,
+      syncSeq,
+      staleSeq: staleSeq.current,
+    });
+    if (action === 'reset') {
       snapshot.current = null;
+      primed.current = false;
+      staleSeq.current = syncSeq;
       setEvent(null);
       return;
     }
+    if (action === 'wait' || lives == null || !phase || !playerId || !roomCode) return;
     const next: LifeSnapshot = { lives, phase, playerId, roomCode };
+    if (action === 'prime') {
+      snapshot.current = next;
+      primed.current = true;
+      staleSeq.current = null;
+      return;
+    }
     const loss = detectLifeLoss(snapshot.current, next);
     snapshot.current = next;
     if (phase === 'LOBBY') {
@@ -106,8 +146,9 @@ export function useLifeLossOverlay({
       return;
     }
     if (!loss) return;
-    setEvent(loss);
-  }, [lives, phase, playerId, roomCode, connected]);
+    eventId.current += 1;
+    setEvent({ ...loss, id: eventId.current });
+  }, [lives, phase, playerId, roomCode, connected, syncSeq]);
 
   return { event, dismiss };
 }

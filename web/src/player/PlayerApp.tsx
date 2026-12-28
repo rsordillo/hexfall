@@ -68,6 +68,7 @@ export default function PlayerApp() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [allTimeStats, setAllTimeStats] = useState<AllTimePlayerStats>(() => loadAllTimeStats());
   const [connected, setConnected] = useState(socket.connected);
+  const [syncSeq, setSyncSeq] = useState(0);
   const [picked, setPicked] = useState<Axial | null>(null);
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
   const [sessionEnded, setSessionEnded] = useState<string | null>(null);
@@ -147,6 +148,7 @@ export default function PlayerApp() {
       if (payload.private?.playerId) seated.current = true;
       setConnected(true);
       setSync(payload);
+      setSyncSeq((seq) => seq + 1);
       setJoined(true);
       setError(null);
       if (payload.private?.pendingMove) setPicked(payload.private.pendingMove);
@@ -270,6 +272,7 @@ export default function PlayerApp() {
     playerId: priv?.playerId,
     roomCode: pub?.roomCode ?? code,
     connected,
+    syncSeq,
   });
 
   useEffect(() => {
@@ -894,7 +897,7 @@ export default function PlayerApp() {
         </div>
       )}
 
-      {lifeLoss && <LifeLossOverlay event={lifeLoss} onDismiss={dismissLifeLoss} />}
+      {lifeLoss && <LifeLossOverlay key={lifeLoss.id} event={lifeLoss} onDismiss={dismissLifeLoss} />}
     </main>
   );
 }

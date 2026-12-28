@@ -26,6 +26,23 @@ export function lifeLossDurationMs(reducedMotion: boolean): number {
   return reducedMotion ? LIFE_LOSS_REDUCED_MS : LIFE_LOSS_OVERLAY_MS;
 }
 
+export type LifeLossBaselineAction = 'reset' | 'wait' | 'prime' | 'detect';
+
+export function lifeLossBaselineAction(input: {
+  connected: boolean;
+  hasSnapshotData: boolean;
+  primed: boolean;
+  syncSeq: number;
+  staleSeq: number | null;
+}): LifeLossBaselineAction {
+  if (!input.connected || !input.hasSnapshotData) return 'reset';
+  if (!input.primed) {
+    if (input.staleSeq != null && input.syncSeq <= input.staleSeq) return 'wait';
+    return 'prime';
+  }
+  return 'detect';
+}
+
 export function detectLifeLoss(previous: LifeSnapshot | null, next: LifeSnapshot): LifeLossEvent | null {
   if (!previous) return null;
   if (previous.playerId !== next.playerId || previous.roomCode !== next.roomCode) return null;

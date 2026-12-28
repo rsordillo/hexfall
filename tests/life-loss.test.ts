@@ -5,6 +5,7 @@ import {
   detectLifeLoss,
   dismissLifeLossOverlay,
   isLifeLossOverlayVisible,
+  lifeLossBaselineAction,
   lifeLossCallout,
   lifeLossDurationMs,
   startLifeLossOverlay,
@@ -67,7 +68,42 @@ describe('detectLifeLoss', () => {
       eliminated: true,
     });
   });
+});
 
+describe('lifeLossBaselineAction', () => {
+  it('waits for a fresh sync after reconnect instead of priming from stale lives', () => {
+    expect(lifeLossBaselineAction({
+      connected: false,
+      hasSnapshotData: true,
+      primed: true,
+      syncSeq: 4,
+      staleSeq: null,
+    })).toBe('reset');
+    expect(lifeLossBaselineAction({
+      connected: true,
+      hasSnapshotData: true,
+      primed: false,
+      syncSeq: 4,
+      staleSeq: 4,
+    })).toBe('wait');
+    expect(lifeLossBaselineAction({
+      connected: true,
+      hasSnapshotData: true,
+      primed: false,
+      syncSeq: 5,
+      staleSeq: 4,
+    })).toBe('prime');
+    expect(lifeLossBaselineAction({
+      connected: true,
+      hasSnapshotData: true,
+      primed: true,
+      syncSeq: 6,
+      staleSeq: null,
+    })).toBe('detect');
+  });
+});
+
+describe('detectLifeLoss ignored cases', () => {
   it('ignores joining a room when the player or room identity changes', () => {
     expect(detectLifeLoss(snap({ playerId: 'p1', lives: 3 }), snap({ playerId: 'p2', lives: 2 }))).toBeNull();
     expect(detectLifeLoss(snap({ roomCode: 'ABCD', lives: 3 }), snap({ roomCode: 'WXYZ', lives: 2 }))).toBeNull();
