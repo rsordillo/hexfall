@@ -133,7 +133,7 @@ select {
 }
 
 .bot-count,
-.trivia-switch,
+.lobby-switch,
 .lobby-howto-step,
 .lobby-howto-craft,
 .lobby-howto-stake,
@@ -150,7 +150,7 @@ select {
   box-shadow: 3px 3px 0 #111;
 }
 
-.trivia-switch,
+.lobby-switch,
 .lobby-howto-tab,
 .trade-offer-pill {
   background: #fff6d8;
@@ -158,9 +158,13 @@ select {
   border: 2px solid #111;
 }
 
-.trivia-switch.is-on {
+.lobby-switch.is-on {
   background: var(--wood-fill);
   border-color: #111;
+}
+
+.bank-trade-pick.is-selected {
+  box-shadow: 3px 3px 0 #111, inset 0 0 0 2px #111;
 }
 
 .lobby-howto-tab.is-active {

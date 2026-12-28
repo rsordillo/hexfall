@@ -110,7 +110,7 @@ export function fightStatusLabel(game: PublicMiniGame, now: number): string {
 function movementContext(pub: PublicRoomState, waitingPlayers: PublicPlayer[], submittedMove: boolean): WaitContext {
   if (pub.suddenDeath || pub.showdown) {
     return {
-      status: 'Round-up! Pulling players to the centre',
+      status: 'Mass Brawl! Pulling players to the centre',
       fights: [],
       waitingPlayers: [],
     };
@@ -156,7 +156,7 @@ function encounterContext(
     };
   }
   if (pub.suddenDeath) {
-    return { status: 'Round-up! Pulling players to the centre', fights: [], waitingPlayers: [] };
+    return { status: 'Mass Brawl! Pulling players to the centre', fights: [], waitingPlayers: [] };
   }
   return {
     status: usefulPrompt(promptMessage) ?? 'Encounter decisions in progress',

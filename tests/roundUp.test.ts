@@ -25,12 +25,14 @@ function playUntilRoundUp(room: ReturnType<typeof makeRoom>, maxRounds = 12) {
     if (room.phase === 'MOVEMENT' && room.activeRoundUp) return room.activeRoundUp;
     playPeacefulRound(room);
   }
-  throw new Error('Round-up box never appeared');
+  throw new Error('Mass Brawl box never appeared');
 }
 
-describe('Round-up mystery boxes', () => {
+describe('Mass Brawl mystery boxes', () => {
   it('schedules two distinct spawn rounds and never shows two boxes at once', () => {
     const room = makeRoom(6, 21);
+    expect(room.includeMassBrawl).toBe(true);
+    expect(room.toPublicState().includeMassBrawl).toBe(true);
     expect(room.roundUpSpawnRounds).toHaveLength(2);
     expect(room.roundUpSpawnRounds[0]).toBeGreaterThanOrEqual(2);
     expect(room.roundUpSpawnRounds[0]).toBeLessThanOrEqual(4);
@@ -63,8 +65,8 @@ describe('Round-up mystery boxes', () => {
     expect(livingOn(room, box.q, box.r)).toHaveLength(0);
     const pub = room.toPublicState();
     expect(pub.map.find((item) => item.q === box.q && item.r === box.r)?.roundUp).toBe(true);
-    expect(pub.roundUpBanner).toMatch(/Round-up box/);
-    expect(room.damageFeed.some((event) => event.kind === 'mystery' && event.text.includes('Round-up box appeared'))).toBe(true);
+    expect(pub.roundUpBanner).toMatch(/Mass Brawl box/);
+    expect(room.damageFeed.some((event) => event.kind === 'mystery' && event.text.includes('Mass Brawl box appeared'))).toBe(true);
     expect(hexBoardLabel(box.q, box.r)).toBeTruthy();
   });
 
@@ -97,8 +99,8 @@ describe('Round-up mystery boxes', () => {
     expect(others.every((player) => player.q === 0 && player.r === 0)).toBe(true);
     expect(room.activeRoundUp).toBeNull();
     expect(room.roundUpTriggeredCount).toBe(1);
-    expect(room.damageFeed.some((event) => event.text.startsWith('Round-up!'))).toBe(true);
-    expect(room.toPublicState().roundUpBanner).toMatch(/Round-up!/);
+    expect(room.damageFeed.some((event) => event.text.startsWith('Mass Brawl!'))).toBe(true);
+    expect(room.toPublicState().roundUpBanner).toMatch(/Mass Brawl!/);
     resolveEncountersPeacefully(room);
     expect(room.phase).toBe('MINIGAMES_AND_BOXES');
     const centreGame = room.miniGames.find((game) => game.hex?.q === 0 && game.hex?.r === 0);
@@ -136,7 +138,7 @@ describe('Round-up mystery boxes', () => {
     expect(room.roundUpTriggeredCount).toBe(1);
   });
 
-  it('clears a Round-up box if its hex collapses before anyone steps on it', () => {
+  it('clears a Mass Brawl box if its hex collapses before anyone steps on it', () => {
     const room = makeRoom(6, 4);
     readyAll(room);
     playUntilRoundUp(room);

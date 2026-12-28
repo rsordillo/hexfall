@@ -258,6 +258,7 @@ export interface PublicMiniGame {
     winnerId: string | null;
     draw: boolean;
     target: number | null;
+    penalties?: Record<string, number>;
   };
   hotPotato?: {
     holderId: string;
@@ -471,6 +472,7 @@ export interface QuickDrawPublic {
   goAt: number;
   endsAt: number;
   unlockAt: number;
+  penaltyMs: number;
   startedAt: number;
   phase: 'wait' | 'tap' | 'done';
   penaltyCount: number;
@@ -680,6 +682,7 @@ export interface PublicRoomState {
   maxPlayers: number;
   lobbyWaitingForPlayers: boolean;
   includeTrivia: boolean;
+  includeMassBrawl: boolean;
   matchId: string | null;
 }
 

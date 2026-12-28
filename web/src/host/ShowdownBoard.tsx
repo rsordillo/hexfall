@@ -69,7 +69,9 @@ function QuickDrawStage({ game, players, serverNow }: { game: PublicMiniGame; pl
             <div key={id} className="rounded-3xl border border-zinc-200 px-4 py-4 text-center">
               <div className="text-heading">{player?.name}</div>
               <div className="text-display mt-3">{game.quickDraw!.scores[id] ?? 0}</div>
-              <div className="text-meta mt-2">Taps</div>
+              <div className="text-meta mt-2">
+                {(game.quickDraw!.penalties?.[id] ?? 0) > 0 ? 'False start · -1 / +2s' : 'Taps'}
+              </div>
             </div>
           );
         })}

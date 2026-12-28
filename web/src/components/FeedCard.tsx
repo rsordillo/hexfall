@@ -33,7 +33,7 @@ export default function FeedCard({
   players?: PublicPlayer[];
 }) {
   const murder = event.kind === 'murder' || event.severity === 'danger';
-  const roundUp = event.kind === 'mystery' || event.text.startsWith('Round-up');
+  const roundUp = event.kind === 'mystery' || event.text.startsWith('Mass Brawl') || event.text.startsWith('Round-up');
   if (event.duel) {
     const duel = event.duel;
     return (

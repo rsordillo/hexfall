@@ -60,6 +60,7 @@ function publicState(overrides: Partial<PublicRoomState> = {}): PublicRoomState 
     maxPlayers: 20,
     lobbyWaitingForPlayers: false,
     includeTrivia: false,
+    includeMassBrawl: true,
     matchId: 'm1',
     ...overrides,
   };

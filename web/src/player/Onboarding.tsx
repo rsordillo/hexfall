@@ -54,7 +54,7 @@ const STEPS = [
   },
   {
     title: 'Stay Inside',
-    sentence: 'Red border = falls next round. Round-up box pulls everyone else to the centre. Last with hearts wins.',
+    sentence: 'Red border = falls next round. Mass Brawl box pulls everyone else to the centre. Last with hearts wins.',
     art: (
       <div className="flex items-center justify-center gap-3">
         <span className="inline-flex items-center gap-1.5">

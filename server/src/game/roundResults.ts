@@ -55,7 +55,7 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     case 'quick_draw': {
       const taps = game.quickDraw?.taps[id] ?? score;
       const penalties = game.quickDraw?.penalties[id] ?? 0;
-      return penalties > 0 ? `${taps} taps · ${penalties}s penalty` : `${taps} taps`;
+      return penalties > 0 ? `${taps} taps · ${penalties} early · +2s delay` : `${taps} taps`;
     }
     case 'hex_tap':
       return `${score} taps`;

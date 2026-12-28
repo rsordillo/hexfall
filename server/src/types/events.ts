@@ -4,6 +4,7 @@ import type {
   Axial,
   CraftItem,
   EncounterChoice,
+  ResourceKind,
   Resources,
   StateSyncPayload,
 } from '../../../shared/types.ts';
@@ -30,6 +31,12 @@ export interface HostSetIncludeTriviaPayload {
   includeTrivia: boolean;
 }
 
+export interface HostSetIncludeMassBrawlPayload {
+  roomCode: string;
+  hostToken: string;
+  includeMassBrawl: boolean;
+}
+
 export interface PlayerJoinPayload {
   roomCode: string;
   name: string;
@@ -45,6 +52,11 @@ export interface PlayerMovePayload {
 
 export interface PlayerCraftPayload {
   item: CraftItem;
+}
+
+export interface PlayerBankTradePayload {
+  giveResource: ResourceKind;
+  receiveResource: ResourceKind;
 }
 
 export interface PlayerAccusePayload {
@@ -132,6 +144,7 @@ export interface ClientToServerEvents {
   'host:fillBots': (payload: HostStartPayload) => void;
   'host:setBotCount': (payload: HostStartPayload & { count: number }) => void;
   'host:setIncludeTrivia': (payload: HostSetIncludeTriviaPayload) => void;
+  'host:setIncludeMassBrawl': (payload: HostSetIncludeMassBrawlPayload) => void;
   'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;
@@ -144,6 +157,7 @@ export interface ClientToServerEvents {
   'player:ready': () => void;
   'player:move': (payload: PlayerMovePayload) => void;
   'player:craft': (payload: PlayerCraftPayload) => void;
+  'player:bankTrade': (payload: PlayerBankTradePayload) => void;
   'player:usePower': (payload: { item: 'shield' | 'extraLife' | 'doubleMove' }) => void;
   'player:accuse': (payload: PlayerAccusePayload) => void;
   'player:encounter': (payload: PlayerEncounterPayload) => void;

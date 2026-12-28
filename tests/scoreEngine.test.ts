@@ -269,6 +269,7 @@ function fakePublic(partial: Partial<PublicRoomState> = {}): PublicRoomState {
     maxPlayers: 20,
     lobbyWaitingForPlayers: false,
     includeTrivia: false,
+    includeMassBrawl: true,
     matchId: 'm1',
     ...partial,
   };
@@ -313,7 +314,7 @@ describe('score cue selection', () => {
       miniGames: [{ mode: '1v1', playStarted: true } as PublicRoomState['miniGames'][number]],
     }));
     expect(selectScoreState(showdown).cue).toBe('showdown');
-    const collapse = scoreInputFromPublic(fakePublic({ phase: 'ROUND_SUMMARY_AND_COLLAPSE', roundUpBanner: 'Round-up!' }));
+    const collapse = scoreInputFromPublic(fakePublic({ phase: 'ROUND_SUMMARY_AND_COLLAPSE', roundUpBanner: 'Mass Brawl!' }));
     expect(selectScoreState(collapse).cue).toBe('collapse');
   });
 });

@@ -46,6 +46,7 @@ function QuickDrawHostProgress({
             <span key={id} className="mr-2 inline-flex items-center gap-1.5">
               {player && <AvatarView avatar={player.avatar} size={large ? 28 : 20} />}
               {player?.name} {state.scores[id] ?? 0}
+              {(state.penalties?.[id] ?? 0) > 0 ? ' · false start' : ''}
             </span>
           );
         })}

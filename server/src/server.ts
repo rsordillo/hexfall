@@ -454,6 +454,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('host:fillBots', (payload) => withHost(payload, (room) => room.fillBots(6)));
     socket.on('host:setBotCount', (payload) => withHost(payload, (room) => room.setBotCount(payload.count)));
     socket.on('host:setIncludeTrivia', (payload) => withHost(payload, (room) => room.setIncludeTrivia(payload.includeTrivia)));
+    socket.on('host:setIncludeMassBrawl', (payload) => withHost(payload, (room) => room.setIncludeMassBrawl(payload.includeMassBrawl)));
     socket.on('host:kick', (payload) => {
       const room = getRoom(payload.roomCode);
       const meta = socketMeta.get(socket.id);
@@ -559,6 +560,9 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('player:ready', () => withPlayer((room, id) => room.markReady(id)));
     socket.on('player:move', (payload) => withPlayer((room, id) => room.submitMove(id, payload)));
     socket.on('player:craft', (payload) => withPlayer((room, id) => room.craft(id, payload.item)));
+    socket.on('player:bankTrade', (payload) => withPlayer((room, id) => {
+      room.bankTrade(id, payload?.giveResource, payload?.receiveResource);
+    }));
     socket.on('player:usePower', (payload) => withPlayer((room, id) => room.usePower(id, payload.item)));
     socket.on('player:accuse', (payload) => withPlayer((room, id) => room.accuse(id, payload.targetId)));
     socket.on('player:encounter', (payload) => withPlayer((room, id) => room.submitEncounter(id, payload.choice)));

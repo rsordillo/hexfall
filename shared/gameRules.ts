@@ -1,4 +1,30 @@
-import type { MiniGameKind, Resources } from './types.ts';
+import type { MiniGameKind, ResourceKind, Resources } from './types.ts';
+
+export const RESOURCE_KINDS = ['wood', 'food', 'iron'] as const satisfies readonly ResourceKind[];
+
+export const RESOURCE_LABELS: Record<ResourceKind, string> = {
+  wood: 'Wood',
+  food: 'Food',
+  iron: 'Iron',
+};
+
+export const BANK_TRADE_GIVE = 3;
+
+export function isResourceKind(value: unknown): value is ResourceKind {
+  return value === 'wood' || value === 'food' || value === 'iron';
+}
+
+export function bankTradeGiveOptions(resources: Resources): ResourceKind[] {
+  return RESOURCE_KINDS.filter((kind) => resources[kind] >= BANK_TRADE_GIVE);
+}
+
+export function bankTradeDisabledReason(resources: Resources): string | null {
+  return bankTradeGiveOptions(resources).length > 0 ? null : `Need ${BANK_TRADE_GIVE} of one resource`;
+}
+
+export function bankTradeNeedMessage(give: ResourceKind): string {
+  return `Need ${BANK_TRADE_GIVE} ${RESOURCE_LABELS[give]}`;
+}
 
 export const CRAFT_COSTS = {
   shield: { wood: 2, food: 1, iron: 1 },
@@ -148,7 +174,7 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   connect_four: 'Take turns dropping a disc. Get four in a row to win.',
   rps: 'Throw rock, paper, or scissors. First to 2 round wins takes the duel.',
   hex_tap: 'Tap lit hexes = +1\nRed decoy hexes = -1\nStarts slow, then speeds up\nHighest score wins',
-  quick_draw: `Wait for TAP!, then tap as fast as you can for ${wholeSeconds(QUICK_DRAW_SPRINT_MS)} seconds. Tapping early adds a 1s penalty!`,
+  quick_draw: `Wait for TAP!, then tap as fast as you can for ${wholeSeconds(QUICK_DRAW_SPRINT_MS)} seconds. Do not tap during WAIT: each early tap is -1 and adds a 2s delayed start.`,
   hot_potato: 'If you hold the bomb, tap another player to pass it. If it blows in your hands, you lose a life.',
   speed_tap: `Tap the big button as many times as you can in ${wholeSeconds(SPEED_TAP_MS)} seconds. Fewest taps loses.`,
   card_higher_lower: '2 is low, Ace is high. Guess Higher or Lower on each flip. A matching rank is a push and still scores. Most points wins.',

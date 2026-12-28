@@ -366,9 +366,17 @@ export default function HostApp() {
             >
               Add Time
             </button>
-            <TriviaToggle
-              includeTrivia={Boolean(pub.includeTrivia)}
+            <LobbyToggle
+              on={Boolean(pub.includeTrivia)}
+              onLabel="Trivia: On"
+              offLabel="Trivia: Off"
               onToggle={(includeTrivia) => hostAuth && socket.emit('host:setIncludeTrivia', { ...hostAuth, includeTrivia })}
+            />
+            <LobbyToggle
+              on={pub.includeMassBrawl !== false}
+              onLabel="Mass Brawl: On"
+              offLabel="Mass Brawl: Off"
+              onToggle={(includeMassBrawl) => hostAuth && socket.emit('host:setIncludeMassBrawl', { ...hostAuth, includeMassBrawl })}
             />
             <BotCountControl
               botCount={pub.botCount}
@@ -600,28 +608,32 @@ function HostPlayerCard({
   );
 }
 
-function TriviaToggle({
-  includeTrivia,
+function LobbyToggle({
+  on,
+  onLabel,
+  offLabel,
   onToggle,
 }: {
-  includeTrivia: boolean;
-  onToggle: (includeTrivia: boolean) => void;
+  on: boolean;
+  onLabel: string;
+  offLabel: string;
+  onToggle: (next: boolean) => void;
 }) {
-  const label = includeTrivia ? 'Trivia: On' : 'Trivia: Off';
+  const label = on ? onLabel : offLabel;
   return (
-    <div className="trivia-toggle mt-2">
+    <div className="lobby-toggle mt-2">
       <button
         type="button"
         role="switch"
-        aria-checked={includeTrivia}
+        aria-checked={on}
         aria-label={label}
-        className={`trivia-switch ${includeTrivia ? 'is-on' : ''}`}
-        onClick={() => onToggle(!includeTrivia)}
+        className={`lobby-switch ${on ? 'is-on' : ''}`}
+        onClick={() => onToggle(!on)}
       >
-        <span className="trivia-switch-track" aria-hidden="true">
-          <span className="trivia-switch-thumb" />
+        <span className="lobby-switch-track" aria-hidden="true">
+          <span className="lobby-switch-thumb" />
         </span>
-        <span className="trivia-switch-label">{label}</span>
+        <span className="lobby-switch-label">{label}</span>
       </button>
     </div>
   );

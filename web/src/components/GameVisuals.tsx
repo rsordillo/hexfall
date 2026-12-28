@@ -226,7 +226,7 @@ export function HexStateLegend({ compact = false, showMoveStates = false }: { co
     { label: 'Iron', look: TILE_LOOK.iron! },
     { label: 'Out', look: { fill: '#d5d9e4', stroke: '#111111', ink: '#3a4154' } },
     { label: 'Falls this round', look: { fill: '#d5d9e4', stroke: '#E11D2E', strokeWidth: 2.8, crack: true }, wrapClass: 'hex-cracking' },
-    { label: 'Round-up', look: { fill: '#d8b4fe', stroke: '#111111', strokeWidth: 2.4 } },
+    { label: 'Mass Brawl', look: { fill: '#d8b4fe', stroke: '#111111', strokeWidth: 2.4 } },
   ];
   if (showMoveStates) {
     items.push(
@@ -504,7 +504,7 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
   if (kind === 'quick_draw') {
     return (
       <DiagramFrame label="Quick Draw diagram">
-        <svg viewBox="0 0 280 78" className="mx-auto h-auto w-full max-w-[280px]" role="img" aria-label="Wait then tap. Early tap adds one second.">
+        <svg viewBox="0 0 280 78" className="mx-auto h-auto w-full max-w-[280px]" role="img" aria-label="Wait then tap. Early tap is minus one and adds a two second delay.">
           <rect x="8" y="16" width="78" height="40" rx="10" fill="#ff8a8a" />
           <text x="47" y="41" textAnchor="middle" fontSize="14" fontWeight="800" fill="#6b0f0f" fontFamily={FONT}>WAIT</text>
           <path d="M94 36h28" stroke="#111111" strokeWidth="2.2" />
@@ -512,7 +512,7 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
           <rect x="134" y="16" width="78" height="40" rx="10" fill="#3ddc64" />
           <text x="173" y="41" textAnchor="middle" fontSize="14" fontWeight="800" fill="#053d14" fontFamily={FONT}>TAP!</text>
           <rect x="220" y="22" width="52" height="28" rx="8" fill="#ffc107" />
-          <text x="246" y="40" textAnchor="middle" fontSize="10" fontWeight="800" fill="#5c2200" fontFamily={FONT}>+1s</text>
+          <text x="246" y="40" textAnchor="middle" fontSize="10" fontWeight="800" fill="#5c2200" fontFamily={FONT}>-1/+2s</text>
         </svg>
       </DiagramFrame>
     );
@@ -1064,10 +1064,10 @@ export function LobbyAccuseInfographic() {
 
 export function LobbyRoundUpInfographic() {
   return (
-    <div className="lobby-howto-panel" aria-label="Round-up mystery boxes">
-      <p className="lobby-howto-caption text-center">Two Round-up boxes per match</p>
+    <div className="lobby-howto-panel" aria-label="Mass Brawl mystery boxes">
+      <p className="lobby-howto-caption text-center">Two Mass Brawl boxes per match</p>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#ede9fe', color: '#5b21b6' }}>Round-up</span>
+        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#d8b4fe', color: '#2e1065' }}>Mass Brawl</span>
         <span className="rounded-2xl px-4 py-2 text-body font-extrabold" style={{ background: '#ffc107', color: '#5c2200' }}>Empty hex, not centre</span>
       </div>
       <p className="lobby-howto-caption mt-4 text-center">Stepper sits out. Everyone else brawls at the centre.</p>
