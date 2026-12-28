@@ -1,4 +1,30 @@
-import type { MiniGameKind, Resources } from './types.ts';
+import type { MiniGameKind, ResourceKind, Resources } from './types.ts';
+
+export const RESOURCE_KINDS = ['wood', 'food', 'iron'] as const satisfies readonly ResourceKind[];
+
+export const RESOURCE_LABELS: Record<ResourceKind, string> = {
+  wood: 'Wood',
+  food: 'Food',
+  iron: 'Iron',
+};
+
+export const BANK_TRADE_GIVE = 3;
+
+export function isResourceKind(value: unknown): value is ResourceKind {
+  return value === 'wood' || value === 'food' || value === 'iron';
+}
+
+export function bankTradeGiveOptions(resources: Resources): ResourceKind[] {
+  return RESOURCE_KINDS.filter((kind) => resources[kind] >= BANK_TRADE_GIVE);
+}
+
+export function bankTradeDisabledReason(resources: Resources): string | null {
+  return bankTradeGiveOptions(resources).length > 0 ? null : `Need ${BANK_TRADE_GIVE} of one resource`;
+}
+
+export function bankTradeNeedMessage(give: ResourceKind): string {
+  return `Need ${BANK_TRADE_GIVE} ${RESOURCE_LABELS[give]}`;
+}
 
 export const CRAFT_COSTS = {
   shield: { wood: 2, food: 1, iron: 1 },

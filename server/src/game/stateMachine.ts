@@ -44,7 +44,16 @@ import {
   roundsSurvivedFor,
 } from '../../../shared/playerStats.ts';
 import { roundMs } from '../../../shared/ms.ts';
-import { canAfford, CRAFT_COSTS, craftNeedMessage, spendResources } from '../../../shared/gameRules.ts';
+import {
+  BANK_TRADE_GIVE,
+  RESOURCE_LABELS,
+  bankTradeNeedMessage,
+  canAfford,
+  CRAFT_COSTS,
+  craftNeedMessage,
+  isResourceKind,
+  spendResources,
+} from '../../../shared/gameRules.ts';
 import {
   crackingDropCount,
   currentActiveRing,
@@ -1377,6 +1386,28 @@ export class GameRoom {
       return;
     }
     throw new Error('Unknown item');
+  }
+
+  bankTrade(playerId: string, giveRaw: unknown, receiveRaw: unknown): void {
+    if (this.phase !== 'MOVEMENT') throw new Error('Bank trades are only allowed during Movement');
+    const player = this.requireLiving(playerId);
+    if (!isResourceKind(giveRaw)) throw new Error('Pick a valid resource to give');
+    if (!isResourceKind(receiveRaw)) throw new Error('Pick a valid resource to receive');
+    if (giveRaw === receiveRaw) throw new Error('Give and receive must be different resources');
+    if (player.resources[giveRaw] < BANK_TRADE_GIVE) throw new Error(bankTradeNeedMessage(giveRaw));
+    player.resources[giveRaw] -= BANK_TRADE_GIVE;
+    player.resources[receiveRaw] += 1;
+    if (player.doubleMoveArmed && !canAfford(player.resources, CRAFT_COSTS.doubleMove)) {
+      player.doubleMoveArmed = false;
+      if (player.pendingMove) {
+        const legal = legalMovesFor({ q: player.q, r: player.r }, this.map, 1);
+        if (!legal.some((hex) => sameHex(hex, player.pendingMove!))) player.pendingMove = null;
+      }
+    }
+    this.tradeNotices.push({
+      playerIds: [player.id],
+      message: `Traded ${BANK_TRADE_GIVE} ${RESOURCE_LABELS[giveRaw]} for 1 ${RESOURCE_LABELS[receiveRaw]}`,
+    });
   }
 
   usePower(playerId: string, item: PowerItem): void {
