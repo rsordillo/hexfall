@@ -225,6 +225,54 @@ describe('orchestral score engine', () => {
     expect(scoreEngine.snapshot().playing).toBe(true);
   });
 
+  it('applies Music slider changes during playback and crossfades', async () => {
+    installBrowserAudio();
+    soundEngine.configure('host');
+    soundEngine.setMuted(false);
+    soundEngine.setMusicVolume(1);
+    soundEngine.unlock();
+    scoreEngine.sync(selectScoreState(cueInput({ phase: 'MOVEMENT' })));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const explore = createdAudio().find((audio) => audio.src.includes('chest-of-adventure') && !audio.paused);
+    expect(explore).toBeTruthy();
+    expect(explore!.volume).toBeGreaterThan(0);
+    soundEngine.setMusicVolume(0);
+    expect(explore!.volume).toBe(0);
+    soundEngine.setMusicVolume(1);
+    expect(explore!.volume).toBeGreaterThan(0);
+
+    scoreEngine.sync(selectScoreState(cueInput({ phase: 'MINIGAMES_AND_BOXES', showdown: true })));
+    expect(scoreEngine.snapshot().fading).toBe(true);
+    soundEngine.setMusicVolume(0);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const finale = createdAudio().find((audio) => audio.src.includes('heroic-demise') && !audio.paused);
+    expect(finale).toBeTruthy();
+    expect(finale!.volume).toBe(0);
+    expect(scoreEngine.snapshot().fading).toBe(false);
+  });
+
+  it('clamps outgoing crossfade volumes after an interrupted Music change', async () => {
+    installBrowserAudio();
+    soundEngine.configure('host');
+    soundEngine.setMuted(false);
+    soundEngine.setMusicVolume(1);
+    soundEngine.unlock();
+    scoreEngine.sync(selectScoreState(cueInput({ phase: 'MOVEMENT' })));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    scoreEngine.sync(selectScoreState(cueInput({ phase: 'MINIGAMES_AND_BOXES', showdown: true })));
+    expect(scoreEngine.snapshot().fading).toBe(true);
+    soundEngine.setMusicVolume(0.1);
+    scoreEngine.sync(selectScoreState(cueInput({ phase: 'MINIGAMES_AND_BOXES' })));
+    expect(scoreEngine.snapshot().fading).toBe(true);
+    soundEngine.setMusicVolume(1);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const playing = createdAudio().filter((audio) => !audio.paused);
+    expect(playing.length).toBeGreaterThan(0);
+    expect(playing.every((audio) => audio.volume >= 0 && audio.volume <= 1)).toBe(true);
+    expect(scoreEngine.snapshot().fading).toBe(false);
+    expect(scoreEngine.snapshot().playing).toBe(true);
+  });
+
   it('silences immediately when muted mid-score and stays stopped until unmuted', () => {
     installBrowserAudio();
     soundEngine.configure('host');

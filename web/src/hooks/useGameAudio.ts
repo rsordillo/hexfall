@@ -90,6 +90,10 @@ function inferHostAccusation(
 export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinematicActive: boolean): {
   muted: boolean;
   toggleMute: () => void;
+  musicVolume: number;
+  sfxVolume: number;
+  setMusicVolume: (volume: number) => void;
+  setSfxVolume: (volume: number) => void;
   scoreCue: ScoreCue;
   scorePlaying: boolean;
 } {
@@ -98,6 +102,8 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
     gameSounds.configure('host');
     return gameSounds.isMuted();
   });
+  const [musicVolume, setMusicVolumeState] = useState(() => gameSounds.musicVolume());
+  const [sfxVolume, setSfxVolumeState] = useState(() => gameSounds.sfxVolume());
   const primed = useRef(false);
   const seenFeed = useRef(new Set<string>());
   const lastPhase = useRef<string | null>(null);
@@ -246,6 +252,8 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
 
   return {
     muted,
+    musicVolume,
+    sfxVolume,
     scoreCue: scoreState.cue,
     scorePlaying: scoreState.cue !== 'silence',
     toggleMute: () => {
@@ -257,6 +265,16 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
       }
       setMuted(next);
     },
+    setMusicVolume: (volume: number) => {
+      gameSounds.unlock();
+      gameSounds.setMusicVolume(volume);
+      setMusicVolumeState(gameSounds.musicVolume());
+    },
+    setSfxVolume: (volume: number) => {
+      gameSounds.unlock();
+      gameSounds.setSfxVolume(volume);
+      setSfxVolumeState(gameSounds.sfxVolume());
+    },
   };
 }
 
@@ -266,12 +284,18 @@ export function usePhoneGameAudio(
 ): {
   muted: boolean;
   toggleMute: () => void;
+  musicVolume: number;
+  sfxVolume: number;
+  setMusicVolume: (volume: number) => void;
+  setSfxVolume: (volume: number) => void;
 } {
   useAudioUnlock('phone');
   const [muted, setMuted] = useState(() => {
     gameSounds.configure('phone');
     return gameSounds.isMuted();
   });
+  const [musicVolume, setMusicVolumeState] = useState(() => gameSounds.musicVolume());
+  const [sfxVolume, setSfxVolumeState] = useState(() => gameSounds.sfxVolume());
   const primed = useRef(false);
   const seenFeed = useRef(new Set<string>());
   const lastPhase = useRef<string | null>(null);
@@ -399,11 +423,23 @@ export function usePhoneGameAudio(
 
   return {
     muted,
+    musicVolume,
+    sfxVolume,
     toggleMute: () => {
       gameSounds.unlock();
       const next = gameSounds.toggleMute();
       if (next) stopVictoryFanfare();
       setMuted(next);
+    },
+    setMusicVolume: (volume: number) => {
+      gameSounds.unlock();
+      gameSounds.setMusicVolume(volume);
+      setMusicVolumeState(gameSounds.musicVolume());
+    },
+    setSfxVolume: (volume: number) => {
+      gameSounds.unlock();
+      gameSounds.setSfxVolume(volume);
+      setSfxVolumeState(gameSounds.sfxVolume());
     },
   };
 }

@@ -39,12 +39,26 @@ export function installBrowserAudio(): void {
   class MockAudio implements MockAudioElement {
     src: string;
     loop = false;
-    volume = 1;
     paused = true;
     currentTime = 0;
     playbackRate = 1;
     preload = 'auto';
+    private currentVolume = 1;
     private listeners = new Map<string, Array<() => void>>();
+
+    get volume() {
+      return this.currentVolume;
+    }
+
+    set volume(value: number) {
+      if (!Number.isFinite(value) || value < 0 || value > 1) {
+        throw new DOMException(
+          `Failed to set the 'volume' property on 'HTMLMediaElement': The volume provided (${value}) is outside the range [0, 1].`,
+          'IndexSizeError',
+        );
+      }
+      this.currentVolume = value;
+    }
 
     constructor(src = '') {
       this.src = src;

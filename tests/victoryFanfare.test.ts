@@ -69,6 +69,23 @@ describe('victory fanfare', () => {
     expect(fanfare.length).toBeGreaterThan(0);
   });
 
+  it('follows the Music slider while the fanfare is playing', () => {
+    installBrowserAudio();
+    soundEngine.configure('host');
+    soundEngine.setMuted(false);
+    soundEngine.setMusicVolume(1);
+    soundEngine.unlock();
+    playVictoryFanfare();
+    const fanfare = createdAudio().find((audio) => audio.src === MUSIC_TRACKS.victory && !audio.paused);
+    expect(fanfare).toBeTruthy();
+    const start = fanfare!.volume;
+    expect(start).toBeGreaterThan(0);
+    soundEngine.setMusicVolume(0);
+    expect(fanfare!.volume).toBe(0);
+    soundEngine.setMusicVolume(0.5);
+    expect(fanfare!.volume).toBeCloseTo(start * 0.5);
+  });
+
   it('silences immediately when muted mid-fanfare', () => {
     installBrowserAudio();
     soundEngine.configure('host');

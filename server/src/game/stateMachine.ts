@@ -2242,9 +2242,9 @@ export class GameRoom {
     const hex = payload.hexTap;
     if (!Number.isInteger(hex) || hex! < 0 || hex! >= HEX_TAP_COUNT) throw new Error('Tap a hex');
     const elapsed = clamp(roundMs(payload.elapsedMs ?? now - game.startedAt), 0, game.durationMs + 500);
-    const beat = activeHexTapBeat(state.schedule, hex!, elapsed);
-    if (!beat) return;
     const tapped = state.tapped[player.id] ?? [];
+    const beat = activeHexTapBeat(state.schedule, hex!, elapsed, tapped);
+    if (!beat) return;
     if (tapped.includes(beat.id)) return;
     tapped.push(beat.id);
     state.tapped[player.id] = tapped;

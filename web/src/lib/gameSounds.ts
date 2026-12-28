@@ -37,6 +37,22 @@ export const gameSounds = {
     soundEngine.setMuted(muted);
   },
 
+  musicVolume(): number {
+    return soundEngine.musicLevel();
+  },
+
+  sfxVolume(): number {
+    return soundEngine.sfxLevel();
+  },
+
+  setMusicVolume(volume: number): void {
+    soundEngine.setMusicVolume(volume);
+  },
+
+  setSfxVolume(volume: number): void {
+    soundEngine.setSfxVolume(volume);
+  },
+
   toggleMute(): boolean {
     return soundEngine.toggleMute();
   },

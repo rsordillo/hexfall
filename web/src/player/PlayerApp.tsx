@@ -26,7 +26,7 @@ import RoundResultCard from '../components/RoundResultCard';
 import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
-import MuteButton from '../components/MuteButton';
+import AudioControls from '../components/AudioControls';
 import AudioCredits from '../components/AudioCredits';
 import TradeModal from '../components/TradeModal';
 import BankTrade from '../components/BankTrade';
@@ -81,7 +81,7 @@ export default function PlayerApp() {
   const handshakeAuth = useRef(false);
   const seated = useRef(false);
   const lastPendingMove = useRef<Axial | null>(null);
-  const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
+  const { muted, toggleMute, musicVolume, sfxVolume, setMusicVolume, setSfxVolume } = usePhoneGameAudio(sync?.public, sync?.private);
   const { items: floatItems, push: pushFloat } = useFloatQueue();
   const prevResources = useRef<{ wood: number; food: number; iron: number } | null>(null);
   const prevLives = useRef<number | null>(null);
@@ -479,7 +479,15 @@ export default function PlayerApp() {
               tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
             />
           )}
-          <MuteButton compact muted={muted} onToggle={toggleMute} />
+          <AudioControls
+            compact
+            muted={muted}
+            musicVolume={musicVolume}
+            sfxVolume={sfxVolume}
+            onToggleMute={toggleMute}
+            onMusicVolume={setMusicVolume}
+            onSfxVolume={setSfxVolume}
+          />
           <button
             type="button"
             aria-label="Stats"

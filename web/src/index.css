@@ -370,8 +370,15 @@ button, input {
   filter: drop-shadow(0 0 4px rgba(24, 24, 27, 0.45));
 }
 
+.hex-map-svg {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .hex-tappable {
   outline: none;
+  touch-action: manipulation;
 }
 
 .hex-tappable:hover .hex-face,
@@ -953,24 +960,22 @@ button, input {
 
 .hex-tap-slot {
   position: absolute;
-  width: 78px;
-  height: 86px;
+  width: min(96px, 28%);
+  height: min(104px, 30%);
   transform: translate(-50%, -50%);
 }
 
 .hex-tap-cell {
   display: flex;
-  height: 78px;
-  width: 70px;
-  margin: 4px auto 0;
+  height: 100%;
+  width: 100%;
+  margin: 0;
   align-items: center;
   justify-content: center;
   border: 0;
   padding: 0;
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-  background: #d5d9e4;
+  background: transparent;
   color: #3a4154;
-  opacity: 0.7;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -978,32 +983,56 @@ button, input {
   -webkit-tap-highlight-color: transparent;
 }
 
+.hex-tap-face {
+  display: flex;
+  height: min(78px, 100%);
+  width: min(70px, 92%);
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  background: #d5d9e4;
+  color: inherit;
+  opacity: 0.7;
+  pointer-events: none;
+  filter: drop-shadow(2px 2px 0 #111);
+}
+
+.hex-tap-face svg {
+  pointer-events: none;
+}
+
 .hex-tap-cell.is-gold {
-  background: #facc15;
   color: #5c2200;
+}
+
+.hex-tap-cell.is-gold .hex-tap-face {
+  background: #facc15;
   opacity: 1;
-  filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.95));
+  filter: drop-shadow(2px 2px 0 #111) drop-shadow(0 0 10px rgba(250, 204, 21, 0.95));
 }
 
 .hex-tap-cell.is-bomb {
-  background: #ef4444;
   color: #fff;
+}
+
+.hex-tap-cell.is-bomb .hex-tap-face {
+  background: #ef4444;
   opacity: 1;
 }
 
-.hex-tap-board.is-faster .hex-tap-cell.is-gold {
-  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 1));
+.hex-tap-board.is-faster .hex-tap-cell.is-gold .hex-tap-face {
+  filter: drop-shadow(2px 2px 0 #111) drop-shadow(0 0 12px rgba(250, 204, 21, 1));
 }
 
-.hex-tap-board.is-rapid .hex-tap-cell.is-gold {
-  filter: drop-shadow(0 0 14px rgba(249, 115, 22, 0.95));
+.hex-tap-board.is-rapid .hex-tap-cell.is-gold .hex-tap-face {
+  filter: drop-shadow(2px 2px 0 #111) drop-shadow(0 0 14px rgba(249, 115, 22, 0.95));
 }
 
-.hex-tap-cell.is-pop {
+.hex-tap-cell.is-pop .hex-tap-face {
   animation: hex-tap-pop var(--hex-tap-pop-ms, 0.42s) ease-out;
 }
 
-.hex-tap-cell.is-shake {
+.hex-tap-cell.is-shake .hex-tap-face {
   animation: hex-tap-shake var(--hex-tap-pop-ms, 0.42s) ease-out;
 }
 
@@ -1073,8 +1102,8 @@ button, input {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hex-tap-cell.is-pop,
-  .hex-tap-cell.is-shake,
+  .hex-tap-cell.is-pop .hex-tap-face,
+  .hex-tap-cell.is-shake .hex-tap-face,
   .hex-tap-pop,
   .hex-tap-timer-fill {
     animation: none;
@@ -1174,6 +1203,84 @@ button, input {
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+
+.audio-controls {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  z-index: 45;
+}
+
+.audio-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: min(18.5rem, calc(100vw - 1.5rem));
+  border-radius: 18px;
+  border: 3px solid #111;
+  background: #12141f;
+  color: #f8f1d8;
+  padding: 12px;
+  box-shadow: 6px 6px 0 #f5c518;
+}
+
+.audio-controls.is-compact .audio-panel {
+  position: fixed;
+  top: 7.25rem;
+  right: 0.75rem;
+  left: 0.75rem;
+  width: auto;
+}
+
+.audio-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.audio-panel .text-meta {
+  color: #f5c518;
+}
+
+.audio-panel .btn-ghost,
+.audio-panel .cinematic-btn {
+  background: #1c2030;
+  color: #f8f1d8;
+  border: 2px solid #f5c518;
+  padding: 8px 12px;
+}
+
+.audio-slider {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.audio-slider-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.audio-slider input[type='range'] {
+  width: 100%;
+  accent-color: #f5c518;
+  height: 28px;
+}
+
+.audio-controls.is-dark .audio-panel {
+  background: #09090b;
+  border-color: #f8f1d8;
+  box-shadow: 6px 6px 0 #ff4d6d;
 }
 
 .trade-dialog {

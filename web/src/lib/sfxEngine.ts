@@ -1,4 +1,4 @@
-import { PRELOAD_SFX, SFX_FILES, type SfxId } from './audioCatalog.js';
+import { PRELOAD_SFX, SFX_FILES, sfxGainForId, type SfxId } from './audioCatalog.js';
 import { createMedia, playMedia, soundEngine } from './soundEngine.js';
 
 export interface PlaySfxOptions {
@@ -10,6 +10,7 @@ export interface PlaySfxOptions {
 const playLog: SfxId[] = [];
 const templates = new Map<SfxId, HTMLAudioElement>();
 const active: HTMLAudioElement[] = [];
+const activeGain = new Map<HTMLAudioElement, number>();
 
 export function recordedSfx(): readonly SfxId[] {
   return playLog;
@@ -50,6 +51,7 @@ function halt(audio: HTMLAudioElement): void {
 
 export function stopAllSfx(): void {
   for (const audio of active.splice(0, active.length)) halt(audio);
+  activeGain.clear();
 }
 
 export function playSfx(id: SfxId, options: PlaySfxOptions = {}): void {
@@ -63,13 +65,15 @@ export function playSfx(id: SfxId, options: PlaySfxOptions = {}): void {
   } catch {
     node = createMedia(SFX_FILES[id]) ?? template;
   }
-  const gain = Math.max(0, Math.min(1, options.gain ?? 1));
-  node.volume = Math.max(0, Math.min(1, soundEngine.outputLevel() * gain));
+  const gain = Math.max(0, Math.min(1, (options.gain ?? 1) * sfxGainForId(id)));
+  node.volume = Math.max(0, Math.min(1, soundEngine.sfxOutputLevel() * gain));
   node.playbackRate = options.rate ?? 1;
   active.push(node);
+  activeGain.set(node, gain);
   const cleanup = () => {
     const index = active.indexOf(node);
     if (index >= 0) active.splice(index, 1);
+    activeGain.delete(node);
   };
   node.addEventListener('ended', cleanup);
   playMedia(node);
@@ -81,6 +85,13 @@ export function playSfx(id: SfxId, options: PlaySfxOptions = {}): void {
 
 soundEngine.onMuteChange((muted) => {
   if (muted) stopAllSfx();
+});
+
+soundEngine.onVolumeChange(() => {
+  for (const audio of active) {
+    const gain = activeGain.get(audio) ?? 1;
+    audio.volume = Math.max(0, Math.min(1, soundEngine.sfxOutputLevel() * gain));
+  }
 });
 
 export function resetSfxEngineForTests(): void {

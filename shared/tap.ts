@@ -79,6 +79,11 @@ export function reactionTapResult(
   return { falseStart: false, reactionMs: Math.max(0, roundMs(now - greenAt)) };
 }
 
+function latestBeat<T extends { startMs: number; endMs: number }>(beats: T[]): T | undefined {
+  if (beats.length === 0) return undefined;
+  return beats.reduce((best, beat) => (beat.startMs >= best.startMs ? beat : best));
+}
+
 export function hexTapBeatAt<T extends { hex: number; startMs: number; endMs: number }>(
   schedule: T[],
   hex: number,
@@ -86,10 +91,22 @@ export function hexTapBeatAt<T extends { hex: number; startMs: number; endMs: nu
   graceMs = HEX_TAP_HIT_GRACE_MS,
 ): T | undefined {
   const elapsed = roundMs(elapsedMs);
-  const active = schedule.find((beat) => beat.hex === hex && elapsed >= beat.startMs && elapsed <= beat.endMs);
-  if (active) return active;
+  const active = schedule.filter((beat) => beat.hex === hex && elapsed >= beat.startMs && elapsed <= beat.endMs);
+  const live = latestBeat(active);
+  if (live) return live;
   if (graceMs <= 0) return undefined;
-  return schedule.find((beat) => beat.hex === hex && elapsed > beat.endMs && elapsed <= beat.endMs + graceMs);
+  return latestBeat(schedule.filter((beat) => beat.hex === hex && elapsed > beat.endMs && elapsed <= beat.endMs + graceMs));
+}
+
+/** Match the beat the hex is showing: the newest live beat, never an older overlap. */
+export function hexTapLiveBeat<T extends { id: number; hex: number; startMs: number; endMs: number }>(
+  schedule: T[],
+  hex: number,
+  elapsedMs: number,
+  _tappedIds: Iterable<number> = [],
+  graceMs = HEX_TAP_HIT_GRACE_MS,
+): T | undefined {
+  return hexTapBeatAt(schedule, hex, elapsedMs, graceMs);
 }
 
 export function speedTapAccepts(locked: boolean, now: number, endsAt: number): boolean {
