@@ -115,6 +115,19 @@ export function pendingQuickDrawScore(serverTaps: number, pending: PendingQuickD
   return serverTaps - pending.penalties + pending.scores;
 }
 
+export const QUICK_DRAW_CLIENT_PENALTY_MS = 2000;
+
+/** Apply the false-start lockout locally before the server snapshot arrives. */
+export function quickDrawEffectiveUnlockAt(
+  goAt: number,
+  serverUnlockAt: number,
+  localFalseStart: boolean,
+  penaltyMs = QUICK_DRAW_CLIENT_PENALTY_MS,
+): number {
+  if (serverUnlockAt > goAt) return serverUnlockAt;
+  return localFalseStart ? goAt + penaltyMs : serverUnlockAt;
+}
+
 export function hexTapPlayElapsed(durationMs: number, remainingMs: number): number {
   return Math.max(0, roundMs(durationMs - remainingMs));
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, MiniGameKind, PlayerPrompt, PublicPlayer } from '@shared/types';
 import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { roundMs } from '@shared/ms';
-import { HEX_TAP_SOLO_PASS, pendingQuickDrawScore, reactionTapResult, reconcilePendingQuickDrawTaps, speedTapAccepts } from '@shared/tap';
+import { HEX_TAP_SOLO_PASS, pendingQuickDrawScore, quickDrawEffectiveUnlockAt, reactionTapResult, reconcilePendingQuickDrawTaps, speedTapAccepts } from '@shared/tap';
 import { socket } from '../lib/socket';
 import { formatBlindTarget } from '@shared/blindClock';
 import { gameSounds } from '../lib/gameSounds';
@@ -1265,6 +1265,7 @@ function QuickDrawGame({
   const pendingTaps = useRef({ penalties: 0, scores: 0 });
   const ackedTaps = useRef(game.taps);
   const ackedPenalties = useRef(game.penaltyCount);
+  const localFalseStart = useRef(game.penaltyCount > 0);
   const scoreGameId = useRef(gameId);
   const goCued = useRef(false);
   const done = useRef(false);
@@ -1281,9 +1282,11 @@ function QuickDrawGame({
       pendingTaps.current = { penalties: 0, scores: 0 };
       ackedTaps.current = game.taps;
       ackedPenalties.current = game.penaltyCount;
+      localFalseStart.current = game.penaltyCount > 0;
       setTaps(game.taps);
       return;
     }
+    if (game.penaltyCount > 0) localFalseStart.current = true;
     if (game.locked || game.phase === 'done') {
       pendingTaps.current = { penalties: 0, scores: 0 };
       ackedTaps.current = game.taps;
@@ -1311,9 +1314,14 @@ function QuickDrawGame({
   const serverTime = now - clock.offset;
   const waiting = serverTime < game.goAt;
   const over = game.locked || game.phase === 'done' || serverTime >= game.endsAt;
-  const penalized = !waiting && !over && serverTime < game.unlockAt;
+  const unlockAt = quickDrawEffectiveUnlockAt(
+    game.goAt,
+    game.unlockAt,
+    localFalseStart.current || pendingTaps.current.penalties > 0 || game.penaltyCount > 0,
+  );
+  const penalized = !waiting && !over && serverTime < unlockAt;
   const remain = Math.max(0, game.endsAt - serverTime);
-  const penaltyRemain = Math.max(0, game.unlockAt - serverTime);
+  const penaltyRemain = Math.max(0, unlockAt - serverTime);
 
   useEffect(() => {
     if (goCued.current || waiting || over) return;
@@ -1339,12 +1347,18 @@ function QuickDrawGame({
     if (game.locked || at >= game.endsAt) return;
     if (at < game.goAt) {
       flashPenalty();
+      localFalseStart.current = true;
       pendingTaps.current = { ...pendingTaps.current, penalties: pendingTaps.current.penalties + 1 };
       setTaps((value) => value - 1);
       socket.emit('player:minigame', { gameId, quickDrawTap: true, falseStart: true });
       return;
     }
-    if (at < game.unlockAt) {
+    const tapUnlockAt = quickDrawEffectiveUnlockAt(
+      game.goAt,
+      game.unlockAt,
+      localFalseStart.current || pendingTaps.current.penalties > 0 || game.penaltyCount > 0,
+    );
+    if (at < tapUnlockAt) {
       flashPenalty();
       socket.emit('player:minigame', { gameId, quickDrawTap: true });
       return;
