@@ -40,7 +40,6 @@ import { gameSounds } from '../lib/gameSounds';
 import {
   AccuseStakeStrip,
   CraftCost,
-  DuelStakeStrip,
   PhoneAttentionBanner,
   RolePoisonDiagram,
   RoundLoopDiagram,
@@ -639,25 +638,8 @@ export default function PlayerApp() {
             <RolePoisonDiagram role={priv.role} />
           </div>
           <p className="text-body mt-3">{prompt.message}</p>
-          {priv.role === 'MURDERER' ? (
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
-              <li>Share a hex with someone to poison them.</li>
-              <li>The strike stays secret now. It is announced and lands next round.</li>
-              <li>You cannot poison a player with 1 life left.</li>
-              <li>Stay quiet. Survivors can Accuse once.</li>
-              {pub.playerCount >= 8 && <li>At 4 lives you can Recruit one Survivor, once.</li>}
-            </ul>
-          ) : pub.hasMurderer ? (
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
-              <li>One player is secretly the Murderer.</li>
-              <li>They poison people they share a hex with.</li>
-              <li>Watch the Clues log and use Accuse.</li>
-            </ul>
-          ) : (
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-body">
-              <li>There is no Murderer this match.</li>
-              <li>Last player standing wins.</li>
-            </ul>
+          {priv.role === 'MURDERER' && pub.playerCount >= 8 && (
+            <p className="text-body mt-2">At 4 lives you can Recruit one Survivor, once.</p>
           )}
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Got it" readyLabel="Ready — watch the host screen" />
         </Card>
@@ -711,9 +693,11 @@ export default function PlayerApp() {
 
       {prompt.type === 'duel_request' && (
         <Card title="Challenge a Duel">
-          <EncounterBanner kind="duel" count={1} />
-          <DuelStakeStrip challengeLabel="Challenge" skipLabel="Skip" />
-          <p className="text-body mb-3">You are alone. Request a duel with another player, or skip.</p>
+          <p className="text-body mb-3">
+            {(prompt.duelTargets ?? []).length > 0
+              ? 'Challenge another lone player, or skip.'
+              : 'No one left to challenge.'}
+          </p>
           <div className="space-y-2">
             {(prompt.duelTargets ?? []).map((target) => (
               <button
@@ -733,9 +717,7 @@ export default function PlayerApp() {
 
       {prompt.type === 'duel_challenge' && (
         <Card title="Duel Challenge">
-          <EncounterBanner kind="duel" count={1} />
-          <DuelStakeStrip challengeLabel="Accept" skipLabel="Decline" />
-          <p className="text-body mb-3">{prompt.message}</p>
+          <p className="text-body mb-3">{prompt.message}. Loser drops a life.</p>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn btn-primary" onClick={() => socket.emit('player:duelRespond', { accept: true })}>
               Accept

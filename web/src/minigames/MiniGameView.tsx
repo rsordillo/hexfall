@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, MiniGameKind, PlayerPrompt, PublicPlayer } from '@shared/types';
-import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
+import { GAME_RULES, GAME_TITLES, speedTieBreakNote } from '@shared/gameRules';
 import { roundMs } from '@shared/ms';
 import { HEX_TAP_SOLO_PASS, reactionTapResult, speedTapAccepts } from '@shared/tap';
 import { socket } from '../lib/socket';
@@ -46,7 +46,20 @@ function AnswerFeedbackCard({ feedback }: { feedback: AnswerFeedback }) {
   );
 }
 
-export default function MiniGameView({ prompt, serverNow, players = [] }: { prompt: PlayerPrompt; serverNow: number; players?: PublicPlayer[] }) {
+export default function MiniGameView(props: { prompt: PlayerPrompt; serverNow: number; players?: PublicPlayer[] }) {
+  const game = props.prompt.miniGame;
+  const note = game?.speedNote ?? (game ? speedTieBreakNote(game.kind, game.mode) : null);
+  const view = <MiniGamePlay {...props} />;
+  if (!note || !game || props.serverNow < game.playStartsAt) return view;
+  return (
+    <div className="space-y-2">
+      <p className="text-meta px-1" data-speed-tiebreak="true" style={{ textTransform: 'none', letterSpacing: 0 }}>{note}</p>
+      {view}
+    </div>
+  );
+}
+
+function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPrompt; serverNow: number; players?: PublicPlayer[] }) {
   const game = prompt.miniGame;
   const feedback = game?.answerFeedback;
   const [holdFeedback, setHoldFeedback] = useState(Boolean(feedback));
@@ -106,6 +119,7 @@ export default function MiniGameView({ prompt, serverNow, players = [] }: { prom
         rule={game.rules || GAME_RULES[game.kind]}
         kind={game.kind}
         seconds={seconds}
+        speedNote={game.speedNote ?? speedTieBreakNote(game.kind, game.mode)}
         onStart={() => {
           sessionStorage.setItem(startKey, '1');
           setReady(true);
@@ -316,12 +330,14 @@ function StartGate({
   rule,
   kind,
   seconds,
+  speedNote,
   onStart,
 }: {
   title: string;
   rule: string;
   kind?: MiniGameKind;
   seconds?: number;
+  speedNote?: string | null;
   onStart: () => void;
 }) {
   return (
@@ -332,6 +348,7 @@ function StartGate({
       </div>
       {kind && <MinigameDiagram kind={kind} />}
       <GameRule text={rule} />
+      {speedNote && <p className="text-meta" data-speed-tiebreak="true" style={{ textTransform: 'none', letterSpacing: 0 }}>{speedNote}</p>}
       <button type="button" className="btn btn-primary tap-target w-full py-4" {...tapPressHandlers(onStart)}>
         Tap to Start
       </button>

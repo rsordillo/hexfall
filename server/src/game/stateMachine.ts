@@ -125,7 +125,7 @@ import {
 } from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, hotPotatoPassReadyAt, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
 import { SPEED_TAP_MS, speedTapScore } from './speedTap.ts';
-import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS } from '../../../shared/gameRules.ts';
+import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS, speedTieBreakNote } from '../../../shared/gameRules.ts';
 import {
   applyTicTacToeMove,
   chooseTicTacToeMove,
@@ -1668,6 +1668,8 @@ export class GameRoom {
     if (!pending) throw new Error('No duel challenge right now');
     pending.status = accept ? 'accepted' : 'declined';
     player.duelResponded = true;
+    player.duelTargetId = null;
+    player.duelSkipped = false;
     if (!accept) {
       const challenger = this.playerById(pending.fromId);
       if (challenger) {
@@ -2345,8 +2347,10 @@ export class GameRoom {
     const allReady = game.playerIds.every((id) => game.ready[id] || this.playerById(id)?.isBot);
     if (!force && now < game.readyEndsAt && !allReady) return;
     const lineupUntil = this.contestLineupUntil(game);
-    if (now < lineupUntil) return;
-    const startAt = Math.min(Math.max(now, game.startedAt, lineupUntil), game.readyEndsAt);
+    if (now < lineupUntil && !allReady) return;
+    const startAt = allReady
+      ? Math.max(now, game.startedAt)
+      : Math.min(Math.max(now, game.startedAt, lineupUntil), game.readyEndsAt);
     game.playStarted = true;
     game.playStartsAt = startAt;
     if (game.ticTacToe) game.ticTacToe.turnEndsAt = startAt + this.turnMs();
@@ -3050,6 +3054,7 @@ export class GameRoom {
         readyEndsAt: g.readyEndsAt,
         readyCount: g.playerIds.filter((id) => g.ready[id] || this.playerById(id)?.isBot).length,
         lineupUntil: this.contestLineupUntil(g),
+        speedNote: speedTieBreakNote(g.kind, g.mode),
         ticTacToe: g.ticTacToe
           ? {
               board: g.ticTacToe.board,
@@ -3763,13 +3768,17 @@ export class GameRoom {
       (game.kind === 'hex_tap' && game.mode === '1v1' && Boolean(game.hexTap?.draw)) ||
       (clash === null && game.mode === '1v1' && eligible.length === 2 && tied && !bothLose && !duelWinnerId && !this.showdown);
     const showdownTieBreak = this.showdown && clash === null && game.mode === '1v1' && eligible.length === 2 && tied && !drawn && !bothLose && !duelWinnerId;
+    const brawlContest = clash === null && (game.mode === 'brawl' || game.mode === 'ffa');
+    const brawlLosers = brawlContest
+      ? this.brawlContestLosers(game, eligible, compare, noShow, last)
+      : null;
     const losers = clash !== null
       ? eligible.slice(Math.ceil(eligible.length / 2))
       : bothLose ? eligible
         : drawn ? []
           : duelWinnerId ? eligible.filter((p) => p.id !== duelWinnerId)
             : showdownTieBreak ? [eligible[1]!]
-              : game.mode === 'solo' || eligible.length < 2 || bottom.length !== 1 ? [] : bottom;
+              : brawlLosers ?? (game.mode === 'solo' || eligible.length < 2 || bottom.length !== 1 ? [] : bottom);
     const solo = game.mode === 'solo' ? ranked[0] : undefined;
     const passed = solo ? this.soloPassed(game, solo) : false;
 
@@ -3782,7 +3791,7 @@ export class GameRoom {
         } else {
           feed.push(this.event('info', 'Draw! Both survive'));
         }
-      } else if (tied && !bothLose && !duelWinnerId && !showdownTieBreak) {
+      } else if (tied && losers.length === 0 && !bothLose && !duelWinnerId && !showdownTieBreak) {
         feed.push(this.event('info', 'The contest ended in a tie.'));
       }
       const shielded: Record<string, boolean> = {};
@@ -3912,6 +3921,11 @@ export class GameRoom {
   private maybeAdvance(now: number): void {
     if (this.phase === 'LOBBY' || this.phase === 'GAME_OVER') return;
     if (!this.allInputsIn(now)) return;
+    if (this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY') {
+      this.presentationSkippedFor = this.phaseStartedAt;
+      this.advancePhase(now);
+      return;
+    }
     const earliest = this.presentationEndsAt();
     if (now >= earliest) {
       this.advancePhase(now);
@@ -4461,10 +4475,21 @@ export class GameRoom {
       }
       if (this.isSolo(player) && !this.isSuddenDeath() && !this.showdown) {
         if (player.duelSkipped) return { type: 'wait', message: 'Waiting' };
+        if (player.duelTargetId) {
+          return { type: 'wait', message: 'Waiting for a duel answer' };
+        }
+        const duelTargets = this.duelRequestTargets(player).map((p) => ({ id: p.id, name: p.name }));
+        if (duelTargets.length === 0) {
+          return {
+            type: 'duel_request',
+            message: 'No one left to challenge',
+            duelTargets,
+          };
+        }
         return {
           type: 'duel_request',
-          message: player.duelTargetId ? 'Waiting for a duel answer' : 'Challenge another player or skip',
-          duelTargets: this.duelRequestTargets(player).map((p) => ({ id: p.id, name: p.name })),
+          message: 'Challenge another player or skip',
+          duelTargets,
         };
       }
       return { type: 'wait', message: 'Waiting' };
@@ -4760,6 +4785,7 @@ export class GameRoom {
           playStartsAt: game.playStartsAt,
           rules: GAME_RULES[game.kind],
           title: GAME_TITLES[game.kind],
+          speedNote: speedTieBreakNote(game.kind, game.mode),
         },
       };
     }
@@ -5244,6 +5270,52 @@ export class GameRoom {
     if (payload.falseStart) return -1;
     const reaction = clamp(roundMs(payload.reactionMs ?? 5000), 0, 10_000);
     return 10000 - reaction;
+  }
+
+  private isCorrectnessMiniGame(kind: MiniGameSession['kind']): boolean {
+    return kind === 'trivia' || kind === 'memory' || kind === 'math' || kind === 'higher_lower' || kind === 'reaction';
+  }
+
+  private contestAnsweredCorrectly(game: MiniGameSession, player: InternalPlayer): boolean {
+    if (game.noShows?.includes(player.id)) return false;
+    if (game.kind === 'trivia') {
+      return game.triviaQuestions.length > 0 && (game.triviaCorrect[player.id] ?? 0) >= game.triviaQuestions.length;
+    }
+    if (game.kind === 'memory') {
+      const sequence = game.memorySequences[player.id] ?? game.memorySequence;
+      return sequence.length > 0 && (game.memoryCorrect[player.id] ?? 0) >= sequence.length;
+    }
+    if (game.kind === 'math') {
+      return game.mathQuestions.length > 0 && (game.mathCorrect[player.id] ?? 0) >= game.mathQuestions.length;
+    }
+    if (game.kind === 'higher_lower') {
+      return game.higherLowerQuestions.length > 0 && (game.higherLowerCorrect[player.id] ?? 0) >= game.higherLowerQuestions.length;
+    }
+    if (game.kind === 'reaction') return (game.results[player.id] ?? -1) !== -1;
+    return true;
+  }
+
+  private brawlContestLosers(
+    game: MiniGameSession,
+    eligible: InternalPlayer[],
+    compare: (a: string, b: string) => number,
+    noShow: (id: string) => boolean,
+    last: InternalPlayer | undefined,
+  ): InternalPlayer[] {
+    if (eligible.length < 2) return [];
+    if (game.kind === 'hot_potato') {
+      const loserId = game.hotPotato?.loserId;
+      return loserId ? eligible.filter((player) => player.id === loserId) : [];
+    }
+    if (this.isCorrectnessMiniGame(game.kind)) {
+      const wrong = eligible.filter((player) => noShow(player.id) || !this.contestAnsweredCorrectly(game, player));
+      if (wrong.length > 0) return wrong;
+      if (!last) return [];
+      const slowest = eligible.filter((player) => compare(last.id, player.id) === 0);
+      return slowest.length === eligible.length ? [] : slowest;
+    }
+    const bottom = last ? eligible.filter((player) => compare(last.id, player.id) === 0) : [];
+    return bottom.length === 1 ? bottom : [];
   }
 
   private soloPassed(game: MiniGameSession, player: InternalPlayer): boolean {

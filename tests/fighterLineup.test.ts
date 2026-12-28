@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
-import { FIGHTER_LINEUP_MS } from '../shared/presentation.ts';
 import { contestLineupPending, contestWaiting, hostCenterStage } from '../web/src/host/hostStage.ts';
 import { readyAll, skipSolos, stayAll } from './helpers.ts';
 
@@ -45,7 +44,7 @@ function startHexBrawl(room: GameRoom) {
 }
 
 describe('pre-fight fighter lineup', () => {
-  it('holds a Duel for the lineup beat even if both fighters tap immediately', () => {
+  it('starts a Duel as soon as both fighters tap, without waiting out the ready ticker', () => {
     const room = pacedRoom(2, 21);
     const game = startPairDuel(room);
     expect(game.mode).toBe('1v1');
@@ -57,15 +56,12 @@ describe('pre-fight fighter lineup', () => {
     expect(contestWaiting(waiting.miniGames[0]!)).toBe(true);
     expect(contestLineupPending(waiting)).toBe(true);
     expect(hostCenterStage(waiting)).toBe('lineup');
-    for (const id of game.playerIds) room.tapToStart(id, game.id, startedAt + 50);
+    room.tapToStart(game.playerIds[0]!, game.id, startedAt + 50);
     expect(game.playStarted).toBe(false);
-    expect(() => room.submitMinigame(game.playerIds[0]!, { gameId: game.id, precisionPos: 0.5 }, startedAt + 80)).toThrow();
-    room.tick(startedAt + FIGHTER_LINEUP_MS - 1);
-    expect(game.playStarted).toBe(false);
-    room.tick(startedAt + FIGHTER_LINEUP_MS);
+    room.tapToStart(game.playerIds[1]!, game.id, startedAt + 60);
     expect(game.playStarted).toBe(true);
-    expect(game.playStartsAt).toBe(startedAt + FIGHTER_LINEUP_MS);
-    const live = room.toPublicState(startedAt + FIGHTER_LINEUP_MS);
+    expect(game.playStartsAt).toBe(startedAt + 60);
+    const live = room.toPublicState(startedAt + 60);
     expect(live.miniGames[0]?.playStarted).toBe(true);
     expect(hostCenterStage(live)).toBe('fights');
   });
@@ -84,16 +80,12 @@ describe('pre-fight fighter lineup', () => {
     expect(new Set(names).size).toBe(12);
   });
 
-  it('lets bot contests wait through the same lineup window', () => {
+  it('starts a bot contest immediately because every seat is already ready', () => {
     const room = pacedRoom(3, 55);
     for (const player of room.players) player.isBot = true;
     const game = startHexBrawl(room);
     expect(game.playerIds.every((id) => game.ready[id])).toBe(true);
     room.tick(game.startedAt + 200);
-    expect(game.playStarted).toBe(false);
-    room.actBots(game.startedAt + 200);
-    expect(game.submitted[game.playerIds[0]!]).toBeFalsy();
-    room.tick(game.startedAt + FIGHTER_LINEUP_MS);
     expect(game.playStarted).toBe(true);
   });
 

@@ -33,7 +33,7 @@ const STEPS = [
   },
   {
     title: 'Face Others',
-    sentence: 'Two players on a hex play a Duel. Three or more play a Brawl. The loser, or the sole last-place player, loses a life.',
+    sentence: 'Two players on a hex play a Duel. Three or more play a Brawl. Wrong answers all lose a life. If everyone is right, the slowest lock-in still loses.',
     art: (
       <div className="flex items-center justify-center gap-2">
         <span className="rounded-2xl px-3 py-2 text-body" style={{ background: '#bbf7d0', color: '#166534' }}>2 Duel</span>
