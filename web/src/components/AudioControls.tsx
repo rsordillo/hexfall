@@ -25,6 +25,7 @@ export default function AudioControls({
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const musicPct = volumePct(musicVolume);
   const sfxPct = volumePct(sfxVolume);
@@ -39,6 +40,7 @@ export default function AudioControls({
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
+      triggerRef.current?.focus();
     };
     window.addEventListener('pointerdown', onPointer);
     window.addEventListener('keydown', onKey, true);
@@ -55,6 +57,7 @@ export default function AudioControls({
       data-audio-controls="true"
     >
       <button
+        ref={triggerRef}
         type="button"
         className={compact ? 'phone-utility-btn px-2 text-meta' : tone === 'dark' ? 'btn cinematic-btn' : 'btn btn-ghost'}
         aria-expanded={open}

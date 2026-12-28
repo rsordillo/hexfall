@@ -1,12 +1,17 @@
-import { MUSIC_TRACKS } from '../lib/audioCatalog';
-import { playSfx } from '../lib/sfxEngine';
-import { createMedia, playMedia, soundEngine } from '../lib/soundEngine';
+import { MUSIC_TRACKS } from '../lib/audioCatalog.js';
+import { playSfx } from '../lib/sfxEngine.js';
+import { createMedia, playMedia, soundEngine } from '../lib/soundEngine.js';
 
 const FADE_OUT_SEC = 3.1;
 
 class CinematicAudio {
   private bed: HTMLAudioElement | null = null;
   private fadeTimer: number | null = null;
+  private fadeOutTimer: number | null = null;
+  private fadeOutAudio: HTMLAudioElement | null = null;
+  private fadeOutBase = 0.4;
+  private fadeOutStarted = 0;
+  private fadeOutDuration = 0;
   private playing: 'cast' | 'fallen' | null = null;
 
   isMuted(): boolean {
@@ -52,9 +57,9 @@ class CinematicAudio {
   }
 
   applyMusicVolume(): void {
+    this.applyFadeOutVolume();
     if (!this.bed || !this.playing) return;
-    const base = this.playing === 'cast' ? 0.4 : 0.36;
-    const target = Math.max(0, Math.min(1, base * soundEngine.intensity() * soundEngine.musicLevel()));
+    const target = this.bedTarget(this.playing);
     if (this.fadeTimer != null) {
       this.fadeTo(this.bed, target, 0.12);
       return;
@@ -63,13 +68,14 @@ class CinematicAudio {
   }
 
   stop(): void {
+    const base = this.playing === 'fallen' ? 0.36 : 0.4;
     this.playing = null;
-    this.fadeOut(FADE_OUT_SEC);
+    this.fadeOut(FADE_OUT_SEC, base);
   }
 
   private startBed(kind: 'cast' | 'fallen', src: string, volume: number): void {
     this.unlock();
-    this.fadeOut(0.12);
+    this.fadeOut(0.12, this.playing === 'fallen' ? 0.36 : 0.4);
     if (soundEngine.isMuted()) return;
     const audio = createMedia(src);
     if (!audio) return;
@@ -79,6 +85,11 @@ class CinematicAudio {
     this.playing = kind;
     playMedia(audio);
     this.fadeTo(audio, volume * soundEngine.intensity() * soundEngine.musicLevel(), 0.7);
+  }
+
+  private bedTarget(kind: 'cast' | 'fallen'): number {
+    const base = kind === 'cast' ? 0.4 : 0.36;
+    return Math.max(0, Math.min(1, base * soundEngine.intensity() * soundEngine.musicLevel()));
   }
 
   private fadeTo(audio: HTMLAudioElement, target: number, seconds: number): void {
@@ -100,37 +111,51 @@ class CinematicAudio {
     step();
   }
 
-  private fadeOut(seconds: number): void {
+  private fadeOut(seconds: number, base: number): void {
     const audio = this.bed;
     this.bed = null;
     if (!audio) return;
     this.clearFade();
+    this.clearFadeOut();
+    this.fadeOutAudio = audio;
+    this.fadeOutBase = base;
     if (typeof window === 'undefined' || seconds <= 0.02) {
-      try {
-        audio.pause();
-      } catch {
-        // Ignore.
-      }
+      this.haltFadeOut();
       return;
     }
-    const start = audio.volume;
-    const started = Date.now();
-    const duration = Math.max(40, seconds * 1000);
+    this.fadeOutStarted = Date.now();
+    this.fadeOutDuration = Math.max(40, seconds * 1000);
     const step = () => {
-      const t = Math.min(1, (Date.now() - started) / duration);
-      audio.volume = start * (1 - t);
+      if (this.fadeOutAudio !== audio) return;
+      const t = Math.min(1, (Date.now() - this.fadeOutStarted) / this.fadeOutDuration);
+      this.applyFadeOutVolume();
       if (t < 1) {
-        this.fadeTimer = window.setTimeout(step, 40);
+        this.fadeOutTimer = window.setTimeout(step, 40);
         return;
       }
-      try {
-        audio.pause();
-      } catch {
-        // Ignore.
-      }
-      this.fadeTimer = null;
+      this.haltFadeOut();
     };
     step();
+  }
+
+  private applyFadeOutVolume(): void {
+    const audio = this.fadeOutAudio;
+    if (!audio || this.fadeOutDuration <= 0) return;
+    const t = Math.min(1, (Date.now() - this.fadeOutStarted) / this.fadeOutDuration);
+    const live = Math.max(0, Math.min(1, this.fadeOutBase * soundEngine.intensity() * soundEngine.musicLevel()));
+    audio.volume = live * (1 - t);
+  }
+
+  private haltFadeOut(): void {
+    const audio = this.fadeOutAudio;
+    this.fadeOutAudio = null;
+    this.clearFadeOut();
+    if (!audio) return;
+    try {
+      audio.pause();
+    } catch {
+      // Ignore.
+    }
   }
 
   private clearFade(): void {
@@ -138,6 +163,13 @@ class CinematicAudio {
       window.clearTimeout(this.fadeTimer);
     }
     this.fadeTimer = null;
+  }
+
+  private clearFadeOut(): void {
+    if (this.fadeOutTimer != null && typeof window !== 'undefined') {
+      window.clearTimeout(this.fadeOutTimer);
+    }
+    this.fadeOutTimer = null;
   }
 }
 

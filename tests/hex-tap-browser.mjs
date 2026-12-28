@@ -136,6 +136,7 @@ try {
   await setRange(host, 'Music volume', 40);
   await setRange(host, 'Sound FX volume', 25);
   await host.keyboard.press('Escape');
+  assert.equal(await host.getByRole('button', { name: 'Audio settings', exact: true }).evaluate((el) => el === document.activeElement), true);
 
   const alex = await joinPhone(target, liveCode, 'Alex');
   await joinPhone(target, liveCode, 'Blair');
