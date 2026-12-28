@@ -12,6 +12,7 @@ import {
 } from '@shared/tap';
 import { BombIcon, StarIcon } from '../components/Icons';
 import { socket } from '../lib/socket';
+import { gameSounds } from '../lib/gameSounds';
 import { tapPressHandlers } from './tapPress';
 import { MinigameDiagram } from '../components/GameVisuals';
 
@@ -167,6 +168,8 @@ export default function HexTapGame({
     const beat = hexTapBeatAt(game.schedule, hex, now);
     if (!beat || tapped.current.has(beat.id)) return;
     tapped.current.add(beat.id);
+    if (beat.kind === 'gold') gameSounds.quickDrawTap();
+    else gameSounds.quickDrawPenalty();
     setScore((value) => value + (beat.kind === 'gold' ? 1 : -1));
     setFeedback({ hex, kind: beat.kind, id: beat.id });
     window.setTimeout(() => setFeedback((current) => (current?.id === beat.id ? null : current)), hexTapFeedbackMs(now));

@@ -27,6 +27,7 @@ import FeedCard from '../components/FeedCard';
 import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
 import MuteButton from '../components/MuteButton';
+import AudioCredits from '../components/AudioCredits';
 import TradeModal from '../components/TradeModal';
 import PlayerStatsModal from '../components/PlayerStatsModal';
 import {
@@ -620,6 +621,7 @@ export default function PlayerApp() {
             ))}
           </ul>
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready" />
+          <AudioCredits compact />
         </Card>
       )}
 
@@ -837,9 +839,18 @@ export default function PlayerApp() {
             setTradeOpen(false);
             setError(null);
           }}
-          onOffer={(toPlayerIds, offer, request) => socket.emit('player:tradeOffer', { toPlayerIds, offer, request })}
-          onRespond={(offerId, action) => socket.emit('player:tradeRespond', { offerId, action })}
-          onCancel={(offerId) => socket.emit('player:tradeCancel', { offerId })}
+          onOffer={(toPlayerIds, offer, request) => {
+            gameSounds.trade();
+            socket.emit('player:tradeOffer', { toPlayerIds, offer, request });
+          }}
+          onRespond={(offerId, action) => {
+            gameSounds.trade();
+            socket.emit('player:tradeRespond', { offerId, action });
+          }}
+          onCancel={(offerId) => {
+            gameSounds.ui();
+            socket.emit('player:tradeCancel', { offerId });
+          }}
         />
       )}
 
@@ -888,6 +899,7 @@ function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others'
       <button
         disabled={ready || pending}
         onClick={() => {
+          gameSounds.ready();
           setPending(true);
           socket.emit('player:ready');
         }}

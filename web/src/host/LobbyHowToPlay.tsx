@@ -7,6 +7,7 @@ import {
   LobbyRoundLoopInfographic,
   LobbyRoundUpInfographic,
 } from '../components/GameVisuals';
+import AudioCredits from '../components/AudioCredits';
 
 const CARDS = [
   { id: 'round', tab: 'Round', title: 'Each round', Panel: LobbyRoundLoopInfographic },
@@ -94,6 +95,7 @@ export default function LobbyHowToPlay() {
           />
         ))}
       </div>
+      <AudioCredits />
     </section>
   );
 }

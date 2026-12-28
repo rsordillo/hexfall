@@ -1235,6 +1235,8 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
     done.current = true;
     setLocked(true);
     const result = reactionTapResult(greenAt.current, performance.now());
+    if (result.falseStart) gameSounds.quickDrawPenalty();
+    else gameSounds.quickDrawTap();
     socket.emit('player:minigame', { gameId, falseStart: result.falseStart, reactionMs: result.reactionMs });
   };
 
@@ -1337,6 +1339,7 @@ function QuickDrawGame({
     }
     if (at < game.unlockAt) return;
     setTaps((value) => value + 1);
+    gameSounds.quickDrawTap();
     socket.emit('player:minigame', { gameId, quickDrawTap: true });
   };
 
@@ -1489,6 +1492,7 @@ function SpeedTapGame({
     const liveNow = clock.current.serverNow + (performance.now() - clock.current.at);
     if (!speedTapAccepts(game.locked, liveNow, game.endsAt)) return;
     setTaps((value) => value + 1);
+    gameSounds.quickDrawTap();
     socket.emit('player:minigame', { gameId, speedTap: true });
   };
   return (
