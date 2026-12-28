@@ -67,7 +67,7 @@ export default function PointlessReveal({
     }
   }, [burn, current, state.revealed, stepElapsed, summary]);
 
-  const barHeight = large ? 220 : 140;
+  const barHeight = large ? 'min(220px, 28dvh)' : 'min(140px, 22dvh)';
   const fill = `${Math.max(0, Math.min(100, burn))}%`;
 
   if (!state.revealed) {

@@ -45,9 +45,9 @@ function DuelStage({ game, players }: { game: PublicMiniGame; players: PublicPla
       <p className="fighter-kicker">Duel</p>
       <h2 className="fighter-title">{GAME_TITLES[game.kind]}</h2>
       <div className="fighter-duel-row">
-        {left && <FighterPortrait player={left} size={120} />}
+        {left && <FighterPortrait player={left} size={96} />}
         <div className="fighter-vs" aria-hidden="true">VS</div>
-        {right && <FighterPortrait player={right} size={120} />}
+        {right && <FighterPortrait player={right} size={96} />}
       </div>
     </article>
   );

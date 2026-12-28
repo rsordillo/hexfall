@@ -27,7 +27,7 @@ function lobbyRoom(playerCount = 2, seed = 11): GameRoom {
 
 function startedRoom(playerCount: number, seed: number, includeTrivia: boolean): GameRoom {
   const room = lobbyRoom(playerCount, seed);
-  if (includeTrivia) room.setIncludeTrivia(true);
+  room.setIncludeTrivia(includeTrivia);
   room.startGame(1_000);
   for (const hex of room.map) {
     hex.tile = 'wood';
@@ -77,30 +77,35 @@ function answerTrivia(room: GameRoom, playerId: string, gameId: string, correct:
 }
 
 describe('trivia lobby toggle', () => {
-  it('defaults includeTrivia to false and keeps Trivia out of every live pool', () => {
+  it('defaults includeTrivia to true and puts Trivia in every live pool', () => {
     const room = lobbyRoom();
-    expect(room.includeTrivia).toBe(false);
-    expect(room.toPublicState().includeTrivia).toBe(false);
+    expect(room.includeTrivia).toBe(true);
+    expect(room.toPublicState().includeTrivia).toBe(true);
     expect(DUEL_MINI_GAME_KINDS).not.toContain('trivia');
     expect(BRAWL_MINI_GAME_KINDS).not.toContain('trivia');
+    expect(duelMiniGameKinds(true)).toContain('trivia');
+    expect(brawlMiniGameKinds(true)).toContain('trivia');
     expect(duelMiniGameKinds(false)).not.toContain('trivia');
     expect(brawlMiniGameKinds(false)).not.toContain('trivia');
   });
 
   it('lets the host turn Trivia on and off in the lobby', () => {
     const room = lobbyRoom();
-    room.setIncludeTrivia(true);
     expect(room.includeTrivia).toBe(true);
+    room.setIncludeTrivia(false);
+    expect(room.includeTrivia).toBe(false);
+    expect(room.toPublicState().includeTrivia).toBe(false);
+    expect(duelMiniGameKinds(false)).not.toContain('trivia');
+    expect(brawlMiniGameKinds(false)).not.toContain('trivia');
+    room.setIncludeTrivia(true);
     expect(room.toPublicState().includeTrivia).toBe(true);
     expect(duelMiniGameKinds(true)).toContain('trivia');
     expect(brawlMiniGameKinds(true)).toContain('trivia');
-    room.setIncludeTrivia(false);
-    expect(room.toPublicState().includeTrivia).toBe(false);
   });
 
   it('rejects Trivia changes after the match starts and restores the setting from a snapshot', () => {
     const room = lobbyRoom();
-    room.setIncludeTrivia(true);
+    expect(room.includeTrivia).toBe(true);
     const restored = GameRoom.fromSnapshot(room.toSnapshot(), 1);
     expect(restored.includeTrivia).toBe(true);
     room.startGame(1_000);
@@ -227,7 +232,11 @@ describe('trivia lobby sockets', () => {
     const created = await emitAck<{ ok: boolean; roomCode?: string; hostToken?: string }>(host, 'host:create', {});
     expect(created.ok).toBe(true);
 
-    expect(server.rooms.get(created.roomCode!)?.toPublicState().includeTrivia).toBe(false);
+    expect(server.rooms.get(created.roomCode!)?.toPublicState().includeTrivia).toBe(true);
+
+    const turnedOff = waitForSync(host, (payload) => payload.public.includeTrivia === false, 'trivia off');
+    host.emit('host:setIncludeTrivia', { roomCode: created.roomCode, hostToken: created.hostToken, includeTrivia: false });
+    expect((await turnedOff).public.includeTrivia).toBe(false);
 
     const turnedOn = waitForSync(host, (payload) => payload.public.includeTrivia === true, 'trivia on');
     host.emit('host:setIncludeTrivia', { roomCode: created.roomCode, hostToken: created.hostToken, includeTrivia: true });

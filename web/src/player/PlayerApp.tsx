@@ -30,7 +30,6 @@ import CluesPanel from '../components/CluesPanel';
 import AudioControls from '../components/AudioControls';
 import AudioCredits from '../components/AudioCredits';
 import TradeModal from '../components/TradeModal';
-import BankTrade from '../components/BankTrade';
 import PlayerStatsModal from '../components/PlayerStatsModal';
 import {
   loadAllTimeStats,
@@ -632,13 +631,6 @@ export default function PlayerApp() {
         </div>
       )}
 
-      {prompt.type === 'move' && me?.isAlive && (
-        <BankTrade
-          resources={priv.resources}
-          onTrade={(giveResource, receiveResource) => socket.emit('player:bankTrade', { giveResource, receiveResource })}
-        />
-      )}
-
       {statusBanner}
       {pub.phase !== 'LOBBY' && pub.players.some((player) => !player.isBot && !player.connected && player.isAlive) && (
         <div className="mb-3 flex flex-wrap items-center gap-2" data-away-players="true">
@@ -966,6 +958,11 @@ export default function PlayerApp() {
           onCancel={(offerId) => {
             gameSounds.ui();
             socket.emit('player:tradeCancel', { offerId });
+          }}
+          bankTradeAvailable={pub.phase === 'MOVEMENT'}
+          onBankTrade={(giveResource, receiveResource) => {
+            gameSounds.trade();
+            socket.emit('player:bankTrade', { giveResource, receiveResource });
           }}
         />
       )}

@@ -152,7 +152,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 
 ## 4. Mini-Games (Latency-Tolerant, Not Cheat-Proof)
 
-**Quick-Fire Trivia (1v1, Brawl).** Hosts can turn Trivia **On** or **Off** in the lobby. The default is **Off**, and Trivia never enters Duel, Brawl, or Showdown pools while it is off. When it is on, use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
+**Quick-Fire Trivia (1v1, Brawl).** Hosts can turn Trivia **On** or **Off** in the lobby. The default is **On**, and Trivia never enters Duel, Brawl, or Showdown pools while it is off. When it is on, use a bundled general-knowledge bank with four clear choices, age-bracket tags, and the answer key on the server. Each trivia contest is **two questions**. Score by total correct answers (0–2); ties break by lower total response time. Edge hides two wrong choices on both questions. The phone shows a `Q1 / 2` then `Q2 / 2` pill.
 
 **Guess the Nearest (Duel, Brawl, Showdown).** Use a bank of 35+ verified numeric questions. Players type a guess. Closest absolute error wins; equal margins break by earlier submit time. No-shows rank last.
 

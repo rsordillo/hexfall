@@ -1984,8 +1984,8 @@ button, input {
 }
 
 .host-fight-card.is-stage {
-  min-height: min(52vh, 520px);
-  padding: 28px 22px;
+  min-height: 0;
+  padding: clamp(10px, 2.2dvh, 28px) clamp(8px, 1.6vw, 22px);
 }
 
 .host-fight-kicker {
@@ -2230,6 +2230,15 @@ button, input {
   animation: cut-wire-boom 0.7s ease-in-out 2;
 }
 
+.cut-wire-stage.is-compact .cut-wire-bomb-svg {
+  width: min(100%, 120px);
+}
+
+.cut-wire-stage.is-compact .cut-wire {
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
 .cut-wire-list {
   display: grid;
   gap: 8px;
@@ -2412,6 +2421,161 @@ button, input {
   justify-content: center;
   font-weight: 800;
   font-size: clamp(22px, 4vw, 40px);
+}
+
+.ttt-host-seats {
+  display: grid;
+  width: min(100%, 520px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ttt-host-seat {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid #111111;
+  border-radius: 16px;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.ttt-host-seat.is-turn {
+  outline: 3px solid #111111;
+}
+
+.ttt-host-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+}
+
+.ttt-host-mark {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ttt-host-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: min(100%, 34dvh, 240px);
+}
+
+.ttt-host-board.is-large {
+  width: min(100%, 38dvh, 280px);
+  gap: 8px;
+}
+
+.ttt-host-cell {
+  display: flex;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  font-size: clamp(22px, 5dvh, 48px);
+  font-weight: 800;
+}
+
+.host-shell .text-display {
+  font-size: clamp(22px, 4.4dvh, 36px);
+}
+
+.host-shell .text-heading {
+  font-size: clamp(16px, 2.8dvh, 22px);
+}
+
+@media (max-height: 800px) {
+  .host-shell header {
+    gap: 6px;
+  }
+
+  .host-fight-card {
+    padding: 8px 8px;
+    border-radius: 16px;
+  }
+
+  .host-fight-fighters {
+    margin-top: 6px;
+    gap: 8px;
+  }
+
+  .host-fight-progress {
+    margin-top: 6px;
+    font-size: clamp(14px, 2.4dvh, 22px);
+  }
+
+  .cut-wire-bomb-svg {
+    width: min(100%, 140px);
+  }
+
+  .cut-wire {
+    min-height: 34px;
+    padding: 4px 8px;
+  }
+
+  .cut-wire-list {
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .wordle-host-boards .wordle-row {
+    grid-template-columns: repeat(4, minmax(18px, 32px));
+    gap: 3px;
+  }
+
+  .wordle-grid {
+    gap: 3px;
+  }
+
+  .hex-snipe-board {
+    width: min(100%, 200px);
+  }
+
+  .fighter-avatar-frame {
+    width: min(72px, 14dvh) !important;
+    height: min(72px, 14dvh) !important;
+  }
+
+  .pointless-scorebar {
+    width: min(72px, 18vw);
+  }
+}
+
+@media (max-height: 680px) {
+  .host-shell {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .ttt-host-board.is-large,
+  .ttt-host-board {
+    width: min(100%, 32dvh, 220px);
+  }
+
+  .cut-wire-bomb-svg {
+    display: none;
+  }
+
+  .cut-wire {
+    min-height: 28px;
+    padding: 2px 8px;
+  }
+
+  .cut-wire-line {
+    height: 8px;
+  }
+
+  .host-fight-title {
+    font-size: clamp(16px, 3dvh, 24px);
+  }
+
+  .host-fight-fighters {
+    margin-top: 4px;
+  }
 }
 
 @import "./styles/pop-art.css";

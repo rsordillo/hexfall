@@ -228,6 +228,8 @@ export interface PublicMiniGame {
     turn: 'X' | 'O' | null;
     winner: 'X' | 'O' | null;
     draw: boolean;
+    seats: Array<{ playerId: string; mark: 'X' | 'O' }>;
+    turnPlayerId: string | null;
   };
   connectFour?: {
     board: Array<ConnectFourDisc | null>;

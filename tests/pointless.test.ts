@@ -109,6 +109,60 @@ describe('Pointless matching', () => {
     expect(scorePointlessAnswer('Itlay', europe, 'Italy').canonical).toBe('Italy');
   });
 
+  it('accepts Walthamstow and other short station names on the Victoria line', () => {
+    const victoria = POINTLESS_BANK.find((category) => category.id === 'victoria-line')!;
+    expect(victoria.answers).toHaveLength(16);
+    expect(victoria.answers.map((answer) => answer.canonical)).toEqual(expect.arrayContaining([
+      'Brixton', 'Stockwell', 'Vauxhall', 'Pimlico', 'Victoria', 'Green Park', 'Oxford Circus',
+      'Warren Street', 'Euston', "King's Cross St Pancras", 'Highbury & Islington', 'Finsbury Park',
+      'Seven Sisters', 'Tottenham Hale', 'Blackhorse Road', 'Walthamstow Central',
+    ]));
+    expect(matchPointlessInput('Walthamstow', victoria)).toEqual({ kind: 'exact', canonical: 'Walthamstow Central' });
+    expect(scorePointlessAnswer('Walthamstow', victoria).canonical).toBe('Walthamstow Central');
+    expect(scorePointlessAnswer('Walthamstow', victoria).score).toBe(
+      victoria.answers.find((answer) => answer.canonical === 'Walthamstow Central')!.score,
+    );
+    expect(scorePointlessAnswer('Walthamstow', victoria).score).toBeLessThan(100);
+    expect(matchPointlessInput("King's Cross", victoria)).toEqual({ kind: 'exact', canonical: "King's Cross St Pancras" });
+    expect(matchPointlessInput('Kings Cross', victoria)).toEqual({ kind: 'exact', canonical: "King's Cross St Pancras" });
+    expect(matchPointlessInput('St Pancras', victoria)).toEqual({ kind: 'exact', canonical: "King's Cross St Pancras" });
+    expect(matchPointlessInput('Highbury', victoria)).toEqual({ kind: 'exact', canonical: 'Highbury & Islington' });
+    expect(matchPointlessInput('Blackhorse', victoria)).toEqual({ kind: 'exact', canonical: 'Blackhorse Road' });
+    expect(matchPointlessInput('Tottenham', victoria)).toEqual({ kind: 'exact', canonical: 'Tottenham Hale' });
+  });
+
+  it('accepts common short names across other closed categories', () => {
+    const byId = (id: string) => POINTLESS_BANK.find((category) => category.id === id)!;
+    expect(scorePointlessAnswer('Man City', byId('premier-league')).canonical).toBe('Manchester City');
+    expect(scorePointlessAnswer('Spurs', byId('premier-league')).canonical).toBe('Tottenham Hotspur');
+    expect(scorePointlessAnswer('CA', byId('us-states')).canonical).toBe('California');
+    expect(scorePointlessAnswer('Fe', byId('chemical-elements')).canonical).toBe('Iron');
+    expect(scorePointlessAnswer('Hermione', byId('harry-potter-characters')).canonical).toBe('Hermione Granger');
+    expect(scorePointlessAnswer('Churchill', byId('uk-prime-ministers')).canonical).toBe('Winston Churchill');
+    expect(scorePointlessAnswer('Brasil', byId('south-america-countries')).canonical).toBe('Brazil');
+    expect(scorePointlessAnswer('UAE', byId('asia-countries')).canonical).toBe('United Arab Emirates');
+    expect(scorePointlessAnswer('Washington', byId('world-capitals')).canonical).toBe('Washington, D.C.');
+    expect(scorePointlessAnswer('Notting Hill', byId('central-line')).canonical).toBe('Notting Hill Gate');
+    expect(scorePointlessAnswer('T5', byId('piccadilly-line')).canonical).toBe('Heathrow Terminal 5');
+  });
+
+  it('keeps closed factual banks complete', () => {
+    const byId = (id: string) => POINTLESS_BANK.find((category) => category.id === id)!;
+    expect(byId('us-states').answers).toHaveLength(50);
+    expect(byId('chemical-elements').answers).toHaveLength(118);
+    expect(byId('africa-countries').answers).toHaveLength(54);
+    expect(byId('south-america-countries').answers).toHaveLength(12);
+    expect(byId('continents').answers).toHaveLength(7);
+    expect(byId('planets').answers).toHaveLength(8);
+    expect(byId('harry-potter-books').answers).toHaveLength(7);
+    expect(byId('central-line').answers).toHaveLength(49);
+    expect(byId('piccadilly-line').answers).toHaveLength(53);
+    expect(byId('piccadilly-line').answers.map((answer) => answer.canonical)).toContain('Turnham Green');
+    expect(byId('victoria-line').answers).toHaveLength(16);
+    expect(byId('premier-league').answers).toHaveLength(20);
+    expect(POINTLESS_BANK).toHaveLength(38);
+  });
+
   it('scores valid answers 0-100 and wrong or blank answers as 100', () => {
     const europe = POINTLESS_BANK.find((category) => category.id === 'europe-countries')!;
     const france = europe.answers.find((answer) => answer.canonical === 'France')!;

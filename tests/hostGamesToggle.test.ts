@@ -59,9 +59,10 @@ describe('host mini-game toggles', () => {
     const room = lobbyRoom();
     expect(room.disabledMiniGames).toEqual([]);
     expect(room.toPublicState().disabledMiniGames).toEqual([]);
-    expect(room.liveMiniGamePools().duel).toEqual(duelMiniGameKinds(false));
-    expect(room.liveMiniGamePools().brawl).toEqual(brawlMiniGameKinds(false));
-    expect(room.liveMiniGamePools().solo).toEqual(soloMiniGameKinds(false));
+    expect(room.includeTrivia).toBe(true);
+    expect(room.liveMiniGamePools().duel).toEqual(duelMiniGameKinds(true));
+    expect(room.liveMiniGamePools().brawl).toEqual(brawlMiniGameKinds(true));
+    expect(room.liveMiniGamePools().solo).toEqual(soloMiniGameKinds(true));
     expect(room.liveMiniGamePools().duel).toEqual(expect.arrayContaining(['hex_snipe', 'wordle', 'pointless']));
     expect(room.liveMiniGamePools().brawl).toEqual(expect.arrayContaining(['cut_the_wire', 'wordle', 'pointless']));
     expect(HOST_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['cut_the_wire', 'hex_snipe', 'wordle', 'pointless']));
@@ -173,7 +174,7 @@ describe('host mini-game toggles', () => {
 
   it('syncs Trivia with the existing lobby setting and restores choices after rematch', () => {
     const room = lobbyRoom();
-    expect(room.includeTrivia).toBe(false);
+    expect(room.includeTrivia).toBe(true);
     room.toggleMiniGame('trivia', true);
     expect(room.includeTrivia).toBe(true);
     expect(room.liveMiniGamePools().duel).toContain('trivia');

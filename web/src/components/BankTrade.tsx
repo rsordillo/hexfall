@@ -54,14 +54,21 @@ function ResourcePick({
 export default function BankTrade({
   resources,
   onTrade,
+  available = true,
+  unavailableReason = 'Bank trades are only allowed during Movement',
+  embedded = false,
 }: {
   resources: Resources;
   onTrade: (giveResource: ResourceKind, receiveResource: ResourceKind) => void;
+  available?: boolean;
+  unavailableReason?: string;
+  embedded?: boolean;
 }) {
   const giveOptions = bankTradeGiveOptions(resources);
-  const reason = bankTradeDisabledReason(resources);
+  const reason = !available ? unavailableReason : bankTradeDisabledReason(resources);
+  const wrapClass = embedded ? '' : 'mb-3';
   const autoGive = giveOptions.length === 1 ? giveOptions[0]! : null;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(embedded);
   const [give, setGive] = useState<ResourceKind | null>(autoGive);
   const [receive, setReceive] = useState<ResourceKind | null>(null);
 
@@ -72,14 +79,15 @@ export default function BankTrade({
       setReceive(null);
       return;
     }
+    if (embedded) setOpen(true);
     if (autoGive) setGive(autoGive);
     else if (give && resources[give] < BANK_TRADE_GIVE) setGive(null);
     if (give && receive === give) setReceive(null);
-  }, [autoGive, give, reason, receive, resources]);
+  }, [autoGive, embedded, give, reason, receive, resources]);
 
   if (reason) {
     return (
-      <div className="mb-3" data-bank-trade="locked">
+      <div className={wrapClass} data-bank-trade="locked">
         <button type="button" className="btn btn-ghost w-full" disabled aria-label="3 for 1 bank trade">
           3:1 Bank
         </button>
@@ -92,7 +100,7 @@ export default function BankTrade({
 
   if (!open) {
     return (
-      <div className="mb-3" data-bank-trade="ready">
+      <div className={wrapClass} data-bank-trade="ready">
         <button
           type="button"
           className="btn btn-ghost w-full"
@@ -113,7 +121,7 @@ export default function BankTrade({
   const canConfirm = Boolean(give && receive && give !== receive && resources[give] >= BANK_TRADE_GIVE);
 
   return (
-    <section className="card mb-3 p-3" aria-label="3 for 1 bank trade" data-bank-trade="open">
+    <section className={`card p-3 ${wrapClass}`} aria-label="3 for 1 bank trade" data-bank-trade="open">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-body">3:1 Bank</h2>
         <button type="button" className="btn btn-ghost px-3 py-1" onClick={() => setOpen(false)}>

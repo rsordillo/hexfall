@@ -7,11 +7,12 @@ import {
   scorePointlessAnswer,
   type PointlessCategory,
 } from '../../../shared/pointless.ts';
+import { enrichPointlessCategory } from '../../../shared/pointlessAliases.ts';
 
 export type { PointlessCategory };
 export { matchPointlessInput, normalizePointlessInput, scorePointlessAnswer, pointlessExamples };
 
-export const POINTLESS_BANK = (bankFile as { categories: PointlessCategory[] }).categories;
+export const POINTLESS_BANK = (bankFile as { categories: PointlessCategory[] }).categories.map(enrichPointlessCategory);
 
 export function pickPointless(rng: Rng, used: Set<string>): PointlessCategory {
   const unused = POINTLESS_BANK.filter((category) => !used.has(category.id));
