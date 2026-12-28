@@ -78,6 +78,12 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
     }
     case 'rps':
       return `${game.rps?.scores[id] ?? 0} round wins`;
+    case 'cut_the_wire':
+      return game.cutTheWire?.loserId === id ? 'Cut the live wire' : 'Safe';
+    case 'hex_snipe':
+      return `${game.hexSnipe?.hits[id] ?? 0} hits`;
+    case 'wordle':
+      return game.wordle?.solved[id] ? 'Solved' : `${game.wordle?.guesses[id]?.length ?? 0} guesses`;
     default:
       return null;
   }

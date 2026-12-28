@@ -21,6 +21,9 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   speed_tap: 'Speed Tap',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Nearest',
+  cut_the_wire: 'Cut the Wire',
+  hex_snipe: 'Hex Snipe',
+  wordle: 'Wordle',
 };
 
 export default function FeedCard({

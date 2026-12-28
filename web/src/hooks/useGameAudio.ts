@@ -123,6 +123,8 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
   const lastLives = useRef('');
   const lastLifeMap = useRef<Record<string, number>>({});
   const lastLobbyCount = useRef(0);
+  const lastBoom = useRef('');
+  const lastWordleSolved = useRef('');
   const scoreState = selectScoreState(scoreInputFromPublic(pub, { cinematicActive, muted }));
 
   useEffect(() => {
@@ -220,6 +222,15 @@ export function useHostGameAudio(pub: PublicRoomState | null | undefined, cinema
 
     if (gameKey && gameKey !== lastGames.current) gameSounds.clash();
     lastGames.current = gameKey;
+
+    const boomKey = pub.miniGames.filter((game) => game.cutTheWire?.exploding).map((game) => game.id).join('|');
+    if (boomKey && boomKey !== lastBoom.current) gameSounds.wireBoom();
+    lastBoom.current = boomKey;
+    const solvedKey = pub.miniGames.map((game) => `${game.id}:${game.wordle?.solvedCount ?? 0}`).join('|');
+    if (solvedKey !== lastWordleSolved.current && pub.miniGames.some((game) => (game.wordle?.solvedCount ?? 0) > 0) && lastWordleSolved.current) {
+      gameSounds.wordleSolved();
+    }
+    lastWordleSolved.current = solvedKey;
 
     if (shieldKey !== lastShields.current) {
       const gained = pub.players.some((player) => {

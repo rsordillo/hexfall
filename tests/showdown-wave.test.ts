@@ -205,7 +205,29 @@ describe('showdown and collapse floor', () => {
     if (room.phase === 'MOVEMENT') stayAll(room);
     skipSolos(room);
     if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase();
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(40_000);
+    if (room.phase === 'MINIGAMES_AND_BOXES') {
+      for (const game of room.miniGames) {
+        for (const id of game.playerIds) {
+          game.submitted[id] = true;
+          game.results[id] = 500;
+          game.submittedAt[id] = 40_000;
+          if (game.hexSnipe) {
+            game.hexSnipe.phase = 'reveal';
+            game.hexSnipe.draw = true;
+            game.hexSnipe.winnerId = null;
+            game.hexSnipe.revealUntil = 40_000;
+          }
+          if (game.wordle) {
+            game.wordle.revealed = true;
+            game.wordle.draw = true;
+            game.wordle.winnerId = null;
+            game.wordle.loserId = null;
+            game.wordle.revealUntil = 40_000;
+          }
+        }
+      }
+      room.expirePhase(40_000);
+    }
     expect(onlyOneHexRemains(room.map)).toBe(true);
     expect(room.showdown).toBe(true);
     expect(room.players.every((p) => p.lives === 6)).toBe(true);

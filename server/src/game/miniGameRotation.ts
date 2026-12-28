@@ -59,6 +59,8 @@ const DUEL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
   quick_draw: 0.55,
   speed_tap: 0.5,
   trivia: 1.3,
+  hex_snipe: 2.6,
+  wordle: 2.6,
 };
 
 const BRAWL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
@@ -73,6 +75,8 @@ const BRAWL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
   quick_draw: 0.55,
   speed_tap: 0.5,
   trivia: 1.3,
+  cut_the_wire: 2.6,
+  wordle: 2.6,
 };
 
 export function withOptionalTrivia(pool: MiniGameKind[], includeTrivia: boolean): MiniGameKind[] {
@@ -121,6 +125,56 @@ export function miniGameWeightsFor(mode: MiniGamePoolMode): Partial<Record<MiniG
   if (mode === 'solo') return { ...SOLO_WEIGHTS };
   if (mode === 'brawl') return { ...BRAWL_WEIGHTS };
   return { ...DUEL_WEIGHTS };
+}
+
+export const ANTI_REPEAT_DECAY = 0.55;
+export const ANTI_REPEAT_FLOOR = 0.15;
+
+export type MiniGamePlayCounts = Record<string, Partial<Record<MiniGameKind, number>>>;
+
+export function antiRepeatDecay(avgPlays: number): number {
+  return Math.max(ANTI_REPEAT_FLOOR, ANTI_REPEAT_DECAY ** Math.max(0, avgPlays));
+}
+
+export function averageMiniGamePlays(
+  counts: MiniGamePlayCounts,
+  participantIds: string[],
+  kind: MiniGameKind,
+): number {
+  if (participantIds.length === 0) return 0;
+  const total = participantIds.reduce((sum, id) => sum + (counts[id]?.[kind] ?? 0), 0);
+  return total / participantIds.length;
+}
+
+export function effectiveMiniGameWeights(
+  mode: MiniGamePoolMode,
+  participantIds: string[],
+  counts: MiniGamePlayCounts,
+): Partial<Record<MiniGameKind, number>> {
+  const base = miniGameWeightsFor(mode);
+  const pool = mode === 'solo' ? SOLO_MINI_GAME_KINDS : mode === 'brawl' ? BRAWL_MINI_GAME_KINDS : DUEL_MINI_GAME_KINDS;
+  const next: Partial<Record<MiniGameKind, number>> = {};
+  for (const kind of pool) {
+    const baseWeight = base[kind] ?? 1;
+    next[kind] = baseWeight * antiRepeatDecay(averageMiniGamePlays(counts, participantIds, kind));
+  }
+  if (base.trivia != null) {
+    next.trivia = base.trivia * antiRepeatDecay(averageMiniGamePlays(counts, participantIds, 'trivia'));
+  }
+  return next;
+}
+
+export function incrementMiniGamePlayCounts(
+  counts: MiniGamePlayCounts,
+  participantIds: string[],
+  kind: MiniGameKind,
+): MiniGamePlayCounts {
+  for (const id of participantIds) {
+    const row = counts[id] ?? {};
+    row[kind] = (row[kind] ?? 0) + 1;
+    counts[id] = row;
+  }
+  return counts;
 }
 
 function pickWeighted(

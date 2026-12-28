@@ -104,6 +104,24 @@ export const MINI_GAME_CATALOG: Record<MiniGameKind, MiniGameCatalogEntry> = {
     description: 'Pick the right answer before the timer runs out.',
     modes: ['Duel', 'Brawl', 'Solo'],
   },
+  cut_the_wire: {
+    kind: 'cut_the_wire',
+    title: 'Cut the Wire',
+    description: 'Take turns cutting wires. The live wire blows the bomb.',
+    modes: ['Brawl'],
+  },
+  hex_snipe: {
+    kind: 'hex_snipe',
+    title: 'Hex Snipe',
+    description: 'Hide two tokens, then fire three shots. Most hits wins.',
+    modes: ['Duel'],
+  },
+  wordle: {
+    kind: 'wordle',
+    title: '4-Letter Wordle',
+    description: 'Guess the 4-letter word in six tries.',
+    modes: ['Duel', 'Brawl'],
+  },
   estimate: {
     kind: 'estimate',
     title: 'Estimate',
@@ -140,6 +158,8 @@ export const DUEL_MINI_GAME_KINDS: MiniGameKind[] = [
   'speed_tap',
   'card_higher_lower',
   'guess_nearest',
+  'hex_snipe',
+  'wordle',
 ];
 
 export const ALL_MINI_GAME_KINDS: MiniGameKind[] = [...DUEL_MINI_GAME_KINDS];
@@ -156,6 +176,8 @@ export const BRAWL_MINI_GAME_KINDS: MiniGameKind[] = [
   'reaction',
   'memory',
   'guess_nearest',
+  'cut_the_wire',
+  'wordle',
 ];
 
 export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [
@@ -185,6 +207,9 @@ export const HOST_MINI_GAME_KINDS: MiniGameKind[] = [
   'hex_tap',
   'quick_draw',
   'speed_tap',
+  'cut_the_wire',
+  'hex_snipe',
+  'wordle',
   'trivia',
 ];
 

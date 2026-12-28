@@ -6,6 +6,9 @@ import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import { SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
 import { isClientPaused } from '../lib/pauseClock';
+import CutTheWireStage from '../components/CutTheWireStage';
+import HexSnipeBoard from '../components/HexSnipeBoard';
+import { WordleGrid } from '../components/WordleBoard';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -26,6 +29,9 @@ const GAME_LABEL: Record<string, string> = {
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
+  cut_the_wire: 'Cut the Wire',
+  hex_snipe: 'Hex Snipe',
+  wordle: '4-Letter Wordle',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -144,6 +150,53 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
   }
   if (game.kind === 'blind') {
     return <HostBlindClockStage game={game} players={players} serverNow={serverNow} />;
+  }
+  if (game.cutTheWire) {
+    return <CutTheWireStage state={game.cutTheWire} serverNow={serverNow} />;
+  }
+  if (game.hexSnipe) {
+    return (
+      <div className="space-y-3">
+        <p className="text-heading text-center">
+          {game.hexSnipe.phase === 'reveal' ? 'Hex Snipe reveal' : game.hexSnipe.phase === 'fire' ? 'Fire!' : 'Hide tokens'}
+        </p>
+        {game.hexSnipe.revealed && game.hexSnipe.boards ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {game.playerIds.map((id) => {
+              const player = players.find((entry) => entry.id === id);
+              const board = game.hexSnipe!.boards![id];
+              return (
+                <div key={id} className="text-center">
+                  <p className="text-heading">{player?.name} · {board?.hits ?? 0} hits taken · {game.hexSnipe!.hits?.[id] ?? 0} scored</p>
+                  <HexSnipeBoard label={`${player?.name ?? 'Player'} grid`} tokens={board?.tokens ?? []} shots={board?.shots ?? []} revealed />
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-body text-center">{Object.values(game.hexSnipe.locked).filter(Boolean).length}/{game.playerIds.length} locked in</p>
+        )}
+      </div>
+    );
+  }
+  if (game.wordle) {
+    return (
+      <div className="space-y-3">
+        {game.wordle.revealed && game.wordle.secret && <p className="text-display text-center">{game.wordle.secret}</p>}
+        <div className="wordle-host-boards">
+          {game.playerIds.map((id) => {
+            const player = players.find((entry) => entry.id === id);
+            const board = game.wordle!.boards[id];
+            return (
+              <div key={id} className="text-center">
+                <p className="text-heading">{player?.name}{board?.solved ? ' · SOLVED!' : ''}</p>
+                <WordleGrid rows={board?.tiles ?? []} hideLetters />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
   }
   if (game.hotPotato) {
     return (

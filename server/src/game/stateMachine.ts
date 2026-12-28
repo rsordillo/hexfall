@@ -113,12 +113,14 @@ import {
 import {
   brawlMiniGameKinds,
   duelMiniGameKinds,
-  miniGameWeightsFor,
+  effectiveMiniGameWeights,
+  incrementMiniGamePlayCounts,
   pickRotatingKind,
   rememberMiniGameKind,
   soloMiniGameKinds,
   unfilteredBrawlMiniGameKinds,
   unfilteredDuelMiniGameKinds,
+  type MiniGamePlayCounts,
 } from './miniGameRotation.ts';
 import {
   canDisableMiniGame,
@@ -169,6 +171,42 @@ import {
   type ConnectFourDisc,
 } from './connectFour.ts';
 import { isSplitOrStealChoice, resolveSplitOrSteal, SPLIT_OR_STEAL_MS } from './splitOrSteal.ts';
+import {
+  CUT_THE_WIRE_TURN_MS,
+  createCutTheWireRound,
+  currentCutTheWirePlayer,
+  pickRandomRemainingWire,
+} from './cutTheWire.ts';
+import { CUT_THE_WIRE_REVEAL_MS } from '../../../shared/cutTheWire.ts';
+import {
+  fillHexSnipeCells,
+  hexSnipeHits,
+  resolveHexSnipeWinner,
+  uniqueHexSnipeCells,
+} from './hexSnipe.ts';
+import {
+  HEX_SNIPE_FIRE_MS,
+  HEX_SNIPE_HIDE_MS,
+  HEX_SNIPE_REVEAL_MS,
+  HEX_SNIPE_SHOT_COUNT,
+  HEX_SNIPE_TOKEN_COUNT,
+} from '../../../shared/hexSnipe.ts';
+import {
+  applyWordleGuess,
+  compareWordleProgress,
+  createWordleSecret,
+  pickBotWordleGuess,
+  wordleSolved,
+  type WordleGuessRecord,
+} from './wordle.ts';
+import {
+  WORDLE_MAX_GUESSES,
+  WORDLE_MS,
+  WORDLE_REVEAL_MS,
+  wordleKeyboardState,
+} from '../../../shared/wordle.ts';
+import type { CutTheWirePublicWire } from '../../../shared/cutTheWire.ts';
+import type { HexSnipePhase, WordleTile } from '../../../shared/types.ts';
 import { isRpsThrow, RPS_MAX_ROUNDS, RPS_THROW_MS, RPS_THROWS, rpsMatchOver, rpsMatchWinner, rpsRoundWinner } from './rps.ts';
 import {
   activeHexTapBeat,
@@ -257,6 +295,8 @@ export const HIGHER_LOWER_MS = 20_000;
 export const BOARD_GAME_MS = 108_000;
 export const REACTION_MS = 20_000;
 export const HOT_POTATO_MS = 25_000;
+export const CUT_THE_WIRE_MS = 72_000;
+export const HEX_SNIPE_MS = HEX_SNIPE_HIDE_MS + HEX_SNIPE_FIRE_MS + HEX_SNIPE_REVEAL_MS;
 export const FALLBACK_MINIGAME_MS = 15_000;
 
 const BASE_TIMERS: Record<Phase, number> = {
@@ -453,6 +493,47 @@ export interface MiniGameSession {
     lastResults: Record<string, CardFlipResult>;
     botGuessAt: Record<string, number>;
   } | null;
+  cutTheWire: {
+    wires: CutTheWirePublicWire[];
+    liveIndex: number;
+    turnOrder: string[];
+    turnIndex: number;
+    turnEndsAt: number | null;
+    exploding: boolean;
+    loserId: string | null;
+    lastCutIndex: number | null;
+    lastCutById: string | null;
+    revealUntil: number | null;
+  } | null;
+  hexSnipe: {
+    phase: HexSnipePhase;
+    phaseEndsAt: number | null;
+    hides: Record<string, number[]>;
+    hideLocked: Record<string, boolean>;
+    hideLockedAt: Record<string, number>;
+    shots: Record<string, number[]>;
+    fireLocked: Record<string, boolean>;
+    fireLockedAt: Record<string, number>;
+    hits: Record<string, number>;
+    winnerId: string | null;
+    draw: boolean;
+    revealUntil: number | null;
+    hideStartedAt: number;
+    fireStartedAt: number | null;
+  } | null;
+  wordle: {
+    secret: string;
+    endsAt: number | null;
+    guesses: Record<string, WordleGuessRecord[]>;
+    solved: Record<string, boolean>;
+    solvedAt: Record<string, number>;
+    revealed: boolean;
+    winnerId: string | null;
+    loserId: string | null;
+    draw: boolean;
+    revealUntil: number | null;
+    botGuessAt: Record<string, number>;
+  } | null;
   reactionDelayMs: number;
   startedAt: number;
   durationMs: number;
@@ -508,8 +589,10 @@ export interface RoomSnapshot {
   usedTriviaIds: string[];
   usedEstimateIds: string[];
   usedGuessNearestIds: string[];
+  usedWordleSecrets?: string[];
   usedHigherLowerIds: string[];
   recentMiniGameKinds: MiniGameKind[];
+  miniGamePlayCounts?: MiniGamePlayCounts;
   pendingDuels?: PendingDuel[];
   tradeOffers?: InternalTradeOffer[];
   rngSeed: number;
@@ -697,8 +780,10 @@ export class GameRoom {
   usedTriviaIds = new Set<string>();
   usedEstimateIds = new Set<string>();
   usedGuessNearestIds = new Set<string>();
+  usedWordleSecrets = new Set<string>();
   usedHigherLowerIds = new Set<string>();
   recentMiniGameKinds: MiniGameKind[] = [];
+  miniGamePlayCounts: MiniGamePlayCounts = {};
   pendingDuels: PendingDuel[] = [];
   tradeOffers: InternalTradeOffer[] = [];
   private tradeNotices: { playerIds: string[] | 'room'; message: string }[] = [];
@@ -775,8 +860,10 @@ export class GameRoom {
     }));
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
     room.usedGuessNearestIds = new Set(snap.usedGuessNearestIds ?? []);
+    room.usedWordleSecrets = new Set(snap.usedWordleSecrets ?? []);
     room.usedHigherLowerIds = new Set(snap.usedHigherLowerIds ?? []);
     room.recentMiniGameKinds = [...(snap.recentMiniGameKinds ?? [])];
+    room.miniGamePlayCounts = snap.miniGamePlayCounts ? structuredClone(snap.miniGamePlayCounts) : {};
     room.map = (snap.map ?? []).map((h) => ({
       q: h.q,
       r: h.r,
@@ -864,6 +951,9 @@ export class GameRoom {
             botGuessAt: game.cardHigherLower.botGuessAt ?? {},
           }
         : null,
+      cutTheWire: game.cutTheWire ?? null,
+      hexSnipe: game.hexSnipe ?? null,
+      wordle: game.wordle ?? null,
       guessNearest: game.guessNearest ?? null,
       guessNearestBotAt: game.guessNearestBotAt ?? {},
       readyMs: game.readyMs ?? 0,
@@ -945,8 +1035,10 @@ export class GameRoom {
       usedTriviaIds: [...this.usedTriviaIds],
       usedEstimateIds: [...this.usedEstimateIds],
       usedGuessNearestIds: [...this.usedGuessNearestIds],
+      usedWordleSecrets: [...this.usedWordleSecrets],
       usedHigherLowerIds: [...this.usedHigherLowerIds],
       recentMiniGameKinds: [...this.recentMiniGameKinds],
+      miniGamePlayCounts: structuredClone(this.miniGamePlayCounts),
       pendingDuels: [...this.pendingDuels],
       tradeOffers: this.tradeOffers.map((offer) => ({
         ...offer,
@@ -1359,8 +1451,10 @@ export class GameRoom {
     this.usedTriviaIds = new Set();
     this.usedEstimateIds = new Set();
     this.usedGuessNearestIds = new Set();
+    this.usedWordleSecrets = new Set();
     this.usedHigherLowerIds = new Set();
     this.recentMiniGameKinds = [];
+    this.miniGamePlayCounts = {};
     this.pendingDuels = [];
     this.tradeOffers = [];
     this.tradeOfferTimes = {};
@@ -1458,6 +1552,9 @@ export class GameRoom {
       p.matchStats = emptyMatchStatCounters();
     });
     this.matchId = randomUUID();
+    this.miniGamePlayCounts = {};
+    this.recentMiniGameKinds = [];
+    this.usedWordleSecrets = new Set();
     this.murdererId = null;
     this.roundUpClashThisRound = false;
     if (this.includeMurderer && this.players.length >= MURDERER_MIN_PLAYERS) {
@@ -1977,6 +2074,10 @@ export class GameRoom {
       speedTap?: boolean;
       speedTapDone?: boolean;
       cardGuess?: 'higher' | 'lower';
+      cutWireIndex?: number;
+      hexSnipeHide?: number[];
+      hexSnipeFire?: number[];
+      wordleGuess?: string;
     },
     now = Date.now(),
   ): void {
@@ -2004,11 +2105,27 @@ export class GameRoom {
       game.ticTacToe?.turnEndsAt ?? game.connectFour?.turnEndsAt ??
       game.splitOrSteal?.endsAt ?? game.rps?.endsAt ??
       (game.cardHigherLower?.phase === 'answer' ? game.cardHigherLower.flipEndsAt : null) ??
-      game.hotPotato?.explodeAt ?? game.speedTap?.endsAt ?? Infinity);
+      game.hotPotato?.explodeAt ?? game.speedTap?.endsAt ??
+      game.cutTheWire?.turnEndsAt ?? game.hexSnipe?.phaseEndsAt ?? game.wordle?.endsAt ?? Infinity);
     if (game.kind === 'hot_potato' && game.hotPotato && now >= game.hotPotato.explodeAt) {
       this.explodeHotPotato(game, now);
       this.maybeAdvance(now);
       throw new Error('The bomb already exploded');
+    }
+    if (game.kind === 'cut_the_wire' && game.cutTheWire && !game.cutTheWire.exploding && game.cutTheWire.turnEndsAt && now >= game.cutTheWire.turnEndsAt) {
+      this.tickCutTheWire(game, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'hex_snipe' && game.hexSnipe && game.hexSnipe.phase !== 'reveal' && game.hexSnipe.phaseEndsAt && now >= game.hexSnipe.phaseEndsAt) {
+      this.tickHexSnipe(game, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'wordle' && game.wordle && !game.wordle.revealed && game.wordle.endsAt && now >= game.wordle.endsAt) {
+      this.tickWordle(game, now);
+      this.maybeAdvance(now);
+      return;
     }
     if (game.kind === 'card_higher_lower' && game.cardHigherLower?.phase === 'answer' && game.cardHigherLower.flipEndsAt && now >= game.cardHigherLower.flipEndsAt) {
       this.revealCardHigherLower(game, now);
@@ -2078,6 +2195,21 @@ export class GameRoom {
     }
     if (game.kind === 'card_higher_lower') {
       this.submitCardHigherLower(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'cut_the_wire') {
+      this.submitCutTheWire(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'hex_snipe') {
+      this.submitHexSnipe(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'wordle') {
+      this.submitWordle(game, player, payload, now);
       this.maybeAdvance(now);
       return;
     }
@@ -2582,6 +2714,15 @@ export class GameRoom {
       if (game.kind === 'card_higher_lower' && game.cardHigherLower && game.cardHigherLower.phase !== 'done') {
         if (this.tickCardHigherLower(game, now)) changed = true;
       }
+      if (game.kind === 'cut_the_wire' && game.cutTheWire && !game.cutTheWire.exploding) {
+        if (this.tickCutTheWire(game, now)) changed = true;
+      }
+      if (game.kind === 'hex_snipe' && game.hexSnipe && game.hexSnipe.phase !== 'reveal') {
+        if (this.tickHexSnipe(game, now)) changed = true;
+      }
+      if (game.kind === 'wordle' && game.wordle && !game.wordle.revealed) {
+        if (this.tickWordle(game, now)) changed = true;
+      }
       if (game.kind === 'rps' && game.rps) {
         const state = game.rps;
         if (!state.revealed && state.endsAt && now >= state.endsAt) {
@@ -2637,6 +2778,17 @@ export class GameRoom {
       game.cardHigherLower.phase = 'answer';
       game.cardHigherLower.flipEndsAt = startAt + this.scaledMs(CARD_HL_FLIP_MS);
       game.cardHigherLower.revealUntil = null;
+    }
+    if (game.cutTheWire) {
+      game.cutTheWire.turnEndsAt = startAt + this.scaledMs(CUT_THE_WIRE_TURN_MS);
+    }
+    if (game.hexSnipe) {
+      game.hexSnipe.phase = 'hide';
+      game.hexSnipe.hideStartedAt = startAt;
+      game.hexSnipe.phaseEndsAt = startAt + this.scaledMs(HEX_SNIPE_HIDE_MS);
+    }
+    if (game.wordle) {
+      game.wordle.endsAt = startAt + this.scaledMs(WORDLE_MS);
     }
     if (game.blindClock) {
       const anchored = this.createBlindClockState(game.playerIds, startAt, game.durationMs);
@@ -2808,6 +2960,260 @@ export class GameRoom {
       const seated = this.playerById(id);
       if (!seated) continue;
       this.lockMiniGame(game, seated, cardHigherLowerResultScore(state.scores[id] ?? 0, state.answerMs[id] ?? CARD_HL_DURATION_MS), now);
+    }
+  }
+
+  private submitCutTheWire(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { cutWireIndex?: number },
+    now: number,
+  ): void {
+    const state = game.cutTheWire;
+    if (!state || state.exploding) throw new Error('The bomb already exploded');
+    const turnId = currentCutTheWirePlayer(state.turnOrder, state.turnIndex);
+    if (turnId !== player.id) throw new Error('Not your turn');
+    if (typeof payload.cutWireIndex !== 'number' || !Number.isInteger(payload.cutWireIndex)) {
+      throw new Error('Pick a wire');
+    }
+    this.applyCutTheWire(game, player.id, payload.cutWireIndex, now);
+  }
+
+  private tickCutTheWire(game: MiniGameSession, now: number): boolean {
+    const state = game.cutTheWire;
+    if (!state || state.exploding || !state.turnEndsAt || now < state.turnEndsAt) return false;
+    const turnId = currentCutTheWirePlayer(state.turnOrder, state.turnIndex);
+    const cut = state.wires.map((wire) => wire.cut);
+    const index = pickRandomRemainingWire(cut, this.rng);
+    if (!turnId || index == null) return false;
+    this.applyCutTheWire(game, turnId, index, now);
+    return true;
+  }
+
+  private applyCutTheWire(game: MiniGameSession, playerId: string, index: number, now: number): void {
+    const state = game.cutTheWire;
+    if (!state || state.exploding) return;
+    const wire = state.wires[index];
+    if (!wire || wire.cut) throw new Error('That wire is already cut');
+    wire.cut = true;
+    state.lastCutIndex = index;
+    state.lastCutById = playerId;
+    if (index === state.liveIndex) {
+      wire.live = true;
+      this.explodeCutTheWire(game, playerId, now);
+      return;
+    }
+    state.turnIndex += 1;
+    state.turnEndsAt = now + this.scaledMs(CUT_THE_WIRE_TURN_MS);
+  }
+
+  private explodeCutTheWire(game: MiniGameSession, loserId: string, now: number): void {
+    const state = game.cutTheWire;
+    if (!state || state.exploding) return;
+    state.exploding = true;
+    state.loserId = loserId;
+    state.turnEndsAt = null;
+    state.revealUntil = now + this.scaledMs(CUT_THE_WIRE_REVEAL_MS);
+    for (const wire of state.wires) {
+      if (wire.index === state.liveIndex) wire.live = true;
+    }
+    for (const id of game.playerIds) {
+      const seated = this.playerById(id);
+      if (!seated) continue;
+      this.lockMiniGame(game, seated, id === loserId ? 0 : 1, now);
+    }
+  }
+
+  private submitHexSnipe(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { hexSnipeHide?: number[]; hexSnipeFire?: number[] },
+    now: number,
+  ): void {
+    const state = game.hexSnipe;
+    if (!state || state.phase === 'reveal') throw new Error('Hex Snipe is over');
+    if (state.phase === 'hide') {
+      if (state.hideLocked[player.id]) return;
+      const cells = uniqueHexSnipeCells(payload.hexSnipeHide, HEX_SNIPE_TOKEN_COUNT);
+      if (!cells) throw new Error('Hide 2 different hexes');
+      state.hides[player.id] = cells;
+      state.hideLocked[player.id] = true;
+      state.hideLockedAt[player.id] = now;
+      this.maybeAdvanceHexSnipe(game, now);
+      return;
+    }
+    if (state.fireLocked[player.id]) return;
+    const shots = uniqueHexSnipeCells(payload.hexSnipeFire, HEX_SNIPE_SHOT_COUNT);
+    if (!shots) throw new Error('Fire 3 different hexes');
+    state.shots[player.id] = shots;
+    state.fireLocked[player.id] = true;
+    state.fireLockedAt[player.id] = now;
+    this.maybeAdvanceHexSnipe(game, now);
+  }
+
+  private tickHexSnipe(game: MiniGameSession, now: number): boolean {
+    const state = game.hexSnipe;
+    if (!state || state.phase === 'reveal' || !state.phaseEndsAt || now < state.phaseEndsAt) return false;
+    this.autoFillHexSnipe(game, now);
+    this.maybeAdvanceHexSnipe(game, now);
+    return true;
+  }
+
+  private autoFillHexSnipe(game: MiniGameSession, now: number): void {
+    const state = game.hexSnipe;
+    if (!state) return;
+    if (state.phase === 'hide') {
+      for (const id of game.playerIds) {
+        if (state.hideLocked[id]) continue;
+        state.hides[id] = fillHexSnipeCells(state.hides[id] ?? [], HEX_SNIPE_TOKEN_COUNT, this.rng);
+        state.hideLocked[id] = true;
+        state.hideLockedAt[id] = now;
+      }
+    }
+    if (state.phase === 'fire') {
+      for (const id of game.playerIds) {
+        if (state.fireLocked[id]) continue;
+        state.shots[id] = fillHexSnipeCells(state.shots[id] ?? [], HEX_SNIPE_SHOT_COUNT, this.rng);
+        state.fireLocked[id] = true;
+        state.fireLockedAt[id] = now;
+      }
+    }
+  }
+
+  private maybeAdvanceHexSnipe(game: MiniGameSession, now: number): void {
+    const state = game.hexSnipe;
+    if (!state || state.phase === 'reveal') return;
+    if (state.phase === 'hide' && game.playerIds.every((id) => state.hideLocked[id])) {
+      state.phase = 'fire';
+      state.fireStartedAt = now;
+      state.phaseEndsAt = now + this.scaledMs(HEX_SNIPE_FIRE_MS);
+      return;
+    }
+    if (state.phase === 'fire' && game.playerIds.every((id) => state.fireLocked[id])) {
+      this.revealHexSnipe(game, now);
+    }
+  }
+
+  private revealHexSnipe(game: MiniGameSession, now: number): void {
+    const state = game.hexSnipe;
+    if (!state || state.phase === 'reveal') return;
+    const [aId, bId] = game.playerIds;
+    if (!aId || !bId) return;
+    state.phase = 'reveal';
+    state.phaseEndsAt = null;
+    state.hits[aId] = hexSnipeHits(state.shots[aId] ?? [], state.hides[bId] ?? []);
+    state.hits[bId] = hexSnipeHits(state.shots[bId] ?? [], state.hides[aId] ?? []);
+    const lockMs: [number, number] = [
+      Math.max(0, (state.hideLockedAt[aId] ?? now) - state.hideStartedAt) + Math.max(0, (state.fireLockedAt[aId] ?? now) - (state.fireStartedAt ?? now)),
+      Math.max(0, (state.hideLockedAt[bId] ?? now) - state.hideStartedAt) + Math.max(0, (state.fireLockedAt[bId] ?? now) - (state.fireStartedAt ?? now)),
+    ];
+    const outcome = resolveHexSnipeWinner([state.hits[aId] ?? 0, state.hits[bId] ?? 0], lockMs);
+    state.draw = outcome.draw;
+    state.winnerId = outcome.winnerIndex === null ? null : game.playerIds[outcome.winnerIndex] ?? null;
+    state.revealUntil = now + this.scaledMs(HEX_SNIPE_REVEAL_MS);
+    for (const id of game.playerIds) {
+      const score = state.draw ? 0 : state.winnerId === id ? 1 : -1;
+      const seated = this.playerById(id);
+      if (seated) this.lockMiniGame(game, seated, score, now);
+    }
+  }
+
+  private submitWordle(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { wordleGuess?: string },
+    now: number,
+  ): void {
+    const state = game.wordle;
+    if (!state || state.revealed) throw new Error('Wordle is over');
+    if (state.solved[player.id]) return;
+    const guesses = state.guesses[player.id] ?? [];
+    if (guesses.length >= WORDLE_MAX_GUESSES) throw new Error('No guesses left');
+    const record = applyWordleGuess(state.secret, payload.wordleGuess, now);
+    if (!record) throw new Error('Enter a 4-letter word');
+    guesses.push(record);
+    state.guesses[player.id] = guesses;
+    if (wordleSolved(guesses)) {
+      state.solved[player.id] = true;
+      state.solvedAt[player.id] = now;
+    }
+    this.maybeFinishWordle(game, now);
+  }
+
+  private tickWordle(game: MiniGameSession, now: number): boolean {
+    const state = game.wordle;
+    if (!state || state.revealed) return false;
+    if (state.endsAt && now >= state.endsAt) {
+      this.finishWordle(game, now);
+      return true;
+    }
+    return false;
+  }
+
+  private maybeFinishWordle(game: MiniGameSession, now: number): void {
+    const state = game.wordle;
+    if (!state || state.revealed) return;
+    const solvedIds = game.playerIds.filter((id) => state.solved[id]);
+    const allDone = game.playerIds.every((id) => state.solved[id] || (state.guesses[id]?.length ?? 0) >= WORDLE_MAX_GUESSES);
+    if (allDone) {
+      this.finishWordle(game, now);
+      return;
+    }
+    if (game.mode === '1v1' && solvedIds.length >= 1) {
+      this.finishWordle(game, now);
+      return;
+    }
+    if ((game.mode === 'brawl' || game.mode === 'ffa') && solvedIds.length >= Math.max(1, game.playerIds.length - 1)) {
+      this.finishWordle(game, now);
+    }
+  }
+
+  private finishWordle(game: MiniGameSession, now: number): void {
+    const state = game.wordle;
+    if (!state || state.revealed) return;
+    state.revealed = true;
+    state.endsAt = null;
+    state.revealUntil = now + this.scaledMs(WORDLE_REVEAL_MS);
+    const ranked = [...game.playerIds].sort((a, b) => compareWordleProgress(
+      { solved: Boolean(state.solved[a]), guesses: state.guesses[a] ?? [] },
+      { solved: Boolean(state.solved[b]), guesses: state.guesses[b] ?? [] },
+    ));
+    if (game.mode === '1v1') {
+      const [aId, bId] = game.playerIds;
+      if (aId && bId) {
+        const cmp = compareWordleProgress(
+          { solved: Boolean(state.solved[aId]), guesses: state.guesses[aId] ?? [] },
+          { solved: Boolean(state.solved[bId]), guesses: state.guesses[bId] ?? [] },
+        );
+        state.draw = cmp === 0;
+        state.winnerId = cmp === 0 ? null : cmp < 0 ? aId : bId;
+        state.loserId = state.draw ? null : state.winnerId === aId ? bId : aId;
+      }
+    } else {
+      const unsolved = ranked.filter((id) => !state.solved[id]);
+      if (unsolved.length === 0) {
+        state.draw = true;
+        state.loserId = null;
+      } else if (unsolved.length === 1) {
+        state.loserId = unsolved[0]!;
+        state.draw = false;
+      } else {
+        const last = unsolved[unsolved.length - 1]!;
+        const tied = unsolved.filter((id) => compareWordleProgress(
+          { solved: false, guesses: state.guesses[id] ?? [] },
+          { solved: false, guesses: state.guesses[last] ?? [] },
+        ) === 0);
+        state.loserId = tied.length === 1 ? last : null;
+        state.draw = false;
+      }
+    }
+    for (const id of game.playerIds) {
+      const seated = this.playerById(id);
+      if (!seated) continue;
+      const score = game.mode === '1v1'
+        ? (state.draw ? 0 : state.winnerId === id ? 1 : -1)
+        : (state.loserId === id ? 0 : 1);
+      this.lockMiniGame(game, seated, score, now);
     }
   }
 
@@ -3071,13 +3477,14 @@ export class GameRoom {
               this.submitBotMinigame(bot, game, now);
               acted = true;
             }
-          } else if (game?.kind === 'quick_draw' || game?.kind === 'hex_tap' || game?.kind === 'hot_potato' || game?.kind === 'speed_tap' || game?.kind === 'card_higher_lower') {
+          } else if (game?.kind === 'quick_draw' || game?.kind === 'hex_tap' || game?.kind === 'hot_potato' || game?.kind === 'speed_tap' || game?.kind === 'card_higher_lower' || game?.kind === 'cut_the_wire' || game?.kind === 'hex_snipe' || game?.kind === 'wordle') {
             if (!game.ready[bot.id]) {
               this.tapToStart(bot.id, game.id, now);
               acted = true;
             } else if (now >= game.playStartsAt) {
+              const before = this.botMiniGameMarker(game, bot.id);
               this.submitBotMinigame(bot, game, now);
-              acted = true;
+              if (this.botMiniGameMarker(game, bot.id) !== before) acted = true;
             }
           } else if (game?.kind === 'blind') {
             const goAt = game.blindClock?.goAt ?? game.playStartsAt;
@@ -3102,6 +3509,19 @@ export class GameRoom {
       }
     }
     return acted;
+  }
+
+  private botMiniGameMarker(game: MiniGameSession, botId: string): string {
+    if (game.kind === 'cut_the_wire' && game.cutTheWire) {
+      return `${game.cutTheWire.turnIndex}:${game.cutTheWire.exploding}:${game.cutTheWire.wires.filter((wire) => wire.cut).length}`;
+    }
+    if (game.kind === 'hex_snipe' && game.hexSnipe) {
+      return `${game.hexSnipe.phase}:${game.hexSnipe.hideLocked[botId]}:${game.hexSnipe.fireLocked[botId]}`;
+    }
+    if (game.kind === 'wordle' && game.wordle) {
+      return `${game.wordle.revealed}:${game.wordle.guesses[botId]?.length ?? 0}:${game.wordle.solved[botId]}`;
+    }
+    return `${game.submitted[botId]}:${game.results[botId] ?? ''}:${game.ready[botId]}`;
   }
 
   private submitBotMinigame(bot: InternalPlayer, game: MiniGameSession, now: number): void {
@@ -3234,6 +3654,43 @@ export class GameRoom {
       state.botGuessAt[bot.id] = due;
       if (now < due) return;
       this.submitMinigame(bot.id, { gameId: game.id, cardGuess: botCardGuess(this.rng, state.face) }, now);
+      return;
+    }
+    if (game.kind === 'cut_the_wire' && game.cutTheWire) {
+      const state = game.cutTheWire;
+      if (state.exploding) return;
+      if (currentCutTheWirePlayer(state.turnOrder, state.turnIndex) !== bot.id) return;
+      const started = (state.turnEndsAt ?? now) - this.scaledMs(CUT_THE_WIRE_TURN_MS);
+      if (now < started + 700 + this.rng.int(1800)) return;
+      const index = pickRandomRemainingWire(state.wires.map((wire) => wire.cut), this.rng);
+      if (index == null) return;
+      this.submitMinigame(bot.id, { gameId: game.id, cutWireIndex: index }, now);
+      return;
+    }
+    if (game.kind === 'hex_snipe' && game.hexSnipe) {
+      const state = game.hexSnipe;
+      if (state.phase === 'hide' && !state.hideLocked[bot.id]) {
+        if (now < state.hideStartedAt + 900 + this.rng.int(2400)) return;
+        this.submitMinigame(bot.id, { gameId: game.id, hexSnipeHide: fillHexSnipeCells([], HEX_SNIPE_TOKEN_COUNT, this.rng) }, now);
+        return;
+      }
+      if (state.phase === 'fire' && !state.fireLocked[bot.id]) {
+        if (now < (state.fireStartedAt ?? now) + 800 + this.rng.int(2200)) return;
+        this.submitMinigame(bot.id, { gameId: game.id, hexSnipeFire: fillHexSnipeCells([], HEX_SNIPE_SHOT_COUNT, this.rng) }, now);
+      }
+      return;
+    }
+    if (game.kind === 'wordle' && game.wordle) {
+      const state = game.wordle;
+      if (state.revealed || state.solved[bot.id]) return;
+      const guesses = state.guesses[bot.id] ?? [];
+      if (guesses.length >= WORDLE_MAX_GUESSES) return;
+      const due = state.botGuessAt[bot.id] ?? (game.playStartsAt + 1800 + this.rng.int(4200));
+      state.botGuessAt[bot.id] = due;
+      if (now < due) return;
+      const wordleGuess = pickBotWordleGuess(this.rng, guesses.map((guess) => guess.word));
+      this.submitMinigame(bot.id, { gameId: game.id, wordleGuess }, now);
+      state.botGuessAt[bot.id] = now + 2200 + this.rng.int(2800);
       return;
     }
     if (game.kind === 'blind') {
@@ -3396,6 +3853,9 @@ export class GameRoom {
             }
           : undefined,
         guessNearest: this.publicGuessNearest(g),
+        cutTheWire: this.publicCutTheWire(g),
+        hexSnipe: this.publicHexSnipe(g),
+        wordle: this.publicWordle(g),
         quickDraw: g.quickDraw
           ? {
               scores: { ...g.quickDraw.taps },
@@ -3714,6 +4174,10 @@ export class GameRoom {
       const rpsBudget = readyMs + (this.scaledMs(RPS_THROW_MS) + this.revealMs()) * RPS_MAX_ROUNDS;
       this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + Math.max(this.timerMs(phase), rpsBudget));
     }
+    if (phase === 'MINIGAMES_AND_BOXES' && this.miniGames.some((g) => g.kind === 'cut_the_wire' || g.kind === 'hex_snipe' || g.kind === 'wordle')) {
+      const longest = Math.max(...this.miniGames.map((g) => g.readyMs + g.durationMs), this.timerMs(phase));
+      this.phaseEndsAt = Math.max(this.phaseEndsAt ?? now, now + longest + Math.round(5000 * Math.max(this.timerScale, 0.35)));
+    }
     if (phase === 'ROUND_SUMMARY_AND_COLLAPSE' && (this.roundWashup?.contests.length || this.winnerId)) {
       if (this.showdown && !this.winnerId && this.living().length === 2) {
         this.phaseEndsAt = now + this.scaledMs(SHOWDOWN_RESULT_MS);
@@ -3880,7 +4344,7 @@ export class GameRoom {
     const living = this.living();
     if (this.showdown && living.length === 2) {
       const hex = { q: living[0]!.q, r: living[0]!.r };
-      this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', living.map((p) => p.id), hex, now));
+      this.miniGames.push(this.createMiniGame(this.pickDuelKind(living.map((p) => p.id)), '1v1', living.map((p) => p.id), hex, now));
       return;
     }
     const sudden = this.isSuddenDeath();
@@ -3889,11 +4353,11 @@ export class GameRoom {
       const finalePair = sudden && group.playerIds.length === 2 && living.length === 2;
       const kind = classifyGroup(group.playerIds.length, sudden && group.playerIds.length >= 2 && !finalePair);
       if (finalePair) {
-        this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', group.playerIds, group.hex, now));
+        this.miniGames.push(this.createMiniGame(this.pickDuelKind(group.playerIds), '1v1', group.playerIds, group.hex, now));
       } else if (kind === 'brawl' && group.playerIds.length >= 2) {
-        this.miniGames.push(this.createMiniGame(this.pickBrawlKind(), 'brawl', group.playerIds, group.hex, now));
+        this.miniGames.push(this.createMiniGame(this.pickBrawlKind(group.playerIds, sudden && !this.showdown), 'brawl', group.playerIds, group.hex, now));
       } else if (kind === 'pair' && group.playerIds.length === 2) {
-        this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', group.playerIds, group.hex, now));
+        this.miniGames.push(this.createMiniGame(this.pickDuelKind(group.playerIds), '1v1', group.playerIds, group.hex, now));
       }
     }
     const paired = new Set<string>();
@@ -3904,7 +4368,7 @@ export class GameRoom {
       if (!a?.isAlive || !b?.isAlive) continue;
       paired.add(a.id);
       paired.add(b.id);
-      this.miniGames.push(this.createMiniGame(this.pickDuelKind(), '1v1', [a.id, b.id], { q: a.q, r: a.r }, now));
+      this.miniGames.push(this.createMiniGame(this.pickDuelKind([a.id, b.id]), '1v1', [a.id, b.id], { q: a.q, r: a.r }, now));
     }
     for (const murderer of this.livingMurderers()) {
       if (murderer.poisonTargetId && this.round >= murderer.poisonCooldownUntilRound) {
@@ -4026,7 +4490,10 @@ export class GameRoom {
       }
       const scoreDiff = (game.results[b] ?? 0) - (game.results[a] ?? 0);
       if (scoreDiff || (game.kind !== 'guess_nearest' && game.kind !== 'estimate')) return scoreDiff;
-      return (game.submittedAt[a] ?? Number.POSITIVE_INFINITY) - (game.submittedAt[b] ?? Number.POSITIVE_INFINITY);
+      const aAt = game.submittedAt[a] ?? Number.POSITIVE_INFINITY;
+      const bAt = game.submittedAt[b] ?? Number.POSITIVE_INFINITY;
+      if (aAt === bAt) return 0;
+      return aAt - bAt;
     };
     const order = clash === null ? this.players.map((p) => p.id) :
       createRng(this.rngSeed).shuffle(this.players.map((p) => p.id));
@@ -4046,9 +4513,11 @@ export class GameRoom {
             : game.kind === 'rps' ? game.rps?.winnerId ?? null
               : game.kind === 'quick_draw' ? game.quickDraw?.winnerId ?? null
                 : game.kind === 'hex_tap' && game.mode === '1v1' ? game.hexTap?.winnerId ?? null
-                  : game.mode === '1v1' && game.kind === 'hot_potato' && game.hotPotato?.loserId
-                    ? game.playerIds.find((id) => id !== game.hotPotato!.loserId) ?? null
-                      : null;
+                  : game.kind === 'hex_snipe' ? game.hexSnipe?.winnerId ?? null
+                    : game.kind === 'wordle' && game.mode === '1v1' ? game.wordle?.winnerId ?? null
+                      : game.mode === '1v1' && game.kind === 'hot_potato' && game.hotPotato?.loserId
+                        ? game.playerIds.find((id) => id !== game.hotPotato!.loserId) ?? null
+                          : null;
     const drawn =
       (game.kind === 'tic_tac_toe' && game.ticTacToe?.draw) ||
       (game.kind === 'connect_four' && game.connectFour?.draw) ||
@@ -4056,6 +4525,8 @@ export class GameRoom {
       (game.kind === 'rps' && game.rps?.draw) ||
       (game.kind === 'quick_draw' && game.quickDraw?.draw) ||
       (game.kind === 'hex_tap' && game.mode === '1v1' && Boolean(game.hexTap?.draw)) ||
+      (game.kind === 'hex_snipe' && Boolean(game.hexSnipe?.draw)) ||
+      (game.kind === 'wordle' && game.mode === '1v1' && Boolean(game.wordle?.draw)) ||
       (clash === null && game.mode === '1v1' && eligible.length === 2 && tied && !bothLose && !duelWinnerId && !this.showdown);
     const showdownTieBreak = this.showdown && clash === null && game.mode === '1v1' && eligible.length === 2 && tied && !drawn && !bothLose && !duelWinnerId;
     const brawlContest = clash === null && (game.mode === 'brawl' || game.mode === 'ffa');
@@ -4299,6 +4770,12 @@ export class GameRoom {
         if (g.kind === 'hex_tap' && g.hexTap && !g.hexTap.finished) return false;
         if (g.kind === 'hex_tap' && g.hexTap?.revealUntil && now < g.hexTap.revealUntil) return false;
         if (g.kind === 'card_higher_lower' && g.cardHigherLower && g.cardHigherLower.phase !== 'done') return false;
+        if (g.kind === 'cut_the_wire' && g.cutTheWire && !g.cutTheWire.exploding) return false;
+        if (g.kind === 'cut_the_wire' && g.cutTheWire?.revealUntil && now < g.cutTheWire.revealUntil) return false;
+        if (g.kind === 'hex_snipe' && g.hexSnipe && g.hexSnipe.phase !== 'reveal') return false;
+        if (g.kind === 'hex_snipe' && g.hexSnipe?.revealUntil && now < g.hexSnipe.revealUntil) return false;
+        if (g.kind === 'wordle' && g.wordle && !g.wordle.revealed) return false;
+        if (g.kind === 'wordle' && g.wordle?.revealUntil && now < g.wordle.revealUntil) return false;
         return g.playerIds.every((id) => g.submitted[id]);
       });
     }
@@ -4391,6 +4868,9 @@ export class GameRoom {
         this.applyConnectFourTurn(game, player.id, randomOpenColumn(game.connectFour.board, this.rng), now);
         return true;
       }
+      return changed;
+    }
+    if (game.kind === 'cut_the_wire' || game.kind === 'hex_snipe' || game.kind === 'wordle') {
       return changed;
     }
     if (!player.miniGameSubmitted && !game.submitted[player.id]) {
@@ -5050,6 +5530,9 @@ export class GameRoom {
                 locked: Boolean(game.submitted[player.id]),
               }
             : undefined,
+          cutTheWire: this.privateCutTheWire(game, player.id),
+          hexSnipe: this.privateHexSnipe(game, player.id),
+          wordle: this.privateWordle(game, player.id),
           cardHigherLower: game.cardHigherLower
             ? {
                 face: publicCard(game.cardHigherLower.face),
@@ -5199,6 +5682,7 @@ export class GameRoom {
       kind,
       mode === 'brawl' || mode === 'ffa' ? this.brawlPool().length : this.duelPool().length,
     );
+    incrementMiniGamePlayCounts(this.miniGamePlayCounts, playerIds, kind);
     const durationMs =
       kind === 'precision' ? PRECISION_MS
         : kind === 'trivia' ? TRIVIA_MS
@@ -5217,7 +5701,10 @@ export class GameRoom {
                               : kind === 'quick_draw' ? QUICK_DRAW_DURATION_MS
                                 : kind === 'hot_potato' ? HOT_POTATO_MS
                                   : kind === 'speed_tap' ? SPEED_TAP_MS + 1500
-                                    : FALLBACK_MINIGAME_MS;
+                                    : kind === 'cut_the_wire' ? CUT_THE_WIRE_MS
+                                      : kind === 'hex_snipe' ? HEX_SNIPE_MS
+                                        : kind === 'wordle' ? WORDLE_MS + WORDLE_REVEAL_MS
+                                          : FALLBACK_MINIGAME_MS;
     const readyMs = this.presentationPacing ? this.scaledMs(TAP_TO_START_MS) : 0;
     const readyEndsAt = now + readyMs;
     const seatedIds = [...playerIds].sort();
@@ -5269,6 +5756,9 @@ export class GameRoom {
       hotPotato: kind === 'hot_potato' ? this.createHotPotatoState(seatedIds, readyEndsAt) : null,
       speedTap: kind === 'speed_tap' ? this.createSpeedTapState(seatedIds, readyEndsAt) : null,
       cardHigherLower: kind === 'card_higher_lower' ? this.createCardHigherLowerState(seatedIds, readyEndsAt, mode) : null,
+      cutTheWire: kind === 'cut_the_wire' ? this.createCutTheWireState(seatedIds, readyEndsAt) : null,
+      hexSnipe: kind === 'hex_snipe' ? this.createHexSnipeState(seatedIds, readyEndsAt) : null,
+      wordle: kind === 'wordle' ? this.createWordleState(seatedIds, readyEndsAt) : null,
       reactionDelayMs: 2000 + this.rng.int(3000),
       startedAt: now,
       durationMs: Math.max(1500, Math.round(durationMs * Math.max(this.timerScale, 0.35))),
@@ -5461,6 +5951,234 @@ export class GameRoom {
     };
   }
 
+  private createCutTheWireState(playerIds: string[], now: number): NonNullable<MiniGameSession['cutTheWire']> {
+    const round = createCutTheWireRound(playerIds, this.rng);
+    return {
+      wires: round.wires,
+      liveIndex: round.liveIndex,
+      turnOrder: round.turnOrder,
+      turnIndex: 0,
+      turnEndsAt: now + this.scaledMs(CUT_THE_WIRE_TURN_MS),
+      exploding: false,
+      loserId: null,
+      lastCutIndex: null,
+      lastCutById: null,
+      revealUntil: null,
+    };
+  }
+
+  private createHexSnipeState(playerIds: string[], now: number): NonNullable<MiniGameSession['hexSnipe']> {
+    return {
+      phase: 'hide',
+      phaseEndsAt: now + this.scaledMs(HEX_SNIPE_HIDE_MS),
+      hides: Object.fromEntries(playerIds.map((id) => [id, []])),
+      hideLocked: Object.fromEntries(playerIds.map((id) => [id, false])),
+      hideLockedAt: {},
+      shots: Object.fromEntries(playerIds.map((id) => [id, []])),
+      fireLocked: Object.fromEntries(playerIds.map((id) => [id, false])),
+      fireLockedAt: {},
+      hits: Object.fromEntries(playerIds.map((id) => [id, 0])),
+      winnerId: null,
+      draw: false,
+      revealUntil: null,
+      hideStartedAt: now,
+      fireStartedAt: null,
+    };
+  }
+
+  private createWordleState(playerIds: string[], now: number): NonNullable<MiniGameSession['wordle']> {
+    return {
+      secret: (() => {
+        const secret = createWordleSecret(this.rng, [...this.usedWordleSecrets]);
+        this.usedWordleSecrets.add(secret);
+        return secret;
+      })(),
+      endsAt: now + this.scaledMs(WORDLE_MS),
+      guesses: Object.fromEntries(playerIds.map((id) => [id, []])),
+      solved: Object.fromEntries(playerIds.map((id) => [id, false])),
+      solvedAt: {},
+      revealed: false,
+      winnerId: null,
+      loserId: null,
+      draw: false,
+      revealUntil: null,
+      botGuessAt: {},
+    };
+  }
+
+  private publicCutTheWire(game: MiniGameSession) {
+    const state = game.cutTheWire;
+    if (!state) return undefined;
+    const turnPlayerId = state.exploding ? null : currentCutTheWirePlayer(state.turnOrder, state.turnIndex);
+    return {
+      wires: state.wires.map((wire) => ({
+        index: wire.index,
+        colorId: wire.colorId,
+        name: wire.name,
+        fill: wire.fill,
+        ink: wire.ink,
+        cut: wire.cut,
+        sparking: Boolean(state.exploding && wire.index === state.liveIndex),
+      })),
+      turnPlayerId,
+      turnPlayerName: turnPlayerId ? this.playerById(turnPlayerId)?.name ?? 'Player' : null,
+      turnEndsAt: state.turnEndsAt,
+      exploding: state.exploding,
+      loserId: state.loserId,
+      lastCutIndex: state.lastCutIndex,
+      lastCutByName: state.lastCutById ? this.playerById(state.lastCutById)?.name ?? 'Player' : null,
+    };
+  }
+
+  private publicHexSnipe(game: MiniGameSession) {
+    const state = game.hexSnipe;
+    if (!state) return undefined;
+    const revealed = state.phase === 'reveal';
+    return {
+      phase: state.phase,
+      endsAt: state.phaseEndsAt,
+      locked: Object.fromEntries(game.playerIds.map((id) => [
+        id,
+        state.phase === 'hide' ? Boolean(state.hideLocked[id]) : Boolean(state.fireLocked[id]),
+      ])),
+      revealed,
+      boards: revealed
+        ? Object.fromEntries(game.playerIds.map((id) => {
+            const opponentId = game.playerIds.find((other) => other !== id) ?? id;
+            return [id, {
+              tokens: [...(state.hides[id] ?? [])],
+              shots: [...(state.shots[opponentId] ?? [])],
+              hits: state.hits[opponentId] ?? 0,
+            }];
+          }))
+        : undefined,
+      hits: revealed ? { ...state.hits } : undefined,
+      winnerId: state.winnerId,
+      draw: state.draw,
+    };
+  }
+
+  private publicWordle(game: MiniGameSession) {
+    const state = game.wordle;
+    if (!state) return undefined;
+    return {
+      endsAt: state.endsAt,
+      revealed: state.revealed,
+      secret: state.revealed ? state.secret : null,
+      playerCount: game.playerIds.length,
+      solvedCount: game.playerIds.filter((id) => state.solved[id]).length,
+      boards: Object.fromEntries(game.playerIds.map((id) => {
+        const guesses = state.guesses[id] ?? [];
+        const tiles: Array<Array<WordleTile | null>> = Array.from({ length: WORDLE_MAX_GUESSES }, (_, row) => {
+          const guess = guesses[row];
+          return guess ? [...guess.tiles] : [null, null, null, null];
+        });
+        return [id, {
+          tiles,
+          solved: Boolean(state.solved[id]),
+          guessCount: guesses.length,
+        }];
+      })),
+      winnerId: state.winnerId,
+      loserId: state.loserId,
+      draw: state.draw,
+    };
+  }
+
+  private privateCutTheWire(game: MiniGameSession, playerId: string) {
+    const pub = this.publicCutTheWire(game);
+    if (!pub) return undefined;
+    return {
+      wires: pub.wires,
+      yourTurn: pub.turnPlayerId === playerId && !pub.exploding,
+      turnPlayerId: pub.turnPlayerId,
+      turnPlayerName: pub.turnPlayerName,
+      turnEndsAt: pub.turnEndsAt,
+      exploding: pub.exploding,
+      loserId: pub.loserId,
+      lastCutName: pub.lastCutByName,
+      resultMessage: pub.exploding
+        ? pub.loserId === playerId
+          ? 'You cut the live wire!'
+          : `${this.playerById(pub.loserId ?? '')?.name ?? 'Someone'} cut the live wire.`
+        : undefined,
+    };
+  }
+
+  private privateHexSnipe(game: MiniGameSession, playerId: string) {
+    const state = game.hexSnipe;
+    if (!state) return undefined;
+    const opponentId = game.playerIds.find((id) => id !== playerId) ?? playerId;
+    const revealed = state.phase === 'reveal';
+    return {
+      phase: state.phase,
+      endsAt: state.phaseEndsAt,
+      yourTokens: [...(state.hides[playerId] ?? [])],
+      yourShots: [...(state.shots[playerId] ?? [])],
+      hideLocked: Boolean(state.hideLocked[playerId]),
+      fireLocked: Boolean(state.fireLocked[playerId]),
+      opponentHideLocked: Boolean(state.hideLocked[opponentId]),
+      opponentFireLocked: Boolean(state.fireLocked[opponentId]),
+      revealed,
+      yourBoard: revealed
+        ? {
+            tokens: [...(state.hides[playerId] ?? [])],
+            incomingShots: [...(state.shots[opponentId] ?? [])],
+            hitsTaken: state.hits[opponentId] ?? 0,
+          }
+        : undefined,
+      opponentBoard: revealed
+        ? {
+            tokens: [...(state.hides[opponentId] ?? [])],
+            yourShots: [...(state.shots[playerId] ?? [])],
+            hits: state.hits[playerId] ?? 0,
+          }
+        : undefined,
+      yourHits: revealed ? state.hits[playerId] ?? 0 : 0,
+      opponentHits: revealed ? state.hits[opponentId] ?? 0 : 0,
+      winnerId: state.winnerId,
+      draw: state.draw,
+      resultMessage: !revealed
+        ? undefined
+        : state.draw
+          ? 'Draw! Both survive'
+          : state.winnerId === playerId
+            ? 'You win!'
+            : 'You lose',
+    };
+  }
+
+  private privateWordle(game: MiniGameSession, playerId: string) {
+    const state = game.wordle;
+    if (!state) return undefined;
+    const guesses = state.guesses[playerId] ?? [];
+    return {
+      guesses: guesses.map((guess) => ({ word: guess.word, tiles: [...guess.tiles] })),
+      current: '',
+      solved: Boolean(state.solved[playerId]),
+      locked: Boolean(state.solved[playerId] || guesses.length >= WORDLE_MAX_GUESSES || state.revealed),
+      endsAt: state.endsAt,
+      revealed: state.revealed,
+      secret: state.revealed ? state.secret : null,
+      keys: wordleKeyboardState(guesses),
+      solvedCount: game.playerIds.filter((id) => state.solved[id]).length,
+      playerCount: game.playerIds.length,
+      resultMessage: !state.revealed
+        ? state.solved[playerId]
+          ? 'SOLVED! Waiting for the others…'
+          : undefined
+        : game.mode === '1v1'
+          ? state.draw
+            ? 'Draw! Both survive'
+            : state.winnerId === playerId
+              ? 'You win!'
+              : 'You lose'
+          : state.loserId === playerId
+            ? 'Last to solve. You lose a life.'
+            : 'Safe!',
+    };
+  }
+
   private publicMiniGamePrompt(game: MiniGameSession): string | undefined {
     if (game.kind === 'trivia') return game.triviaQuestions[0]?.prompt;
     if (game.kind === 'estimate' || game.kind === 'guess_nearest') return game.estimate?.prompt ?? game.guessNearest?.prompt;
@@ -5478,6 +6196,18 @@ export class GameRoom {
     }
     if (game.kind === 'speed_tap') return 'Speed Tap Race';
     if (game.kind === 'card_higher_lower') return game.cardHigherLower ? `Higher or Lower · ${cardLabel(game.cardHigherLower.face)}` : 'Higher or Lower';
+    if (game.kind === 'cut_the_wire') {
+      if (game.cutTheWire?.exploding) return 'BOOM!';
+      const turnId = game.cutTheWire ? currentCutTheWirePlayer(game.cutTheWire.turnOrder, game.cutTheWire.turnIndex) : null;
+      const name = turnId ? this.playerById(turnId)?.name : null;
+      return name ? `Cut the Wire · ${name} to cut` : 'Cut the Wire';
+    }
+    if (game.kind === 'hex_snipe') {
+      if (game.hexSnipe?.phase === 'reveal') return 'Hex Snipe reveal';
+      if (game.hexSnipe?.phase === 'fire') return 'Hex Snipe · Fire';
+      return 'Hex Snipe · Hide';
+    }
+    if (game.kind === 'wordle') return game.wordle?.revealed ? `Wordle · ${game.wordle.secret}` : '4-Letter Wordle';
     if (game.kind === 'blind') {
       const clock = this.publicBlindClock(game);
       if (!clock) return 'Blind Clock';
@@ -5527,6 +6257,24 @@ export class GameRoom {
         .map((id) => `${this.playerById(id)?.name ?? 'Player'}: ${game.splitOrSteal!.choices[id] ?? '?'}`)
         .join(' · ');
     }
+    if (game.kind === 'cut_the_wire' && game.cutTheWire) {
+      if (game.cutTheWire.exploding) {
+        return `${this.playerById(game.cutTheWire.loserId ?? '')?.name ?? 'Player'} cut the live wire`;
+      }
+      const turnId = currentCutTheWirePlayer(game.cutTheWire.turnOrder, game.cutTheWire.turnIndex);
+      return `${this.playerById(turnId ?? '')?.name ?? 'Player'} to cut`;
+    }
+    if (game.kind === 'hex_snipe' && game.hexSnipe) {
+      if (game.hexSnipe.phase === 'reveal') {
+        return game.playerIds.map((id) => `${this.playerById(id)?.name ?? 'Player'} ${game.hexSnipe!.hits[id] ?? 0} hits`).join(' · ');
+      }
+      const locked = game.playerIds.filter((id) => game.hexSnipe!.phase === 'hide' ? game.hexSnipe!.hideLocked[id] : game.hexSnipe!.fireLocked[id]).length;
+      return `${locked}/${game.playerIds.length} locked in`;
+    }
+    if (game.kind === 'wordle' && game.wordle) {
+      if (game.wordle.revealed) return `Word was ${game.wordle.secret}`;
+      return `${game.playerIds.filter((id) => game.wordle!.solved[id]).length}/${game.playerIds.length} solved`;
+    }
     const locked = game.playerIds.filter((id) => game.submitted[id] || (game.kind === 'rps' && game.rps?.throws[id]) || (game.kind === 'split_or_steal' && game.splitOrSteal?.choices[id])).length;
     return `${locked}/${game.playerIds.length} ready`;
   }
@@ -5557,12 +6305,25 @@ export class GameRoom {
     return { ...this.event('duel', text), duel };
   }
 
-  private pickDuelKind(): MiniGameKind {
-    return pickRotatingKind(this.rng, this.duelPool(), this.recentMiniGameKinds, miniGameWeightsFor('duel'));
+  private pickDuelKind(participantIds: string[]): MiniGameKind {
+    return pickRotatingKind(
+      this.rng,
+      this.duelPool(),
+      this.recentMiniGameKinds,
+      effectiveMiniGameWeights('duel', participantIds, this.miniGamePlayCounts),
+    );
   }
 
-  private pickBrawlKind(): MiniGameKind {
-    return pickRotatingKind(this.rng, this.brawlPool(), this.recentMiniGameKinds, miniGameWeightsFor('brawl'));
+  private pickBrawlKind(participantIds: string[], centreClash = false): MiniGameKind {
+    const pool = centreClash
+      ? this.brawlPool().filter((kind) => kind !== 'cut_the_wire' && kind !== 'wordle')
+      : this.brawlPool();
+    return pickRotatingKind(
+      this.rng,
+      pool.length > 0 ? pool : this.brawlPool(),
+      this.recentMiniGameKinds,
+      effectiveMiniGameWeights('brawl', participantIds, this.miniGamePlayCounts),
+    );
   }
 
   private pickSoloKind(): MiniGameKind {
@@ -5648,6 +6409,14 @@ export class GameRoom {
     if (eligible.length < 2) return [];
     if (game.kind === 'hot_potato') {
       const loserId = game.hotPotato?.loserId;
+      return loserId ? eligible.filter((player) => player.id === loserId) : [];
+    }
+    if (game.kind === 'cut_the_wire') {
+      const loserId = game.cutTheWire?.loserId;
+      return loserId ? eligible.filter((player) => player.id === loserId) : [];
+    }
+    if (game.kind === 'wordle') {
+      const loserId = game.wordle?.loserId;
       return loserId ? eligible.filter((player) => player.id === loserId) : [];
     }
     if (this.isCorrectnessMiniGame(game.kind)) {
@@ -5749,6 +6518,27 @@ export class GameRoom {
         if (game.cardHigherLower.phase === 'answer') this.revealCardHigherLower(game, now);
         else this.advanceCardHigherLower(game, now);
       }
+    }
+    if (game.kind === 'cut_the_wire' && game.cutTheWire && !game.cutTheWire.exploding && !game.playerIds.every((id) => game.submitted[id])) {
+      let guard = 0;
+      while (!game.cutTheWire.exploding && guard < 12) {
+        guard += 1;
+        const turnId = currentCutTheWirePlayer(game.cutTheWire.turnOrder, game.cutTheWire.turnIndex);
+        const index = pickRandomRemainingWire(game.cutTheWire.wires.map((wire) => wire.cut), this.rng);
+        if (!turnId || index == null) break;
+        this.applyCutTheWire(game, turnId, index, now);
+      }
+    }
+    if (game.kind === 'hex_snipe' && game.hexSnipe && game.hexSnipe.phase !== 'reveal' && !game.playerIds.every((id) => game.submitted[id])) {
+      this.autoFillHexSnipe(game, now);
+      this.maybeAdvanceHexSnipe(game, now);
+      if (game.hexSnipe.phase === 'fire') {
+        this.autoFillHexSnipe(game, now);
+        this.maybeAdvanceHexSnipe(game, now);
+      }
+    }
+    if (game.kind === 'wordle' && game.wordle && !game.wordle.revealed && !game.playerIds.every((id) => game.submitted[id])) {
+      this.finishWordle(game, now);
     }
     if (game.kind === 'rps' && game.rps && !game.rps.winnerId && !game.rps.draw) {
       let guard = 0;
@@ -5899,6 +6689,14 @@ export class GameRoom {
       game.results[id] = speedTapScore(game.speedTap?.taps[id] ?? 0);
     } else if (game.kind === 'hot_potato') {
       game.results[id] = game.hotPotato?.loserId === id ? 0 : 1;
+    } else if (game.kind === 'cut_the_wire') {
+      game.results[id] = game.cutTheWire?.loserId === id ? 0 : 1;
+    } else if (game.kind === 'hex_snipe') {
+      game.results[id] = game.hexSnipe?.draw ? 0 : game.hexSnipe?.winnerId === id ? 1 : -1;
+    } else if (game.kind === 'wordle') {
+      game.results[id] = game.mode === '1v1'
+        ? (game.wordle?.draw ? 0 : game.wordle?.winnerId === id ? 1 : -1)
+        : (game.wordle?.loserId === id ? 0 : 1);
     } else if (game.kind === 'card_higher_lower') {
       game.results[id] = cardHigherLowerResultScore(game.cardHigherLower?.scores[id] ?? 0, game.cardHigherLower?.answerMs[id] ?? CARD_HL_DURATION_MS);
     } else {

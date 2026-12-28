@@ -192,6 +192,51 @@ export default function MiniGameThumb({ kind }: { kind: MiniGameKind }) {
       </Frame>
     );
   }
+  if (kind === 'cut_the_wire') {
+    return (
+      <Frame label="Cut the Wire bomb">
+        <circle cx="62" cy="54" r="20" fill="#1b2544" stroke={GOLD} strokeWidth="2.5" />
+        <path d="M62 34c3-8 12-12 18-8" fill="none" stroke={PINK} strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="82" cy="24" r="4" fill={GOLD} />
+        <path d="M82 40c18-10 28-4 40 2" fill="none" stroke="#f87171" strokeWidth="3" strokeLinecap="round" />
+        <path d="M82 50c20-2 30 4 42 8" fill="none" stroke={CYAN} strokeWidth="3" strokeLinecap="round" />
+        <path d="M80 60c18 6 30 4 42 0" fill="none" stroke="#3ddc64" strokeWidth="3" strokeLinecap="round" />
+        <path d="M78 70c16 10 28 8 40 2" fill="none" stroke={GOLD} strokeWidth="3" strokeLinecap="round" />
+      </Frame>
+    );
+  }
+  if (kind === 'hex_snipe') {
+    return (
+      <Frame label="Hex Snipe grid">
+        <Hex cx={80} cy={48} r={14} fill="#1b2544" />
+        <Hex cx={56} cy={48} r={14} fill="#1b2544" />
+        <Hex cx={104} cy={48} r={14} fill="#1b2544" />
+        <Hex cx={68} cy={28} r={14} fill={GOLD} stroke="#a16207" />
+        <Hex cx={92} cy={28} r={14} fill="#1b2544" />
+        <Hex cx={68} cy={68} r={14} fill="#1b2544" />
+        <Hex cx={92} cy={68} r={14} fill={PINK} stroke="#9d174d" />
+        <circle cx="80" cy="48" r="7" fill="none" stroke={CYAN} strokeWidth="2" />
+        <path d="M80 38v20M70 48h20" stroke={CYAN} strokeWidth="1.6" />
+      </Frame>
+    );
+  }
+  if (kind === 'wordle') {
+    return (
+      <Frame label="4-Letter Wordle tiles">
+        {[
+          { x: 28, fill: '#16a34a', letter: 'W' },
+          { x: 56, fill: GOLD, letter: 'O' },
+          { x: 84, fill: '#3f3f46', letter: 'R' },
+          { x: 112, fill: '#16a34a', letter: 'D' },
+        ].map((tile) => (
+          <g key={tile.letter}>
+            <rect x={tile.x} y="28" width="24" height="40" rx="5" fill={tile.fill} stroke={CREAM} strokeWidth="1.5" />
+            <text x={tile.x + 12} y="54" textAnchor="middle" fill={tile.fill === GOLD ? INK : CREAM} fontSize="14" fontWeight="800">{tile.letter}</text>
+          </g>
+        ))}
+      </Frame>
+    );
+  }
   return (
     <Frame label="Mini-game">
       <Hex cx={80} cy={48} r={22} fill="#1b2544" />
