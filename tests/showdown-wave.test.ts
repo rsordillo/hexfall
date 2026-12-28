@@ -247,6 +247,7 @@ describe('clues, feed, and duel cards', () => {
     }
     if (room.phase === 'NEXT_ROUND_READY') {
       for (const p of room.living()) room.markReady(p.id);
+      if (room.phase === 'NEXT_ROUND_READY') room.expirePhase((room.phaseEndsAt ?? Date.now()) + 10);
     }
     stayAll(room);
     skipSolos(room);

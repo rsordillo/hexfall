@@ -136,6 +136,8 @@ export const QUICK_DRAW_SPRINT_MS = 12_000;
 export const SPEED_TAP_MS = 10_000;
 export const LOBBY_COUNTDOWN_MS = 120_000;
 export const LOBBY_ADD_TIME_MS = 60_000;
+export const ALL_READY_COUNTDOWN_MS = 5_000;
+export const WASHUP_AUTO_CONTINUE_MS = 5_000;
 export const LOBBY_WAITING_FOR_PLAYERS = 'Waiting for more players to join...';
 
 function wholeSeconds(ms: number): number {

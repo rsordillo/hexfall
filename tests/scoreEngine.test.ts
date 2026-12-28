@@ -78,6 +78,9 @@ function fakePublic(partial: Partial<PublicRoomState> = {}): PublicRoomState {
     includeMassBrawl: true,
     includeMurderer: true,
     matchId: 'm1',
+    paused: false,
+    pausedRemainingMs: null,
+    allReadyCountdown: false,
     ...partial,
   };
 }

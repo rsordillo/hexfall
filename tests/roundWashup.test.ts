@@ -29,7 +29,7 @@ describe('host round wash-up', () => {
     room.expirePhase(room.phaseEndsAt!);
 
     const washup = room.toPublicState().roundWashup!;
-    expect(room.phaseEndsAt).toBeNull();
+    expect(room.phaseEndsAt).toBeGreaterThan(Date.now());
     const [contest] = washup.contests;
     expect(contest?.mode === 'brawl' || contest?.mode === 'ffa').toBe(true);
     expect(contest?.players.map(({ id, rank, noShow, outcome }) => ({ id, rank, noShow, outcome }))).toEqual([

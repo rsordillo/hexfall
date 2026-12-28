@@ -134,6 +134,7 @@ describe('socket reconnect', () => {
     alex.socket.emit('player:ready');
     blair.socket.emit('player:ready');
     host.emit('host:skipPresentation', { roomCode, hostToken });
+    host.emit('host:skipTimer', { roomCode, hostToken });
     await moveWait;
 
     const firstId = alex.socket.id;

@@ -74,6 +74,9 @@ describe('disconnect auto-resolve', () => {
     expect(alex.ready).toBe(false);
     expect(room.phase).toBe('ROLE_REVEAL');
     room.tick(2_100 + DISCONNECT_GRACE_MS);
+    expect(room.phase).toBe('ROLE_REVEAL');
+    expect(room.allReadyCountdown).toBe(true);
+    room.tick((room.phaseEndsAt ?? 0) + 1);
     expect(room.phase).toBe('MOVEMENT');
   });
 

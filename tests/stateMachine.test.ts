@@ -395,7 +395,7 @@ describe('Hexfall state machine', () => {
     expect(room.winnerId).toBe(room.players[0]!.id);
   });
 
-  it('opens a 36s ready gate between rounds and advances when everyone is ready', () => {
+  it('opens a ready gate between rounds and starts a 5s countdown when everyone is ready', () => {
     const room = makeRoom(3, 61);
     readyAll(room);
     stayAll(room);
@@ -411,6 +411,10 @@ describe('Hexfall state machine', () => {
     expect(room.phase).toBe('NEXT_ROUND_READY');
     room.markReady(room.players[1]!.id);
     room.markReady(room.players[2]!.id);
+    expect(room.phase).toBe('NEXT_ROUND_READY');
+    expect(room.allReadyCountdown).toBe(true);
+    expect(room.phaseEndsAt).toBeGreaterThan(Date.now());
+    room.expirePhase((room.phaseEndsAt ?? Date.now()) + 10);
     expect(room.phase).toBe('MOVEMENT');
   });
 

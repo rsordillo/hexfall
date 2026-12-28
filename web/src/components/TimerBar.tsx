@@ -7,21 +7,24 @@ export default function TimerBar({
   serverNow,
   compact = false,
   tension = false,
+  paused = false,
 }: {
   endsAt: number | null;
   startedAt?: number | null;
   serverNow: number;
   compact?: boolean;
   tension?: boolean;
+  paused?: boolean;
 }) {
   const [now, setNow] = useState(Date.now());
   const skew = useMemo(() => Date.now() - serverNow, [serverNow]);
   const lastTick = useRef<number | null>(null);
   useEffect(() => {
+    if (paused) return;
     const id = window.setInterval(() => setNow(Date.now()), 120);
     return () => window.clearInterval(id);
-  }, []);
-  const localNow = now - skew;
+  }, [paused]);
+  const localNow = paused ? serverNow : now - skew;
   const remain = endsAt ? Math.max(0, endsAt - localNow) : 0;
   const seconds = endsAt ? Math.ceil(remain / 1000) : 0;
   useEffect(() => {

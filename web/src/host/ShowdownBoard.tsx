@@ -5,6 +5,7 @@ import { LifePips, ShieldBadge } from '../components/StatusPips';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import { SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
+import { isClientPaused } from '../lib/pauseClock';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -45,7 +46,10 @@ function QuickDrawStage({ game, players, serverNow }: { game: PublicMiniGame; pl
   if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 50);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (performance.now() - clock.current.at));
+    }, 50);
     return () => window.clearInterval(id);
   }, []);
   const waiting = Boolean(game.quickDraw && now < game.quickDraw.goAt);

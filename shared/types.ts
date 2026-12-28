@@ -687,6 +687,9 @@ export interface PublicRoomState {
   includeMassBrawl: boolean;
   includeMurderer: boolean;
   matchId: string | null;
+  paused: boolean;
+  pausedRemainingMs: number | null;
+  allReadyCountdown: boolean;
 }
 
 export interface StateSyncPayload {
