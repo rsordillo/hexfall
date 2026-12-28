@@ -12,9 +12,9 @@
   color: var(--ink);
 }
 
-.host-shell header .text-heading,
-.host-shell header .text-display,
-.player-shell .text-display,
+.host-shell > header .text-heading,
+.host-shell > header .text-display,
+.player-shell > header .text-display,
 .landing-shell .text-display,
 .landing-shell .text-heading {
   color: var(--pop-yellow);
@@ -24,13 +24,14 @@
 .card,
 .card .text-heading,
 .card .text-display,
-.card .text-body,
 .bg-white,
 .bg-white .text-heading,
 .bg-white .text-display,
-.bg-white .text-body,
+.stats-sheet,
+.stats-sheet .text-heading,
+.stats-sheet .text-display,
+.stats-sheet .text-body,
 section[aria-label="Murderer actions"],
-section[aria-label="Murderer actions"] .text-body,
 section[aria-label="Fallen"],
 [data-life-notices] .text-body,
 [data-life-notices] .text-meta,
@@ -41,13 +42,25 @@ section[aria-label="Fallen"],
 
 .card .text-meta,
 .bg-white .text-meta,
+.stats-sheet .text-meta,
 section[aria-label="Murderer actions"] .text-meta,
 [data-round-result] .text-meta {
   color: #4a4338;
 }
 
+[data-round-result] {
+  background: #fff6d8;
+  border: 3px solid #111;
+  box-shadow: 4px 4px 0 #111;
+}
+
 .player-shell .craft-disabled-reason {
   color: #ffb4b4;
+}
+
+.card .craft-disabled-reason,
+.bg-white .craft-disabled-reason {
+  color: #9f1239;
 }
 
 input,
@@ -238,10 +251,6 @@ select {
 .float-badge-wood { background: var(--wood-fill); color: var(--wood-ink); }
 .float-badge-food { background: var(--food-fill); color: var(--food-ink); }
 .float-badge-iron { background: var(--iron-fill); color: var(--iron-ink); }
-
-.hex-face {
-  stroke: #111;
-}
 
 .hex-you-ring {
   stroke: #111;
