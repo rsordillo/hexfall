@@ -131,6 +131,46 @@ export function aliasIndex(category: Pick<PointlessCategory, 'answers'>): Map<st
   return index;
 }
 
+const GENERIC_POINTLESS_TOKENS = new Set([
+  'road', 'street', 'park', 'central', 'circus', 'gate', 'town', 'city', 'north', 'south',
+  'east', 'west', 'the', 'and', 'of', 'saint', 'st', 'new', 'lake', 'ocean', 'mount',
+  'united', 'great', 'station', 'tube', 'line', 'part', 'king', 'queen', 'lord', 'sir',
+]);
+
+function uniqueStrongMatches(
+  normalized: string,
+  category: Pick<PointlessCategory, 'answers' | 'domain'>,
+): string[] {
+  if (normalized.length < 4) return [];
+  const aliases = aliasIndex(category);
+  const hits = new Set<string>();
+  const consider = (label: string, canonical: string) => {
+    const key = normalizePointlessInput(label);
+    if (!key) return;
+    if (key === normalized) {
+      hits.add(canonical);
+      return;
+    }
+    if (key.startsWith(normalized) || (normalized.startsWith(key) && key.length >= 4)) {
+      hits.add(canonical);
+      return;
+    }
+    const keyTokens = tokens(key);
+    if (tokens(normalized).length === 1 && keyTokens.includes(normalized) && !GENERIC_POINTLESS_TOKENS.has(normalized)) {
+      hits.add(canonical);
+    }
+  };
+  for (const answer of category.answers) {
+    consider(answer.canonical, answer.canonical);
+    for (const alias of answer.aliases) consider(alias, answer.canonical);
+  }
+  for (const entry of category.domain) {
+    const canonical = aliases.get(normalizePointlessInput(entry)) ?? entry;
+    consider(entry, canonical);
+  }
+  return [...hits];
+}
+
 export function matchPointlessInput(
   raw: string,
   category: Pick<PointlessCategory, 'answers' | 'domain'>,
@@ -140,6 +180,14 @@ export function matchPointlessInput(
   const aliases = aliasIndex(category);
   const exact = aliases.get(normalized);
   if (exact) return { kind: 'exact', canonical: exact };
+  const strong = uniqueStrongMatches(normalized, category);
+  if (strong.length === 1) {
+    const canonical = strong[0]!;
+    if (aliases.get(normalizePointlessInput(canonical)) || category.answers.some((answer) => answer.canonical === canonical)) {
+      return { kind: 'exact', canonical: aliases.get(normalizePointlessInput(canonical)) ?? canonical };
+    }
+    return { kind: 'suggest', suggestion: canonical, distance: domainDistance(normalized, canonical) };
+  }
   const pool = [...new Set([...category.domain, ...category.answers.flatMap((answer) => [answer.canonical, ...answer.aliases])])];
   const close = closestDomainMatch(normalized, pool);
   if (!close) return { kind: 'none' };

@@ -10,6 +10,7 @@ import CutTheWireStage from '../components/CutTheWireStage';
 import HexSnipeBoard from '../components/HexSnipeBoard';
 import { WordleGrid } from '../components/WordleBoard';
 import PointlessReveal from './PointlessReveal';
+import TicTacToeHost from './TicTacToeHost';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -94,22 +95,7 @@ function QuickDrawStage({ game, players, serverNow }: { game: PublicMiniGame; pl
 
 function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players: PublicPlayer[]; serverNow: number }) {
   if (game.ticTacToe) {
-    return (
-      <div className="mx-auto grid w-[min(100%,420px)] grid-cols-3 gap-3">
-        {game.ticTacToe.board.map((cell, index) => (
-          <div
-            key={index}
-            className="flex aspect-square items-center justify-center rounded-3xl text-display"
-            style={{
-              background: cell === 'X' ? '#ff8a8a' : cell === 'O' ? '#8aa4c8' : '#efe6c8',
-              color: cell === 'X' ? '#6b0f0f' : '#12203a',
-            }}
-          >
-            {cell ?? ''}
-          </div>
-        ))}
-      </div>
-    );
+    return <TicTacToeHost game={game} players={players} large />;
   }
   if (game.connectFour) {
     const rows = [3, 2, 1, 0];
@@ -350,7 +336,7 @@ export default function ShowdownBoard({ pub }: { pub: PublicRoomState }) {
   const finalists = pub.players.filter((p) => p.isAlive);
   const games = pub.miniGames;
   return (
-    <section className="flex min-h-[min(68vh,640px)] flex-col" data-showdown="true">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden" data-showdown="true">
       <p className="text-display text-center tracking-[0.18em]" style={{ color: '#9f1239' }}>
         SHOWDOWN
       </p>

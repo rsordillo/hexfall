@@ -9,6 +9,7 @@ function makeMatch(names = ['Alex', 'Blair', 'Casey'], timerScale = 1) {
     const player = room.addPlayer(name, { type: 'emoji', value: '🦊' }, '19-35');
     room.completeOnboarding(player.id);
   }
+  room.setIncludeTrivia(false);
   room.startGame(1000);
   return room;
 }

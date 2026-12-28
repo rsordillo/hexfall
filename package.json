@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:washup": "node --import tsx tests/washup-browser.mjs",
     "test:memory": "node --import tsx tests/memory-flash-browser.mjs",
+    "test:host-fit": "node --import tsx tests/host-fit-browser.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json"
   },

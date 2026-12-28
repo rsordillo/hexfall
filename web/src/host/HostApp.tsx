@@ -267,7 +267,7 @@ export default function HostApp() {
 
   return (
     <div
-      className="host-shell flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden px-2 py-1.5 lg:px-3"
+      className="host-shell flex h-dvh max-h-dvh flex-col overflow-hidden px-2 py-1.5 lg:px-3"
       data-score-cue={scoreCue}
       data-score-playing={scorePlaying ? 'true' : 'false'}
     >
@@ -510,7 +510,7 @@ export default function HostApp() {
             ))}
           </aside>
 
-          <section className="card flex min-h-0 min-w-0 flex-col overflow-y-auto p-2">
+          <section className="card flex min-h-0 min-w-0 flex-col overflow-hidden p-2">
             {pub.allReadyCountdown && pub.phaseEndsAt != null && (
               <ReadyCountdown
                 className="ready-countdown mb-2 rounded-xl px-3 py-2 text-center text-heading"
@@ -567,7 +567,7 @@ export default function HostApp() {
                 <FighterLineup games={pub.miniGames} players={pub.players} />
               </div>
             ) : hostCenterStage(pub) === 'showdown' ? (
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 <ShowdownBoard pub={pub} />
               </div>
             ) : hostCenterStage(pub) === 'fights' ? (
@@ -603,7 +603,7 @@ export default function HostApp() {
                 )}
               </>
             )}
-            {hostCenterStage(pub) !== 'winner' && (
+            {hostCenterStage(pub) !== 'winner' && hostCenterStage(pub) !== 'fights' && hostCenterStage(pub) !== 'lineup' && hostCenterStage(pub) !== 'showdown' && (
               <div className="mt-1 grid shrink-0 gap-1">
                 <FallenRow players={pub.players} />
                 {pub.hasMurderer && <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />}

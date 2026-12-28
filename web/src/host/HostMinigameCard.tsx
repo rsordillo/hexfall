@@ -9,6 +9,7 @@ import CutTheWireStage from '../components/CutTheWireStage';
 import HexSnipeBoard from '../components/HexSnipeBoard';
 import { WordleGrid } from '../components/WordleBoard';
 import PointlessReveal from './PointlessReveal';
+import TicTacToeHost from './TicTacToeHost';
 
 function QuickDrawHostProgress({
   game,
@@ -92,39 +93,26 @@ export default function HostMinigameCard({
       {speedNote && (
         <p className="text-meta mt-1" data-speed-tiebreak="true" style={{ textTransform: 'none', letterSpacing: 0 }}>{speedNote}</p>
       )}
-      <div className="host-fight-fighters">
-        {game.playerIds.map((id) => {
-          const player = players.find((p) => p.id === id);
-          if (!player) return null;
-          return (
-            <span key={id} className="inline-flex items-center gap-2">
-              <AvatarView avatar={player.avatar} size={avatarSize} />
-              <span className={large ? 'text-heading' : 'text-body'}>{player.name}</span>
-            </span>
-          );
-        })}
-      </div>
+      {!game.ticTacToe && (
+        <div className="host-fight-fighters">
+          {game.playerIds.map((id) => {
+            const player = players.find((p) => p.id === id);
+            if (!player) return null;
+            return (
+              <span key={id} className="inline-flex items-center gap-2">
+                <AvatarView avatar={player.avatar} size={avatarSize} />
+                <span className={large ? 'text-heading' : 'text-body'}>{player.name}</span>
+              </span>
+            );
+          })}
+        </div>
+      )}
       {game.progress && (
         <p className="host-fight-progress" data-minigame-progress="true">{game.progress}</p>
       )}
       {game.ticTacToe && (
-        <div className={`mt-3 grid gap-1 ${large ? 'w-[min(100%,280px)] grid-cols-3' : 'w-28 grid-cols-3'}`}>
-          {game.ticTacToe.board.map((cell, index) => (
-            <div
-              key={index}
-              className={`flex aspect-square items-center justify-center rounded-md ${large ? 'text-heading' : 'text-meta'}`}
-              style={{
-                background: cell === 'X' ? '#ff8a8a' : cell === 'O' ? '#8aa4c8' : '#efe6c8',
-                color: cell === 'X' ? '#6b0f0f' : '#12203a',
-                textTransform: 'none',
-              }}
-            >
-              {cell ?? ''}
-            </div>
-          ))}
-        </div>
+        <TicTacToeHost game={game} players={players} large={large} />
       )}
-      {game.ticTacToe?.draw && <p className="mt-2 text-body">Draw! Both survive</p>}
       {game.connectFour && (
         <div className={`mt-3 grid gap-1 ${large ? 'w-[min(100%,320px)] grid-cols-5' : 'w-36 grid-cols-5'}`}>
           {[3, 2, 1, 0].flatMap((row) =>

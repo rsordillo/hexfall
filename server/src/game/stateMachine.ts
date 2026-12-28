@@ -824,7 +824,7 @@ export class GameRoom {
   showdown = false;
   showdownStarted = false;
   clues: MurderClue[] = [];
-  includeTrivia = false;
+  includeTrivia = true;
   includeMassBrawl = true;
   includeMurderer = true;
   disabledMiniGames: MiniGameKind[] = [];
@@ -906,7 +906,7 @@ export class GameRoom {
     room.showdown = Boolean(snap.showdown);
     room.showdownStarted = Boolean(snap.showdownStarted);
     room.clues = [...(snap.clues ?? [])];
-    room.includeTrivia = Boolean(snap.includeTrivia);
+    room.includeTrivia = snap.includeTrivia ?? true;
     room.includeMassBrawl = snap.includeMassBrawl !== false;
     room.includeMurderer = snap.includeMurderer !== false;
     room.disabledMiniGames = sanitizeDisabledMiniGames(snap.disabledMiniGames);
@@ -3865,6 +3865,8 @@ export class GameRoom {
               turn: g.ticTacToe.turnPlayerId ? g.ticTacToe.marks[g.ticTacToe.turnPlayerId] ?? null : null,
               winner: g.ticTacToe.winnerId ? g.ticTacToe.marks[g.ticTacToe.winnerId] ?? null : null,
               draw: g.ticTacToe.draw,
+              seats: Object.entries(g.ticTacToe.marks).map(([playerId, mark]) => ({ playerId, mark })),
+              turnPlayerId: g.ticTacToe.turnPlayerId,
             }
           : undefined,
         connectFour: g.connectFour

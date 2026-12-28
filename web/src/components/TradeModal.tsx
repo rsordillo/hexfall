@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { PublicPlayer, Resources, TradeOffer } from '@shared/types';
+import type { PublicPlayer, ResourceKind, Resources, TradeOffer } from '@shared/types';
+import BankTrade from './BankTrade';
 import { FoodIcon, IronIcon, WoodIcon } from './Icons';
 
 const EMPTY: Resources = { wood: 0, food: 0, iron: 0 };
@@ -72,20 +73,24 @@ export default function TradeModal({
   resources,
   trades,
   error,
+  bankTradeAvailable = false,
   onClose,
   onOffer,
   onRespond,
   onCancel,
+  onBankTrade,
 }: {
   youId: string;
   players: PublicPlayer[];
   resources: Resources;
   trades: TradeOffer[];
   error?: string | null;
+  bankTradeAvailable?: boolean;
   onClose: () => void;
   onOffer: (toPlayerIds: string[], offer: Resources, request: Resources) => void;
   onRespond: (offerId: string, action: 'accept' | 'decline') => void;
   onCancel: (offerId: string) => void;
+  onBankTrade?: (giveResource: ResourceKind, receiveResource: ResourceKind) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -146,6 +151,17 @@ export default function TradeModal({
           <p role="alert" className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>
             {error}
           </p>
+        )}
+
+        {onBankTrade && (
+          <div className="mb-4" data-trade-bank="true">
+            <BankTrade
+              embedded
+              available={bankTradeAvailable}
+              resources={resources}
+              onTrade={onBankTrade}
+            />
+          </div>
         )}
 
         {incoming.length > 0 && (

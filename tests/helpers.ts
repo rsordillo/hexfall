@@ -11,6 +11,7 @@ export function makeRoom(playerCount = 4, seed = 42): GameRoom {
     const player = room.addPlayer(names[i]!, emoji(faces[i]!), '19-35');
     room.completeOnboarding(player.id);
   }
+  room.setIncludeTrivia(false);
   room.startGame(1_000);
   for (const hex of room.map) {
     hex.tile = 'wood';

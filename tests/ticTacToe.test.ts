@@ -100,6 +100,17 @@ describe('tic-tac-toe duels', () => {
     expect(room.lastSummary.some((e) => e.duel?.draw || e.text.includes('drew') || e.text.includes('Draw! Both survive'))).toBe(true);
   });
 
+  it('publishes which player is X and which is O for the host board', () => {
+    const room = startTicTacToeDuel(760);
+    const game = room.miniGames[0]!;
+    const pub = room.toPublicState().miniGames.find((item) => item.id === game.id)!;
+    expect(pub.ticTacToe?.seats).toHaveLength(2);
+    const marks = Object.fromEntries((pub.ticTacToe?.seats ?? []).map((seat) => [seat.playerId, seat.mark]));
+    expect(new Set(Object.values(marks))).toEqual(new Set(['X', 'O']));
+    expect(pub.ticTacToe?.turnPlayerId).toBe(game.ticTacToe!.turnPlayerId);
+    expect(marks[pub.ticTacToe!.turnPlayerId!]).toBe('X');
+  });
+
   it('auto-places a random open square when a turn times out', () => {
     const room = startTicTacToeDuel(940);
     const game = room.miniGames[0]!;
