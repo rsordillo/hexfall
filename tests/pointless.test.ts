@@ -103,6 +103,12 @@ describe('Pointless matching', () => {
     expect(close?.suggestion).toBe('Liechtenstein');
   });
 
+  it('keeps Keep my typing from auto-correcting a close misspelling', () => {
+    const europe = POINTLESS_BANK.find((category) => category.id === 'europe-countries')!;
+    expect(scorePointlessAnswer('Itlay', europe).score).toBe(100);
+    expect(scorePointlessAnswer('Itlay', europe, 'Italy').canonical).toBe('Italy');
+  });
+
   it('scores valid answers 0-100 and wrong or blank answers as 100', () => {
     const europe = POINTLESS_BANK.find((category) => category.id === 'europe-countries')!;
     const france = europe.answers.find((answer) => answer.canonical === 'France')!;
@@ -175,6 +181,21 @@ describe('Pointless resolution', () => {
     expect(game.submitted[a!.id]).toBe(true);
     expect(game.pointless!.answers[a!.id]!.display).toBe(answer);
     expect(game.pointless!.answers[b!.id]!.score).toBe(100);
+    expect(game.noShows ?? []).not.toContain(a!.id);
+  });
+
+  it('rejects oversized answers and finalizes drafts at the 25 second cutoff', () => {
+    const { room, game } = forceDuelPointless(100);
+    const [a, b] = room.players;
+    const playAt = game.playStartsAt + 20;
+    expect(() => room.submitMinigame(a!.id, { gameId: game.id, pointlessAnswer: 'x'.repeat(200) }, playAt)).not.toThrow();
+    expect(game.pointless!.answers[a!.id]!.typed.length).toBeLessThanOrEqual(80);
+    room.submitMinigame(b!.id, { gameId: game.id, pointlessDraft: game.pointless!.category.answers[0]!.canonical }, playAt);
+    room.tick(game.playStartsAt + game.durationMs + 10);
+    expect(game.submitted[b!.id]).toBe(true);
+    expect(game.pointless!.answers[b!.id]!.display).toBe(game.pointless!.category.answers[0]!.canonical);
+    const late = forceDuelPointless(110);
+    expect(() => late.room.submitMinigame(late.room.players[0]!.id, { gameId: late.game.id, pointlessAnswer: 'France' }, late.game.playStartsAt + late.game.durationMs + 20)).toThrow(/Time is up/);
   });
 
   it('is registered in duel and brawl pools', () => {

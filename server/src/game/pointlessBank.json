@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T20:31:40.390Z",
+  "generatedAt": "2026-12-28T20:49:56.300Z",
   "pageviews": {
     "start": "2025120100",
     "end": "2026120100",
@@ -3773,9 +3773,9 @@
         {
           "canonical": "Mercury",
           "aliases": [],
-          "wiki": "Mercury",
-          "views": 79749,
-          "score": 19
+          "wiki": "Mercury (element)",
+          "views": 602020,
+          "score": 79
         },
         {
           "canonical": "Thallium",
@@ -4413,16 +4413,16 @@
         {
           "canonical": "Mercury",
           "aliases": [],
-          "wiki": "Mercury",
-          "views": 79749,
-          "score": 0
+          "wiki": "Mercury (planet)",
+          "views": 950429,
+          "score": 10
         },
         {
           "canonical": "Venus",
           "aliases": [],
           "wiki": "Venus",
           "views": 1194097,
-          "score": 66
+          "score": 25
         },
         {
           "canonical": "Earth",
@@ -4436,35 +4436,35 @@
           "aliases": [],
           "wiki": "Mars",
           "views": 1205431,
-          "score": 66
+          "score": 26
         },
         {
           "canonical": "Jupiter",
           "aliases": [],
           "wiki": "Jupiter",
           "views": 1523672,
-          "score": 72
+          "score": 41
         },
         {
           "canonical": "Saturn",
           "aliases": [],
           "wiki": "Saturn",
           "views": 1195121,
-          "score": 66
+          "score": 25
         },
         {
           "canonical": "Uranus",
           "aliases": [],
           "wiki": "Uranus",
           "views": 813198,
-          "score": 57
+          "score": 0
         },
         {
           "canonical": "Neptune",
           "aliases": [],
           "wiki": "Neptune",
           "views": 959939,
-          "score": 61
+          "score": 11
         }
       ]
     },
@@ -6087,6 +6087,7 @@
       "id": "world-capitals",
       "prompt": "Name a world capital city — lowest score wins!",
       "domain": [
+        "Abidjan",
         "Abu Dhabi",
         "Abuja",
         "Accra",
@@ -6119,6 +6120,7 @@
         "Bern",
         "Bishkek",
         "Bissau",
+        "Bloemfontein",
         "Bogota",
         "Brasilia",
         "Bratislava",
@@ -6134,10 +6136,13 @@
         "Caracas",
         "Castries",
         "Chisinau",
+        "Colombo",
         "Conakry",
         "Copenhagen",
+        "Cotonou",
         "Dakar",
         "Damascus",
+        "Dar es Salaam",
         "Dhaka",
         "Dili",
         "Djibouti",
@@ -6172,12 +6177,14 @@
         "Kuala Lumpur",
         "Kuwait City",
         "Kyiv",
+        "La Paz",
         "Lagos",
         "Libreville",
         "Lilongwe",
         "Lima",
         "Lisbon",
         "Ljubljana",
+        "Lobamba",
         "Lome",
         "London",
         "Los Angeles",
@@ -6234,6 +6241,7 @@
         "Praia",
         "Pretoria",
         "Pristina",
+        "Putrajaya",
         "Pyongyang",
         "Quito",
         "Rabat",
@@ -6268,6 +6276,7 @@
         "Tbilisi",
         "Tegucigalpa",
         "Tehran",
+        "The Hague",
         "Thimphu",
         "Tirana",
         "Tokyo",
@@ -7667,6 +7676,76 @@
           "wiki": "Harare",
           "views": 361293,
           "score": 63
+        },
+        {
+          "canonical": "Cape Town",
+          "aliases": [],
+          "wiki": "Cape Town",
+          "views": 779826,
+          "score": 72
+        },
+        {
+          "canonical": "Bloemfontein",
+          "aliases": [],
+          "wiki": "Bloemfontein",
+          "views": 336766,
+          "score": 62
+        },
+        {
+          "canonical": "La Paz",
+          "aliases": [],
+          "wiki": "La Paz",
+          "views": 329953,
+          "score": 62
+        },
+        {
+          "canonical": "Colombo",
+          "aliases": [],
+          "wiki": "Colombo",
+          "views": 364083,
+          "score": 63
+        },
+        {
+          "canonical": "The Hague",
+          "aliases": [],
+          "wiki": "The Hague",
+          "views": 885794,
+          "score": 73
+        },
+        {
+          "canonical": "Putrajaya",
+          "aliases": [],
+          "wiki": "Putrajaya",
+          "views": 120264,
+          "score": 51
+        },
+        {
+          "canonical": "Cotonou",
+          "aliases": [],
+          "wiki": "Cotonou",
+          "views": 116501,
+          "score": 51
+        },
+        {
+          "canonical": "Lobamba",
+          "aliases": [],
+          "wiki": "Lobamba",
+          "views": 39189,
+          "score": 38
+        },
+        {
+          "canonical": "Dar es Salaam",
+          "aliases": [],
+          "wiki": "Dar es Salaam",
+          "views": 343140,
+          "score": 63
+        },
+        {
+          "canonical": "Abidjan",
+          "aliases": [],
+          "wiki": "Abidjan",
+          "views": 308699,
+          "score": 61
         }
       ]
     },
@@ -8562,11 +8641,17 @@
       "id": "harry-potter-characters",
       "prompt": "Name a Harry Potter character — lowest score wins!",
       "domain": [
+        "Alastor Moody",
         "Albus Dumbledore",
+        "Argus Filch",
+        "Arthur Weasley",
         "Bellatrix Lestrange",
+        "Cedric Diggory",
+        "Cho Chang",
         "Dobby",
         "Dolores Umbridge",
         "Draco Malfoy",
+        "Fleur Delacour",
         "Fred Weasley",
         "Gandalf",
         "George Weasley",
@@ -8574,18 +8659,26 @@
         "Harry Potter",
         "Hedwig",
         "Hermione Granger",
+        "Horace Slughorn",
         "Katniss",
         "Lord Voldemort",
+        "Lucius Malfoy",
         "Luna Lovegood",
         "Minerva McGonagall",
+        "Molly Weasley",
+        "Nearly Headless Nick",
         "Neville Longbottom",
+        "Nymphadora Tonks",
         "Percy Jackson",
+        "Peter Pettigrew",
         "Remus Lupin",
         "Ron Weasley",
         "Rubeus Hagrid",
         "Severus Snape",
         "Sherlock Holmes",
-        "Sirius Black"
+        "Sirius Black",
+        "Sybill Trelawney",
+        "Viktor Krum"
       ],
       "answers": [
         {
@@ -8766,6 +8859,134 @@
           "wiki": "Dolores Umbridge",
           "views": 234790,
           "score": 77
+        },
+        {
+          "canonical": "Cedric Diggory",
+          "aliases": [
+            "Cedric"
+          ],
+          "wiki": "Cedric Diggory",
+          "views": 113655,
+          "score": 65
+        },
+        {
+          "canonical": "Cho Chang",
+          "aliases": [
+            "Cho"
+          ],
+          "wiki": "Cho Chang",
+          "views": 25611,
+          "score": 41
+        },
+        {
+          "canonical": "Molly Weasley",
+          "aliases": [
+            "Molly"
+          ],
+          "wiki": "Molly Weasley",
+          "views": 22167,
+          "score": 39
+        },
+        {
+          "canonical": "Arthur Weasley",
+          "aliases": [
+            "Arthur"
+          ],
+          "wiki": "Arthur Weasley",
+          "views": 19872,
+          "score": 37
+        },
+        {
+          "canonical": "Lucius Malfoy",
+          "aliases": [
+            "Lucius"
+          ],
+          "wiki": "Lucius Malfoy",
+          "views": 52829,
+          "score": 53
+        },
+        {
+          "canonical": "Peter Pettigrew",
+          "aliases": [
+            "Wormtail",
+            "Pettigrew"
+          ],
+          "wiki": "Peter Pettigrew",
+          "views": 8150,
+          "score": 22
+        },
+        {
+          "canonical": "Alastor Moody",
+          "aliases": [
+            "Mad-Eye Moody",
+            "Moody"
+          ],
+          "wiki": "Alastor Moody",
+          "views": 15230,
+          "score": 32
+        },
+        {
+          "canonical": "Nymphadora Tonks",
+          "aliases": [
+            "Tonks"
+          ],
+          "wiki": "Nymphadora Tonks",
+          "views": 51225,
+          "score": 52
+        },
+        {
+          "canonical": "Fleur Delacour",
+          "aliases": [
+            "Fleur"
+          ],
+          "wiki": "Fleur Delacour",
+          "views": 21069,
+          "score": 38
+        },
+        {
+          "canonical": "Viktor Krum",
+          "aliases": [
+            "Krum"
+          ],
+          "wiki": "Viktor Krum",
+          "views": 12140,
+          "score": 29
+        },
+        {
+          "canonical": "Horace Slughorn",
+          "aliases": [
+            "Slughorn"
+          ],
+          "wiki": "Horace Slughorn",
+          "views": 18458,
+          "score": 36
+        },
+        {
+          "canonical": "Sybill Trelawney",
+          "aliases": [
+            "Trelawney"
+          ],
+          "wiki": "Sybill Trelawney",
+          "views": 13877,
+          "score": 31
+        },
+        {
+          "canonical": "Argus Filch",
+          "aliases": [
+            "Filch"
+          ],
+          "wiki": "Argus Filch",
+          "views": 22155,
+          "score": 39
+        },
+        {
+          "canonical": "Nearly Headless Nick",
+          "aliases": [
+            "Nick"
+          ],
+          "wiki": "Nearly Headless Nick",
+          "views": 9811,
+          "score": 25
         }
       ]
     },
@@ -9059,13 +9280,6 @@
           "score": 42
         },
         {
-          "canonical": "Denver",
-          "aliases": [],
-          "wiki": "Denver",
-          "views": 783629,
-          "score": 60
-        },
-        {
           "canonical": "Sarajevo",
           "aliases": [],
           "wiki": "Sarajevo",
@@ -9163,6 +9377,7 @@
         "Clement Attlee",
         "David Cameron",
         "David Lloyd George",
+        "Earl Russell",
         "Edward Heath",
         "Edward Smith-Stanley, 14th Earl of Derby",
         "Emmanuel Macron",
@@ -9182,7 +9397,7 @@
         "James Callaghan",
         "Joe Biden",
         "John Major",
-        "John Russell, 1st Earl Russell",
+        "John Russell",
         "John Stuart, 3rd Earl of Bute",
         "Keir Starmer",
         "Liz Truss",
@@ -9391,10 +9606,14 @@
         },
         {
           "canonical": "Lord John Russell",
-          "aliases": [],
-          "wiki": "Lord John Russell",
-          "views": 26009,
-          "score": 23
+          "aliases": [
+            "John Russell",
+            "Earl Russell",
+            "John Russell, 1st Earl Russell"
+          ],
+          "wiki": "John Russell, 1st Earl Russell",
+          "views": 121768,
+          "score": 41
         },
         {
           "canonical": "Edward Smith-Stanley, 14th Earl of Derby",
@@ -9416,13 +9635,6 @@
           "wiki": "Henry John Temple, 3rd Viscount Palmerston",
           "views": 315733,
           "score": 52
-        },
-        {
-          "canonical": "John Russell, 1st Earl Russell",
-          "aliases": [],
-          "wiki": "John Russell, 1st Earl Russell",
-          "views": 121768,
-          "score": 41
         },
         {
           "canonical": "Benjamin Disraeli",
@@ -9983,9 +10195,11 @@
       "domain": [
         "Accordion",
         "Amp",
+        "Baglama",
         "Bagpipes",
         "Banjo",
         "Bassoon",
+        "Bodhran",
         "Bongo drums",
         "Bugle",
         "Castanets",
@@ -9997,15 +10211,18 @@
         "Didgeridoo",
         "Double bass",
         "Drums",
+        "Dulcimer",
         "Euphonium",
         "Flute",
         "French horn",
         "Glockenspiel",
         "Gong",
         "Guitar",
+        "Hang",
         "Harmonica",
         "Harp",
         "Harpsichord",
+        "Kalimba",
         "Kazoo",
         "Laptop",
         "Lute",
@@ -10015,6 +10232,7 @@
         "Melodica",
         "Microphone",
         "Oboe",
+        "Ocarina",
         "Organ",
         "Piano",
         "Piccolo",
@@ -10022,8 +10240,10 @@
         "Saxophone",
         "Sitar",
         "Speaker",
+        "Steelpan",
         "Tabla",
         "Tambourine",
+        "Theremin",
         "Timpani",
         "Triangle",
         "Trombone",
@@ -10378,6 +10598,62 @@
           "wiki": "Melodica",
           "views": 107360,
           "score": 69
+        },
+        {
+          "canonical": "Ocarina",
+          "aliases": [],
+          "wiki": "Ocarina",
+          "views": 263977,
+          "score": 82
+        },
+        {
+          "canonical": "Baglama",
+          "aliases": [],
+          "wiki": "Baglama",
+          "views": 9220,
+          "score": 33
+        },
+        {
+          "canonical": "Dulcimer",
+          "aliases": [],
+          "wiki": "Dulcimer",
+          "views": 64229,
+          "score": 61
+        },
+        {
+          "canonical": "Theremin",
+          "aliases": [],
+          "wiki": "Theremin",
+          "views": 327950,
+          "score": 85
+        },
+        {
+          "canonical": "Kalimba",
+          "aliases": [],
+          "wiki": "Kalimba",
+          "views": 22556,
+          "score": 46
+        },
+        {
+          "canonical": "Hang",
+          "aliases": [],
+          "wiki": "Hang",
+          "views": 2290,
+          "score": 13
+        },
+        {
+          "canonical": "Steelpan",
+          "aliases": [],
+          "wiki": "Steelpan",
+          "views": 109845,
+          "score": 69
+        },
+        {
+          "canonical": "Bodhran",
+          "aliases": [],
+          "wiki": "Bodhran",
+          "views": 3267,
+          "score": 18
         }
       ]
     },
@@ -10510,8 +10786,12 @@
       "id": "human-organs",
       "prompt": "Name a human organ — lowest score wins!",
       "domain": [
+        "Appendix",
         "Bladder",
         "Brain",
+        "Diaphragm",
+        "Esophagus",
+        "Eye",
         "Femur",
         "Gallbladder",
         "Hair",
@@ -10521,13 +10801,17 @@
         "Liver",
         "Lungs",
         "Muscle",
+        "Ovary",
         "Pancreas",
         "Skin",
         "Skull",
         "Small intestine",
         "Spleen",
         "Stomach",
-        "Thyroid"
+        "Testicle",
+        "Thyroid",
+        "Tongue",
+        "Uterus"
       ],
       "answers": [
         {
@@ -10535,21 +10819,21 @@
           "aliases": [],
           "wiki": "Heart",
           "views": 402659,
-          "score": 89
+          "score": 90
         },
         {
           "canonical": "Brain",
           "aliases": [],
           "wiki": "Brain",
           "views": 301633,
-          "score": 70
+          "score": 83
         },
         {
           "canonical": "Liver",
           "aliases": [],
           "wiki": "Liver",
           "views": 383929,
-          "score": 86
+          "score": 89
         },
         {
           "canonical": "Lungs",
@@ -10558,28 +10842,28 @@
           ],
           "wiki": "Lung",
           "views": 196130,
-          "score": 41
+          "score": 73
         },
         {
           "canonical": "Kidney",
           "aliases": [],
           "wiki": "Kidney",
           "views": 332319,
-          "score": 76
+          "score": 85
         },
         {
           "canonical": "Stomach",
           "aliases": [],
           "wiki": "Stomach",
           "views": 147041,
-          "score": 21
+          "score": 66
         },
         {
           "canonical": "Spleen",
           "aliases": [],
           "wiki": "Spleen",
           "views": 352565,
-          "score": 80
+          "score": 87
         },
         {
           "canonical": "Pancreas",
@@ -10593,42 +10877,100 @@
           "aliases": [],
           "wiki": "Gallbladder",
           "views": 348397,
-          "score": 79
+          "score": 86
         },
         {
           "canonical": "Bladder",
           "aliases": [],
           "wiki": "Bladder",
           "views": 107071,
-          "score": 0
+          "score": 59
         },
         {
           "canonical": "Small intestine",
           "aliases": [],
           "wiki": "Small intestine",
           "views": 140170,
-          "score": 18
+          "score": 65
         },
         {
           "canonical": "Large intestine",
           "aliases": [],
           "wiki": "Large intestine",
           "views": 159768,
-          "score": 27
+          "score": 68
         },
         {
           "canonical": "Skin",
           "aliases": [],
           "wiki": "Skin",
           "views": 117890,
-          "score": 6
+          "score": 61
         },
         {
           "canonical": "Thyroid",
           "aliases": [],
           "wiki": "Thyroid",
           "views": 273995,
-          "score": 63
+          "score": 81
+        },
+        {
+          "canonical": "Eye",
+          "aliases": [],
+          "wiki": "Eye",
+          "views": 172598,
+          "score": 70
+        },
+        {
+          "canonical": "Tongue",
+          "aliases": [],
+          "wiki": "Tongue",
+          "views": 133859,
+          "score": 64
+        },
+        {
+          "canonical": "Esophagus",
+          "aliases": [
+            "Oesophagus"
+          ],
+          "wiki": "Esophagus",
+          "views": 181512,
+          "score": 71
+        },
+        {
+          "canonical": "Appendix",
+          "aliases": [],
+          "wiki": "Appendix",
+          "views": 11634,
+          "score": 7
+        },
+        {
+          "canonical": "Uterus",
+          "aliases": [],
+          "wiki": "Uterus",
+          "views": 269054,
+          "score": 80
+        },
+        {
+          "canonical": "Ovary",
+          "aliases": [],
+          "wiki": "Ovary",
+          "views": 101279,
+          "score": 58
+        },
+        {
+          "canonical": "Testicle",
+          "aliases": [],
+          "wiki": "Testicle",
+          "views": 331837,
+          "score": 85
+        },
+        {
+          "canonical": "Diaphragm",
+          "aliases": [],
+          "wiki": "Diaphragm",
+          "views": 8474,
+          "score": 0
         }
       ]
     },
@@ -11405,16 +11747,16 @@
         {
           "canonical": "Mercury",
           "aliases": [],
-          "wiki": "Mercury",
-          "views": 79749,
-          "score": 0
+          "wiki": "Mercury (planet)",
+          "views": 950429,
+          "score": 10
         },
         {
           "canonical": "Venus",
           "aliases": [],
           "wiki": "Venus",
           "views": 1194097,
-          "score": 66
+          "score": 25
         },
         {
           "canonical": "Earth",
@@ -11428,35 +11770,35 @@
           "aliases": [],
           "wiki": "Mars",
           "views": 1205431,
-          "score": 66
+          "score": 26
         },
         {
           "canonical": "Jupiter",
           "aliases": [],
           "wiki": "Jupiter",
           "views": 1523672,
-          "score": 72
+          "score": 41
         },
         {
           "canonical": "Saturn",
           "aliases": [],
           "wiki": "Saturn",
           "views": 1195121,
-          "score": 66
+          "score": 25
         },
         {
           "canonical": "Uranus",
           "aliases": [],
           "wiki": "Uranus",
           "views": 813198,
-          "score": 57
+          "score": 0
         },
         {
           "canonical": "Neptune",
           "aliases": [],
           "wiki": "Neptune",
           "views": 959939,
-          "score": 61
+          "score": 11
         },
         {
           "canonical": "Sun",
@@ -11465,7 +11807,7 @@
           ],
           "wiki": "Sun",
           "views": 2317194,
-          "score": 82
+          "score": 69
         },
         {
           "canonical": "Moon",
@@ -11475,7 +11817,7 @@
           ],
           "wiki": "Moon",
           "views": 2220173,
-          "score": 81
+          "score": 66
         }
       ]
     }

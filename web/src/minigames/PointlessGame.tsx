@@ -49,7 +49,7 @@ export default function PointlessGame({
   }), [pointless?.domain, pointless?.matchPool]);
 
   useEffect(() => {
-    if (locked || !value.trim()) return;
+    if (locked) return;
     const handle = window.setTimeout(() => {
       socket.emit('player:minigame', { gameId, pointlessDraft: value });
     }, 350);
