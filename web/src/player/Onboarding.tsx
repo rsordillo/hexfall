@@ -92,7 +92,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
             <span
               key={i}
               className="h-2 w-2 rounded-full"
-              style={{ background: i === step ? '#111111' : '#111111' }}
+              style={{ background: i === step ? '#111111' : '#b8becc' }}
             />
           ))}
         </div>
