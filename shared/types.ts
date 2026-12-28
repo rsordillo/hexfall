@@ -30,7 +30,8 @@ export type MiniGameKind =
   | 'hot_potato'
   | 'speed_tap'
   | 'card_higher_lower'
-  | 'guess_nearest';
+  | 'guess_nearest'
+  | 'pointless';
 export type SplitOrStealChoice = 'split' | 'steal';
 export type RpsThrow = 'rock' | 'paper' | 'scissors';
 export type ConnectFourDisc = 'R' | 'Y';
@@ -285,6 +286,7 @@ export interface PublicMiniGame {
   };
   blindClock?: BlindClockPublic;
   guessNearest?: GuessNearestPublic;
+  pointless?: PointlessPublic;
   prompt?: string;
   progress?: string;
 }
@@ -329,6 +331,38 @@ export interface GuessNearestPublic {
   revealed: boolean;
   answer?: number;
   rows?: { id: string; name: string; guess: number | null; offBy: number | null; rank: number | null; winner: boolean }[];
+}
+
+export interface PointlessRow {
+  id: string;
+  name: string;
+  typed: string;
+  display: string;
+  correctedFrom: string | null;
+  score: number;
+  valid: boolean;
+  winner: boolean;
+}
+
+export interface PointlessPublic {
+  prompt: string;
+  submittedCount: number;
+  playerCount: number;
+  revealed: boolean;
+  revealStartedAt?: number;
+  rows?: PointlessRow[];
+  pointlessExamples?: string[];
+}
+
+export interface PointlessPhonePublic {
+  prompt: string;
+  domain: string[];
+  matchPool: string[];
+  locked: boolean;
+  draft?: string;
+  lockedDisplay?: string;
+  revealed: boolean;
+  you?: PointlessRow;
 }
 
 export interface MemoryPublic {
@@ -547,6 +581,7 @@ export interface PlayerPrompt {
     estimateReveal?: EstimateReveal;
     guessNearestLocked?: boolean;
     guessNearestGuess?: number;
+    pointless?: PointlessPhonePublic;
     memory?: MemoryPublic;
     math?: MathPublic;
     higherLower?: HigherLowerPublic;

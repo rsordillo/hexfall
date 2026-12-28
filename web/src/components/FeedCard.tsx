@@ -21,6 +21,7 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   speed_tap: 'Speed Tap',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Nearest',
+  pointless: 'Pointless',
 };
 
 export default function FeedCard({

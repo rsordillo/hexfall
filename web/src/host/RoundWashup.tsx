@@ -42,6 +42,7 @@ const GAME_NAMES: Record<MiniGameKind, string> = {
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
+  pointless: 'Pointless',
 };
 
 export default function RoundWashup({ state }: { state: PublicRoomState }) {

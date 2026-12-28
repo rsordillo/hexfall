@@ -26,6 +26,7 @@ export const ALL_MINI_GAME_KINDS: MiniGameKind[] = [
   'speed_tap',
   'card_higher_lower',
   'guess_nearest',
+  'pointless',
 ];
 
 export const DUEL_MINI_GAME_KINDS: MiniGameKind[] = [...ALL_MINI_GAME_KINDS];
@@ -41,6 +42,7 @@ export const BRAWL_MINI_GAME_KINDS: MiniGameKind[] = [
   'reaction',
   'memory',
   'guess_nearest',
+  'pointless',
 ];
 
 /** @deprecated Use BRAWL_MINI_GAME_KINDS. Kept so older imports still resolve. */
@@ -75,6 +77,7 @@ const DUEL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
   tic_tac_toe: 3.4,
   connect_four: 3.4,
   guess_nearest: 2.8,
+  pointless: 2.6,
   card_higher_lower: 2.6,
   split_or_steal: 1.6,
   rps: 1.6,
@@ -92,6 +95,7 @@ const DUEL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
 const BRAWL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
   guess_nearest: 3.0,
   card_higher_lower: 2.8,
+  pointless: 2.6,
   memory: 1.6,
   precision: 1.1,
   blind: 1.1,

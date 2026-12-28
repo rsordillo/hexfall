@@ -4,6 +4,7 @@ import type { PublicMiniGame, PublicPlayer } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
+import PointlessReveal from './PointlessReveal';
 
 function QuickDrawHostProgress({
   game,
@@ -238,6 +239,9 @@ export default function HostMinigameCard({
       )}
       {(game.kind === 'estimate' || game.kind === 'memory' || game.kind === 'math' || game.kind === 'precision' || game.kind === 'reaction' || game.kind === 'higher_lower') && game.prompt && game.prompt !== title && (
         <p className={`mt-2 ${large ? 'text-heading' : 'text-body'}`}>{game.prompt}</p>
+      )}
+      {game.kind === 'pointless' && game.pointless && (
+        <PointlessReveal state={game.pointless} players={players} serverNow={serverNow} large={large} />
       )}
       {game.kind === 'guess_nearest' && game.guessNearest && (
         <div className="mt-2 space-y-1">

@@ -5,6 +5,7 @@ import { LifePips, ShieldBadge } from '../components/StatusPips';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import { SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
+import PointlessReveal from './PointlessReveal';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -25,6 +26,7 @@ const GAME_LABEL: Record<string, string> = {
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
+  pointless: 'Pointless',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -194,6 +196,9 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
         </div>
       </div>
     );
+  }
+  if (game.kind === 'pointless' && game.pointless) {
+    return <PointlessReveal state={game.pointless} players={players} serverNow={serverNow} large />;
   }
   if (game.kind === 'guess_nearest' && game.guessNearest) {
     return (

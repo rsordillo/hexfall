@@ -168,6 +168,7 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
+  pointless: 'Pointless',
 };
 
 const SPEED_TIEBREAK_NOTES: Partial<Record<MiniGameKind, string>> = {
@@ -178,6 +179,7 @@ const SPEED_TIEBREAK_NOTES: Partial<Record<MiniGameKind, string>> = {
   card_higher_lower: 'If scores tie, slowest to lock in still loses.',
   guess_nearest: 'If guesses are equally close, slowest to lock in still loses.',
   estimate: 'If guesses are equally close, slowest to lock in still loses.',
+  pointless: 'If scores tie, slowest to lock in still loses.',
 };
 
 export function speedTieBreakNote(kind: MiniGameKind, mode: '1v1' | 'ffa' | 'brawl' | 'solo'): string | null {
@@ -208,4 +210,5 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   speed_tap: `Tap the big button as many times as you can in ${wholeSeconds(SPEED_TAP_MS)} seconds. Fewest taps loses.`,
   card_higher_lower: '2 is low, Ace is high. Guess Higher or Lower on each flip. A matching rank is a push and still scores. Most points wins.',
   guess_nearest: 'Type a number and submit. Closest guess wins.',
+  pointless: 'Name something in the category. Lowest score wins. A Pointless 0 is perfect.',
 };

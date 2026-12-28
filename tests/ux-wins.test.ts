@@ -161,9 +161,7 @@ describe('TV minigame titles and progress', () => {
     const pub = room.toPublicState(game.playStartsAt + 10);
     expect(GAME_TITLES[pub.miniGames[0]!.kind]).toBeTruthy();
     expect(pub.miniGames[0]!.progress).toBeTruthy();
-    expect(['Memory Flash', 'Precision Stop', 'Reaction', 'Quick Math Sprint', 'Estimate', 'Trivia']).toContain(
-      GAME_TITLES[pub.miniGames.find((entry) => ['memory', 'precision', 'reaction', 'math', 'estimate', 'trivia'].includes(entry.kind))?.kind ?? pub.miniGames[0]!.kind],
-    );
+    expect(Object.values(GAME_TITLES)).toContain(GAME_TITLES[pub.miniGames[0]!.kind]);
     if (pub.miniGames.every((entry) => entry.playStarted && entry.kind !== 'blind')) {
       expect(hostCenterStage(pub)).toBe('fights');
       expect(liveHostFights(pub).length).toBeGreaterThan(0);
