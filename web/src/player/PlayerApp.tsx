@@ -51,6 +51,7 @@ import AwayBadge from '../components/AwayBadge';
 import WinnerCelebration from '../components/WinnerCelebration';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
+import LifeLossOverlay, { useLifeLossOverlay } from './LifeLossOverlay';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -68,6 +69,7 @@ export default function PlayerApp() {
   const [statsOpen, setStatsOpen] = useState(false);
   const [allTimeStats, setAllTimeStats] = useState<AllTimePlayerStats>(() => loadAllTimeStats());
   const [connected, setConnected] = useState(socket.connected);
+  const [syncSeq, setSyncSeq] = useState(0);
   const [picked, setPicked] = useState<Axial | null>(null);
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(ONBOARD_KEY) !== '1');
   const [sessionEnded, setSessionEnded] = useState<string | null>(null);
@@ -148,6 +150,7 @@ export default function PlayerApp() {
       if (payload.private?.playerId) seated.current = true;
       setConnected(true);
       setSync(payload);
+      setSyncSeq((seq) => seq + 1);
       setJoined(true);
       setError(null);
       if (payload.private?.pendingMove) {
@@ -271,6 +274,22 @@ export default function PlayerApp() {
   const me = useMemo(() => pub?.players.find((p) => p.id === priv?.playerId), [pub, priv]);
   const connectionIssue = !connected || isJoinFirstError(error);
   const moving = Boolean(priv?.prompt.type === 'move' && me && me.q !== null && me.r !== null);
+  const { event: lifeLoss, dismiss: dismissLifeLoss } = useLifeLossOverlay({
+    lives: me?.lives,
+    phase: pub?.phase,
+    playerId: priv?.playerId,
+    roomCode: pub?.roomCode ?? code,
+    connected,
+    syncSeq,
+  });
+
+  useEffect(() => {
+    if (!lifeLoss) return;
+    setTradeOpen(false);
+    setStatsOpen(false);
+    setMapOpen(false);
+    setShowGuide(false);
+  }, [lifeLoss]);
 
   useEffect(() => {
     if (!priv || !me) return;
@@ -284,7 +303,10 @@ export default function PlayerApp() {
     if (priv.resources.food > prevResources.current.food) pushFloat('+1 Food', 'food');
     if (priv.resources.iron > prevResources.current.iron) pushFloat('+1 Iron', 'iron');
     if (prevLives.current != null && me.lives > prevLives.current) pushFloat('+1 ♥', 'life-up');
-    if (prevLives.current != null && me.lives < prevLives.current) pushFloat('-1 ♥', 'life-down');
+    if (prevLives.current != null && me.lives < prevLives.current) {
+      const lost = prevLives.current - me.lives;
+      pushFloat(lost === 1 ? '-1 ♥' : `-${lost} ♥`, 'life-down');
+    }
     if (prevShields.current != null && me.shields < prevShields.current) pushFloat('Shield blocked!', 'shield');
     prevResources.current = { ...priv.resources };
     prevLives.current = me.lives;
@@ -403,7 +425,7 @@ export default function PlayerApp() {
   const incomingTrades = trades.filter((trade) => trade.toPlayerId === priv.playerId && trade.status === 'pending');
   const canTrade = Boolean(me?.isAlive) && pub.phase !== 'LOBBY' && pub.phase !== 'GAME_OVER';
 
-  if (showGuide || (pub.phase === 'LOBBY' && me && me.onboarded === false)) {
+  if (!lifeLoss && (showGuide || (pub.phase === 'LOBBY' && me && me.onboarded === false))) {
     return (
       <Onboarding
         onDone={() => {
@@ -841,7 +863,7 @@ export default function PlayerApp() {
         </div>
       )}
 
-      {tradeOpen && canTrade && (
+      {tradeOpen && canTrade && !lifeLoss && (
         <TradeModal
           youId={priv.playerId}
           players={pub.players}
@@ -859,7 +881,7 @@ export default function PlayerApp() {
       )}
 
       <PlayerStatsModal
-        open={statsOpen}
+        open={statsOpen && !lifeLoss}
         onClose={() => setStatsOpen(false)}
         matchStats={priv.matchStats ?? null}
         allTime={allTimeStats}
@@ -867,7 +889,7 @@ export default function PlayerApp() {
         inLobby={pub.phase === 'LOBBY'}
       />
 
-      {mapOpen && (
+      {mapOpen && !lifeLoss && (
         <div className="fixed inset-0 z-30 flex flex-col bg-[#faf9f6] p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-heading">Map</h2>
@@ -890,6 +912,8 @@ export default function PlayerApp() {
           </div>
         </div>
       )}
+
+      {lifeLoss && <LifeLossOverlay key={lifeLoss.id} event={lifeLoss} onDismiss={dismissLifeLoss} />}
     </main>
   );
 }
