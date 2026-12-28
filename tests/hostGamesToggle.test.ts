@@ -100,6 +100,7 @@ describe('host mini-game toggles', () => {
       duel.toggleMiniGame('tic_tac_toe', false);
       duel.toggleMiniGame('connect_four', false);
       duel.toggleMiniGame('speed_tap', false);
+      duel.toggleMiniGame('hot_potato', false);
       duel.startGame(1_000);
       for (const hex of duel.map) {
         hex.tile = 'wood';
