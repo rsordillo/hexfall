@@ -31,6 +31,7 @@ export const CRAFT_COSTS = {
   extraLife: { wood: 1, food: 2, iron: 1 },
   medkit: { wood: 1, food: 2, iron: 1 },
   doubleMove: { wood: 1, food: 1, iron: 1 },
+  cloak: { wood: 1, food: 1, iron: 2 },
 } as const satisfies Record<string, Resources>;
 
 export function canAfford(resources: Resources, cost: Resources): boolean {
@@ -65,13 +66,14 @@ export function craftMissingMessage(have: Resources, cost: Resources): string | 
 }
 
 export function craftDisabledReason(
-  item: 'shield' | 'extraLife' | 'doubleMove',
+  item: 'shield' | 'extraLife' | 'doubleMove' | 'cloak',
   state: {
     resources: Resources;
     shields: number;
     lives: number;
     maxLives: number;
     doubleMoveArmed?: boolean;
+    cloaked?: boolean;
   },
 ): string | null {
   if (item === 'shield') {
@@ -81,6 +83,10 @@ export function craftDisabledReason(
   if (item === 'extraLife') {
     if (state.lives >= state.maxLives) return 'Max lives';
     return craftMissingMessage(state.resources, CRAFT_COSTS.extraLife);
+  }
+  if (item === 'cloak') {
+    if (state.cloaked) return 'Already cloaked';
+    return craftMissingMessage(state.resources, CRAFT_COSTS.cloak);
   }
   if (state.doubleMoveArmed) return null;
   return craftMissingMessage(state.resources, CRAFT_COSTS.doubleMove);

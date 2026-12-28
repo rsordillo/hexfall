@@ -21,6 +21,7 @@ describe('craft costs', () => {
     expect(CRAFT_COSTS.shield).toEqual({ wood: 2, food: 1, iron: 1 });
     expect(CRAFT_COSTS.extraLife).toEqual({ wood: 1, food: 2, iron: 1 });
     expect(CRAFT_COSTS.doubleMove).toEqual({ wood: 1, food: 1, iron: 1 });
+    expect(CRAFT_COSTS.cloak).toEqual({ wood: 1, food: 1, iron: 2 });
     expect(canAfford({ wood: 2, food: 0, iron: 1 }, CRAFT_COSTS.shield)).toBe(false);
     expect(canAfford({ wood: 1, food: 2, iron: 0 }, CRAFT_COSTS.extraLife)).toBe(false);
     expect(craftNeedMessage(CRAFT_COSTS.shield)).toBe('Need 2 Wood, 1 Food and 1 Iron');

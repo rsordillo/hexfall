@@ -1,6 +1,6 @@
 import { CRAFT_COSTS } from '@shared/gameRules';
 import type { Resources } from '@shared/types';
-import { FoodIcon, IronIcon, ShieldIcon, WoodIcon } from './Icons';
+import { CloakIcon, FoodIcon, IronIcon, ShieldIcon, WoodIcon } from './Icons';
 
 function CostPill({
   count,
@@ -55,6 +55,14 @@ export default function CraftKey() {
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#5b21b6' }}>Double Move</span>
           <CostPills cost={CRAFT_COSTS.doubleMove} />
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Move 2 hexes</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#312e81' }}>
+            <CloakIcon size={12} />
+            Invisibility Cloak
+          </span>
+          <CostPills cost={CRAFT_COSTS.cloak} />
+          <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Hide and skip duels for 1 round</span>
         </div>
       </div>
     </div>

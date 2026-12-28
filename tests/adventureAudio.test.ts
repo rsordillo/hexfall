@@ -18,6 +18,7 @@ const SOUND_CALLS: Array<() => void> = [
   () => gameSounds.craft('medkit'),
   () => gameSounds.craft('extraLife'),
   () => gameSounds.craft('doubleMove'),
+  () => gameSounds.craft('cloak'),
   () => gameSounds.trade(),
   () => gameSounds.ready(),
   () => gameSounds.clash(),

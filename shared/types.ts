@@ -36,7 +36,7 @@ export type RpsThrow = 'rock' | 'paper' | 'scissors';
 export type ConnectFourDisc = 'R' | 'Y';
 export type MiniGameMode = '1v1' | 'ffa' | 'brawl' | 'solo';
 export type EncounterChoice = 'truce' | 'fight';
-export type CraftItem = 'shield' | 'medkit' | 'doubleMove';
+export type CraftItem = 'shield' | 'medkit' | 'doubleMove' | 'cloak';
 export type PowerItem = 'shield' | 'extraLife' | 'doubleMove';
 
 export interface Inventory {
@@ -526,6 +526,7 @@ export interface PlayerPrompt {
   canCraftShield?: boolean;
   canCraftMedkit?: boolean;
   canCraftDoubleMove?: boolean;
+  canCraftCloak?: boolean;
   doubleMoveArmed?: boolean;
   canAccuse?: boolean;
   accusationTargets?: { id: string; name: string }[];
@@ -619,6 +620,7 @@ export interface PrivatePlayerState {
   inventory: Inventory;
   shieldArmed: boolean;
   doubleMoveArmed: boolean;
+  cloaked: boolean;
   edge: number;
   accusationUsed: boolean;
   prompt: PlayerPrompt;
@@ -683,6 +685,7 @@ export interface PublicRoomState {
   lobbyWaitingForPlayers: boolean;
   includeTrivia: boolean;
   includeMassBrawl: boolean;
+  includeMurderer: boolean;
   matchId: string | null;
 }
 

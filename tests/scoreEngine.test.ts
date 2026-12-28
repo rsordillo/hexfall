@@ -76,6 +76,7 @@ function fakePublic(partial: Partial<PublicRoomState> = {}): PublicRoomState {
     lobbyWaitingForPlayers: false,
     includeTrivia: false,
     includeMassBrawl: true,
+    includeMurderer: true,
     matchId: 'm1',
     ...partial,
   };

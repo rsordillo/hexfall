@@ -37,6 +37,12 @@ export interface HostSetIncludeMassBrawlPayload {
   includeMassBrawl: boolean;
 }
 
+export interface HostSetIncludeMurdererPayload {
+  roomCode: string;
+  hostToken: string;
+  includeMurderer: boolean;
+}
+
 export interface PlayerJoinPayload {
   roomCode: string;
   name: string;
@@ -145,6 +151,7 @@ export interface ClientToServerEvents {
   'host:setBotCount': (payload: HostStartPayload & { count: number }) => void;
   'host:setIncludeTrivia': (payload: HostSetIncludeTriviaPayload) => void;
   'host:setIncludeMassBrawl': (payload: HostSetIncludeMassBrawlPayload) => void;
+  'host:setIncludeMurderer': (payload: HostSetIncludeMurdererPayload) => void;
   'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;

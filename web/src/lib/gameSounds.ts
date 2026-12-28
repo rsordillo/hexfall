@@ -3,7 +3,7 @@ import { playSfx, preloadSfx } from './sfxEngine.js';
 import { soundEngine, type AudioRole } from './soundEngine.js';
 import { scoreEngine } from './scoreEngine.js';
 
-type CraftCue = 'shield' | 'medkit' | 'extraLife' | 'doubleMove';
+type CraftCue = 'shield' | 'medkit' | 'extraLife' | 'doubleMove' | 'cloak';
 
 function emit(cue: GameSoundCue, extras: { rate?: number; gain?: number } = {}): void {
   const clips = sfxForCue(cue);
@@ -77,6 +77,7 @@ export const gameSounds = {
   craft(item: CraftCue): void {
     if (item === 'shield') emit('craftShield');
     else if (item === 'medkit' || item === 'extraLife') emit('craftLife');
+    else if (item === 'cloak') emit('craftCloak');
     else emit('craftMove');
   },
 

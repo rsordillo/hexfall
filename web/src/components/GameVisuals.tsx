@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { CRAFT_COSTS } from '@shared/gameRules';
 import type { MiniGameKind, Phase, PlayerPrompt, PublicHex, SplitOrStealChoice } from '@shared/types';
-import { FoodIcon, HeartIcon, IronIcon, ShieldIcon, StarIcon, TrapIcon, WoodIcon } from './Icons';
+import { CloakIcon, FoodIcon, HeartIcon, IronIcon, ShieldIcon, StarIcon, TrapIcon, WoodIcon } from './Icons';
 
 const FONT = 'Fredoka, Comic Neue, Trebuchet MS, sans-serif';
 
@@ -943,7 +943,7 @@ export function LobbyHexCraftInfographic() {
       </div>
       <p className="lobby-howto-caption mt-3 text-center">Red border falls next round</p>
       <p className="lobby-howto-caption mt-1 text-center">End on Wood, Food, or Iron to earn +1</p>
-      <div className="mt-4 grid gap-2 md:grid-cols-3">
+      <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-4">
         <div className="lobby-howto-craft">
           <span className="inline-flex items-center gap-1.5 font-extrabold" style={{ color: '#12203a' }}>
             <ShieldIcon size={22} /> Shield
@@ -962,6 +962,13 @@ export function LobbyHexCraftInfographic() {
           <span className="font-extrabold" style={{ color: '#5b21b6' }}>Double Move</span>
           <TvCost {...CRAFT_COSTS.doubleMove} />
           <span className="lobby-howto-hex-label">Move 2 hexes</span>
+        </div>
+        <div className="lobby-howto-craft">
+          <span className="inline-flex items-center gap-1.5 font-extrabold" style={{ color: '#312e81' }}>
+            <CloakIcon size={22} /> Invisibility Cloak
+          </span>
+          <TvCost {...CRAFT_COSTS.cloak} />
+          <span className="lobby-howto-hex-label">Hide · skip duels 1 round</span>
         </div>
       </div>
     </div>
