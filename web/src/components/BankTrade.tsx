@@ -33,7 +33,7 @@ function ResourcePick({
   return (
     <button
       type="button"
-      className="chip bank-trade-pick"
+      className={`chip bank-trade-pick${selected ? ' is-selected' : ''}`}
       aria-pressed={selected}
       aria-label={count == null ? label : `${label}, ${count}`}
       disabled={disabled}
@@ -41,7 +41,6 @@ function ResourcePick({
       style={{
         background: fill,
         color: ink,
-        outline: selected ? `2px solid ${ink}` : '2px solid transparent',
         opacity: disabled ? 0.4 : 1,
       }}
     >

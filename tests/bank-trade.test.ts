@@ -46,6 +46,24 @@ describe('3:1 bank trade', () => {
     ]);
   });
 
+  it('disarms Double Move when a bank trade spends the resources that paid for it', () => {
+    const room = movementRoom(34);
+    const player = room.players[0]!;
+    player.resources = bundle(3, 1, 1);
+    room.usePower(player.id, 'doubleMove');
+    expect(player.doubleMoveArmed).toBe(true);
+    room.bankTrade(player.id, 'wood', 'food');
+    expect(player.resources).toEqual(bundle(0, 2, 1));
+    expect(player.doubleMoveArmed).toBe(false);
+    expect(room.toPrivateState(player.id)?.doubleMoveArmed).toBe(false);
+
+    player.resources = bundle(4, 1, 1);
+    room.usePower(player.id, 'doubleMove');
+    room.bankTrade(player.id, 'wood', 'food');
+    expect(player.resources).toEqual(bundle(1, 2, 1));
+    expect(player.doubleMoveArmed).toBe(true);
+  });
+
   it('lets the player craft immediately with the received resource', () => {
     const room = movementRoom(32);
     const player = room.players[0]!;

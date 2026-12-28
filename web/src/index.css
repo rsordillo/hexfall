@@ -1843,6 +1843,15 @@ button, input {
   cursor: pointer;
 }
 
+.bank-trade-pick.is-selected {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.bank-trade-pick:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 2px;
+}
+
 .bank-trade-pick:disabled {
   cursor: not-allowed;
 }

@@ -1397,6 +1397,9 @@ export class GameRoom {
     if (player.resources[giveRaw] < BANK_TRADE_GIVE) throw new Error(bankTradeNeedMessage(giveRaw));
     player.resources[giveRaw] -= BANK_TRADE_GIVE;
     player.resources[receiveRaw] += 1;
+    if (player.doubleMoveArmed && !canAfford(player.resources, CRAFT_COSTS.doubleMove)) {
+      player.doubleMoveArmed = false;
+    }
     this.tradeNotices.push({
       playerIds: [player.id],
       message: `Traded ${BANK_TRADE_GIVE} ${RESOURCE_LABELS[giveRaw]} for 1 ${RESOURCE_LABELS[receiveRaw]}`,
