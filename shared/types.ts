@@ -682,6 +682,7 @@ export interface PublicRoomState {
   maxPlayers: number;
   lobbyWaitingForPlayers: boolean;
   includeTrivia: boolean;
+  includeMassBrawl: boolean;
   matchId: string | null;
 }
 

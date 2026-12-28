@@ -54,7 +54,7 @@ const STEPS = [
   },
   {
     title: 'Stay Inside',
-    sentence: 'A solid red border means that hex falls next round. Twice a match, a Round-up box appears: step on it to pull everyone else to the centre. Last player standing wins.',
+    sentence: 'A solid red border means that hex falls next round. Twice a match, a Mass Brawl box appears: step on it to pull everyone else to the centre. Last player standing wins.',
     art: (
       <div className="flex items-center justify-center gap-3">
         <span className="inline-flex items-center gap-1.5">

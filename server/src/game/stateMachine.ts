@@ -503,6 +503,7 @@ export interface RoomSnapshot {
   showdownStarted: boolean;
   clues: MurderClue[];
   includeTrivia?: boolean;
+  includeMassBrawl?: boolean;
   matchId?: string | null;
 }
 
@@ -688,6 +689,7 @@ export class GameRoom {
   showdownStarted = false;
   clues: MurderClue[] = [];
   includeTrivia = false;
+  includeMassBrawl = true;
   matchId: string | null = null;
   joinUrl = '';
   lanCandidates: string[] = [];
@@ -758,6 +760,7 @@ export class GameRoom {
     room.showdownStarted = Boolean(snap.showdownStarted);
     room.clues = [...(snap.clues ?? [])];
     room.includeTrivia = Boolean(snap.includeTrivia);
+    room.includeMassBrawl = snap.includeMassBrawl !== false;
     room.matchId = snap.matchId ?? null;
     room.murdererId = snap.murdererId;
     room.pendingPoisons = snap.pendingPoisons;
@@ -768,8 +771,13 @@ export class GameRoom {
     room.roundUpSpawnedCount = snap.roundUpSpawnedCount ?? 0;
     room.roundUpTriggeredCount = snap.roundUpTriggeredCount ?? 0;
     room.activeRoundUp = snap.activeRoundUp ? { ...snap.activeRoundUp } : null;
-    room.roundUpBanner = snap.roundUpBanner ?? null;
+    room.roundUpBanner = rewriteMassBrawlCopy(snap.roundUpBanner ?? null);
     room.roundUpRetry = Boolean(snap.roundUpRetry);
+    if (!room.includeMassBrawl) {
+      room.activeRoundUp = null;
+      room.roundUpBanner = null;
+      room.roundUpRetry = false;
+    }
     room.miniGames = (snap.miniGames ?? []).map((game) => ({
       ...game,
       hexTap: game.hexTap
@@ -836,8 +844,14 @@ export class GameRoom {
       request: cloneResources(offer.request),
       botRespondAt: offer.botRespondAt ?? null,
     }));
-    room.damageFeed = snap.damageFeed;
-    room.lastSummary = snap.lastSummary;
+    room.damageFeed = (snap.damageFeed ?? []).map((event) => ({
+      ...event,
+      text: rewriteMassBrawlCopy(event.text) ?? event.text,
+    }));
+    room.lastSummary = (snap.lastSummary ?? []).map((event) => ({
+      ...event,
+      text: rewriteMassBrawlCopy(event.text) ?? event.text,
+    }));
     room.roundWashup = snap.roundWashup ?? null;
     room.estimateReveals = snap.estimateReveals ?? {};
     room.roundChanges = snap.roundChanges ?? {};
@@ -904,6 +918,7 @@ export class GameRoom {
       showdownStarted: this.showdownStarted,
       clues: this.clues,
       includeTrivia: this.includeTrivia,
+      includeMassBrawl: this.includeMassBrawl,
       matchId: this.matchId,
     };
   }
@@ -1051,6 +1066,12 @@ export class GameRoom {
     if (this.phase !== 'LOBBY') throw new Error('Trivia can only be changed in the lobby');
     if (typeof includeTrivia !== 'boolean') throw new Error('Trivia must be on or off');
     this.includeTrivia = includeTrivia;
+  }
+
+  setIncludeMassBrawl(includeMassBrawl: boolean): void {
+    if (this.phase !== 'LOBBY') throw new Error('Mass Brawl can only be changed in the lobby');
+    if (typeof includeMassBrawl !== 'boolean') throw new Error('Mass Brawl must be on or off');
+    this.includeMassBrawl = includeMassBrawl;
   }
 
   private duelPool(): MiniGameKind[] {
@@ -1267,7 +1288,7 @@ export class GameRoom {
     this.showdownStarted = false;
     this.clues = [];
     this.recruitUsed = false;
-    this.roundUpSpawnRounds = scheduleRoundUpRounds(this.rng);
+    this.roundUpSpawnRounds = this.includeMassBrawl ? scheduleRoundUpRounds(this.rng) : [];
     this.roundUpSpawnedCount = 0;
     this.roundUpTriggeredCount = 0;
     this.activeRoundUp = null;
@@ -3206,6 +3227,7 @@ export class GameRoom {
       maxPlayers: MAX_PLAYERS,
       lobbyWaitingForPlayers: this.phase === 'LOBBY' && this.players.length < MIN_PLAYERS,
       includeTrivia: this.includeTrivia,
+      includeMassBrawl: this.includeMassBrawl,
       matchId: this.matchId,
     };
   }
@@ -3547,10 +3569,12 @@ export class GameRoom {
       p.prevR = p.r;
     }
     this.markCrackingTiles();
-    if (this.activeRoundUp) {
+    if (!this.includeMassBrawl) {
+      this.clearActiveRoundUp(false);
+    } else if (this.activeRoundUp) {
       const hex = this.map.find((item) => item.q === this.activeRoundUp!.q && item.r === this.activeRoundUp!.r);
       this.roundUpBanner = hex && !hex.collapsed
-        ? `Round-up box on hex ${hexBoardLabel(hex.q, hex.r)}. Step on it to pull everyone else to the centre.`
+        ? `Mass Brawl box on hex ${hexBoardLabel(hex.q, hex.r)}. Step on it to pull everyone else to the centre.`
         : null;
     } else {
       this.roundUpBanner = null;
@@ -4318,6 +4342,10 @@ export class GameRoom {
   }
 
   private maybeSpawnRoundUp(): void {
+    if (!this.includeMassBrawl) {
+      this.clearActiveRoundUp(false);
+      return;
+    }
     if (this.isSuddenDeath() || this.showdown) {
       this.clearActiveRoundUp(false);
       return;
@@ -4353,12 +4381,16 @@ export class GameRoom {
     if (!retrying) this.roundUpSpawnedCount += 1;
     this.roundUpRetry = false;
     const label = hexBoardLabel(hex.q, hex.r);
-    const text = `A Round-up box appeared on hex ${label}.`;
-    this.roundUpBanner = `Round-up box on hex ${label}. Step on it to pull everyone else to the centre.`;
+    const text = `A Mass Brawl box appeared on hex ${label}.`;
+    this.roundUpBanner = `Mass Brawl box on hex ${label}. Step on it to pull everyone else to the centre.`;
     this.damageFeed.push(this.event('mystery', text));
   }
 
   private resolveRoundUpTrigger(): void {
+    if (!this.includeMassBrawl) {
+      this.clearActiveRoundUp(false);
+      return;
+    }
     if (!this.activeRoundUp) return;
     const { q, r } = this.activeRoundUp;
     const landers = this.living().filter((player) => player.q === q && player.r === r);
@@ -4376,7 +4408,7 @@ export class GameRoom {
     }
     const others = this.living().length - 1;
     const clash = others >= 3 ? 'Centre Brawl' : others === 2 ? 'centre Duel' : 'the centre';
-    const text = `Round-up! ${triggerer.name} stayed out. Everyone else was pulled to the centre for a ${clash}.`;
+    const text = `Mass Brawl! ${triggerer.name} stayed out. Everyone else was pulled to the centre for a ${clash}.`;
     this.roundUpBanner = text;
     this.damageFeed.push(this.event('mystery', text));
   }
@@ -4388,7 +4420,7 @@ export class GameRoom {
     const untriggered = this.roundUpTriggeredCount < this.roundUpSpawnedCount;
     this.clearActiveRoundUp(untriggered);
     if (untriggered) {
-      this.damageFeed.push(this.event('info', 'The Round-up box vanished when its hex fell.'));
+      this.damageFeed.push(this.event('info', 'The Mass Brawl box vanished when its hex fell.'));
     }
   }
 
@@ -5803,6 +5835,24 @@ export class GameRoom {
     this.eventSeq += 1;
     return { id: `e${this.eventSeq}`, text, kind };
   }
+}
+
+function rewriteMassBrawlCopy(text: string | null): string | null {
+  if (!text) return text;
+  if (text.startsWith('Round-up box on hex ')) {
+    return `Mass Brawl box on hex ${text.slice('Round-up box on hex '.length)}`;
+  }
+  if (text.startsWith('A Round-up box appeared on hex ')) {
+    return `A Mass Brawl box appeared on hex ${text.slice('A Round-up box appeared on hex '.length)}`;
+  }
+  const trigger = text.match(/^Round-up! (.+) stayed out\. Everyone else was pulled to the centre for a (Centre Brawl|centre Duel|the centre)\.$/);
+  if (trigger) {
+    return `Mass Brawl! ${trigger[1]} stayed out. Everyone else was pulled to the centre for a ${trigger[2]}.`;
+  }
+  if (text === 'The Round-up box vanished when its hex fell.') {
+    return 'The Mass Brawl box vanished when its hex fell.';
+  }
+  return text;
 }
 
 function clamp(n: number, min: number, max: number): number {

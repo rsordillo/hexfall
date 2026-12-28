@@ -648,6 +648,7 @@ export default function PlayerApp() {
           </div>
           <p className="text-body mt-3">{pub.readyCount}/{pub.readyNeeded} ready</p>
           <p className="text-meta mt-2">{pub.includeTrivia ? 'Trivia: On' : 'Trivia: Off'}</p>
+          <p className="text-meta mt-1">{pub.includeMassBrawl !== false ? 'Mass Brawl: On' : 'Mass Brawl: Off'}</p>
           <ul className="mt-3 grid gap-1.5" data-phone-lobby-players="true">
             {pub.players.map((player) => (
               <li key={player.id} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 px-2 py-1.5">
