@@ -220,6 +220,18 @@ export default function MiniGameThumb({ kind }: { kind: MiniGameKind }) {
       </Frame>
     );
   }
+  if (kind === 'pointless') {
+    return (
+      <Frame label="Pointless burndown bar">
+        <rect x="68" y="14" width="24" height="68" rx="10" fill="#1b2544" stroke={GOLD} strokeWidth="2" />
+        <rect x="72" y="46" width="16" height="32" rx="6" fill={PINK} />
+        <text x="104" y="28" fill={CREAM} fontSize="11" fontWeight="800">100</text>
+        <text x="104" y="78" fill={GOLD} fontSize="11" fontWeight="800">0</text>
+        <path d="M48 22v52" stroke={CYAN} strokeWidth="2" />
+        <path d="M44 22h8M44 48h8M44 74h8" stroke={CYAN} strokeWidth="2" />
+      </Frame>
+    );
+  }
   if (kind === 'wordle') {
     return (
       <Frame label="4-Letter Wordle tiles">

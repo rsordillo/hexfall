@@ -9,6 +9,7 @@ import { gameSounds } from '../lib/gameSounds';
 import { useUnlockUnconfirmed } from '../lib/useUnlockOnError';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import HexTapGame from './HexTapGame';
+import PointlessGame from './PointlessGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 import { tapPressHandlers } from './tapPress';
 import { isClientPaused } from '../lib/pauseClock';
@@ -167,6 +168,9 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
   }
   if (game.kind === 'estimate' || game.kind === 'guess_nearest') {
     return <EstimateGame gameId={game.id} game={game} />;
+  }
+  if (game.kind === 'pointless') {
+    return <PointlessGame gameId={game.id} game={game} serverNow={serverNow} />;
   }
   if (game.kind === 'blind') {
     return (

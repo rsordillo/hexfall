@@ -9,6 +9,7 @@ import { isClientPaused } from '../lib/pauseClock';
 import CutTheWireStage from '../components/CutTheWireStage';
 import HexSnipeBoard from '../components/HexSnipeBoard';
 import { WordleGrid } from '../components/WordleBoard';
+import PointlessReveal from './PointlessReveal';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -32,6 +33,7 @@ const GAME_LABEL: Record<string, string> = {
   cut_the_wire: 'Cut the Wire',
   hex_snipe: 'Hex Snipe',
   wordle: '4-Letter Wordle',
+  pointless: 'Pointless',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -251,6 +253,9 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
         </div>
       </div>
     );
+  }
+  if (game.kind === 'pointless' && game.pointless) {
+    return <PointlessReveal state={game.pointless} players={players} serverNow={serverNow} large />;
   }
   if (game.kind === 'guess_nearest' && game.guessNearest) {
     return (

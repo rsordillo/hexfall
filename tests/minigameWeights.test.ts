@@ -42,6 +42,8 @@ describe('minigame weighting', () => {
   it('puts Guess the Nearest and Higher or Lower in Duel, Brawl, and Showdown pools without Trivia', () => {
     expect(DUEL_MINI_GAME_KINDS).toContain('guess_nearest');
     expect(BRAWL_MINI_GAME_KINDS).toContain('guess_nearest');
+    expect(DUEL_MINI_GAME_KINDS).toContain('pointless');
+    expect(BRAWL_MINI_GAME_KINDS).toContain('pointless');
     expect(DUEL_MINI_GAME_KINDS).toContain('card_higher_lower');
     expect(BRAWL_MINI_GAME_KINDS).toContain('card_higher_lower');
     expect(duelMiniGameKinds(false)).toContain('guess_nearest');

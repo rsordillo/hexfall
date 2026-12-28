@@ -134,7 +134,7 @@ describe('expanded banks and new mini-games', () => {
       expect(game.higherLowerCorrect[a.id]).toBe(4);
       expect(game.results[a.id]!).toBeGreaterThan(game.results[b.id]!);
     } else {
-      expect(['precision', 'blind', 'reaction', 'hex_tap', 'quick_draw', 'memory', 'tic_tac_toe', 'split_or_steal', 'connect_four', 'rps', 'hot_potato', 'speed_tap', 'card_higher_lower', 'guess_nearest', 'hex_snipe', 'wordle']).toContain(game.kind);
+      expect(['precision', 'blind', 'reaction', 'hex_tap', 'quick_draw', 'memory', 'tic_tac_toe', 'split_or_steal', 'connect_four', 'rps', 'hot_potato', 'speed_tap', 'card_higher_lower', 'guess_nearest', 'hex_snipe', 'wordle', 'pointless']).toContain(game.kind);
     }
   });
 });

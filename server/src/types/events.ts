@@ -103,6 +103,9 @@ export interface MiniGameSubmitPayload {
   falseStart?: boolean;
   estimateGuess?: number;
   guessNearestGuess?: number;
+  pointlessAnswer?: string;
+  pointlessAccept?: string;
+  pointlessDraft?: string;
   memoryTap?: number;
   mathIndex?: number;
   higherLowerPick?: 'left' | 'right';

@@ -45,6 +45,7 @@ const GAME_NAMES: Record<MiniGameKind, string> = {
   cut_the_wire: 'Cut the Wire',
   hex_snipe: 'Hex Snipe',
   wordle: '4-Letter Wordle',
+  pointless: 'Pointless',
 };
 
 export default function RoundWashup({ state }: { state: PublicRoomState }) {

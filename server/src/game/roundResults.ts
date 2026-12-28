@@ -20,6 +20,9 @@ export function contestAnswers(game: MiniGameSession): ContestResult['answers'] 
     const { prompt, answer, unit } = question;
     return [{ prompt, answer: `${answer} ${unit}` }];
   }
+  if (game.kind === 'pointless' && game.pointless) {
+    return [{ prompt: game.pointless.category.prompt, answer: 'Lowest score wins' }];
+  }
   return [];
 }
 
@@ -45,6 +48,11 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
       const { answer, unit } = question;
       const scoredError = edge ? ` · scored ${amount((1_000_000 - score) / 1000)} ${unit} off` : '';
       return `${amount(guess)} ${unit} · ${amount(Math.abs(guess - answer))} ${unit} off${scoredError}`;
+    }
+    case 'pointless': {
+      const answer = game.pointless?.answers[id];
+      if (!answer) return '100';
+      return `${answer.display} · ${answer.score}`;
     }
     case 'precision':
       return `${amount(score / 10)}% accuracy`;
@@ -130,6 +138,8 @@ function contestMetric(game: MiniGameSession, id: string): Metric | null {
       if (!question || guess === undefined) return null;
       return { value: Math.abs(guess - question.answer), unit: question.unit, higherBetter: false };
     }
+    case 'pointless':
+      return { value: game.pointless?.answers[id]?.score ?? 100, unit: 'pts', higherBetter: false };
     case 'rps':
       return { value: game.rps?.scores[id] ?? 0, unit: 'rounds', higherBetter: true };
     case 'trivia':

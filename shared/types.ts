@@ -33,7 +33,8 @@ export type MiniGameKind =
   | 'guess_nearest'
   | 'cut_the_wire'
   | 'hex_snipe'
-  | 'wordle';
+  | 'wordle'
+  | 'pointless';
 export type WordleTile = 'green' | 'yellow' | 'gray';
 export type HexSnipePhase = 'hide' | 'fire' | 'reveal';
 export type SplitOrStealChoice = 'split' | 'steal';
@@ -293,6 +294,7 @@ export interface PublicMiniGame {
   cutTheWire?: CutTheWirePublic;
   hexSnipe?: HexSnipeHostPublic;
   wordle?: WordleHostPublic;
+  pointless?: PointlessPublic;
   prompt?: string;
   progress?: string;
 }
@@ -337,6 +339,38 @@ export interface GuessNearestPublic {
   revealed: boolean;
   answer?: number;
   rows?: { id: string; name: string; guess: number | null; offBy: number | null; rank: number | null; winner: boolean }[];
+}
+
+export interface PointlessRow {
+  id: string;
+  name: string;
+  typed: string;
+  display: string;
+  correctedFrom: string | null;
+  score: number;
+  valid: boolean;
+  winner: boolean;
+}
+
+export interface PointlessPublic {
+  prompt: string;
+  submittedCount: number;
+  playerCount: number;
+  revealed: boolean;
+  revealStartedAt?: number;
+  rows?: PointlessRow[];
+  pointlessExamples?: string[];
+}
+
+export interface PointlessPhonePublic {
+  prompt: string;
+  domain: string[];
+  matchPool: string[];
+  locked: boolean;
+  draft?: string;
+  lockedDisplay?: string;
+  revealed: boolean;
+  you?: PointlessRow;
 }
 
 export interface MemoryPublic {
@@ -650,6 +684,7 @@ export interface PlayerPrompt {
     estimateReveal?: EstimateReveal;
     guessNearestLocked?: boolean;
     guessNearestGuess?: number;
+    pointless?: PointlessPhonePublic;
     memory?: MemoryPublic;
     math?: MathPublic;
     higherLower?: HigherLowerPublic;

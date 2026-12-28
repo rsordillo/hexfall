@@ -129,6 +129,15 @@ import {
   sanitizeDisabledMiniGames,
 } from '../../../shared/miniGameCatalog.ts';
 import {
+  botPointlessAnswer,
+  pickPointless,
+  pointlessExamples,
+  pointlessRevealMs,
+  scorePointlessAnswer,
+  type PointlessCategory,
+} from './pointlessBank.ts';
+import { matchPointlessInput } from '../../../shared/pointless.ts';
+import {
   CARD_HL_DURATION_MS,
   CARD_HL_FLIP_MS,
   CARD_HL_FLIPS,
@@ -289,6 +298,7 @@ export const PRECISION_MS = 20_000;
 export const TRIVIA_MS = 25_000;
 export const ESTIMATE_MS = 18_000;
 export const GUESS_NEAREST_MS = 24_000;
+export const POINTLESS_MS = 25_000;
 export const MATH_MS = 22_000;
 export const MATH_EDGE_MS = 26_000;
 export const HIGHER_LOWER_MS = 20_000;
@@ -384,6 +394,21 @@ export interface MiniGameSession {
   estimateGuesses: Record<string, number>;
   guessNearest: GuessNearestQuestion | null;
   guessNearestBotAt: Record<string, number>;
+  pointless: {
+    category: PointlessCategory;
+    drafts: Record<string, string>;
+    answers: Record<string, {
+      typed: string;
+      display: string;
+      canonical: string | null;
+      score: number;
+      valid: boolean;
+      correctedFrom: string | null;
+    }>;
+    botAt: Record<string, number>;
+    revealStartedAt: number | null;
+    revealUntil: number | null;
+  } | null;
   usedEstimateIds?: string[];
   memorySequence: number[];
   memorySequences: Record<string, number[]>;
@@ -590,6 +615,7 @@ export interface RoomSnapshot {
   usedEstimateIds: string[];
   usedGuessNearestIds: string[];
   usedWordleSecrets?: string[];
+  usedPointlessIds?: string[];
   usedHigherLowerIds: string[];
   recentMiniGameKinds: MiniGameKind[];
   miniGamePlayCounts?: MiniGamePlayCounts;
@@ -781,6 +807,7 @@ export class GameRoom {
   usedEstimateIds = new Set<string>();
   usedGuessNearestIds = new Set<string>();
   usedWordleSecrets = new Set<string>();
+  usedPointlessIds = new Set<string>();
   usedHigherLowerIds = new Set<string>();
   recentMiniGameKinds: MiniGameKind[] = [];
   miniGamePlayCounts: MiniGamePlayCounts = {};
@@ -861,6 +888,7 @@ export class GameRoom {
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
     room.usedGuessNearestIds = new Set(snap.usedGuessNearestIds ?? []);
     room.usedWordleSecrets = new Set(snap.usedWordleSecrets ?? []);
+    room.usedPointlessIds = new Set(snap.usedPointlessIds ?? []);
     room.usedHigherLowerIds = new Set(snap.usedHigherLowerIds ?? []);
     room.recentMiniGameKinds = [...(snap.recentMiniGameKinds ?? [])];
     room.miniGamePlayCounts = snap.miniGamePlayCounts ? structuredClone(snap.miniGamePlayCounts) : {};
@@ -956,6 +984,7 @@ export class GameRoom {
       wordle: game.wordle ?? null,
       guessNearest: game.guessNearest ?? null,
       guessNearestBotAt: game.guessNearestBotAt ?? {},
+      pointless: game.pointless ?? null,
       readyMs: game.readyMs ?? 0,
       readyEndsAt: game.readyEndsAt ?? game.startedAt,
       playStartsAt: game.playStartsAt ?? game.startedAt,
@@ -1036,6 +1065,7 @@ export class GameRoom {
       usedEstimateIds: [...this.usedEstimateIds],
       usedGuessNearestIds: [...this.usedGuessNearestIds],
       usedWordleSecrets: [...this.usedWordleSecrets],
+      usedPointlessIds: [...this.usedPointlessIds],
       usedHigherLowerIds: [...this.usedHigherLowerIds],
       recentMiniGameKinds: [...this.recentMiniGameKinds],
       miniGamePlayCounts: structuredClone(this.miniGamePlayCounts),
@@ -1452,6 +1482,7 @@ export class GameRoom {
     this.usedEstimateIds = new Set();
     this.usedGuessNearestIds = new Set();
     this.usedWordleSecrets = new Set();
+    this.usedPointlessIds = new Set();
     this.usedHigherLowerIds = new Set();
     this.recentMiniGameKinds = [];
     this.miniGamePlayCounts = {};
@@ -2078,6 +2109,9 @@ export class GameRoom {
       hexSnipeHide?: number[];
       hexSnipeFire?: number[];
       wordleGuess?: string;
+      pointlessAnswer?: string;
+      pointlessAccept?: string;
+      pointlessDraft?: string;
     },
     now = Date.now(),
   ): void {
@@ -2210,6 +2244,11 @@ export class GameRoom {
     }
     if (game.kind === 'wordle') {
       this.submitWordle(game, player, payload, now);
+      this.maybeAdvance(now);
+      return;
+    }
+    if (game.kind === 'pointless') {
+      this.submitPointless(game, player, payload, now);
       this.maybeAdvance(now);
       return;
     }
@@ -3499,6 +3538,12 @@ export class GameRoom {
               this.submitBotMinigame(bot, game, now);
               acted = true;
             }
+          } else if (game?.kind === 'pointless') {
+            const readyAt = game.pointless?.botAt[bot.id] ?? (game.playStartsAt + 3200);
+            if (now >= readyAt) {
+              this.submitBotMinigame(bot, game, now);
+              acted = true;
+            }
           } else if (game) {
             this.submitBotMinigame(bot, game, now);
             acted = true;
@@ -3547,6 +3592,11 @@ export class GameRoom {
     if (game.kind === 'guess_nearest' && game.guessNearest) {
       const guess = botGuessNearest(this.rng, game.guessNearest);
       this.submitMinigame(bot.id, { gameId: game.id, guessNearestGuess: guess, elapsedMs: Math.max(0, now - game.playStartsAt) }, now);
+      return;
+    }
+    if (game.kind === 'pointless' && game.pointless) {
+      const answer = botPointlessAnswer(this.rng, game.pointless.category);
+      this.submitMinigame(bot.id, { gameId: game.id, pointlessAnswer: answer }, now);
       return;
     }
     if (game.kind === 'memory') {
@@ -3856,6 +3906,7 @@ export class GameRoom {
         cutTheWire: this.publicCutTheWire(g),
         hexSnipe: this.publicHexSnipe(g),
         wordle: this.publicWordle(g),
+        pointless: this.publicPointless(g),
         quickDraw: g.quickDraw
           ? {
               scores: { ...g.quickDraw.taps },
@@ -4489,7 +4540,7 @@ export class GameRoom {
         if (correctness || completion) return correctness || completion;
       }
       const scoreDiff = (game.results[b] ?? 0) - (game.results[a] ?? 0);
-      if (scoreDiff || (game.kind !== 'guess_nearest' && game.kind !== 'estimate')) return scoreDiff;
+      if (scoreDiff || (game.kind !== 'guess_nearest' && game.kind !== 'estimate' && game.kind !== 'pointless')) return scoreDiff;
       const aAt = game.submittedAt[a] ?? Number.POSITIVE_INFINITY;
       const bAt = game.submittedAt[b] ?? Number.POSITIVE_INFINITY;
       if (aAt === bAt) return 0;
@@ -4716,7 +4767,8 @@ export class GameRoom {
         if (!this.hasHumanContestant(game)) return end;
         const lockedAt = Math.max(game.startedAt, ...Object.values(game.submittedAt));
         return Math.max(end, game.playStartsAt + 2500, lockedAt + 1200,
-          game.rps?.revealUntil ?? 0, game.splitOrSteal?.revealUntil ?? 0, game.quickDraw?.revealUntil ?? 0);
+          game.rps?.revealUntil ?? 0, game.splitOrSteal?.revealUntil ?? 0, game.quickDraw?.revealUntil ?? 0,
+          game.pointless?.revealUntil ?? 0);
       }, 0);
     }
     if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
@@ -4776,6 +4828,7 @@ export class GameRoom {
         if (g.kind === 'hex_snipe' && g.hexSnipe?.revealUntil && now < g.hexSnipe.revealUntil) return false;
         if (g.kind === 'wordle' && g.wordle && !g.wordle.revealed) return false;
         if (g.kind === 'wordle' && g.wordle?.revealUntil && now < g.wordle.revealUntil) return false;
+        if (g.kind === 'pointless' && g.pointless?.revealUntil && now < g.pointless.revealUntil && this.presentationPacing) return false;
         return g.playerIds.every((id) => g.submitted[id]);
       });
     }
@@ -5354,6 +5407,7 @@ export class GameRoom {
             : game.playerIds.every((id) => game.submitted[id]) ? this.estimateRevealFor(game, player.id) : undefined,
           guessNearestLocked: game.kind === 'guess_nearest' ? submitted : undefined,
           guessNearestGuess: game.kind === 'guess_nearest' ? game.estimateGuesses[player.id] : undefined,
+          pointless: game.kind === 'pointless' ? this.privatePointless(game, player.id) : undefined,
           memory: game.kind === 'memory'
             ? {
                 sequence: game.memorySequences[player.id] ?? game.memorySequence,
@@ -5634,6 +5688,8 @@ export class GameRoom {
     if (estimate) this.usedEstimateIds.add(estimate.id);
     const guessNearest = kind === 'guess_nearest' ? pickGuessNearest(this.rng, this.usedGuessNearestIds) : null;
     if (guessNearest) this.usedGuessNearestIds.add(guessNearest.id);
+    const pointlessCategory = kind === 'pointless' ? pickPointless(this.rng, this.usedPointlessIds) : null;
+    if (pointlessCategory) this.usedPointlessIds.add(pointlessCategory.id);
     const mathQuestions = kind === 'math' ? generateMathSprint(this.rng, 3) : [];
     const higherLowerQuestions: HigherLowerQuestion[] = [];
     if (kind === 'higher_lower') {
@@ -5688,6 +5744,7 @@ export class GameRoom {
         : kind === 'trivia' ? TRIVIA_MS
           : kind === 'estimate' ? ESTIMATE_MS
             : kind === 'guess_nearest' ? GUESS_NEAREST_MS
+            : kind === 'pointless' ? POINTLESS_MS
             : kind === 'blind' ? BLIND_DURATION_MS
               : kind === 'memory' ? MEMORY_DURATION_MS
                 : kind === 'math' ? (anyEdge ? MATH_EDGE_MS : MATH_MS)
@@ -5732,6 +5789,20 @@ export class GameRoom {
           .filter((id) => this.playerById(id)?.isBot)
           .map((id) => [id, readyEndsAt + 2400 + this.rng.int(5200)]),
       ),
+      pointless: pointlessCategory
+        ? {
+            category: pointlessCategory,
+            drafts: {},
+            answers: {},
+            botAt: Object.fromEntries(
+              playerIds
+                .filter((id) => this.playerById(id)?.isBot)
+                .map((id) => [id, readyEndsAt + 2800 + this.rng.int(6400)]),
+            ),
+            revealStartedAt: null,
+            revealUntil: null,
+          }
+        : null,
       memorySequence,
       memorySequences,
       memoryTaps: {},
@@ -6182,6 +6253,7 @@ export class GameRoom {
   private publicMiniGamePrompt(game: MiniGameSession): string | undefined {
     if (game.kind === 'trivia') return game.triviaQuestions[0]?.prompt;
     if (game.kind === 'estimate' || game.kind === 'guess_nearest') return game.estimate?.prompt ?? game.guessNearest?.prompt;
+    if (game.kind === 'pointless') return game.pointless?.category.prompt;
     if (game.kind === 'math') return game.mathQuestions[0]?.prompt;
     if (game.kind === 'higher_lower') return game.higherLowerQuestions[0]?.prompt;
     if (game.kind === 'split_or_steal') return game.splitOrSteal?.revealed ? 'Split or Steal reveal' : 'Split or Steal';
@@ -6568,6 +6640,7 @@ export class GameRoom {
     for (const id of game.playerIds) {
       if (!game.submitted[id]) this.finalizeMissingScore(game, id, now);
     }
+    if (game.kind === 'pointless') this.startPointlessReveal(game, now);
   }
 
   private numericQuestion(game: MiniGameSession): { answer: number; unit: string; tolerance: number; prompt: string } | null {
@@ -6643,6 +6716,129 @@ export class GameRoom {
     };
   }
 
+  private pointlessMatchPool(category: PointlessCategory): string[] {
+    return [...new Set([
+      ...category.domain,
+      ...category.answers.flatMap((answer) => [answer.canonical, ...answer.aliases]),
+    ])];
+  }
+
+  private lockPointlessAnswer(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    typed: string,
+    accepted: string | null,
+    now: number,
+    autoAccept: boolean,
+  ): void {
+    if (!game.pointless) throw new Error('No Pointless round');
+    const category = game.pointless.category;
+    let chosen = (accepted ?? typed).trim();
+    if (autoAccept && typed.trim()) {
+      const match = matchPointlessInput(typed, category);
+      if (match.kind === 'exact') chosen = match.canonical;
+      else if (match.kind === 'suggest') chosen = match.suggestion;
+    }
+    const scored = scorePointlessAnswer(typed, category, accepted || (autoAccept ? chosen : null));
+    const record = scored.valid
+      ? scored
+      : scorePointlessAnswer(chosen, category, chosen);
+    game.pointless.answers[player.id] = {
+      typed: typed.trim(),
+      display: record.display || typed.trim() || '—',
+      canonical: record.canonical,
+      score: record.valid ? record.score : 100,
+      valid: record.valid,
+      correctedFrom: record.correctedFrom,
+    };
+    this.lockMiniGame(game, player, 100 - (record.valid ? record.score : 100), now);
+    if (game.playerIds.every((id) => game.submitted[id])) this.startPointlessReveal(game, now);
+  }
+
+  private submitPointless(
+    game: MiniGameSession,
+    player: InternalPlayer,
+    payload: { pointlessAnswer?: string; pointlessAccept?: string; pointlessDraft?: string },
+    now: number,
+  ): void {
+    if (!game.pointless) throw new Error('No Pointless round');
+    if (typeof payload.pointlessDraft === 'string' && payload.pointlessAnswer == null) {
+      game.pointless.drafts[player.id] = payload.pointlessDraft.slice(0, 80);
+      return;
+    }
+    const typed = (payload.pointlessAnswer ?? game.pointless.drafts[player.id] ?? '').trim();
+    if (!typed) throw new Error('Type an answer');
+    const accept = payload.pointlessAccept?.trim() || null;
+    this.lockPointlessAnswer(game, player, typed, accept, now, Boolean(player.isBot) && !accept);
+  }
+
+  private startPointlessReveal(game: MiniGameSession, now: number): void {
+    if (!game.pointless || game.pointless.revealUntil) return;
+    const revealMs = this.scaledMs(pointlessRevealMs(game.playerIds.length));
+    game.pointless.revealStartedAt = now;
+    game.pointless.revealUntil = now + revealMs;
+    if (this.phaseEndsAt !== null) this.phaseEndsAt = Math.max(this.phaseEndsAt, game.pointless.revealUntil);
+  }
+
+  private publicPointless(game: MiniGameSession): PublicRoomState['miniGames'][number]['pointless'] {
+    if (game.kind !== 'pointless' || !game.pointless) return undefined;
+    const revealed = Boolean(game.pointless.revealUntil) && game.playerIds.every((id) => game.submitted[id]);
+    const rows = revealed ? this.pointlessRows(game) : undefined;
+    return {
+      prompt: game.pointless.category.prompt,
+      submittedCount: game.playerIds.filter((id) => game.submitted[id]).length,
+      playerCount: game.playerIds.length,
+      revealed,
+      revealStartedAt: game.pointless.revealStartedAt ?? undefined,
+      rows,
+      pointlessExamples: revealed ? pointlessExamples(game.pointless.category, 3) : undefined,
+    };
+  }
+
+  private privatePointless(game: MiniGameSession, playerId: string): NonNullable<PlayerPrompt['miniGame']>['pointless'] {
+    if (game.kind !== 'pointless' || !game.pointless) return undefined;
+    const revealed = Boolean(game.pointless.revealUntil) && game.playerIds.every((id) => game.submitted[id]);
+    const you = revealed ? (this.pointlessRows(game) ?? []).find((row) => row.id === playerId) : undefined;
+    return {
+      prompt: game.pointless.category.prompt,
+      domain: [...game.pointless.category.domain],
+      matchPool: this.pointlessMatchPool(game.pointless.category),
+      locked: Boolean(game.submitted[playerId]),
+      draft: game.pointless.drafts[playerId],
+      lockedDisplay: game.pointless.answers[playerId]?.display,
+      revealed,
+      you,
+    };
+  }
+
+  private pointlessRows(game: MiniGameSession): NonNullable<PublicRoomState['miniGames'][number]['pointless']>['rows'] {
+    if (!game.pointless) return [];
+    const scored = game.playerIds.map((id) => {
+      const answer = game.pointless!.answers[id];
+      return {
+        id,
+        name: this.playerById(id)?.name ?? 'Player',
+        typed: answer?.typed ?? '',
+        display: answer?.display ?? '—',
+        correctedFrom: answer?.correctedFrom ?? null,
+        score: answer?.score ?? 100,
+        valid: Boolean(answer?.valid),
+        submittedAt: game.submittedAt[id] ?? Number.POSITIVE_INFINITY,
+      };
+    }).sort((a, b) => a.score - b.score || a.submittedAt - b.submittedAt || a.id.localeCompare(b.id));
+    const best = scored[0];
+    return scored.map((row) => ({
+      id: row.id,
+      name: row.name,
+      typed: row.typed,
+      display: row.display,
+      correctedFrom: row.correctedFrom,
+      score: row.score,
+      valid: row.valid,
+      winner: Boolean(best && row.score === best.score && row.submittedAt === best.submittedAt),
+    }));
+  }
+
   private estimateRevealFor(game: MiniGameSession, id: string): EstimateReveal | undefined {
     const question = this.numericQuestion(game);
     const guess = game.estimateGuesses[id];
@@ -6699,6 +6895,24 @@ export class GameRoom {
         : (game.wordle?.loserId === id ? 0 : 1);
     } else if (game.kind === 'card_higher_lower') {
       game.results[id] = cardHigherLowerResultScore(game.cardHigherLower?.scores[id] ?? 0, game.cardHigherLower?.answerMs[id] ?? CARD_HL_DURATION_MS);
+    } else if (game.kind === 'pointless') {
+      const player = this.playerById(id);
+      const draft = game.pointless?.drafts[id] ?? '';
+      if (player && draft.trim()) {
+        this.lockPointlessAnswer(game, player, draft, null, now, true);
+        return;
+      }
+      if (player && game.pointless) {
+        game.pointless.answers[id] = {
+          typed: '',
+          display: '—',
+          canonical: null,
+          score: 100,
+          valid: false,
+          correctedFrom: null,
+        };
+      }
+      game.results[id] = 0;
     } else {
       game.results[id] = game.mode === 'solo' ? -9999 : -5000;
     }

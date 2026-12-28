@@ -24,6 +24,7 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   cut_the_wire: 'Cut the Wire',
   hex_snipe: 'Hex Snipe',
   wordle: 'Wordle',
+  pointless: 'Pointless',
 };
 
 export default function FeedCard({

@@ -8,6 +8,7 @@ import { isClientPaused } from '../lib/pauseClock';
 import CutTheWireStage from '../components/CutTheWireStage';
 import HexSnipeBoard from '../components/HexSnipeBoard';
 import { WordleGrid } from '../components/WordleBoard';
+import PointlessReveal from './PointlessReveal';
 
 function QuickDrawHostProgress({
   game,
@@ -296,6 +297,9 @@ export default function HostMinigameCard({
             })}
           </div>
         </div>
+      )}
+      {game.kind === 'pointless' && game.pointless && (
+        <PointlessReveal state={game.pointless} players={players} serverNow={serverNow} large={large} />
       )}
       {game.kind === 'guess_nearest' && game.guessNearest && (
         <div className="mt-2 space-y-1">

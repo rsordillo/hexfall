@@ -173,6 +173,7 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
   cut_the_wire: 'Cut the Wire',
   hex_snipe: 'Hex Snipe',
   wordle: '4-Letter Wordle',
+  pointless: 'Pointless',
 };
 
 const SPEED_TIEBREAK_NOTES: Partial<Record<MiniGameKind, string>> = {
@@ -183,6 +184,7 @@ const SPEED_TIEBREAK_NOTES: Partial<Record<MiniGameKind, string>> = {
   card_higher_lower: 'If scores tie, slowest to lock in still loses.',
   guess_nearest: 'If guesses are equally close, slowest to lock in still loses.',
   estimate: 'If guesses are equally close, slowest to lock in still loses.',
+  pointless: 'If scores tie, slowest to lock in still loses.',
 };
 
 export function speedTieBreakNote(kind: MiniGameKind, mode: '1v1' | 'ffa' | 'brawl' | 'solo'): string | null {
@@ -216,4 +218,5 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   cut_the_wire: 'Take turns cutting one wire. One wire is live. If you cut it, the bomb goes off and you lose a life.',
   hex_snipe: 'Hide 2 tokens on your 7-hex grid, then fire 3 shots at the other grid. Most hits wins.',
   wordle: 'Guess the 4-letter word in 6 tries. Green is exact, yellow is the right letter in the wrong spot.',
+  pointless: 'Name something in the category. Lowest score wins. A Pointless 0 is perfect.',
 };

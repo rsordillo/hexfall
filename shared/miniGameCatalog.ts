@@ -122,6 +122,12 @@ export const MINI_GAME_CATALOG: Record<MiniGameKind, MiniGameCatalogEntry> = {
     description: 'Guess the 4-letter word in six tries.',
     modes: ['Duel', 'Brawl'],
   },
+  pointless: {
+    kind: 'pointless',
+    title: 'Pointless',
+    description: 'Name a rare answer. Lowest score wins.',
+    modes: ['Duel', 'Brawl'],
+  },
   estimate: {
     kind: 'estimate',
     title: 'Estimate',
@@ -160,6 +166,7 @@ export const DUEL_MINI_GAME_KINDS: MiniGameKind[] = [
   'guess_nearest',
   'hex_snipe',
   'wordle',
+  'pointless',
 ];
 
 export const ALL_MINI_GAME_KINDS: MiniGameKind[] = [...DUEL_MINI_GAME_KINDS];
@@ -178,6 +185,7 @@ export const BRAWL_MINI_GAME_KINDS: MiniGameKind[] = [
   'guess_nearest',
   'cut_the_wire',
   'wordle',
+  'pointless',
 ];
 
 export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [
@@ -210,6 +218,7 @@ export const HOST_MINI_GAME_KINDS: MiniGameKind[] = [
   'cut_the_wire',
   'hex_snipe',
   'wordle',
+  'pointless',
   'trivia',
 ];
 

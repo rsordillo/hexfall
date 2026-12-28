@@ -627,6 +627,17 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
       </DiagramFrame>
     );
   }
+  if (kind === 'pointless') {
+    return (
+      <DiagramFrame label="Pointless diagram">
+        <svg viewBox="0 0 240 78" className="mx-auto h-auto w-full max-w-[240px]" role="img" aria-label="Score bar burning down from 100. Lowest score wins.">
+          <rect x="98" y="8" width="44" height="52" rx="10" fill="#efe6c8" stroke="#111111" strokeWidth="2" />
+          <rect x="98" y="28" width="44" height="32" rx="8" fill="#3ddc64" />
+          <text x="120" y="72" textAnchor="middle" fontSize="11" fontWeight="800" fill="#111111" fontFamily={FONT}>lowest wins</text>
+        </svg>
+      </DiagramFrame>
+    );
+  }
   if (kind === 'estimate' || kind === 'guess_nearest') {
     return (
       <DiagramFrame label="Estimate diagram">

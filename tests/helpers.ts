@@ -98,6 +98,25 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
         game.wordle.revealUntil = now;
         game.results[id] = game.mode === '1v1' ? 0 : 1;
       }
+      if (game.kind === 'memory') {
+        const sequence = game.memorySequences[id] ?? game.memorySequence;
+        game.memoryCorrect[id] = sequence.length;
+        game.memoryTaps[id] = [...sequence];
+        game.results[id] = sequence.length * 1_000_000 - (1000 - (scores[id] ?? 800));
+      }
+      if (game.kind === 'pointless' && game.pointless) {
+        const ranked = [...game.pointless.category.answers].sort((a, b) => a.score - b.score);
+        const pick = (scores[id] ?? 800) >= 850 ? ranked[0]! : (scores[id] ?? 800) <= 20 ? ranked[ranked.length - 1]! : ranked[Math.floor(ranked.length / 2)]!;
+        game.pointless.answers[id] = {
+          typed: pick.canonical,
+          display: pick.canonical,
+          canonical: pick.canonical,
+          score: pick.score,
+          valid: true,
+          correctedFrom: null,
+        };
+        game.results[id] = 100 - pick.score;
+      }
       if (game.mode === 'solo') {
         if (game.kind === 'memory') {
           const sequence = game.memorySequences[id] ?? game.memorySequence;
