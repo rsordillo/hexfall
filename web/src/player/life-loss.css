@@ -18,57 +18,64 @@
   cursor: pointer;
   color: #fff7ed;
   background:
+    radial-gradient(circle, rgba(255, 225, 74, 0.14) 1.2px, transparent 1.4px),
     radial-gradient(circle at 50% 38%, rgba(251, 113, 133, 0.72), transparent 44%),
-    radial-gradient(circle at 50% 100%, #7f1d1d, #18080c 64%);
+    radial-gradient(circle at 50% 100%, #7f1d1d, #0b1020 64%);
+  background-size: 12px 12px, auto, auto;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
 .life-loss-overlay::backdrop {
-  background: #18080c;
+  background: #0b1020;
 }
 
 .life-loss-overlay.is-eliminated {
   background:
+    radial-gradient(circle, rgba(255, 225, 74, 0.12) 1.2px, transparent 1.4px),
     radial-gradient(circle at 50% 36%, rgba(248, 113, 113, 0.78), transparent 46%),
-    radial-gradient(circle at 50% 100%, #450a0a, #090406 66%);
+    radial-gradient(circle at 50% 100%, #450a0a, #0b1020 66%);
+  background-size: 12px 12px, auto, auto;
 }
 
 .life-loss-kicker {
   margin: 0;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
+  font-family: "Bangers", "Comic Neue", Impact, sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #fecdd3;
+  color: #ffe14a;
+  text-shadow: 3px 3px 0 #111111;
 }
 
 .life-loss-headline {
   margin: 0;
   font-size: clamp(42px, 14vw, 72px);
-  font-weight: 900;
+  font-family: "Bangers", "Comic Neue", Impact, sans-serif;
+  font-weight: 400;
   line-height: 0.92;
-  letter-spacing: -0.04em;
+  letter-spacing: 0.04em;
   text-align: center;
   color: #fff7ed;
-  -webkit-text-stroke: 3px #18181b;
+  -webkit-text-stroke: 3px #111111;
   paint-order: stroke fill;
   text-shadow:
-    4px 4px 0 #18181b,
+    4px 4px 0 #111111,
     0 0 18px rgba(251, 113, 133, 0.7);
 }
 
 .life-loss-detail {
   margin: 0;
   padding: 8px 16px;
-  border: 3px solid #18181b;
+  border: 3px solid #111111;
   border-radius: 999px;
-  background: #fde047;
-  color: #18181b;
+  background: #ffe14a;
+  color: #111111;
   font-size: clamp(18px, 5.4vw, 26px);
   font-weight: 900;
   letter-spacing: 0.04em;
-  box-shadow: 4px 4px 0 #18181b;
+  box-shadow: 4px 4px 0 #111111;
 }
 
 .life-loss-hearts {
@@ -86,7 +93,7 @@
   display: inline-flex;
   width: clamp(64px, 18vw, 92px);
   height: clamp(64px, 18vw, 92px);
-  filter: drop-shadow(4px 5px 0 #18181b);
+  filter: drop-shadow(4px 5px 0 #111111);
 }
 
 .life-loss-heart svg {
@@ -105,7 +112,7 @@
 
 .life-loss-crack {
   fill: none;
-  stroke: #18181b;
+  stroke: #111111;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;

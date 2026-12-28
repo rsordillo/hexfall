@@ -21,7 +21,7 @@ function LifeLossHeart({ lost, dropIndex }: { lost: boolean; dropIndex: number }
         <path
           d="M12 20.4s-7.4-4.6-7.4-9.6C4.6 7.6 6.6 5.8 9.1 5.8c1.4 0 2.6.7 2.9 1.8.3-1.1 1.5-1.8 2.9-1.8 2.5 0 4.5 1.8 4.5 5 0 5-7.4 9.6-7.4 9.6Z"
           fill={lost ? '#fb7185' : '#e11d48'}
-          stroke="#18181b"
+          stroke="#111111"
           strokeWidth="1.7"
         />
         {lost && <path className="life-loss-crack" d="M12.1 7.2 10.4 11.1 13.2 13.2 11.3 17.4" />}

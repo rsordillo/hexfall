@@ -14,7 +14,7 @@ function RoomRedirect() {
 
 function RouteFallback() {
   return (
-    <main className="mx-auto min-h-screen max-w-md px-5 py-10">
+    <main className="landing-shell mx-auto min-h-screen max-w-md px-5 py-10">
       <p className="text-meta">Hexfall</p>
       <p className="text-body mt-2">Loading…</p>
     </main>

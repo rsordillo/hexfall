@@ -71,9 +71,9 @@ function tonesKey(tones: LitTone[]): string {
 }
 
 function tempoChipStyle(tempo: HexTapTempo): { background: string; color: string } {
-  if (tempo === 'Easy') return { background: '#dcfce7', color: '#166534' };
+  if (tempo === 'Easy') return { background: '#3ddc64', color: '#053d14' };
   if (tempo === 'Faster') return { background: '#ffedd5', color: '#9a3412' };
-  return { background: '#fee2e2', color: '#991b1b' };
+  return { background: '#ff8a8a', color: '#6b0f0f' };
 }
 
 export default function HexTapGame({

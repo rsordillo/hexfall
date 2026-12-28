@@ -10,9 +10,9 @@ import type { ResourceKind, Resources } from '@shared/types';
 import { FoodIcon, IronIcon, WoodIcon } from './Icons';
 
 const RESOURCE_STYLE: Record<ResourceKind, { fill: string; ink: string; Icon: typeof WoodIcon }> = {
-  wood: { fill: '#bbf7d0', ink: '#166534', Icon: WoodIcon },
-  food: { fill: '#fef08a', ink: '#713f12', Icon: FoodIcon },
-  iron: { fill: '#bfdbfe', ink: '#1e40af', Icon: IronIcon },
+  wood: { fill: '#3ddc64', ink: '#053d14', Icon: WoodIcon },
+  food: { fill: '#ffc107', ink: '#5c2200', Icon: FoodIcon },
+  iron: { fill: '#8aa4c8', ink: '#12203a', Icon: IronIcon },
 };
 
 function ResourcePick({

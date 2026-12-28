@@ -2,6 +2,7 @@ import { memo, useEffect, useId, useRef, useState } from 'react';
 import type { Axial, PublicHex, PublicPlayer, TileKind } from '@shared/types';
 import { FoodIcon, IronIcon, WoodIcon } from '../components/Icons';
 import { prefersReducedMotion } from '../lib/motion';
+import { POP } from '../lib/popArt';
 
 const SIZE = 46;
 const MOVE_MS = 1000;
@@ -36,9 +37,9 @@ function sameHex(a: Axial | null | undefined, b: Axial | null | undefined) {
 }
 
 const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
-  wood: { fill: '#BBF7D0', ink: '#166534' },
-  food: { fill: '#FEF08A', ink: '#713F12' },
-  iron: { fill: '#BFDBFE', ink: '#1E40AF' },
+  wood: { fill: POP.woodFill, ink: POP.woodInk },
+  food: { fill: POP.foodFill, ink: POP.foodInk },
+  iron: { fill: POP.ironFill, ink: POP.ironInk },
 };
 
 function TileGlyph({ tile, x, y, ink }: { tile: TileKind; x: number; y: number; ink: string }) {
@@ -189,8 +190,8 @@ function HexMap({
         const cx = ox + x;
         const cy = oy + y;
         const style = hex.tile ? TILE_STYLE[hex.tile] : null;
-        const fill = hex.collapsed ? '#F4F4F5' : style ? style.fill : '#F4F4F5';
-        const ink = hex.collapsed ? '#A1A1AA' : style ? style.ink : '#A1A1AA';
+        const fill = hex.collapsed ? POP.emptyFill : style ? style.fill : POP.emptyFill;
+        const ink = hex.collapsed ? POP.emptyInk : style ? style.ink : POP.emptyInk;
         const isHere = sameHex(here, hex);
         const isLegal = legalKeys.has(`${hex.q},${hex.r}`);
         const isSelected = sameHex(selected, hex);
@@ -198,17 +199,17 @@ function HexMap({
         const cracking = Boolean(hex.cracking || hex.warning) && !hex.collapsed;
         const showYou = Boolean(here) && isHere && !hex.collapsed;
         const stroke = cracking
-          ? '#DC2626'
+          ? '#E11D2E'
           : isSelected
-            ? '#18181B'
+            ? '#111111'
             : hex.collapsed
-              ? '#E4E4E7'
+              ? '#6B7280'
               : isLegal && interactive
-                ? '#3F3F46'
+                ? '#111111'
                 : suddenDeath && hex.ring === 0
-                  ? '#5B21B6'
-                  : '#E4E4E7';
-        const strokeWidth = cracking ? 3.4 : isSelected ? 3.4 : isLegal && interactive ? 2.2 : 1.5;
+                  ? '#6D28D9'
+                  : '#111111';
+        const strokeWidth = cracking ? 3.6 : isSelected ? 3.6 : isLegal && interactive ? 2.8 : 2.6;
         const unreachable = interactive && !hex.collapsed && !isLegal;
         return (
           <g
@@ -251,7 +252,7 @@ function HexMap({
               strokeLinejoin="round"
             />
             {hex.collapsed ? (
-              <text x={cx} y={cy + 4} textAnchor="middle" fill="#A1A1AA" fontSize="12" fontFamily="Plus Jakarta Sans">
+              <text x={cx} y={cy + 4} textAnchor="middle" fill={POP.emptyInk} fontSize="12" fontFamily={POP.fontBody}>
                 ·
               </text>
             ) : hex.tile ? (
@@ -261,10 +262,10 @@ function HexMap({
               x={cx}
               y={cy + size - 16}
               textAnchor="middle"
-              fill={hex.collapsed ? '#A1A1AA' : '#3F3F46'}
-              fontSize="9"
+              fill={hex.collapsed ? POP.emptyInk : '#111111'}
+              fontSize="10"
               fontWeight="700"
-              fontFamily="Plus Jakarta Sans"
+              fontFamily={POP.fontBody}
               pointerEvents="none"
             >
               {hex.label}
@@ -277,15 +278,15 @@ function HexMap({
             )}
             {hex.roundUp && !hex.collapsed && (
               <g className="hex-roundup-mark" transform={`translate(${cx}, ${cy - 2})`} pointerEvents="none" data-round-up="true">
-                <rect x="-28" y="-18" width="56" height="16" rx="8" fill="#7c3aed" />
-                <text textAnchor="middle" y="-6.5" fontSize="7" fontWeight="800" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
+                <rect x="-28" y="-18" width="56" height="16" rx="4" fill="#7c3aed" stroke="#111" strokeWidth="1.6" />
+                <text textAnchor="middle" y="-6.5" fontSize="7" fontWeight="800" fill="#FFFFFF" fontFamily={POP.fontBody}>
                   Mass Brawl
                 </text>
               </g>
             )}
             {isSelected && (
               <g transform={`translate(${cx + 14}, ${cy - 16})`} pointerEvents="none">
-                <circle r="8" fill="#18181B" />
+                <circle r="8" fill="#111111" />
                 <path d="M-3.2 0.2  -1 2.4  3.4 -2.4" fill="none" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
               </g>
             )}
@@ -300,8 +301,8 @@ function HexMap({
                   aria-hidden
                 />
                 <g className="hex-you-pill" transform={`translate(${cx}, ${cy - size + 11})`} aria-hidden>
-                  <rect x="-12" y="-6.5" width="24" height="13" rx="6.5" fill="#16A34A" />
-                  <text textAnchor="middle" y="3.2" fontSize="7.5" fontWeight="800" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
+                  <rect x="-12" y="-6.5" width="24" height="13" rx="3" fill="#111111" />
+                  <text textAnchor="middle" y="3.2" fontSize="7.5" fontWeight="800" fill="#FFE14A" fontFamily={POP.fontBody}>
                     YOU
                   </text>
                 </g>
@@ -317,7 +318,7 @@ function HexMap({
             y1={oy + herePix.y}
             x2={ox + selectedPix.x}
             y2={oy + selectedPix.y}
-            stroke="#18181B"
+            stroke="#111111"
             strokeWidth="2"
             strokeDasharray="4 4"
             opacity="0.7"
@@ -368,7 +369,7 @@ function HexMap({
                   data-you-avatar={isYou ? 'true' : undefined}
                   data-player-token={p.id}
                   transform={`translate(${pos.x + oxOff}, ${pos.y + 10})`}
-                  style={isYou ? { filter: 'drop-shadow(0 3px 5px rgba(22,163,74,0.45))' } : undefined}
+                  style={isYou ? { filter: 'drop-shadow(2px 2px 0 #111)' } : { filter: 'drop-shadow(1.5px 1.5px 0 #111)' }}
                 >
                   {p.avatar.type === 'photo' ? (
                     <>
@@ -377,7 +378,7 @@ function HexMap({
                           <circle r={radius - 1} />
                         </clipPath>
                       </defs>
-                      <circle r={radius} fill="#FFFFFF" stroke={isYou ? '#16A34A' : '#18181B'} strokeWidth={isYou ? 3.4 : 1.5} />
+                      <circle r={radius} fill="#FFF6D8" stroke={isYou ? '#FFE14A' : '#111111'} strokeWidth={isYou ? 3.4 : 2.2} />
                       <image
                         href={p.avatar.dataUrl}
                         x={-(radius - 1)}
@@ -390,7 +391,7 @@ function HexMap({
                     </>
                   ) : (
                     <>
-                      <circle r={radius} fill="#FFFFFF" stroke={isYou ? '#16A34A' : '#18181B'} strokeWidth={isYou ? 3.4 : 1.5} />
+                      <circle r={radius} fill="#FFF6D8" stroke={isYou ? '#FFE14A' : '#111111'} strokeWidth={isYou ? 3.4 : 2.2} />
                       <text textAnchor="middle" y={4 * scale} fontSize={11 * scale}>
                         {p.avatar.value}
                       </text>
@@ -401,8 +402,8 @@ function HexMap({
             })}
             {extra > 0 && (
               <g transform={`translate(${dest.x + 16}, ${dest.y + 22})`}>
-                <rect x="-12" y="-8" width="24" height="16" rx="8" fill="#18181B" />
-                <text textAnchor="middle" y="4" fontSize="10" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
+                <rect x="-12" y="-8" width="24" height="16" rx="4" fill="#111111" />
+                <text textAnchor="middle" y="4" fontSize="10" fill="#FFE14A" fontFamily={POP.fontBody}>
                   +{extra}
                 </text>
               </g>

@@ -4,9 +4,9 @@ import { FoodIcon, IronIcon, WoodIcon } from './Icons';
 
 const EMPTY: Resources = { wood: 0, food: 0, iron: 0 };
 const KINDS = [
-  { key: 'wood', label: 'Wood', Icon: WoodIcon, fill: '#bbf7d0', ink: '#166534' },
-  { key: 'food', label: 'Food', Icon: FoodIcon, fill: '#fef08a', ink: '#713f12' },
-  { key: 'iron', label: 'Iron', Icon: IronIcon, fill: '#bfdbfe', ink: '#1e40af' },
+  { key: 'wood', label: 'Wood', Icon: WoodIcon, fill: '#3ddc64', ink: '#053d14' },
+  { key: 'food', label: 'Food', Icon: FoodIcon, fill: '#ffc107', ink: '#5c2200' },
+  { key: 'iron', label: 'Iron', Icon: IronIcon, fill: '#8aa4c8', ink: '#12203a' },
 ] as const;
 
 function total(resources: Resources): number {
@@ -143,7 +143,7 @@ export default function TradeModal({
         </div>
 
         {error && (
-          <p role="alert" className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
+          <p role="alert" className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>
             {error}
           </p>
         )}

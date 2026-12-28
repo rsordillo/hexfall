@@ -23,11 +23,10 @@ export function IronIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
-        d="M14.7 6.3a3.6 3.6 0 0 0-5 .4L8.4 8.1 6.2 5.9 4.8 7.3l2.2 2.2-1.3 1.3a3.6 3.6 0 0 0 5.1 5.1l6.4-6.4a3.6 3.6 0 0 0-2.5-3.2Z"
+        d="M16.1 2.4c-2.9 0-5.3 2.1-5.9 4.9L4.3 13.2a2.5 2.5 0 0 0 0 3.5l3 3a2.5 2.5 0 0 0 3.5 0l5.9-5.9c2.8-.6 4.9-3 4.9-5.9 0-.7-.1-1.4-.4-2l-2.8 2.8-2.9-.7-.7-2.9 2.8-2.8c-.6-.3-1.3-.4-2-.4Z"
         fill="currentColor"
       />
-      <path d="M13.2 14.4 18.8 20l1.5-1.5-5.6-5.6-1.5 1.5Z" fill="currentColor" />
-      <circle cx="8.6" cy="12.2" r="1.15" fill="#fff" />
+      <circle cx="6.7" cy="17.3" r="1.15" fill="#fff" />
     </svg>
   );
 }
@@ -48,7 +47,7 @@ export function HeartIcon({ filled = true, size = 14 }: { filled?: boolean; size
 export function ShieldIcon({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M12 3 5 6v6c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6l-7-3Z" fill="#1e3a8a" />
+      <path d="M12 3 5 6v6c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6l-7-3Z" fill="#12203a" />
     </svg>
   );
 }

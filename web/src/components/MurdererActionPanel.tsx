@@ -51,12 +51,12 @@ export default function MurdererActionPanel({
   return (
     <section
       className="mb-3 rounded-2xl border-2 px-3 py-3"
-      style={{ borderColor: '#fecaca', background: '#fff1f2' }}
+      style={{ borderColor: '#111111', background: '#ffd6d6', color: '#16120c', boxShadow: '4px 4px 0 #111' }}
       aria-label="Murderer actions"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-meta" style={{ color: '#991b1b' }}>Murderer</p>
+          <p className="text-meta" style={{ color: '#6b0f0f' }}>Murderer</p>
           <p className="text-body mt-1">{model?.reminder ?? 'You are a Murderer.'}</p>
           {fellow.length > 0 && (
             <p className="text-body mt-1" data-fellow-murderers="true">
@@ -68,8 +68,8 @@ export default function MurdererActionPanel({
           <span
             className="shrink-0 rounded-full px-2 py-1 text-meta"
             style={{
-              background: model.mode === 'ready' ? '#991b1b' : '#fecaca',
-              color: model.mode === 'ready' ? '#fff' : '#991b1b',
+              background: model.mode === 'ready' ? '#6b0f0f' : '#ff8a8a',
+              color: model.mode === 'ready' ? '#fff' : '#6b0f0f',
               textTransform: 'none',
               letterSpacing: 0,
             }}
@@ -99,7 +99,7 @@ export default function MurdererActionPanel({
       )}
 
       {model?.confirmation ? (
-        <p className="mt-3 rounded-xl px-3 py-2 text-body font-bold" style={{ background: '#fecaca', color: '#991b1b' }} role="status">
+        <p className="mt-3 rounded-xl px-3 py-2 text-body font-bold" style={{ background: '#ff8a8a', color: '#6b0f0f' }} role="status">
           {model.confirmation}
         </p>
       ) : model ? (
@@ -206,7 +206,7 @@ function TargetRow({
           {target.lives} · {target.hexTile ?? 'hex'} {target.hexLabel}
         </span>
         {target.protected && (
-          <span className="mt-1 block text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#991b1b' }}>
+          <span className="mt-1 block text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#6b0f0f' }}>
             1 life left (protected)
           </span>
         )}

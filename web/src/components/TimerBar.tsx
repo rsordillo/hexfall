@@ -41,7 +41,7 @@ export default function TimerBar({
   const r = 16;
   const c = 2 * Math.PI * r;
   return (
-    <div className="flex items-center gap-3">
+    <div className="timer-chip">
       {!compact && (
         <div className="h-1.5 w-28 overflow-hidden rounded-full bg-zinc-200">
           <div className="h-full rounded-full bg-zinc-900 transition-[width] duration-150" style={{ width: `${pct * 100}%` }} />
@@ -49,20 +49,20 @@ export default function TimerBar({
       )}
       <div className={`relative inline-flex items-center justify-center ${compact ? 'h-11 w-11' : 'h-10 w-10'}`} aria-label={`${seconds} seconds left`}>
         <svg width={compact ? 44 : 40} height={compact ? 44 : 40} className="-rotate-90">
-          <circle cx={compact ? 22 : 20} cy={compact ? 22 : 20} r={r} fill="none" stroke="#e4e4e7" strokeWidth="3" />
+          <circle cx={compact ? 22 : 20} cy={compact ? 22 : 20} r={r} fill="none" stroke="#d5d9e4" strokeWidth="3" />
           <circle
             cx={compact ? 22 : 20}
             cy={compact ? 22 : 20}
             r={r}
             fill="none"
-            stroke="#18181b"
+            stroke="#111111"
             strokeWidth="3"
             strokeDasharray={c}
             strokeDashoffset={c * (1 - pct)}
             strokeLinecap="round"
           />
         </svg>
-        <span className="absolute text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#18181b' }}>
+        <span className="absolute text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#111111', fontFamily: 'Fredoka, sans-serif', fontWeight: 700 }}>
           {seconds}
         </span>
       </div>

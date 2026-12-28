@@ -314,19 +314,19 @@ export default function PlayerApp() {
   }, [priv, me, pushFloat]);
 
   const statusBanner = connectionIssue ? (
-    <div className="mb-3 flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: '#fecaca', color: '#991b1b' }}>
+    <div className="mb-3 flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>
       <div className="text-body min-w-0 flex-1">{error ?? (connected ? 'Connection issue' : 'Reconnecting')}</div>
       <button type="button" className="btn btn-ghost shrink-0 px-3 py-2" onClick={forceReconnect}>
         Reconnect
       </button>
     </div>
   ) : error ? (
-    <div role="alert" className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#fecaca', color: '#991b1b' }}>{error}</div>
+    <div role="alert" className="mb-3 rounded-xl px-3 py-2 text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>{error}</div>
   ) : null;
 
   if (sessionEnded) {
     return (
-      <main className="mx-auto min-h-screen max-w-md px-5 py-10">
+      <main className="landing-shell mx-auto min-h-screen max-w-md px-5 py-10">
         <p className="text-meta">Hexfall</p>
         <h1 className="text-heading mt-2">{sessionEnded}</h1>
       </main>
@@ -335,7 +335,7 @@ export default function PlayerApp() {
 
   if (!joined || !pub || !priv) {
     return (
-      <main className="mx-auto min-h-screen max-w-md px-5 py-10">
+      <main className="landing-shell mx-auto min-h-screen max-w-md px-5 py-10">
         <p className="text-meta">Join</p>
         <h1 className="text-display mt-1">{code}</h1>
         {statusBanner}
@@ -501,7 +501,7 @@ export default function PlayerApp() {
               className="phone-utility-btn"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <polygon points="12,3 20,8 20,16 12,21 4,16 4,8" stroke="#18181B" strokeWidth="1.8" />
+                <polygon points="12,3 20,8 20,16 12,21 4,16 4,8" stroke="#111111" strokeWidth="1.8" />
               </svg>
             </button>
           )}
@@ -521,7 +521,7 @@ export default function PlayerApp() {
               {incomingTrades.length > 0 && (
                 <span
                   className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-meta"
-                  style={{ background: '#991b1b', color: '#fff', textTransform: 'none', letterSpacing: 0 }}
+                  style={{ background: '#6b0f0f', color: '#fff', textTransform: 'none', letterSpacing: 0 }}
                   aria-label={`${incomingTrades.length} incoming trade offer${incomingTrades.length === 1 ? '' : 's'}`}
                 >
                   {incomingTrades.length}
@@ -627,7 +627,7 @@ export default function PlayerApp() {
       )}
 
       {priv.recruitmentNotice && (
-        <div className="mb-3 rounded-xl px-3 py-2 text-body font-bold" style={{ background: '#fecaca', color: '#991b1b' }} role="status">
+        <div className="mb-3 rounded-xl px-3 py-2 text-body font-bold" style={{ background: '#ff8a8a', color: '#6b0f0f' }} role="status">
           {priv.recruitmentNotice}
         </div>
       )}
@@ -891,14 +891,14 @@ export default function PlayerApp() {
       />
 
       {mapOpen && !lifeLoss && (
-        <div className="fixed inset-0 z-30 flex flex-col bg-[#faf9f6] p-4">
+        <div className="fixed inset-0 z-30 flex flex-col p-4" style={{ background: '#0b1020' }}>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-heading">Map</h2>
             <button className="btn btn-ghost" onClick={() => setMapOpen(false)}>
               Close
             </button>
           </div>
-          <div className="flex min-h-0 flex-1 items-center">
+          <div className="card flex min-h-0 flex-1 items-center p-2">
             <HexMap
               map={pub.map}
               players={pub.players}
