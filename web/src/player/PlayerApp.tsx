@@ -5,7 +5,7 @@ import { lobbyPlayerBadge } from '@shared/lobbyStatus';
 import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { buildWaitContext } from '@shared/waitContext';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
-import { socket } from '../lib/socket';
+import { bindSocketResync, resyncSocket, socket } from '../lib/socket';
 import { downscaleAvatar } from '../lib/avatar';
 import { clearPlayerSession, isJoinFirstError, loadPlayerToken, savePlayerSession } from '../lib/session';
 import { useWakeLock } from '../lib/wakeLock';
@@ -54,6 +54,9 @@ import WinnerCelebration from '../components/WinnerCelebration';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 import LifeLossOverlay, { useLifeLossOverlay } from './LifeLossOverlay';
+import PausedBanner from '../components/PausedBanner';
+import ReadyCountdown from '../components/ReadyCountdown';
+import { setClientPaused } from '../lib/pauseClock';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -81,6 +84,8 @@ export default function PlayerApp() {
   const ageOptions = useRef<HTMLDivElement>(null);
   const handshakeAuth = useRef(false);
   const seated = useRef(false);
+  const sessionEndedRef = useRef(false);
+  const unbindResyncRef = useRef<(() => void) | null>(null);
   const lastPendingMove = useRef<Axial | null>(null);
   const { muted, toggleMute, musicVolume, sfxVolume, setMusicVolume, setSfxVolume } = usePhoneGameAudio(sync?.public, sync?.private);
   const { items: floatItems, push: pushFloat } = useFloatQueue();
@@ -97,6 +102,11 @@ export default function PlayerApp() {
   }, [sync]);
 
   useWakeLock(joined);
+
+  useEffect(() => {
+    setClientPaused(Boolean(sync?.public.paused));
+    return () => setClientPaused(false);
+  }, [sync?.public.paused]);
 
   useEffect(() => {
     socket.auth = (cb) => {
@@ -176,6 +186,9 @@ export default function PlayerApp() {
     };
     const onSessionEnded = (payload: { reason: string }) => {
       stopVictoryFanfare();
+      sessionEndedRef.current = true;
+      unbindResyncRef.current?.();
+      unbindResyncRef.current = null;
       if (payload.reason === 'replaced') {
         setSessionEnded('This seat opened in another tab.');
         return;
@@ -185,6 +198,7 @@ export default function PlayerApp() {
     };
     const onConnect = () => {
       setConnected(true);
+      if (sessionEndedRef.current) return;
       if (!loadPlayerToken(code)) return;
       if (!handshakeAuth.current) {
         rejoin();
@@ -201,9 +215,13 @@ export default function PlayerApp() {
     };
     setConnected(socket.connected);
     const onVisible = () => {
+      if (sessionEndedRef.current) return;
       if (document.visibilityState !== 'visible') return;
-      if (!socket.connected) socket.connect();
-      else if (loadPlayerToken(code)) rejoin();
+      if (!socket.connected) {
+        resyncSocket();
+        return;
+      }
+      if (loadPlayerToken(code)) rejoin();
     };
 
     socket.on('state:sync', onSync);
@@ -212,7 +230,7 @@ export default function PlayerApp() {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('toast', onToast);
-    document.addEventListener('visibilitychange', onVisible);
+    unbindResyncRef.current = bindSocketResync(onVisible);
 
     if (socket.connected && loadPlayerToken(code) && !handshakeAuth.current) rejoin();
     else if (socket.connected && loadPlayerToken(code) && handshakeAuth.current) {
@@ -228,7 +246,8 @@ export default function PlayerApp() {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('toast', onToast);
-      document.removeEventListener('visibilitychange', onVisible);
+      unbindResyncRef.current?.();
+      unbindResyncRef.current = null;
     };
   }, [code, forceReconnect, rejoin]);
 
@@ -477,6 +496,7 @@ export default function PlayerApp() {
               endsAt={pub.phaseEndsAt}
               startedAt={pub.phaseStartedAt}
               serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
               tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
             />
           )}
@@ -669,6 +689,7 @@ export default function PlayerApp() {
           <LobbyCountdown
             endsAt={pub.phaseEndsAt}
             serverNow={pub.serverNow}
+            paused={Boolean(pub.paused)}
             waitingForPlayers={pub.lobbyWaitingForPlayers}
           />
           <div className="mt-3">
@@ -695,6 +716,15 @@ export default function PlayerApp() {
         <Card title={pub.suddenDeath ? 'Centre brawl' : 'Next round'}>
           {pub.suddenDeath && <p>The bottom half take {pub.centreDamage ?? 1} damage. A shield absorbs one point.</p>}
           <p className="text-body">{pub.readyCount}/{pub.readyNeeded} ready</p>
+          {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+            <ReadyCountdown
+              className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
+              endsAt={pub.phaseEndsAt}
+              serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
+              prefix="Starting in"
+            />
+          )}
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready for Next Round" />
         </Card>
       )}
@@ -710,6 +740,15 @@ export default function PlayerApp() {
           <p className="text-body mt-3">{prompt.message}</p>
           {priv.role === 'MURDERER' && pub.playerCount >= 8 && (
             <p className="text-body mt-2">At 4 lives you can Recruit one Survivor, once.</p>
+          )}
+          {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+            <ReadyCountdown
+              className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
+              endsAt={pub.phaseEndsAt}
+              serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
+              prefix="Starting in"
+            />
           )}
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Got it" readyLabel="Ready — watch the host screen" />
         </Card>
@@ -824,8 +863,8 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory' || prompt.miniGame?.kind === 'guess_nearest' || prompt.miniGame?.kind === 'estimate') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} players={pub.players} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && prompt.miniGame?.kind !== 'guess_nearest' && prompt.miniGame?.kind !== 'estimate' && <LockedCard received={priv.miniGameAnswerReceived} />}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory' || prompt.miniGame?.kind === 'guess_nearest' || prompt.miniGame?.kind === 'estimate' || prompt.miniGame?.kind === 'cut_the_wire' || prompt.miniGame?.kind === 'hex_snipe' || prompt.miniGame?.kind === 'wordle' || prompt.miniGame?.kind === 'pointless') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} players={pub.players} />}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && prompt.miniGame?.kind !== 'guess_nearest' && prompt.miniGame?.kind !== 'estimate' && prompt.miniGame?.kind !== 'cut_the_wire' && prompt.miniGame?.kind !== 'hex_snipe' && prompt.miniGame?.kind !== 'wordle' && prompt.miniGame?.kind !== 'pointless' && <LockedCard received={priv.miniGameAnswerReceived} />}
       {pub.phase !== 'GAME_OVER' && prompt.type === 'wait' && !prompt.encounterPartners?.length && pub.phase !== 'REVEAL_AND_BOX' && (
         <WaitStatusCard context={waitContext} />
       )}
@@ -965,6 +1004,7 @@ export default function PlayerApp() {
       )}
 
       {lifeLoss && <LifeLossOverlay key={lifeLoss.id} event={lifeLoss} onDismiss={dismissLifeLoss} />}
+      <PausedBanner paused={Boolean(pub?.paused)} />
     </main>
   );
 }

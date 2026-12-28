@@ -1,3 +1,10 @@
+import {
+  ALL_MINI_GAME_KINDS as CATALOG_ALL_MINI_GAME_KINDS,
+  BRAWL_MINI_GAME_KINDS as CATALOG_BRAWL_MINI_GAME_KINDS,
+  DUEL_MINI_GAME_KINDS as CATALOG_DUEL_MINI_GAME_KINDS,
+  filterDisabledMiniGames,
+  SOLO_MINI_GAME_KINDS as CATALOG_SOLO_MINI_GAME_KINDS,
+} from '../../../shared/miniGameCatalog.ts';
 import type { MiniGameKind } from '../../../shared/types.ts';
 import type { Rng } from './rng.ts';
 
@@ -11,51 +18,16 @@ export const TAP_MINI_GAME_KINDS: MiniGameKind[] = [
   'hot_potato',
 ];
 
-export const ALL_MINI_GAME_KINDS: MiniGameKind[] = [
-  'precision',
-  'blind',
-  'reaction',
-  'memory',
-  'tic_tac_toe',
-  'split_or_steal',
-  'connect_four',
-  'rps',
-  'hex_tap',
-  'quick_draw',
-  'hot_potato',
-  'speed_tap',
-  'card_higher_lower',
-  'guess_nearest',
-];
+export const ALL_MINI_GAME_KINDS: MiniGameKind[] = [...CATALOG_ALL_MINI_GAME_KINDS];
 
-export const DUEL_MINI_GAME_KINDS: MiniGameKind[] = [...ALL_MINI_GAME_KINDS];
+export const DUEL_MINI_GAME_KINDS: MiniGameKind[] = [...CATALOG_DUEL_MINI_GAME_KINDS];
 
-export const BRAWL_MINI_GAME_KINDS: MiniGameKind[] = [
-  'hot_potato',
-  'speed_tap',
-  'card_higher_lower',
-  'hex_tap',
-  'quick_draw',
-  'blind',
-  'precision',
-  'reaction',
-  'memory',
-  'guess_nearest',
-];
+export const BRAWL_MINI_GAME_KINDS: MiniGameKind[] = [...CATALOG_BRAWL_MINI_GAME_KINDS];
 
 /** @deprecated Use BRAWL_MINI_GAME_KINDS. Kept so older imports still resolve. */
 export const FFA_MINI_GAME_KINDS: MiniGameKind[] = BRAWL_MINI_GAME_KINDS;
 
-export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [
-  'tic_tac_toe',
-  'connect_four',
-  'precision',
-  'card_higher_lower',
-  'hex_tap',
-  'quick_draw',
-  'blind',
-  'guess_nearest',
-];
+export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [...CATALOG_SOLO_MINI_GAME_KINDS];
 
 export type MiniGamePoolMode = 'solo' | 'duel' | 'brawl';
 
@@ -75,6 +47,7 @@ const DUEL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
   tic_tac_toe: 3.4,
   connect_four: 3.4,
   guess_nearest: 2.8,
+  pointless: 2.6,
   card_higher_lower: 2.6,
   split_or_steal: 1.6,
   rps: 1.6,
@@ -87,11 +60,14 @@ const DUEL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
   quick_draw: 0.55,
   speed_tap: 0.5,
   trivia: 1.3,
+  hex_snipe: 2.6,
+  wordle: 2.6,
 };
 
 const BRAWL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
   guess_nearest: 3.0,
   card_higher_lower: 2.8,
+  pointless: 2.6,
   memory: 1.6,
   precision: 1.1,
   blind: 1.1,
@@ -101,6 +77,8 @@ const BRAWL_WEIGHTS: Partial<Record<MiniGameKind, number>> = {
   quick_draw: 0.55,
   speed_tap: 0.5,
   trivia: 1.3,
+  cut_the_wire: 2.6,
+  wordle: 2.6,
 };
 
 export function withOptionalTrivia(pool: MiniGameKind[], includeTrivia: boolean): MiniGameKind[] {
@@ -108,15 +86,27 @@ export function withOptionalTrivia(pool: MiniGameKind[], includeTrivia: boolean)
   return [...pool, 'trivia'];
 }
 
-export function soloMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+export function soloMiniGameKinds(includeTrivia = false, disabledMiniGames: readonly MiniGameKind[] = []): MiniGameKind[] {
+  return filterDisabledMiniGames(withOptionalTrivia(SOLO_MINI_GAME_KINDS, includeTrivia), disabledMiniGames);
+}
+
+export function duelMiniGameKinds(includeTrivia = false, disabledMiniGames: readonly MiniGameKind[] = []): MiniGameKind[] {
+  return filterDisabledMiniGames(withOptionalTrivia(DUEL_MINI_GAME_KINDS, includeTrivia), disabledMiniGames);
+}
+
+export function brawlMiniGameKinds(includeTrivia = false, disabledMiniGames: readonly MiniGameKind[] = []): MiniGameKind[] {
+  return filterDisabledMiniGames(withOptionalTrivia(BRAWL_MINI_GAME_KINDS, includeTrivia), disabledMiniGames);
+}
+
+export function unfilteredSoloMiniGameKinds(includeTrivia = false): MiniGameKind[] {
   return withOptionalTrivia(SOLO_MINI_GAME_KINDS, includeTrivia);
 }
 
-export function duelMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+export function unfilteredDuelMiniGameKinds(includeTrivia = false): MiniGameKind[] {
   return withOptionalTrivia(DUEL_MINI_GAME_KINDS, includeTrivia);
 }
 
-export function brawlMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+export function unfilteredBrawlMiniGameKinds(includeTrivia = false): MiniGameKind[] {
   return withOptionalTrivia(BRAWL_MINI_GAME_KINDS, includeTrivia);
 }
 
@@ -137,6 +127,56 @@ export function miniGameWeightsFor(mode: MiniGamePoolMode): Partial<Record<MiniG
   if (mode === 'solo') return { ...SOLO_WEIGHTS };
   if (mode === 'brawl') return { ...BRAWL_WEIGHTS };
   return { ...DUEL_WEIGHTS };
+}
+
+export const ANTI_REPEAT_DECAY = 0.55;
+export const ANTI_REPEAT_FLOOR = 0.15;
+
+export type MiniGamePlayCounts = Record<string, Partial<Record<MiniGameKind, number>>>;
+
+export function antiRepeatDecay(avgPlays: number): number {
+  return Math.max(ANTI_REPEAT_FLOOR, ANTI_REPEAT_DECAY ** Math.max(0, avgPlays));
+}
+
+export function averageMiniGamePlays(
+  counts: MiniGamePlayCounts,
+  participantIds: string[],
+  kind: MiniGameKind,
+): number {
+  if (participantIds.length === 0) return 0;
+  const total = participantIds.reduce((sum, id) => sum + (counts[id]?.[kind] ?? 0), 0);
+  return total / participantIds.length;
+}
+
+export function effectiveMiniGameWeights(
+  mode: MiniGamePoolMode,
+  participantIds: string[],
+  counts: MiniGamePlayCounts,
+): Partial<Record<MiniGameKind, number>> {
+  const base = miniGameWeightsFor(mode);
+  const pool = mode === 'solo' ? SOLO_MINI_GAME_KINDS : mode === 'brawl' ? BRAWL_MINI_GAME_KINDS : DUEL_MINI_GAME_KINDS;
+  const next: Partial<Record<MiniGameKind, number>> = {};
+  for (const kind of pool) {
+    const baseWeight = base[kind] ?? 1;
+    next[kind] = baseWeight * antiRepeatDecay(averageMiniGamePlays(counts, participantIds, kind));
+  }
+  if (base.trivia != null) {
+    next.trivia = base.trivia * antiRepeatDecay(averageMiniGamePlays(counts, participantIds, 'trivia'));
+  }
+  return next;
+}
+
+export function incrementMiniGamePlayCounts(
+  counts: MiniGamePlayCounts,
+  participantIds: string[],
+  kind: MiniGameKind,
+): MiniGamePlayCounts {
+  for (const id of participantIds) {
+    const row = counts[id] ?? {};
+    row[kind] = (row[kind] ?? 0) + 1;
+    counts[id] = row;
+  }
+  return counts;
 }
 
 function pickWeighted(

@@ -16,6 +16,7 @@ import { socket } from '../lib/socket';
 import { gameSounds } from '../lib/gameSounds';
 import { tapPressHandlers } from './tapPress';
 import { MinigameDiagram } from '../components/GameVisuals';
+import { isClientPaused, playNow } from '../lib/pauseClock';
 
 const HEX_TAP_PLAY_MS = HEX_TAP_MS;
 
@@ -97,7 +98,7 @@ export default function HexTapGame({
   const [started, setStarted] = useState(() => sessionStorage.getItem(startKey) === '1' || remainingMs < durationMs);
   const alreadyElapsed = useRef(hexTapPlayElapsed(durationMs, remainingMs));
   const playMs = useRef(Math.max(500, remainingMs || durationMs || HEX_TAP_PLAY_MS));
-  const start = useRef(performance.now() - alreadyElapsed.current);
+  const start = useRef(playNow() - alreadyElapsed.current);
   const [score, setScore] = useState(game.score);
   const [done, setDone] = useState(Boolean(game.locked));
   const [feedback, setFeedback] = useState<{ hex: number; kind: BeatKind; id: number } | null>(null);
@@ -126,10 +127,15 @@ export default function HexTapGame({
 
   useEffect(() => {
     if (!started) return;
-    start.current = performance.now() - alreadyElapsed.current;
+    start.current = playNow() - alreadyElapsed.current;
     let raf = 0;
+    let finish = 0;
     const loop = () => {
-      const elapsed = performance.now() - start.current;
+      if (isClientPaused()) {
+        raf = window.requestAnimationFrame(loop);
+        return;
+      }
+      const elapsed = playNow() - start.current;
       const remainMs = Math.max(0, totalMs - elapsed);
       if (fillRef.current) {
         fillRef.current.style.transform = `scaleX(${totalMs > 0 ? remainMs / totalMs : 0})`;
@@ -154,10 +160,23 @@ export default function HexTapGame({
       raf = window.requestAnimationFrame(loop);
     };
     raf = window.requestAnimationFrame(loop);
-    const finish = window.setTimeout(() => {
-      setDone(true);
-      socket.emit('player:minigame', { gameId: gameIdRef.current, hexTapDone: true });
-    }, Math.max(0, playMs.current));
+    const armFinish = () => {
+      const remain = Math.max(0, playMs.current - (playNow() - start.current));
+      finish = window.setTimeout(() => {
+        if (isClientPaused()) {
+          armFinish();
+          return;
+        }
+        const left = playMs.current - (playNow() - start.current);
+        if (left > 20) {
+          armFinish();
+          return;
+        }
+        setDone(true);
+        socket.emit('player:minigame', { gameId: gameIdRef.current, hexTapDone: true });
+      }, remain);
+    };
+    armFinish();
     return () => {
       window.cancelAnimationFrame(raf);
       window.clearTimeout(finish);
@@ -175,7 +194,7 @@ export default function HexTapGame({
 
   const tap = (hex: number) => {
     if (!startedRef.current || doneRef.current || lockedRef.current) return;
-    const now = roundMs(performance.now() - start.current);
+    const now = roundMs(playNow() - start.current);
     const beat = hexTapLiveBeat(scheduleRef.current, hex, now, tapped.current);
     if (!beat || tapped.current.has(beat.id)) return;
     tapped.current.add(beat.id);

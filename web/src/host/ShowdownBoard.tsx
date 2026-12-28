@@ -5,6 +5,11 @@ import { LifePips, ShieldBadge } from '../components/StatusPips';
 import { HostBlindClockStage } from '../minigames/BlindClockBoard';
 import { SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
+import { isClientPaused, playNow } from '../lib/pauseClock';
+import CutTheWireStage from '../components/CutTheWireStage';
+import HexSnipeBoard from '../components/HexSnipeBoard';
+import { WordleGrid } from '../components/WordleBoard';
+import PointlessReveal from './PointlessReveal';
 
 const GAME_LABEL: Record<string, string> = {
   precision: 'Precision Stop',
@@ -25,6 +30,10 @@ const GAME_LABEL: Record<string, string> = {
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
+  cut_the_wire: 'Cut the Wire',
+  hex_snipe: 'Hex Snipe',
+  wordle: '4-Letter Wordle',
+  pointless: 'Pointless',
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -41,11 +50,14 @@ function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number
 }
 
 function QuickDrawStage({ game, players, serverNow }: { game: PublicMiniGame; players: PublicPlayer[]; serverNow: number }) {
-  const clock = useRef({ serverNow, at: performance.now() });
-  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const clock = useRef({ serverNow, at: playNow() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: playNow() };
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 50);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (playNow() - clock.current.at));
+    }, 50);
     return () => window.clearInterval(id);
   }, []);
   const waiting = Boolean(game.quickDraw && now < game.quickDraw.goAt);
@@ -141,6 +153,53 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
   if (game.kind === 'blind') {
     return <HostBlindClockStage game={game} players={players} serverNow={serverNow} />;
   }
+  if (game.cutTheWire) {
+    return <CutTheWireStage state={game.cutTheWire} serverNow={serverNow} />;
+  }
+  if (game.hexSnipe) {
+    return (
+      <div className="space-y-3">
+        <p className="text-heading text-center">
+          {game.hexSnipe.phase === 'reveal' ? 'Hex Snipe reveal' : game.hexSnipe.phase === 'fire' ? 'Fire!' : 'Hide tokens'}
+        </p>
+        {game.hexSnipe.revealed && game.hexSnipe.boards ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {game.playerIds.map((id) => {
+              const player = players.find((entry) => entry.id === id);
+              const board = game.hexSnipe!.boards![id];
+              return (
+                <div key={id} className="text-center">
+                  <p className="text-heading">{player?.name} · {board?.hits ?? 0} hits taken · {game.hexSnipe!.hits?.[id] ?? 0} scored</p>
+                  <HexSnipeBoard label={`${player?.name ?? 'Player'} grid`} tokens={board?.tokens ?? []} shots={board?.shots ?? []} revealed />
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-body text-center">{Object.values(game.hexSnipe.locked).filter(Boolean).length}/{game.playerIds.length} locked in</p>
+        )}
+      </div>
+    );
+  }
+  if (game.wordle) {
+    return (
+      <div className="space-y-3">
+        {game.wordle.revealed && game.wordle.secret && <p className="text-display text-center">{game.wordle.secret}</p>}
+        <div className="wordle-host-boards">
+          {game.playerIds.map((id) => {
+            const player = players.find((entry) => entry.id === id);
+            const board = game.wordle!.boards[id];
+            return (
+              <div key={id} className="text-center">
+                <p className="text-heading">{player?.name}{board?.solved ? ' · SOLVED!' : ''}</p>
+                <WordleGrid rows={board?.tiles ?? []} hideLetters />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
   if (game.hotPotato) {
     return (
       <HotPotatoStage
@@ -194,6 +253,9 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
         </div>
       </div>
     );
+  }
+  if (game.kind === 'pointless' && game.pointless) {
+    return <PointlessReveal state={game.pointless} players={players} serverNow={serverNow} large />;
   }
   if (game.kind === 'guess_nearest' && game.guessNearest) {
     return (

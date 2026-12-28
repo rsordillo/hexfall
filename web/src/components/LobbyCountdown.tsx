@@ -6,19 +6,22 @@ export default function LobbyCountdown({
   serverNow,
   waitingForPlayers = false,
   large = false,
+  paused = false,
 }: {
   endsAt: number | null;
   serverNow: number;
   waitingForPlayers?: boolean;
   large?: boolean;
+  paused?: boolean;
 }) {
   const [now, setNow] = useState(Date.now());
   const skew = useMemo(() => Date.now() - serverNow, [serverNow]);
   useEffect(() => {
+    if (paused) return;
     const id = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(id);
-  }, []);
-  const remain = endsAt ? Math.max(0, endsAt - (now - skew)) : 0;
+  }, [paused]);
+  const remain = endsAt ? Math.max(0, endsAt - (paused ? serverNow : now - skew)) : 0;
   const label = endsAt ? formatMmSs(remain) : '—';
   return (
     <div className={`text-center ${large ? 'mt-4' : ''}`}>

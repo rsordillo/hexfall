@@ -264,6 +264,12 @@ export function minigameNeedsInput(
   if (game.connectFour) return game.connectFour.yourTurn && !game.connectFour.winnerId && !game.connectFour.draw;
   if (game.cardHigherLower) return game.cardHigherLower.phase === 'answer' && !game.cardHigherLower.locked;
   if (game.hotPotato) return game.hotPotato.youHold && !game.hotPotato.exploding;
+  if (game.cutTheWire) return game.cutTheWire.yourTurn && !game.cutTheWire.exploding;
+  if (game.hexSnipe) {
+    if (game.hexSnipe.revealed) return false;
+    return game.hexSnipe.phase === 'hide' ? !game.hexSnipe.hideLocked : !game.hexSnipe.fireLocked;
+  }
+  if (game.wordle) return !game.wordle.locked && !game.wordle.revealed;
   if (game.hexTap) return !game.hexTap.locked;
   if (game.speedTap) return !game.speedTap.locked;
   if (game.quickDraw) return !game.quickDraw.locked && game.quickDraw.phase !== 'done';
@@ -621,6 +627,17 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
       </DiagramFrame>
     );
   }
+  if (kind === 'pointless') {
+    return (
+      <DiagramFrame label="Pointless diagram">
+        <svg viewBox="0 0 240 78" className="mx-auto h-auto w-full max-w-[240px]" role="img" aria-label="Score bar burning down from 100. Lowest score wins.">
+          <rect x="98" y="8" width="44" height="52" rx="10" fill="#efe6c8" stroke="#111111" strokeWidth="2" />
+          <rect x="98" y="28" width="44" height="32" rx="8" fill="#3ddc64" />
+          <text x="120" y="72" textAnchor="middle" fontSize="11" fontWeight="800" fill="#111111" fontFamily={FONT}>lowest wins</text>
+        </svg>
+      </DiagramFrame>
+    );
+  }
   if (kind === 'estimate' || kind === 'guess_nearest') {
     return (
       <DiagramFrame label="Estimate diagram">
@@ -676,6 +693,45 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
           {[0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => (
             <rect key={`${row}-${col}`} x={6 + col * 28} y={6 + row * 28} width="24" height="24" rx="4" fill={row === col ? '#ff8a8a' : '#efe6c8'} />
           )))}
+        </svg>
+      </DiagramFrame>
+    );
+  }
+  if (kind === 'cut_the_wire') {
+    return (
+      <DiagramFrame label="Cut the Wire diagram">
+        <svg viewBox="0 0 240 70" className="mx-auto h-auto w-full max-w-[240px]" role="img" aria-label="Colored bomb wires. One wire is live.">
+          {['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#a855f7'].map((fill, i) => (
+            <rect key={fill} x={16 + i * 44} y="22" width="36" height="12" rx="6" fill={fill} stroke="#111111" />
+          ))}
+          <text x="120" y="58" textAnchor="middle" fontSize="12" fontWeight="800" fill="#6b0f0f" fontFamily={FONT}>1 live wire</text>
+        </svg>
+      </DiagramFrame>
+    );
+  }
+  if (kind === 'hex_snipe') {
+    return (
+      <DiagramFrame label="Hex Snipe diagram">
+        <svg viewBox="0 0 160 78" className="mx-auto h-auto w-full max-w-[160px]" role="img" aria-label="Seven hex mini battleship">
+          <polygon points={hexPoints(80, 38, 16)} fill="#ffc107" stroke="#111111" strokeWidth="2" />
+          {[0, 1, 2, 3, 4, 5].map((i) => {
+            const angle = (Math.PI / 180) * (60 * i);
+            return <polygon key={i} points={hexPoints(80 + 28 * Math.cos(angle) * 1.05, 38 + 28 * Math.sin(angle) * 1.05, 14)} fill="#efe6c8" stroke="#111111" strokeWidth="2" />;
+          })}
+        </svg>
+      </DiagramFrame>
+    );
+  }
+  if (kind === 'wordle') {
+    return (
+      <DiagramFrame label="Wordle diagram">
+        <svg viewBox="0 0 200 56" className="mx-auto h-auto w-full max-w-[200px]" role="img" aria-label="Four letter tiles">
+          {['W', 'O', 'R', 'D'].map((letter, i) => (
+            <g key={letter}>
+              <rect x={28 + i * 38} y="8" width="32" height="32" rx="6" fill={i === 0 ? '#3ddc64' : i === 1 ? '#ffc107' : '#efe6c8'} stroke="#111111" />
+              <text x={44 + i * 38} y="30" textAnchor="middle" fontSize="14" fontWeight="800" fill="#111111" fontFamily={FONT}>{letter}</text>
+            </g>
+          ))}
         </svg>
       </DiagramFrame>
     );

@@ -1,0 +1,394 @@
+[
+  {
+    "answer": "Wings",
+    "wiki": "Wings (1927 film)"
+  },
+  {
+    "answer": "The Broadway Melody",
+    "wiki": "The Broadway Melody"
+  },
+  {
+    "answer": "All Quiet on the Western Front",
+    "wiki": "All Quiet on the Western Front (1930 film)"
+  },
+  {
+    "answer": "Cimarron",
+    "wiki": "Cimarron (1931 film)"
+  },
+  {
+    "answer": "Grand Hotel",
+    "wiki": "Grand Hotel (1932 film)"
+  },
+  {
+    "answer": "Cavalcade",
+    "wiki": "Cavalcade (1933 film)"
+  },
+  {
+    "answer": "It Happened One Night",
+    "wiki": "It Happened One Night"
+  },
+  {
+    "answer": "Mutiny on the Bounty",
+    "wiki": "Mutiny on the Bounty (1935 film)"
+  },
+  {
+    "answer": "The Great Ziegfeld",
+    "wiki": "The Great Ziegfeld"
+  },
+  {
+    "answer": "The Life of Emile Zola",
+    "wiki": "The Life of Emile Zola"
+  },
+  {
+    "answer": "You Can't Take It with You",
+    "wiki": "You Can't Take It with You (film)"
+  },
+  {
+    "answer": "Gone with the Wind",
+    "wiki": "Gone with the Wind (film)"
+  },
+  {
+    "answer": "Rebecca",
+    "wiki": "Rebecca (1940 film)"
+  },
+  {
+    "answer": "How Green Was My Valley",
+    "wiki": "How Green Was My Valley (film)"
+  },
+  {
+    "answer": "Mrs. Miniver",
+    "wiki": "Mrs. Miniver"
+  },
+  {
+    "answer": "Casablanca",
+    "wiki": "Casablanca (film)"
+  },
+  {
+    "answer": "Going My Way",
+    "wiki": "Going My Way"
+  },
+  {
+    "answer": "The Lost Weekend",
+    "wiki": "The Lost Weekend"
+  },
+  {
+    "answer": "The Best Years of Our Lives",
+    "wiki": "The Best Years of Our Lives"
+  },
+  {
+    "answer": "Gentleman's Agreement",
+    "wiki": "Gentleman's Agreement"
+  },
+  {
+    "answer": "Hamlet",
+    "wiki": "Hamlet (1948 film)"
+  },
+  {
+    "answer": "All the King's Men",
+    "wiki": "All the King's Men (1949 film)"
+  },
+  {
+    "answer": "All About Eve",
+    "wiki": "All About Eve"
+  },
+  {
+    "answer": "An American in Paris",
+    "wiki": "An American in Paris (film)"
+  },
+  {
+    "answer": "The Greatest Show on Earth",
+    "wiki": "The Greatest Show on Earth (film)"
+  },
+  {
+    "answer": "From Here to Eternity",
+    "wiki": "From Here to Eternity"
+  },
+  {
+    "answer": "On the Waterfront",
+    "wiki": "On the Waterfront"
+  },
+  {
+    "answer": "Marty",
+    "wiki": "Marty (film)"
+  },
+  {
+    "answer": "Around the World in 80 Days",
+    "wiki": "Around the World in 80 Days (1956 film)"
+  },
+  {
+    "answer": "The Bridge on the River Kwai",
+    "wiki": "The Bridge on the River Kwai"
+  },
+  {
+    "answer": "Gigi",
+    "wiki": "Gigi (1958 film)"
+  },
+  {
+    "answer": "Ben-Hur",
+    "wiki": "Ben-Hur (1959 film)"
+  },
+  {
+    "answer": "The Apartment",
+    "wiki": "The Apartment"
+  },
+  {
+    "answer": "West Side Story",
+    "wiki": "West Side Story (1961 film)"
+  },
+  {
+    "answer": "Lawrence of Arabia",
+    "wiki": "Lawrence of Arabia (film)"
+  },
+  {
+    "answer": "Tom Jones",
+    "wiki": "Tom Jones (1963 film)"
+  },
+  {
+    "answer": "My Fair Lady",
+    "wiki": "My Fair Lady (film)"
+  },
+  {
+    "answer": "The Sound of Music",
+    "wiki": "The Sound of Music (film)"
+  },
+  {
+    "answer": "A Man for All Seasons",
+    "wiki": "A Man for All Seasons (1966 film)"
+  },
+  {
+    "answer": "In the Heat of the Night",
+    "wiki": "In the Heat of the Night (film)"
+  },
+  {
+    "answer": "Oliver!",
+    "wiki": "Oliver! (film)"
+  },
+  {
+    "answer": "Midnight Cowboy",
+    "wiki": "Midnight Cowboy"
+  },
+  {
+    "answer": "Patton",
+    "wiki": "Patton (film)"
+  },
+  {
+    "answer": "The French Connection",
+    "wiki": "The French Connection (film)"
+  },
+  {
+    "answer": "The Godfather",
+    "wiki": "The Godfather"
+  },
+  {
+    "answer": "The Sting",
+    "wiki": "The Sting"
+  },
+  {
+    "answer": "The Godfather Part II",
+    "wiki": "The Godfather Part II"
+  },
+  {
+    "answer": "One Flew Over the Cuckoo's Nest",
+    "wiki": "One Flew Over the Cuckoo's Nest (film)"
+  },
+  {
+    "answer": "Rocky",
+    "wiki": "Rocky"
+  },
+  {
+    "answer": "Annie Hall",
+    "wiki": "Annie Hall"
+  },
+  {
+    "answer": "The Deer Hunter",
+    "wiki": "The Deer Hunter"
+  },
+  {
+    "answer": "Kramer vs. Kramer",
+    "wiki": "Kramer vs. Kramer"
+  },
+  {
+    "answer": "Ordinary People",
+    "wiki": "Ordinary People"
+  },
+  {
+    "answer": "Chariots of Fire",
+    "wiki": "Chariots of Fire"
+  },
+  {
+    "answer": "Gandhi",
+    "wiki": "Gandhi (film)"
+  },
+  {
+    "answer": "Terms of Endearment",
+    "wiki": "Terms of Endearment"
+  },
+  {
+    "answer": "Amadeus",
+    "wiki": "Amadeus (film)"
+  },
+  {
+    "answer": "Out of Africa",
+    "wiki": "Out of Africa (film)"
+  },
+  {
+    "answer": "Platoon",
+    "wiki": "Platoon (film)"
+  },
+  {
+    "answer": "The Last Emperor",
+    "wiki": "The Last Emperor"
+  },
+  {
+    "answer": "Rain Man",
+    "wiki": "Rain Man"
+  },
+  {
+    "answer": "Driving Miss Daisy",
+    "wiki": "Driving Miss Daisy"
+  },
+  {
+    "answer": "Dances With Wolves",
+    "wiki": "Dances With Wolves"
+  },
+  {
+    "answer": "The Silence of the Lambs",
+    "wiki": "The Silence of the Lambs (film)"
+  },
+  {
+    "answer": "Unforgiven",
+    "wiki": "Unforgiven"
+  },
+  {
+    "answer": "Schindler's List",
+    "wiki": "Schindler's List"
+  },
+  {
+    "answer": "Forrest Gump",
+    "wiki": "Forrest Gump"
+  },
+  {
+    "answer": "Braveheart",
+    "wiki": "Braveheart"
+  },
+  {
+    "answer": "The English Patient",
+    "wiki": "The English Patient (film)"
+  },
+  {
+    "answer": "Titanic",
+    "wiki": "Titanic (1997 film)"
+  },
+  {
+    "answer": "Shakespeare in Love",
+    "wiki": "Shakespeare in Love"
+  },
+  {
+    "answer": "American Beauty",
+    "wiki": "American Beauty (1999 film)"
+  },
+  {
+    "answer": "Gladiator",
+    "wiki": "Gladiator (2000 film)"
+  },
+  {
+    "answer": "A Beautiful Mind",
+    "wiki": "A Beautiful Mind"
+  },
+  {
+    "answer": "Chicago",
+    "wiki": "Chicago (2002 film)"
+  },
+  {
+    "answer": "The Lord of the Rings: The Return of the King",
+    "wiki": "The Lord of the Rings: The Return of the King"
+  },
+  {
+    "answer": "Million Dollar Baby",
+    "wiki": "Million Dollar Baby"
+  },
+  {
+    "answer": "Crash",
+    "wiki": "Crash (2004 film)"
+  },
+  {
+    "answer": "The Departed",
+    "wiki": "The Departed"
+  },
+  {
+    "answer": "No Country for Old Men",
+    "wiki": "No Country for Old Men"
+  },
+  {
+    "answer": "Slumdog Millionaire",
+    "wiki": "Slumdog Millionaire"
+  },
+  {
+    "answer": "The Hurt Locker",
+    "wiki": "The Hurt Locker"
+  },
+  {
+    "answer": "The King's Speech",
+    "wiki": "The King's Speech"
+  },
+  {
+    "answer": "The Artist",
+    "wiki": "The Artist (film)"
+  },
+  {
+    "answer": "Argo",
+    "wiki": "Argo (2012 film)"
+  },
+  {
+    "answer": "12 Years a Slave",
+    "wiki": "12 Years a Slave (film)"
+  },
+  {
+    "answer": "Birdman or (The Unexpected Virtue of Ignorance)",
+    "wiki": "Birdman (film)"
+  },
+  {
+    "answer": "Spotlight",
+    "wiki": "Spotlight (film)"
+  },
+  {
+    "answer": "Moonlight",
+    "wiki": "Moonlight (2016 film)"
+  },
+  {
+    "answer": "The Shape of Water",
+    "wiki": "The Shape of Water"
+  },
+  {
+    "answer": "Green Book",
+    "wiki": "Green Book (film)"
+  },
+  {
+    "answer": "Parasite",
+    "wiki": "Parasite (2019 film)"
+  },
+  {
+    "answer": "Nomadland",
+    "wiki": "Nomadland"
+  },
+  {
+    "answer": "CODA",
+    "wiki": "CODA (2021 film)"
+  },
+  {
+    "answer": "Everything Everywhere All at Once",
+    "wiki": "Everything Everywhere All at Once"
+  },
+  {
+    "answer": "Oppenheimer",
+    "wiki": "Oppenheimer (film)"
+  },
+  {
+    "answer": "Anora",
+    "wiki": "Anora"
+  },
+  {
+    "answer": "One Battle After Another",
+    "wiki": "One Battle After Another"
+  }
+]

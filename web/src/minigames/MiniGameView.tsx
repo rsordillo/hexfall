@@ -9,10 +9,17 @@ import { gameSounds } from '../lib/gameSounds';
 import { useUnlockUnconfirmed } from '../lib/useUnlockOnError';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import HexTapGame from './HexTapGame';
+import PointlessGame from './PointlessGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 import { tapPressHandlers } from './tapPress';
+import { isClientPaused, onClientPaused, playNow } from '../lib/pauseClock';
 import { MinigameDiagram, SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
+import CutTheWireStage from '../components/CutTheWireStage';
+import HexSnipeBoard from '../components/HexSnipeBoard';
+import { WordleGrid, WordleKeyboard } from '../components/WordleBoard';
+import { HEX_SNIPE_SHOT_COUNT, HEX_SNIPE_TOKEN_COUNT } from '@shared/hexSnipe';
+import { WORDLE_LENGTH } from '@shared/wordle';
 
 const FEEDBACK_MS = 1100;
 
@@ -66,9 +73,12 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
   const seenSeq = useRef(0);
   const startKey = game ? `hexfall.start.${game.id}` : '';
   const [ready, setReady] = useState(() => Boolean(game && (sessionStorage.getItem(startKey) === '1' || serverNow >= game.playStartsAt)));
-  const clock = useRef({ serverNow, at: performance.now() });
-  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const clock = useRef({ serverNow, at: playNow() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: playNow() };
   const [now, setNow] = useState(serverNow);
+  useEffect(() => {
+    setNow(serverNow);
+  }, [serverNow]);
 
   const feedbackSeq = feedback?.seq ?? 0;
   useEffect(() => {
@@ -83,7 +93,10 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
   const needsReadyClock = Boolean(game && (!ready || now < game.playStartsAt));
   useEffect(() => {
     if (!needsReadyClock) return;
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 200);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (playNow() - clock.current.at));
+    }, 200);
     return () => window.clearInterval(id);
   }, [needsReadyClock]);
 
@@ -128,7 +141,7 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
       />
     );
   }
-  if (now < game.playStartsAt) {
+  if (Math.max(now, serverNow) < game.playStartsAt) {
     return (
       <section className="card space-y-3 p-5">
         <h2 className="text-heading">{game.title || GAME_TITLES[game.kind]}</h2>
@@ -158,6 +171,9 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
   }
   if (game.kind === 'estimate' || game.kind === 'guess_nearest') {
     return <EstimateGame gameId={game.id} game={game} />;
+  }
+  if (game.kind === 'pointless') {
+    return <PointlessGame gameId={game.id} game={game} serverNow={serverNow} />;
   }
   if (game.kind === 'blind') {
     return (
@@ -292,6 +308,15 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
   if (game.kind === 'card_higher_lower') {
     return <CardHigherLowerGame gameId={game.id} state={game.cardHigherLower!} />;
   }
+  if (game.kind === 'cut_the_wire') {
+    return <CutTheWireGame gameId={game.id} state={game.cutTheWire!} serverNow={serverNow} />;
+  }
+  if (game.kind === 'hex_snipe') {
+    return <HexSnipeGame gameId={game.id} state={game.hexSnipe!} serverNow={serverNow} />;
+  }
+  if (game.kind === 'wordle') {
+    return <WordleGame gameId={game.id} state={game.wordle!} serverNow={serverNow} />;
+  }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }
 
@@ -359,7 +384,10 @@ function StartGate({
 function useSeconds(endsAt: number | null | undefined) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 200);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(Date.now());
+    }, 200);
     return () => window.clearInterval(id);
   }, []);
   return endsAt ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : 0;
@@ -529,7 +557,10 @@ function TicTacToeGame({
   const ttt = board!;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 200);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(Date.now());
+    }, 200);
     return () => window.clearInterval(id);
   }, []);
   const seconds = ttt.turnEndsAt ? Math.max(0, Math.ceil((ttt.turnEndsAt - now) / 1000)) : 0;
@@ -599,9 +630,9 @@ function MemoryFlash({
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
   const stepMs = Math.max(1, stepOnMs + stepOffMs);
   const watchMs = Math.max(flashMs, introMs + sequence.length * stepMs);
-  const clock = useRef({ gameId, origin: performance.now() - alreadyElapsed });
+  const clock = useRef({ gameId, origin: playNow() - alreadyElapsed });
   if (clock.current.gameId !== gameId) {
-    clock.current = { gameId, origin: performance.now() - alreadyElapsed };
+    clock.current = { gameId, origin: playNow() - alreadyElapsed };
   }
   const [elapsed, setElapsed] = useState(alreadyElapsed);
   const [taps, setTaps] = useState<number[]>([]);
@@ -611,7 +642,7 @@ function MemoryFlash({
   const step = taps.length;
 
   useEffect(() => {
-    setElapsed(performance.now() - clock.current.origin);
+    setElapsed(playNow() - clock.current.origin);
     setTaps([]);
     setAttemptOver(false);
     setTapTile(null);
@@ -620,7 +651,8 @@ function MemoryFlash({
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setElapsed(performance.now() - clock.current.origin);
+      if (isClientPaused()) return;
+      setElapsed(playNow() - clock.current.origin);
     }, 40);
     return () => window.clearInterval(id);
   }, [gameId]);
@@ -675,7 +707,7 @@ function MemoryFlash({
     socket.emit('player:minigame', {
       gameId,
       memoryTap: tile,
-      elapsedMs: roundMs(performance.now() - clock.current.origin),
+      elapsedMs: roundMs(playNow() - clock.current.origin),
     });
     if (tile !== sequence[taps.length] || nextTaps.length >= sequence.length) setAttemptOver(true);
   };
@@ -761,17 +793,17 @@ function MathSprint({
   remainingMs: number;
   durationMs: number;
 }) {
-  const started = useRef(performance.now());
+  const started = useRef(playNow());
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
   const [picked, setPicked] = useState<number | null>(null);
   useEffect(() => {
     setPicked(null);
-    started.current = performance.now();
+    started.current = playNow();
   }, [math.id, math.questionNumber]);
   const choose = (index: number) => {
     if (picked !== null) return;
     setPicked(index);
-    socket.emit('player:minigame', { gameId, mathIndex: index, elapsedMs: roundMs(alreadyElapsed + (performance.now() - started.current)) });
+    socket.emit('player:minigame', { gameId, mathIndex: index, elapsedMs: roundMs(alreadyElapsed + (playNow() - started.current)) });
   };
   return (
     <section className="card space-y-4 p-5">
@@ -805,12 +837,12 @@ function HigherLower({
   remainingMs: number;
   durationMs: number;
 }) {
-  const started = useRef(performance.now());
+  const started = useRef(playNow());
   const alreadyElapsed = Math.max(0, durationMs - remainingMs);
   const [picked, setPicked] = useState<'left' | 'right' | null>(null);
   useEffect(() => {
     setPicked(null);
-    started.current = performance.now();
+    started.current = playNow();
   }, [question.id, question.questionNumber]);
   const choose = (pick: 'left' | 'right') => {
     if (picked !== null) return;
@@ -818,7 +850,7 @@ function HigherLower({
     socket.emit('player:minigame', {
       gameId,
       higherLowerPick: pick,
-      elapsedMs: roundMs(alreadyElapsed + (performance.now() - started.current)),
+      elapsedMs: roundMs(alreadyElapsed + (playNow() - started.current)),
     });
   };
   return (
@@ -870,11 +902,12 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
   useEffect(() => {
     if (!gate.started) return;
     let raf = 0;
-    let last = performance.now();
-    const loop = (t: number) => {
+    let last = playNow();
+    const loop = () => {
+      const t = playNow();
       const dt = (t - last) / 1000;
       last = t;
-      if (!stopped) {
+      if (!stopped && !isClientPaused()) {
         posRef.current += dir.current * dt * 0.9;
         if (posRef.current >= 1) {
           posRef.current = 1;
@@ -927,16 +960,16 @@ function TriviaGame({
   gameId: string;
   trivia: { id: string; prompt: string; options: string[]; questionNumber: number; questionCount: number };
 }) {
-  const started = useRef(performance.now());
+  const started = useRef(playNow());
   const [picked, setPicked] = useState<number | null>(null);
   useEffect(() => {
     setPicked(null);
-    started.current = performance.now();
+    started.current = playNow();
   }, [trivia.id, trivia.questionNumber]);
   const choose = (index: number) => {
     if (picked !== null) return;
     setPicked(index);
-    socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: roundMs(performance.now() - started.current) });
+    socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: roundMs(playNow() - started.current) });
   };
   return (
     <section className="card space-y-4 p-5">
@@ -1214,14 +1247,31 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
   useEffect(() => {
     if (!gate.started) return;
     let raf = 0;
-    const t = window.setTimeout(() => {
-      raf = window.requestAnimationFrame(() => {
-        greenAt.current = performance.now();
-        setGreen(true);
-      });
-    }, waitMs.current);
+    let timer = 0;
+    let remaining = waitMs.current;
+    let armedAt = playNow();
+    const arm = () => {
+      armedAt = playNow();
+      timer = window.setTimeout(() => {
+        raf = window.requestAnimationFrame(() => {
+          greenAt.current = playNow();
+          setGreen(true);
+        });
+      }, remaining);
+    };
+    const unbind = onClientPaused((paused) => {
+      if (paused) {
+        remaining = Math.max(0, remaining - (playNow() - armedAt));
+        window.clearTimeout(timer);
+        window.cancelAnimationFrame(raf);
+        return;
+      }
+      if (greenAt.current == null) arm();
+    });
+    arm();
     return () => {
-      window.clearTimeout(t);
+      unbind();
+      window.clearTimeout(timer);
       window.cancelAnimationFrame(raf);
     };
   }, [gate.started]);
@@ -1234,7 +1284,7 @@ function ReactionDuel({ gameId, delayMs, remainingMs, durationMs }: { gameId: st
     if (done.current) return;
     done.current = true;
     setLocked(true);
-    const result = reactionTapResult(greenAt.current, performance.now());
+    const result = reactionTapResult(greenAt.current, playNow());
     if (result.falseStart) gameSounds.quickDrawPenalty();
     else gameSounds.quickDrawTap();
     socket.emit('player:minigame', { gameId, falseStart: result.falseStart, reactionMs: result.reactionMs });
@@ -1273,10 +1323,10 @@ function QuickDrawGame({
   rules: string;
 }) {
   const game = state!;
-  const [now, setNow] = useState(() => performance.now());
-  const [clock, setClock] = useState(() => ({ gameId, goAt: game.goAt, offset: performance.now() - serverNow }));
+  const [now, setNow] = useState(() => playNow());
+  const [clock, setClock] = useState(() => ({ gameId, goAt: game.goAt, offset: playNow() - serverNow }));
   if (clock.gameId !== gameId || clock.goAt !== game.goAt) {
-    setClock({ gameId, goAt: game.goAt, offset: performance.now() - serverNow });
+    setClock({ gameId, goAt: game.goAt, offset: playNow() - serverNow });
   }
   const [taps, setTaps] = useState(game.taps);
   const [penaltyFlash, setPenaltyFlash] = useState(false);
@@ -1291,7 +1341,10 @@ function QuickDrawGame({
   const flashTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(performance.now()), 40);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(playNow());
+    }, 40);
     return () => window.clearInterval(id);
   }, []);
 
@@ -1363,7 +1416,7 @@ function QuickDrawGame({
   };
 
   const tap = () => {
-    const at = performance.now() - clock.offset;
+    const at = playNow() - clock.offset;
     if (game.locked || at >= game.endsAt) return;
     if (at < game.goAt) {
       flashPenalty();
@@ -1455,11 +1508,14 @@ function HotPotatoGame({
   players: PublicPlayer[];
 }) {
   const game = state!;
-  const clock = useRef({ serverNow, at: performance.now() });
-  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const clock = useRef({ serverNow, at: playNow() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: playNow() };
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (playNow() - clock.current.at));
+    }, 80);
     return () => window.clearInterval(id);
   }, []);
   const canPass = game.youHold && !game.exploding && (game.canPass || now >= (game.passReadyAt ?? 0));
@@ -1520,8 +1576,8 @@ function SpeedTapGame({
 }) {
   const game = state!;
   const [taps, setTaps] = useState(game.taps);
-  const clock = useRef({ serverNow, at: performance.now() });
-  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const clock = useRef({ serverNow, at: playNow() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: playNow() };
   const [now, setNow] = useState(serverNow);
   const done = useRef(false);
   const lockedRef = useRef(game.locked);
@@ -1529,7 +1585,10 @@ function SpeedTapGame({
   lockedRef.current = game.locked;
   endsAtRef.current = game.endsAt;
   useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (playNow() - clock.current.at));
+    }, 80);
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {
@@ -1539,7 +1598,7 @@ function SpeedTapGame({
   }, [game.endsAt, gameId, now]);
   const remain = Math.max(0, game.endsAt - now);
   const tap = () => {
-    const liveNow = clock.current.serverNow + (performance.now() - clock.current.at);
+    const liveNow = clock.current.serverNow + (playNow() - clock.current.at);
     if (!speedTapAccepts(lockedRef.current, liveNow, endsAtRef.current)) return;
     setTaps((value) => value + 1);
     gameSounds.quickDrawTap();
@@ -1607,6 +1666,220 @@ function CardHigherLowerGame({
           LOWER
         </button>
       </div>
+    </section>
+  );
+}
+
+function CutTheWireGame({
+  gameId,
+  state,
+  serverNow,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['cutTheWire'];
+  serverNow: number;
+}) {
+  const game = state!;
+  const remaining = game.wires.filter((wire) => !wire.cut);
+  const cut = (index: number) => {
+    if (!game.yourTurn || game.exploding) return;
+    gameSounds.wireSnip();
+    socket.emit('player:minigame', { gameId, cutWireIndex: index });
+  };
+  useEffect(() => {
+    if (game.exploding) gameSounds.wireBoom();
+  }, [game.exploding]);
+  return (
+    <section className="card space-y-3 p-5">
+      <h2 className="text-heading">Cut the Wire</h2>
+      <CutTheWireStage
+        compact
+        serverNow={serverNow}
+        state={{
+          wires: game.wires,
+          turnPlayerId: game.turnPlayerId,
+          turnPlayerName: game.turnPlayerName,
+          turnEndsAt: game.turnEndsAt,
+          exploding: game.exploding,
+          loserId: game.loserId,
+          lastCutIndex: null,
+          lastCutByName: game.lastCutName,
+        }}
+      />
+      {game.yourTurn && !game.exploding ? (
+        <div className="grid gap-2">
+          {remaining.map((wire) => (
+            <button
+              key={wire.index}
+              type="button"
+              className="btn tap-target w-full py-4 text-heading"
+              style={{ background: wire.fill, color: wireButtonInk(wire.colorId) }}
+              onClick={() => cut(wire.index)}
+            >
+              Cut {wire.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-body">
+          {game.exploding
+            ? game.resultMessage
+            : `${game.turnPlayerName ?? 'Someone'} is cutting. ${remaining.map((wire) => wire.name).join(', ')} remain.`}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function wireButtonInk(colorId: string): string {
+  return colorId === 'yellow' || colorId === 'cyan' || colorId === 'green' ? '#111111' : '#ffffff';
+}
+
+function useServerSeconds(endsAt: number | null | undefined, serverNow: number) {
+  const now = useBlindServerNow(serverNow);
+  return endsAt ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : 0;
+}
+
+function HexSnipeGame({
+  gameId,
+  state,
+  serverNow,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['hexSnipe'];
+  serverNow: number;
+}) {
+  const game = state!;
+  const seconds = useServerSeconds(game.endsAt, serverNow);
+  const [picked, setPicked] = useState<number[]>([]);
+  useEffect(() => {
+    setPicked([]);
+  }, [game.phase, game.hideLocked, game.fireLocked]);
+  const needed = game.phase === 'hide' ? HEX_SNIPE_TOKEN_COUNT : HEX_SNIPE_SHOT_COUNT;
+  const locked = game.phase === 'hide' ? game.hideLocked : game.fireLocked;
+  const toggle = (index: number) => {
+    if (locked || game.phase === 'reveal') return;
+    setPicked((current) => {
+      if (current.includes(index)) return current.filter((cell) => cell !== index);
+      if (current.length >= needed) return current;
+      return [...current, index];
+    });
+  };
+  const lock = () => {
+    if (picked.length !== needed || locked) return;
+    if (game.phase === 'hide') socket.emit('player:minigame', { gameId, hexSnipeHide: picked });
+    if (game.phase === 'fire') socket.emit('player:minigame', { gameId, hexSnipeFire: picked });
+  };
+  useEffect(() => {
+    if (!game.revealed) return;
+    if (game.yourHits > 0) gameSounds.snipeHit();
+    else gameSounds.snipeMiss();
+  }, [game.revealed, game.yourHits]);
+  if (game.revealed) {
+    return (
+      <section className="card space-y-3 p-5">
+        <h2 className="text-heading">Hex Snipe</h2>
+        <p className="text-body">You {game.yourHits} hits · Them {game.opponentHits} hits</p>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className="text-meta text-center">Your grid</p>
+            <HexSnipeBoard
+              label="Your revealed grid"
+              tokens={game.yourBoard?.tokens ?? []}
+              shots={game.yourBoard?.incomingShots ?? []}
+              revealed
+            />
+          </div>
+          <div>
+            <p className="text-meta text-center">Their grid</p>
+            <HexSnipeBoard
+              label="Opponent revealed grid"
+              tokens={game.opponentBoard?.tokens ?? []}
+              shots={game.opponentBoard?.yourShots ?? []}
+              revealed
+            />
+          </div>
+        </div>
+        <p className="text-body">{game.resultMessage}</p>
+      </section>
+    );
+  }
+  return (
+    <section className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Hex Snipe</h2>
+        <span className="chip">{seconds}s</span>
+      </div>
+      <p className="text-body">
+        {game.phase === 'hide'
+          ? `Hide ${HEX_SNIPE_TOKEN_COUNT} tokens · ${game.opponentHideLocked ? 'Opponent locked' : 'Opponent hiding'}`
+          : `Fire ${HEX_SNIPE_SHOT_COUNT} shots · ${game.opponentFireLocked ? 'Opponent locked' : 'Opponent firing'}`}
+      </p>
+      <HexSnipeBoard
+        label={game.phase === 'hide' ? 'Your hide grid' : 'Opponent fire grid'}
+        selected={locked ? (game.phase === 'hide' ? game.yourTokens : game.yourShots) : picked}
+        interactive={!locked}
+        onToggle={toggle}
+      />
+      <button type="button" className="btn btn-primary tap-target w-full py-4" disabled={locked || picked.length !== needed} onClick={lock}>
+        {locked ? 'Locked in' : `Lock ${picked.length}/${needed}`}
+      </button>
+    </section>
+  );
+}
+
+function WordleGame({
+  gameId,
+  state,
+  serverNow,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['wordle'];
+  serverNow: number;
+}) {
+  const game = state!;
+  const seconds = useServerSeconds(game.endsAt, serverNow);
+  const [current, setCurrent] = useState('');
+  const [pending, setPending] = useState(false);
+  const guessCount = game.guesses.length;
+  useEffect(() => {
+    setPending(false);
+  }, [guessCount, game.solved, game.revealed]);
+  useEffect(() => {
+    if (game.solved || game.revealed) setCurrent('');
+  }, [game.solved, game.revealed]);
+  const onKey = (key: string) => {
+    if (game.locked || game.revealed || pending) return;
+    if (key === 'BACK') {
+      setCurrent((value) => value.slice(0, -1));
+      return;
+    }
+    if (key === 'ENTER') {
+      if (current.length !== WORDLE_LENGTH) return;
+      gameSounds.wordleGuess();
+      setPending(true);
+      socket.emit('player:minigame', { gameId, wordleGuess: current });
+      setCurrent('');
+      return;
+    }
+    if (/^[A-Z]$/.test(key) && current.length < WORDLE_LENGTH) {
+      setCurrent((value) => value + key);
+    }
+  };
+  useEffect(() => {
+    if (game.solved) gameSounds.wordleSolved();
+  }, [game.solved]);
+  return (
+    <section className="card space-y-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">4-Letter Wordle</h2>
+        {!game.revealed && <span className="chip">{seconds}s</span>}
+      </div>
+      <p className="text-meta text-center">{game.solvedCount}/{game.playerCount} solved</p>
+      <WordleGrid rows={game.guesses} current={current} />
+      {game.revealed && game.secret && <p className="text-heading text-center">Word: {game.secret}</p>}
+      {game.resultMessage && <p className="text-body text-center">{game.resultMessage}</p>}
+      <WordleKeyboard keys={game.keys} disabled={game.locked || game.revealed || pending} onKey={onKey} />
     </section>
   );
 }

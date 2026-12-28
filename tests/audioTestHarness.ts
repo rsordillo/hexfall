@@ -16,6 +16,7 @@ export interface MockAudioElement {
   load: () => void;
   cloneNode: () => MockAudioElement;
   addEventListener: (type: string, listener: () => void) => void;
+  removeAttribute: (name: string) => void;
 }
 
 const created: MockAudioElement[] = [];
@@ -75,6 +76,10 @@ export function installBrowserAudio(): void {
     }
 
     load() {}
+
+    removeAttribute(name: string) {
+      if (name === 'src') this.src = '';
+    }
 
     cloneNode() {
       const next = new MockAudio(this.src);

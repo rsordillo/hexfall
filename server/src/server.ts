@@ -146,8 +146,9 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       clearTimeout(pending);
       emitTimers.delete(room.roomCode);
     }
-    const now = Date.now();
-    room.touch(now);
+    const wallNow = Date.now();
+    const now = room.liveNow(wallNow);
+    room.touch(wallNow);
     const hostPublic = room.toPublicState(now, null);
     for (const [socketId, meta] of socketMeta) {
       if (meta.roomCode !== room.roomCode) continue;
@@ -183,7 +184,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
   ) {
     return {
       public: youAreHost ? publicState : { ...publicState, roundWashup: null },
-      private: playerId ? room.toPrivateState(playerId) : null,
+      private: playerId ? room.toPrivateState(playerId, room.liveNow()) : null,
       youAreHost,
     };
   }
@@ -457,6 +458,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('host:setIncludeTrivia', (payload) => withHost(payload, (room) => room.setIncludeTrivia(payload.includeTrivia)));
     socket.on('host:setIncludeMassBrawl', (payload) => withHost(payload, (room) => room.setIncludeMassBrawl(payload.includeMassBrawl)));
     socket.on('host:setIncludeMurderer', (payload) => withHost(payload, (room) => room.setIncludeMurderer(payload.includeMurderer)));
+    socket.on('host:toggleMiniGame', (payload) => withHost(payload, (room) => room.toggleMiniGame(payload.kind, payload.enabled)));
+    socket.on('host:enableAllMiniGames', (payload) => withHost(payload, (room) => room.enableAllMiniGames()));
     socket.on('host:kick', (payload) => {
       const room = getRoom(payload.roomCode);
       const meta = socketMeta.get(socket.id);
@@ -479,6 +482,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       for (const id of afkIds) disconnectKickedPlayer(room.roomCode, id);
     }));
     socket.on('host:skipTimer', (payload) => withHost(payload, (room) => room.skipTimer()));
+    socket.on('host:pause', (payload) => withHost(payload, (room) => room.pause()));
+    socket.on('host:resumePlay', (payload) => withHost(payload, (room) => room.resume()));
     socket.on('host:skipPresentation', (payload) => withHost(payload, (room) => room.skipPresentation()));
     socket.on('host:continueRound', (payload) => withHost(payload, (room) => room.continueRound(payload.round)));
     socket.on('host:playAgain', (payload) => withHost(payload, (room) => room.playAgain()));

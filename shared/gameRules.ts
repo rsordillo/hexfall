@@ -136,6 +136,8 @@ export const QUICK_DRAW_SPRINT_MS = 12_000;
 export const SPEED_TAP_MS = 10_000;
 export const LOBBY_COUNTDOWN_MS = 120_000;
 export const LOBBY_ADD_TIME_MS = 60_000;
+export const ALL_READY_COUNTDOWN_MS = 5_000;
+export const WASHUP_AUTO_CONTINUE_MS = 5_000;
 export const LOBBY_WAITING_FOR_PLAYERS = 'Waiting for more players to join...';
 
 function wholeSeconds(ms: number): number {
@@ -168,6 +170,10 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
+  cut_the_wire: 'Cut the Wire',
+  hex_snipe: 'Hex Snipe',
+  wordle: '4-Letter Wordle',
+  pointless: 'Pointless',
 };
 
 const SPEED_TIEBREAK_NOTES: Partial<Record<MiniGameKind, string>> = {
@@ -178,6 +184,7 @@ const SPEED_TIEBREAK_NOTES: Partial<Record<MiniGameKind, string>> = {
   card_higher_lower: 'If scores tie, slowest to lock in still loses.',
   guess_nearest: 'If guesses are equally close, slowest to lock in still loses.',
   estimate: 'If guesses are equally close, slowest to lock in still loses.',
+  pointless: 'If scores tie, slowest to lock in still loses.',
 };
 
 export function speedTieBreakNote(kind: MiniGameKind, mode: '1v1' | 'ffa' | 'brawl' | 'solo'): string | null {
@@ -208,4 +215,8 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   speed_tap: `Tap the big button as many times as you can in ${wholeSeconds(SPEED_TAP_MS)} seconds. Fewest taps loses.`,
   card_higher_lower: '2 is low, Ace is high. Guess Higher or Lower on each flip. A matching rank is a push and still scores. Most points wins.',
   guess_nearest: 'Type a number and submit. Closest guess wins.',
+  cut_the_wire: 'Take turns cutting one wire. One wire is live. If you cut it, the bomb goes off and you lose a life.',
+  hex_snipe: 'Hide 2 tokens on your 7-hex grid, then fire 3 shots at the other grid. Most hits wins.',
+  wordle: 'Guess the 4-letter word in 6 tries. Green is exact, yellow is the right letter in the wrong spot.',
+  pointless: 'Name something in the category. Lowest score wins. A Pointless 0 is perfect.',
 };

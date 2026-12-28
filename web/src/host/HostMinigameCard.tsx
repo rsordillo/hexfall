@@ -4,6 +4,11 @@ import type { PublicMiniGame, PublicPlayer } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
+import { isClientPaused, playNow } from '../lib/pauseClock';
+import CutTheWireStage from '../components/CutTheWireStage';
+import HexSnipeBoard from '../components/HexSnipeBoard';
+import { WordleGrid } from '../components/WordleBoard';
+import PointlessReveal from './PointlessReveal';
 
 function QuickDrawHostProgress({
   game,
@@ -16,11 +21,14 @@ function QuickDrawHostProgress({
   serverNow: number;
   large: boolean;
 }) {
-  const clock = useRef({ serverNow, at: performance.now() });
-  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
+  const clock = useRef({ serverNow, at: playNow() });
+  if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: playNow() };
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (playNow() - clock.current.at));
+    }, 80);
     return () => window.clearInterval(id);
   }, []);
   const state = game.quickDraw!;
@@ -238,6 +246,60 @@ export default function HostMinigameCard({
       )}
       {(game.kind === 'estimate' || game.kind === 'memory' || game.kind === 'math' || game.kind === 'precision' || game.kind === 'reaction' || game.kind === 'higher_lower') && game.prompt && game.prompt !== title && (
         <p className={`mt-2 ${large ? 'text-heading' : 'text-body'}`}>{game.prompt}</p>
+      )}
+      {game.cutTheWire && (
+        <div className="mt-2 w-full">
+          <CutTheWireStage state={game.cutTheWire} serverNow={serverNow} compact={!large} />
+        </div>
+      )}
+      {game.hexSnipe && (
+        <div className="mt-2 w-full space-y-2">
+          <p className={large ? 'text-heading' : 'text-body'}>
+            {game.hexSnipe.phase === 'reveal' ? 'Reveal' : game.hexSnipe.phase === 'fire' ? 'Fire' : 'Hide'}
+            {!game.hexSnipe.revealed && ` · ${Object.values(game.hexSnipe.locked).filter(Boolean).length}/${game.playerIds.length} locked`}
+          </p>
+          {game.hexSnipe.revealed && game.hexSnipe.boards && (
+            <div className="grid grid-cols-2 gap-2">
+              {game.playerIds.map((id) => {
+                const player = players.find((entry) => entry.id === id);
+                const board = game.hexSnipe!.boards![id];
+                return (
+                  <div key={id}>
+                    <p className="text-meta">{player?.name} · {board?.hits ?? 0} hits taken · {game.hexSnipe!.hits?.[id] ?? 0} scored</p>
+                    <HexSnipeBoard
+                      label={`${player?.name ?? 'Player'} grid`}
+                      tokens={board?.tokens ?? []}
+                      shots={board?.shots ?? []}
+                      revealed
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {game.wordle && (
+        <div className="mt-2 w-full space-y-2">
+          {game.wordle.revealed && game.wordle.secret && (
+            <p className="text-heading">Word: {game.wordle.secret}</p>
+          )}
+          <div className="wordle-host-boards">
+            {game.playerIds.map((id) => {
+              const player = players.find((entry) => entry.id === id);
+              const board = game.wordle!.boards[id];
+              return (
+                <div key={id} className="space-y-1">
+                  <p className="text-meta">{player?.name}{board?.solved ? ' · SOLVED!' : ''}</p>
+                  <WordleGrid rows={board?.tiles ?? []} hideLetters />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {game.kind === 'pointless' && game.pointless && (
+        <PointlessReveal state={game.pointless} players={players} serverNow={serverNow} large={large} />
       )}
       {game.kind === 'guess_nearest' && game.guessNearest && (
         <div className="mt-2 space-y-1">

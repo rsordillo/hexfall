@@ -1,6 +1,6 @@
 import { MUSIC_TRACKS } from '../lib/audioCatalog.js';
 import { playSfx } from '../lib/sfxEngine.js';
-import { createMedia, playMedia, soundEngine } from '../lib/soundEngine.js';
+import { createMedia, playMedia, setMediaVolume, soundEngine } from '../lib/soundEngine.js';
 
 const FADE_OUT_SEC = 3.1;
 
@@ -64,7 +64,7 @@ class CinematicAudio {
       this.fadeTo(this.bed, target, 0.12);
       return;
     }
-    this.bed.volume = target;
+    setMediaVolume(this.bed, target);
   }
 
   stop(): void {
@@ -80,10 +80,10 @@ class CinematicAudio {
     const audio = createMedia(src);
     if (!audio) return;
     audio.loop = true;
-    audio.volume = 0;
+    setMediaVolume(audio, 0);
     this.bed = audio;
     this.playing = kind;
-    playMedia(audio);
+    void playMedia(audio);
     this.fadeTo(audio, volume * soundEngine.intensity() * soundEngine.musicLevel(), 0.7);
   }
 
@@ -95,7 +95,7 @@ class CinematicAudio {
   private fadeTo(audio: HTMLAudioElement, target: number, seconds: number): void {
     this.clearFade();
     if (typeof window === 'undefined') {
-      audio.volume = target;
+      setMediaVolume(audio, target);
       return;
     }
     const start = audio.volume;
@@ -104,7 +104,7 @@ class CinematicAudio {
     const step = () => {
       if (this.bed !== audio) return;
       const t = Math.min(1, (Date.now() - started) / duration);
-      audio.volume = start + (target - start) * t;
+      setMediaVolume(audio, start + (target - start) * t);
       if (t < 1) this.fadeTimer = window.setTimeout(step, 40);
       else this.fadeTimer = null;
     };
@@ -143,7 +143,7 @@ class CinematicAudio {
     if (!audio || this.fadeOutDuration <= 0) return;
     const t = Math.min(1, (Date.now() - this.fadeOutStarted) / this.fadeOutDuration);
     const live = Math.max(0, Math.min(1, this.fadeOutBase * soundEngine.intensity() * soundEngine.musicLevel()));
-    audio.volume = live * (1 - t);
+    setMediaVolume(audio, live * (1 - t));
   }
 
   private haltFadeOut(): void {

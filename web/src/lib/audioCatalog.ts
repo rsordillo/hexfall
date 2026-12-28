@@ -77,7 +77,13 @@ export type GameSoundCue =
   | 'quickDrawPenalty'
   | 'crackingWarn'
   | 'cinematicReveal'
-  | 'cinematicCannon';
+  | 'cinematicCannon'
+  | 'wireSnip'
+  | 'wireBoom'
+  | 'snipeHit'
+  | 'snipeMiss'
+  | 'wordleGuess'
+  | 'wordleSolved';
 
 export const MUSIC_TRACKS: Record<MusicTrackId, string> = {
   explore: '/audio/music/chest-of-adventure.mp3',
@@ -179,6 +185,12 @@ export const GAME_SOUND_CUES: readonly GameSoundCue[] = [
   'crackingWarn',
   'cinematicReveal',
   'cinematicCannon',
+  'wireSnip',
+  'wireBoom',
+  'snipeHit',
+  'snipeMiss',
+  'wordleGuess',
+  'wordleSolved',
 ];
 
 const CUE_SFX: Record<GameSoundCue, readonly SfxId[]> = {
@@ -222,6 +234,12 @@ const CUE_SFX: Record<GameSoundCue, readonly SfxId[]> = {
   crackingWarn: ['rock-fall'],
   cinematicReveal: ['cloth-whoosh', 'punch-medium'],
   cinematicCannon: ['elim-crash', 'rock-break'],
+  wireSnip: ['knife-slice'],
+  wireBoom: ['elim-crash', 'rock-break'],
+  snipeHit: ['punch-medium'],
+  snipeMiss: ['tap-light'],
+  wordleGuess: ['card-place'],
+  wordleSolved: ['bell-win'],
 };
 
 export function trackForCue(cue: ScoreCue): MusicTrackId | null {

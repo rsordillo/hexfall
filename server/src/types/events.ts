@@ -43,6 +43,18 @@ export interface HostSetIncludeMurdererPayload {
   includeMurderer: boolean;
 }
 
+export interface HostToggleMiniGamePayload {
+  roomCode: string;
+  hostToken: string;
+  kind: string;
+  enabled: boolean;
+}
+
+export interface HostEnableAllMiniGamesPayload {
+  roomCode: string;
+  hostToken: string;
+}
+
 export interface PlayerJoinPayload {
   roomCode: string;
   name: string;
@@ -91,6 +103,9 @@ export interface MiniGameSubmitPayload {
   falseStart?: boolean;
   estimateGuess?: number;
   guessNearestGuess?: number;
+  pointlessAnswer?: string;
+  pointlessAccept?: string;
+  pointlessDraft?: string;
   memoryTap?: number;
   mathIndex?: number;
   higherLowerPick?: 'left' | 'right';
@@ -108,6 +123,10 @@ export interface MiniGameSubmitPayload {
   speedTap?: boolean;
   speedTapDone?: boolean;
   cardGuess?: 'higher' | 'lower';
+  cutWireIndex?: number;
+  hexSnipeHide?: number[];
+  hexSnipeFire?: number[];
+  wordleGuess?: string;
 }
 
 export interface PlayerDuelRequestPayload {
@@ -152,9 +171,13 @@ export interface ClientToServerEvents {
   'host:setIncludeTrivia': (payload: HostSetIncludeTriviaPayload) => void;
   'host:setIncludeMassBrawl': (payload: HostSetIncludeMassBrawlPayload) => void;
   'host:setIncludeMurderer': (payload: HostSetIncludeMurdererPayload) => void;
+  'host:toggleMiniGame': (payload: HostToggleMiniGamePayload) => void;
+  'host:enableAllMiniGames': (payload: HostEnableAllMiniGamesPayload) => void;
   'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;
+  'host:pause': (payload: HostStartPayload) => void;
+  'host:resumePlay': (payload: HostStartPayload) => void;
   'host:skipPresentation': (payload: HostStartPayload) => void;
   'host:continueRound': (payload: HostStartPayload & { round: number }) => void;
   'host:playAgain': (payload: HostStartPayload) => void;
