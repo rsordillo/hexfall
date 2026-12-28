@@ -1318,6 +1318,7 @@ function QuickDrawGame({
     game.goAt,
     game.unlockAt,
     localFalseStart.current || pendingTaps.current.penalties > 0 || game.penaltyCount > 0,
+    game.penaltyMs,
   );
   const penalized = !waiting && !over && serverTime < unlockAt;
   const remain = Math.max(0, game.endsAt - serverTime);
@@ -1357,6 +1358,7 @@ function QuickDrawGame({
       game.goAt,
       game.unlockAt,
       localFalseStart.current || pendingTaps.current.penalties > 0 || game.penaltyCount > 0,
+      game.penaltyMs,
     );
     if (at < tapUnlockAt) {
       flashPenalty();

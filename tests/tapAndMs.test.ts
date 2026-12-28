@@ -93,6 +93,7 @@ describe('tap handling', () => {
       .toEqual({ penalties: 0, scores: 0 });
     expect(quickDrawEffectiveUnlockAt(1000, 1000, false)).toBe(1000);
     expect(quickDrawEffectiveUnlockAt(1000, 1000, true)).toBe(3000);
+    expect(quickDrawEffectiveUnlockAt(1000, 1000, true, 4000)).toBe(5000);
     expect(quickDrawEffectiveUnlockAt(1000, 3000, true)).toBe(3000);
   });
 });

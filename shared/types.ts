@@ -471,6 +471,7 @@ export interface QuickDrawPublic {
   goAt: number;
   endsAt: number;
   unlockAt: number;
+  penaltyMs: number;
   startedAt: number;
   phase: 'wait' | 'tap' | 'done';
   penaltyCount: number;

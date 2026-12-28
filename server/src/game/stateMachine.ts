@@ -4733,6 +4733,7 @@ export class GameRoom {
                   game.quickDraw.penalties[player.id] ?? 0,
                   this.scaledMs(QUICK_DRAW_PENALTY_MS),
                 ),
+                penaltyMs: this.scaledMs(QUICK_DRAW_PENALTY_MS),
                 startedAt: game.startedAt,
                 phase: game.quickDraw.finished || now >= game.quickDraw.endsAt
                   ? 'done'

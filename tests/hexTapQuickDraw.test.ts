@@ -214,6 +214,7 @@ describe('hex tap and quick draw', () => {
     expect(state.taps[early!]).toBe(-1);
     const earlyPhone = duel.room.syncFor(early!, false, state.goAt + 100).private?.prompt.miniGame?.quickDraw;
     expect(earlyPhone?.unlockAt).toBe(state.goAt + QUICK_DRAW_PENALTY_MS);
+    expect(earlyPhone?.penaltyMs).toBe(QUICK_DRAW_PENALTY_MS);
     expect(earlyPhone?.penaltyCount).toBe(2);
     expect(earlyPhone?.taps).toBe(-1);
     expect(earlyPhone?.resultMessage).toMatch(/-1/);
