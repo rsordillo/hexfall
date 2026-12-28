@@ -13,6 +13,11 @@ import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 import { tapPressHandlers } from './tapPress';
 import { MinigameDiagram, SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
+import CutTheWireStage from '../components/CutTheWireStage';
+import HexSnipeBoard from '../components/HexSnipeBoard';
+import { WordleGrid, WordleKeyboard } from '../components/WordleBoard';
+import { HEX_SNIPE_SHOT_COUNT, HEX_SNIPE_TOKEN_COUNT } from '@shared/hexSnipe';
+import { WORDLE_LENGTH } from '@shared/wordle';
 
 const FEEDBACK_MS = 1100;
 
@@ -291,6 +296,15 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
   }
   if (game.kind === 'card_higher_lower') {
     return <CardHigherLowerGame gameId={game.id} state={game.cardHigherLower!} />;
+  }
+  if (game.kind === 'cut_the_wire') {
+    return <CutTheWireGame gameId={game.id} state={game.cutTheWire!} serverNow={serverNow} />;
+  }
+  if (game.kind === 'hex_snipe') {
+    return <HexSnipeGame gameId={game.id} state={game.hexSnipe!} />;
+  }
+  if (game.kind === 'wordle') {
+    return <WordleGame gameId={game.id} state={game.wordle!} />;
   }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }
@@ -1607,6 +1621,201 @@ function CardHigherLowerGame({
           LOWER
         </button>
       </div>
+    </section>
+  );
+}
+
+function CutTheWireGame({
+  gameId,
+  state,
+  serverNow,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['cutTheWire'];
+  serverNow: number;
+}) {
+  const game = state!;
+  const remaining = game.wires.filter((wire) => !wire.cut);
+  const cut = (index: number) => {
+    if (!game.yourTurn || game.exploding) return;
+    gameSounds.wireSnip();
+    socket.emit('player:minigame', { gameId, cutWireIndex: index });
+  };
+  useEffect(() => {
+    if (game.exploding) gameSounds.wireBoom();
+  }, [game.exploding]);
+  return (
+    <section className="card space-y-3 p-5">
+      <h2 className="text-heading">Cut the Wire</h2>
+      <CutTheWireStage
+        compact
+        serverNow={serverNow}
+        state={{
+          wires: game.wires,
+          turnPlayerId: game.turnPlayerId,
+          turnPlayerName: game.turnPlayerName,
+          turnEndsAt: game.turnEndsAt,
+          exploding: game.exploding,
+          loserId: game.loserId,
+          lastCutIndex: null,
+          lastCutByName: game.lastCutName,
+        }}
+      />
+      {game.yourTurn && !game.exploding ? (
+        <div className="grid gap-2">
+          {remaining.map((wire) => (
+            <button
+              key={wire.index}
+              type="button"
+              className="btn tap-target w-full py-4 text-heading"
+              style={{ background: wire.fill, color: wire.ink }}
+              {...tapPressHandlers(() => cut(wire.index))}
+            >
+              Cut {wire.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-body">
+          {game.exploding
+            ? game.resultMessage
+            : `${game.turnPlayerName ?? 'Someone'} is cutting. ${remaining.map((wire) => wire.name).join(', ')} remain.`}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function HexSnipeGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['hexSnipe'];
+}) {
+  const game = state!;
+  const seconds = useSeconds(game.endsAt);
+  const [picked, setPicked] = useState<number[]>([]);
+  useEffect(() => {
+    setPicked([]);
+  }, [game.phase, game.hideLocked, game.fireLocked]);
+  const needed = game.phase === 'hide' ? HEX_SNIPE_TOKEN_COUNT : HEX_SNIPE_SHOT_COUNT;
+  const locked = game.phase === 'hide' ? game.hideLocked : game.fireLocked;
+  const toggle = (index: number) => {
+    if (locked || game.phase === 'reveal') return;
+    setPicked((current) => {
+      if (current.includes(index)) return current.filter((cell) => cell !== index);
+      if (current.length >= needed) return current;
+      return [...current, index];
+    });
+  };
+  const lock = () => {
+    if (picked.length !== needed || locked) return;
+    if (game.phase === 'hide') socket.emit('player:minigame', { gameId, hexSnipeHide: picked });
+    if (game.phase === 'fire') socket.emit('player:minigame', { gameId, hexSnipeFire: picked });
+  };
+  useEffect(() => {
+    if (!game.revealed) return;
+    if (game.yourHits > 0) gameSounds.snipeHit();
+    else gameSounds.snipeMiss();
+  }, [game.revealed, game.yourHits]);
+  if (game.revealed) {
+    return (
+      <section className="card space-y-3 p-5">
+        <h2 className="text-heading">Hex Snipe</h2>
+        <p className="text-body">You {game.yourHits} hits · Them {game.opponentHits} hits</p>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className="text-meta text-center">Your grid</p>
+            <HexSnipeBoard
+              label="Your revealed grid"
+              tokens={game.yourBoard?.tokens ?? []}
+              shots={game.yourBoard?.incomingShots ?? []}
+              revealed
+            />
+          </div>
+          <div>
+            <p className="text-meta text-center">Their grid</p>
+            <HexSnipeBoard
+              label="Opponent revealed grid"
+              tokens={game.opponentBoard?.tokens ?? []}
+              shots={game.opponentBoard?.yourShots ?? []}
+              revealed
+            />
+          </div>
+        </div>
+        <p className="text-body">{game.resultMessage}</p>
+      </section>
+    );
+  }
+  return (
+    <section className="card space-y-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">Hex Snipe</h2>
+        <span className="chip">{seconds}s</span>
+      </div>
+      <p className="text-body">
+        {game.phase === 'hide'
+          ? `Hide ${HEX_SNIPE_TOKEN_COUNT} tokens · ${game.opponentHideLocked ? 'Opponent locked' : 'Opponent hiding'}`
+          : `Fire ${HEX_SNIPE_SHOT_COUNT} shots · ${game.opponentFireLocked ? 'Opponent locked' : 'Opponent firing'}`}
+      </p>
+      <HexSnipeBoard
+        label={game.phase === 'hide' ? 'Your hide grid' : 'Opponent fire grid'}
+        selected={locked ? (game.phase === 'hide' ? game.yourTokens : game.yourShots) : picked}
+        interactive={!locked}
+        onToggle={toggle}
+      />
+      <button type="button" className="btn btn-primary tap-target w-full py-4" disabled={locked || picked.length !== needed} onClick={lock}>
+        {locked ? 'Locked in' : `Lock ${picked.length}/${needed}`}
+      </button>
+    </section>
+  );
+}
+
+function WordleGame({
+  gameId,
+  state,
+}: {
+  gameId: string;
+  state: NonNullable<PlayerPrompt['miniGame']>['wordle'];
+}) {
+  const game = state!;
+  const seconds = useSeconds(game.endsAt);
+  const [current, setCurrent] = useState('');
+  useEffect(() => {
+    setCurrent('');
+  }, [game.guesses.length, game.solved, game.revealed]);
+  const onKey = (key: string) => {
+    if (game.locked || game.revealed) return;
+    if (key === 'BACK') {
+      setCurrent((value) => value.slice(0, -1));
+      return;
+    }
+    if (key === 'ENTER') {
+      if (current.length !== WORDLE_LENGTH) return;
+      gameSounds.wordleGuess();
+      socket.emit('player:minigame', { gameId, wordleGuess: current });
+      setCurrent('');
+      return;
+    }
+    if (/^[A-Z]$/.test(key) && current.length < WORDLE_LENGTH) {
+      setCurrent((value) => value + key);
+    }
+  };
+  useEffect(() => {
+    if (game.solved) gameSounds.wordleSolved();
+  }, [game.solved]);
+  return (
+    <section className="card space-y-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-heading">4-Letter Wordle</h2>
+        {!game.revealed && <span className="chip">{seconds}s</span>}
+      </div>
+      <p className="text-meta text-center">{game.solvedCount}/{game.playerCount} solved</p>
+      <WordleGrid rows={game.guesses} current={current} />
+      {game.revealed && game.secret && <p className="text-heading text-center">Word: {game.secret}</p>}
+      {game.resultMessage && <p className="text-body text-center">{game.resultMessage}</p>}
+      <WordleKeyboard keys={game.keys} disabled={game.locked || game.revealed} onKey={onKey} />
     </section>
   );
 }

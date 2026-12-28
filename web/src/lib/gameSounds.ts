@@ -200,6 +200,30 @@ export const gameSounds = {
   crackingWarn(): void {
     emit('crackingWarn');
   },
+
+  wireSnip(): void {
+    emit('wireSnip');
+  },
+
+  wireBoom(): void {
+    emit('wireBoom');
+  },
+
+  snipeHit(): void {
+    emit('snipeHit');
+  },
+
+  snipeMiss(): void {
+    emit('snipeMiss');
+  },
+
+  wordleGuess(): void {
+    emit('wordleGuess');
+  },
+
+  wordleSolved(): void {
+    emit('wordleSolved');
+  },
 };
 
 export function cueClips(cue: GameSoundCue): readonly SfxId[] {

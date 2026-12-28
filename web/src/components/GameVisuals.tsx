@@ -680,6 +680,45 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
       </DiagramFrame>
     );
   }
+  if (kind === 'cut_the_wire') {
+    return (
+      <DiagramFrame label="Cut the Wire diagram">
+        <svg viewBox="0 0 240 70" className="mx-auto h-auto w-full max-w-[240px]" role="img" aria-label="Colored bomb wires. One wire is live.">
+          {['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#a855f7'].map((fill, i) => (
+            <rect key={fill} x={16 + i * 44} y="22" width="36" height="12" rx="6" fill={fill} stroke="#111111" />
+          ))}
+          <text x="120" y="58" textAnchor="middle" fontSize="12" fontWeight="800" fill="#6b0f0f" fontFamily={FONT}>1 live wire</text>
+        </svg>
+      </DiagramFrame>
+    );
+  }
+  if (kind === 'hex_snipe') {
+    return (
+      <DiagramFrame label="Hex Snipe diagram">
+        <svg viewBox="0 0 160 78" className="mx-auto h-auto w-full max-w-[160px]" role="img" aria-label="Seven hex mini battleship">
+          <polygon points={hexPoints(80, 38, 16)} fill="#ffc107" stroke="#111111" strokeWidth="2" />
+          {[0, 1, 2, 3, 4, 5].map((i) => {
+            const angle = (Math.PI / 180) * (60 * i);
+            return <polygon key={i} points={hexPoints(80 + 28 * Math.cos(angle) * 1.05, 38 + 28 * Math.sin(angle) * 1.05, 14)} fill="#efe6c8" stroke="#111111" strokeWidth="2" />;
+          })}
+        </svg>
+      </DiagramFrame>
+    );
+  }
+  if (kind === 'wordle') {
+    return (
+      <DiagramFrame label="Wordle diagram">
+        <svg viewBox="0 0 200 56" className="mx-auto h-auto w-full max-w-[200px]" role="img" aria-label="Four letter tiles">
+          {['W', 'O', 'R', 'D'].map((letter, i) => (
+            <g key={letter}>
+              <rect x={28 + i * 38} y="8" width="32" height="32" rx="6" fill={i === 0 ? '#3ddc64' : i === 1 ? '#ffc107' : '#efe6c8'} stroke="#111111" />
+              <text x={44 + i * 38} y="30" textAnchor="middle" fontSize="14" fontWeight="800" fill="#111111" fontFamily={FONT}>{letter}</text>
+            </g>
+          ))}
+        </svg>
+      </DiagramFrame>
+    );
+  }
   if (kind === 'connect_four') {
     return (
       <DiagramFrame label="Connect 4 diagram">

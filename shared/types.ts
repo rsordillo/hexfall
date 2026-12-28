@@ -30,7 +30,12 @@ export type MiniGameKind =
   | 'hot_potato'
   | 'speed_tap'
   | 'card_higher_lower'
-  | 'guess_nearest';
+  | 'guess_nearest'
+  | 'cut_the_wire'
+  | 'hex_snipe'
+  | 'wordle';
+export type WordleTile = 'green' | 'yellow' | 'gray';
+export type HexSnipePhase = 'hide' | 'fire' | 'reveal';
 export type SplitOrStealChoice = 'split' | 'steal';
 export type RpsThrow = 'rock' | 'paper' | 'scissors';
 export type ConnectFourDisc = 'R' | 'Y';
@@ -285,6 +290,9 @@ export interface PublicMiniGame {
   };
   blindClock?: BlindClockPublic;
   guessNearest?: GuessNearestPublic;
+  cutTheWire?: CutTheWirePublic;
+  hexSnipe?: HexSnipeHostPublic;
+  wordle?: WordleHostPublic;
   prompt?: string;
   progress?: string;
 }
@@ -483,6 +491,101 @@ export interface QuickDrawPublic {
   resultMessage?: string;
 }
 
+export interface CutTheWirePublic {
+  wires: {
+    index: number;
+    colorId: string;
+    name: string;
+    fill: string;
+    ink: string;
+    cut: boolean;
+    sparking: boolean;
+  }[];
+  turnPlayerId: string | null;
+  turnPlayerName: string | null;
+  turnEndsAt: number | null;
+  exploding: boolean;
+  loserId: string | null;
+  lastCutIndex: number | null;
+  lastCutByName: string | null;
+}
+
+export interface HexSnipeHostPublic {
+  phase: HexSnipePhase;
+  endsAt: number | null;
+  locked: Record<string, boolean>;
+  revealed: boolean;
+  boards?: Record<string, {
+    tokens: number[];
+    shots: number[];
+    hits: number;
+  }>;
+  hits?: Record<string, number>;
+  winnerId: string | null;
+  draw: boolean;
+}
+
+export interface WordleHostPublic {
+  endsAt: number | null;
+  revealed: boolean;
+  secret: string | null;
+  playerCount: number;
+  solvedCount: number;
+  boards: Record<string, {
+    tiles: Array<Array<WordleTile | null>>;
+    solved: boolean;
+    guessCount: number;
+  }>;
+  winnerId: string | null;
+  loserId: string | null;
+  draw: boolean;
+}
+
+export interface CutTheWirePlayerPublic {
+  wires: CutTheWirePublic['wires'];
+  yourTurn: boolean;
+  turnPlayerId: string | null;
+  turnPlayerName: string | null;
+  turnEndsAt: number | null;
+  exploding: boolean;
+  loserId: string | null;
+  lastCutName: string | null;
+  resultMessage?: string;
+}
+
+export interface HexSnipePlayerPublic {
+  phase: HexSnipePhase;
+  endsAt: number | null;
+  yourTokens: number[];
+  yourShots: number[];
+  hideLocked: boolean;
+  fireLocked: boolean;
+  opponentHideLocked: boolean;
+  opponentFireLocked: boolean;
+  revealed: boolean;
+  yourBoard?: { tokens: number[]; incomingShots: number[]; hitsTaken: number };
+  opponentBoard?: { tokens: number[]; yourShots: number[]; hits: number };
+  yourHits: number;
+  opponentHits: number;
+  winnerId: string | null;
+  draw: boolean;
+  resultMessage?: string;
+}
+
+export interface WordlePlayerPublic {
+  guesses: { word: string; tiles: WordleTile[] }[];
+  current: string;
+  solved: boolean;
+  locked: boolean;
+  endsAt: number | null;
+  revealed: boolean;
+  secret: string | null;
+  keys: Record<string, WordleTile>;
+  solvedCount: number;
+  playerCount: number;
+  resultMessage?: string;
+}
+
 export interface BlindClockPublic {
   targetMs: number;
   startedAt: number;
@@ -560,6 +663,9 @@ export interface PlayerPrompt {
     hotPotato?: HotPotatoPublic;
     speedTap?: SpeedTapPublic;
     cardHigherLower?: CardHigherLowerPublic;
+    cutTheWire?: CutTheWirePlayerPublic;
+    hexSnipe?: HexSnipePlayerPublic;
+    wordle?: WordlePlayerPublic;
     answerFeedback?: AnswerFeedback;
     locked?: boolean;
     reactionDelayMs?: number;

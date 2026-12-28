@@ -74,6 +74,27 @@ export function finishMinigamesWithScores(room: GameRoom, scores: Record<string,
         game.cardHigherLower.phase = 'done';
         game.results[id] = (scores[id] ?? 3) * 1_000_000;
       }
+      if (game.kind === 'cut_the_wire' && game.cutTheWire) {
+        game.cutTheWire.exploding = true;
+        game.cutTheWire.loserId = null;
+        game.cutTheWire.revealUntil = now;
+        game.results[id] = 1;
+      }
+      if (game.kind === 'hex_snipe' && game.hexSnipe) {
+        game.hexSnipe.phase = 'reveal';
+        game.hexSnipe.draw = true;
+        game.hexSnipe.winnerId = null;
+        game.hexSnipe.revealUntil = now;
+        game.results[id] = 0;
+      }
+      if (game.kind === 'wordle' && game.wordle) {
+        game.wordle.revealed = true;
+        game.wordle.draw = game.mode === '1v1';
+        game.wordle.winnerId = null;
+        game.wordle.loserId = null;
+        game.wordle.revealUntil = now;
+        game.results[id] = game.mode === '1v1' ? 0 : 1;
+      }
       if (game.mode === 'solo') {
         if (game.kind === 'memory') {
           const sequence = game.memorySequences[id] ?? game.memorySequence;

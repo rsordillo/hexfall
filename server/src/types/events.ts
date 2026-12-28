@@ -108,6 +108,10 @@ export interface MiniGameSubmitPayload {
   speedTap?: boolean;
   speedTapDone?: boolean;
   cardGuess?: 'higher' | 'lower';
+  cutWireIndex?: number;
+  hexSnipeHide?: number[];
+  hexSnipeFire?: number[];
+  wordleGuess?: string;
 }
 
 export interface PlayerDuelRequestPayload {
