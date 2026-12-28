@@ -2994,7 +2994,7 @@
         },
         {
           "canonical": "Mercury",
-          "wiki": "Mercury",
+          "wiki": "Mercury (element)",
           "aliases": []
         },
         {
@@ -3634,7 +3634,7 @@
       "answers": [
         {
           "canonical": "Mercury",
-          "wiki": "Mercury",
+          "wiki": "Mercury (planet)",
           "aliases": []
         },
         {
@@ -5978,9 +5978,60 @@
           "canonical": "Harare",
           "wiki": "Harare",
           "aliases": []
+        },
+        {
+          "canonical": "Cape Town",
+          "wiki": "Cape Town",
+          "aliases": []
+        },
+        {
+          "canonical": "Bloemfontein",
+          "wiki": "Bloemfontein",
+          "aliases": []
+        },
+        {
+          "canonical": "La Paz",
+          "wiki": "La Paz",
+          "aliases": []
+        },
+        {
+          "canonical": "Colombo",
+          "wiki": "Colombo",
+          "aliases": []
+        },
+        {
+          "canonical": "The Hague",
+          "wiki": "The Hague",
+          "aliases": []
+        },
+        {
+          "canonical": "Putrajaya",
+          "wiki": "Putrajaya",
+          "aliases": []
+        },
+        {
+          "canonical": "Cotonou",
+          "wiki": "Cotonou",
+          "aliases": []
+        },
+        {
+          "canonical": "Lobamba",
+          "wiki": "Lobamba",
+          "aliases": []
+        },
+        {
+          "canonical": "Dar es Salaam",
+          "wiki": "Dar es Salaam",
+          "aliases": []
+        },
+        {
+          "canonical": "Abidjan",
+          "wiki": "Abidjan",
+          "aliases": []
         }
       ],
       "domain": [
+        "Abidjan",
         "Abu Dhabi",
         "Abuja",
         "Accra",
@@ -6013,6 +6064,7 @@
         "Bern",
         "Bishkek",
         "Bissau",
+        "Bloemfontein",
         "Bogota",
         "Brasilia",
         "Bratislava",
@@ -6028,10 +6080,13 @@
         "Caracas",
         "Castries",
         "Chisinau",
+        "Colombo",
         "Conakry",
         "Copenhagen",
+        "Cotonou",
         "Dakar",
         "Damascus",
+        "Dar es Salaam",
         "Dhaka",
         "Dili",
         "Djibouti",
@@ -6066,12 +6121,14 @@
         "Kuala Lumpur",
         "Kuwait City",
         "Kyiv",
+        "La Paz",
         "Lagos",
         "Libreville",
         "Lilongwe",
         "Lima",
         "Lisbon",
         "Ljubljana",
+        "Lobamba",
         "Lome",
         "London",
         "Los Angeles",
@@ -6128,6 +6185,7 @@
         "Praia",
         "Pretoria",
         "Pristina",
+        "Putrajaya",
         "Pyongyang",
         "Quito",
         "Rabat",
@@ -6162,6 +6220,7 @@
         "Tbilisi",
         "Tegucigalpa",
         "Tehran",
+        "The Hague",
         "Thimphu",
         "Tirana",
         "Tokyo",
@@ -7006,14 +7065,120 @@
           "aliases": [
             "Umbridge"
           ]
+        },
+        {
+          "canonical": "Cedric Diggory",
+          "wiki": "Cedric Diggory",
+          "aliases": [
+            "Cedric"
+          ]
+        },
+        {
+          "canonical": "Cho Chang",
+          "wiki": "Cho Chang",
+          "aliases": [
+            "Cho"
+          ]
+        },
+        {
+          "canonical": "Molly Weasley",
+          "wiki": "Molly Weasley",
+          "aliases": [
+            "Molly"
+          ]
+        },
+        {
+          "canonical": "Arthur Weasley",
+          "wiki": "Arthur Weasley",
+          "aliases": [
+            "Arthur"
+          ]
+        },
+        {
+          "canonical": "Lucius Malfoy",
+          "wiki": "Lucius Malfoy",
+          "aliases": [
+            "Lucius"
+          ]
+        },
+        {
+          "canonical": "Peter Pettigrew",
+          "wiki": "Peter Pettigrew",
+          "aliases": [
+            "Wormtail",
+            "Pettigrew"
+          ]
+        },
+        {
+          "canonical": "Alastor Moody",
+          "wiki": "Alastor Moody",
+          "aliases": [
+            "Mad-Eye Moody",
+            "Moody"
+          ]
+        },
+        {
+          "canonical": "Nymphadora Tonks",
+          "wiki": "Nymphadora Tonks",
+          "aliases": [
+            "Tonks"
+          ]
+        },
+        {
+          "canonical": "Fleur Delacour",
+          "wiki": "Fleur Delacour",
+          "aliases": [
+            "Fleur"
+          ]
+        },
+        {
+          "canonical": "Viktor Krum",
+          "wiki": "Viktor Krum",
+          "aliases": [
+            "Krum"
+          ]
+        },
+        {
+          "canonical": "Horace Slughorn",
+          "wiki": "Horace Slughorn",
+          "aliases": [
+            "Slughorn"
+          ]
+        },
+        {
+          "canonical": "Sybill Trelawney",
+          "wiki": "Sybill Trelawney",
+          "aliases": [
+            "Trelawney"
+          ]
+        },
+        {
+          "canonical": "Argus Filch",
+          "wiki": "Argus Filch",
+          "aliases": [
+            "Filch"
+          ]
+        },
+        {
+          "canonical": "Nearly Headless Nick",
+          "wiki": "Nearly Headless Nick",
+          "aliases": [
+            "Nick"
+          ]
         }
       ],
       "domain": [
+        "Alastor Moody",
         "Albus Dumbledore",
+        "Argus Filch",
+        "Arthur Weasley",
         "Bellatrix Lestrange",
+        "Cedric Diggory",
+        "Cho Chang",
         "Dobby",
         "Dolores Umbridge",
         "Draco Malfoy",
+        "Fleur Delacour",
         "Fred Weasley",
         "Gandalf",
         "George Weasley",
@@ -7021,18 +7186,26 @@
         "Harry Potter",
         "Hedwig",
         "Hermione Granger",
+        "Horace Slughorn",
         "Katniss",
         "Lord Voldemort",
+        "Lucius Malfoy",
         "Luna Lovegood",
         "Minerva McGonagall",
+        "Molly Weasley",
+        "Nearly Headless Nick",
         "Neville Longbottom",
+        "Nymphadora Tonks",
         "Percy Jackson",
+        "Peter Pettigrew",
         "Remus Lupin",
         "Ron Weasley",
         "Rubeus Hagrid",
         "Severus Snape",
         "Sherlock Holmes",
-        "Sirius Black"
+        "Sirius Black",
+        "Sybill Trelawney",
+        "Viktor Krum"
       ]
     },
     {
@@ -7202,11 +7375,6 @@
         {
           "canonical": "Sapporo",
           "wiki": "Sapporo",
-          "aliases": []
-        },
-        {
-          "canonical": "Denver",
-          "wiki": "Denver",
           "aliases": []
         },
         {
@@ -7453,8 +7621,12 @@
         },
         {
           "canonical": "Lord John Russell",
-          "wiki": "Lord John Russell",
-          "aliases": []
+          "wiki": "John Russell, 1st Earl Russell",
+          "aliases": [
+            "John Russell",
+            "Earl Russell",
+            "John Russell, 1st Earl Russell"
+          ]
         },
         {
           "canonical": "Edward Smith-Stanley, 14th Earl of Derby",
@@ -7469,11 +7641,6 @@
         {
           "canonical": "Henry John Temple, 3rd Viscount Palmerston",
           "wiki": "Henry John Temple, 3rd Viscount Palmerston",
-          "aliases": []
-        },
-        {
-          "canonical": "John Russell, 1st Earl Russell",
-          "wiki": "John Russell, 1st Earl Russell",
           "aliases": []
         },
         {
@@ -7666,6 +7833,7 @@
         "Clement Attlee",
         "David Cameron",
         "David Lloyd George",
+        "Earl Russell",
         "Edward Heath",
         "Edward Smith-Stanley, 14th Earl of Derby",
         "Emmanuel Macron",
@@ -7685,7 +7853,7 @@
         "James Callaghan",
         "Joe Biden",
         "John Major",
-        "John Russell, 1st Earl Russell",
+        "John Russell",
         "John Stuart, 3rd Earl of Bute",
         "Keir Starmer",
         "Liz Truss",
@@ -8205,14 +8373,56 @@
           "canonical": "Melodica",
           "wiki": "Melodica",
           "aliases": []
+        },
+        {
+          "canonical": "Ocarina",
+          "wiki": "Ocarina",
+          "aliases": []
+        },
+        {
+          "canonical": "Baglama",
+          "wiki": "Baglama",
+          "aliases": []
+        },
+        {
+          "canonical": "Dulcimer",
+          "wiki": "Dulcimer",
+          "aliases": []
+        },
+        {
+          "canonical": "Theremin",
+          "wiki": "Theremin",
+          "aliases": []
+        },
+        {
+          "canonical": "Kalimba",
+          "wiki": "Kalimba",
+          "aliases": []
+        },
+        {
+          "canonical": "Hang",
+          "wiki": "Hang",
+          "aliases": []
+        },
+        {
+          "canonical": "Steelpan",
+          "wiki": "Steelpan",
+          "aliases": []
+        },
+        {
+          "canonical": "Bodhran",
+          "wiki": "Bodhran",
+          "aliases": []
         }
       ],
       "domain": [
         "Accordion",
         "Amp",
+        "Baglama",
         "Bagpipes",
         "Banjo",
         "Bassoon",
+        "Bodhran",
         "Bongo drums",
         "Bugle",
         "Castanets",
@@ -8224,15 +8434,18 @@
         "Didgeridoo",
         "Double bass",
         "Drums",
+        "Dulcimer",
         "Euphonium",
         "Flute",
         "French horn",
         "Glockenspiel",
         "Gong",
         "Guitar",
+        "Hang",
         "Harmonica",
         "Harp",
         "Harpsichord",
+        "Kalimba",
         "Kazoo",
         "Laptop",
         "Lute",
@@ -8242,6 +8455,7 @@
         "Melodica",
         "Microphone",
         "Oboe",
+        "Ocarina",
         "Organ",
         "Piano",
         "Piccolo",
@@ -8249,8 +8463,10 @@
         "Saxophone",
         "Sitar",
         "Speaker",
+        "Steelpan",
         "Tabla",
         "Tambourine",
+        "Theremin",
         "Timpani",
         "Triangle",
         "Trombone",
@@ -8443,11 +8659,57 @@
           "canonical": "Thyroid",
           "wiki": "Thyroid",
           "aliases": []
+        },
+        {
+          "canonical": "Eye",
+          "wiki": "Eye",
+          "aliases": []
+        },
+        {
+          "canonical": "Tongue",
+          "wiki": "Tongue",
+          "aliases": []
+        },
+        {
+          "canonical": "Esophagus",
+          "wiki": "Esophagus",
+          "aliases": [
+            "Oesophagus"
+          ]
+        },
+        {
+          "canonical": "Appendix",
+          "wiki": "Appendix",
+          "aliases": []
+        },
+        {
+          "canonical": "Uterus",
+          "wiki": "Uterus",
+          "aliases": []
+        },
+        {
+          "canonical": "Ovary",
+          "wiki": "Ovary",
+          "aliases": []
+        },
+        {
+          "canonical": "Testicle",
+          "wiki": "Testicle",
+          "aliases": []
+        },
+        {
+          "canonical": "Diaphragm",
+          "wiki": "Diaphragm",
+          "aliases": []
         }
       ],
       "domain": [
+        "Appendix",
         "Bladder",
         "Brain",
+        "Diaphragm",
+        "Esophagus",
+        "Eye",
         "Femur",
         "Gallbladder",
         "Hair",
@@ -8457,13 +8719,17 @@
         "Liver",
         "Lungs",
         "Muscle",
+        "Ovary",
         "Pancreas",
         "Skin",
         "Skull",
         "Small intestine",
         "Spleen",
         "Stomach",
-        "Thyroid"
+        "Testicle",
+        "Thyroid",
+        "Tongue",
+        "Uterus"
       ]
     },
     {
@@ -9069,7 +9335,7 @@
       "answers": [
         {
           "canonical": "Mercury",
-          "wiki": "Mercury",
+          "wiki": "Mercury (planet)",
           "aliases": []
         },
         {

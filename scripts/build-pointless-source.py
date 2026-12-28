@@ -345,6 +345,10 @@ CAPITALS = [
     ("Montevideo", "Uruguay"), ("Tashkent", "Uzbekistan"), ("Port Vila", "Vanuatu"),
     ("Vatican City", "Vatican City"), ("Caracas", "Venezuela"), ("Hanoi", "Vietnam"), ("Sanaa", "Yemen"),
     ("Lusaka", "Zambia"), ("Harare", "Zimbabwe"),
+    ("Cape Town", "Cape Town"), ("Bloemfontein", "Bloemfontein"), ("La Paz", "La Paz"),
+    ("Colombo", "Colombo"), ("The Hague", "The Hague"), ("Putrajaya", "Putrajaya"),
+    ("Cotonou", "Cotonou"), ("Lobamba", "Lobamba"), ("Dar es Salaam", "Dar es Salaam"),
+    ("Abidjan", "Abidjan"),
 ]
 
 HP_BOOKS = [
@@ -378,6 +382,20 @@ HP_CHARS = [
     ("Dobby", ["Dobby"], "Dobby (Harry Potter)"),
     ("Hedwig", ["Hedwig"], "Hedwig (Harry Potter)"),
     ("Dolores Umbridge", ["Umbridge"], "Dolores Umbridge"),
+    ("Cedric Diggory", ["Cedric"], "Cedric Diggory"),
+    ("Cho Chang", ["Cho"], "Cho Chang"),
+    ("Molly Weasley", ["Molly"], "Molly Weasley"),
+    ("Arthur Weasley", ["Arthur"], "Arthur Weasley"),
+    ("Lucius Malfoy", ["Lucius"], "Lucius Malfoy"),
+    ("Peter Pettigrew", ["Wormtail", "Pettigrew"], "Peter Pettigrew"),
+    ("Alastor Moody", ["Mad-Eye Moody", "Moody"], "Alastor Moody"),
+    ("Nymphadora Tonks", ["Tonks"], "Nymphadora Tonks"),
+    ("Fleur Delacour", ["Fleur"], "Fleur Delacour"),
+    ("Viktor Krum", ["Krum"], "Viktor Krum"),
+    ("Horace Slughorn", ["Slughorn"], "Horace Slughorn"),
+    ("Sybill Trelawney", ["Trelawney"], "Sybill Trelawney"),
+    ("Argus Filch", ["Filch"], "Argus Filch"),
+    ("Nearly Headless Nick", ["Nick"], "Nearly Headless Nick"),
 ]
 
 OLYMPIC = [
@@ -390,7 +408,7 @@ OLYMPIC = [
     ("Rio de Janeiro", "Rio de Janeiro"), ("Chamonix", "Chamonix"), ("St. Moritz", "St. Moritz"),
     ("Lake Placid", "Lake Placid, New York"), ("Garmisch-Partenkirchen", "Garmisch-Partenkirchen"),
     ("Oslo", "Oslo"), ("Cortina d'Ampezzo", "Cortina d'Ampezzo"), ("Squaw Valley", "Olympic Valley, California"),
-    ("Innsbruck", "Innsbruck"), ("Grenoble", "Grenoble"), ("Sapporo", "Sapporo"), ("Denver", "Denver"),
+    ("Innsbruck", "Innsbruck"), ("Grenoble", "Grenoble"), ("Sapporo", "Sapporo"),
     ("Sarajevo", "Sarajevo"), ("Calgary", "Calgary"), ("Albertville", "Albertville"),
     ("Lillehammer", "Lillehammer"), ("Nagano", "Nagano (city)"), ("Salt Lake City", "Salt Lake City"),
     ("Turin", "Turin"), ("Vancouver", "Vancouver"), ("Sochi", "Sochi"), ("Pyeongchang", "Pyeongchang County"),
@@ -415,6 +433,7 @@ INSTRUMENTS = [
     "Organ", "Harpsichord", "Recorder", "Piccolo", "Timpani", "Tambourine", "Triangle", "Cymbals",
     "Gong", "Sitar", "Tabla", "Didgeridoo", "Lute", "Lyre", "Bugle", "Cornet", "Euphonium",
     "Glockenspiel", "Vibraphone", "Castanets", "Bongo drums", "Conga", "Kazoo", "Melodica",
+    "Ocarina", "Baglama", "Dulcimer", "Theremin", "Kalimba", "Hang", "Steelpan", "Bodhran",
 ]
 
 OCEANS = [
@@ -436,6 +455,7 @@ LAKES = [
 ORGANS = [
     "Heart", "Brain", "Liver", "Lung", "Kidney", "Stomach", "Spleen", "Pancreas",
     "Gallbladder", "Bladder", "Small intestine", "Large intestine", "Skin", "Thyroid",
+    "Eye", "Tongue", "Esophagus", "Appendix", "Uterus", "Ovary", "Testicle", "Diaphragm",
 ]
 
 CHESS = ["King", "Queen", "Rook", "Bishop", "Knight", "Pawn"]
@@ -619,6 +639,7 @@ def category(cid, prompt, answers, domain):
 def main():
     oscars = json.loads((ROOT / "pointless-oscars.json").read_text())
     pms = json.loads((ROOT / "pointless-pms.json").read_text())
+    pms = [name for name in pms if name != "John Russell, 1st Earl Russell"]
     pm_answers = []
     for name in pms:
         aliases = []
@@ -642,7 +663,10 @@ def main():
             aliases = ["Lloyd George"]
         elif name == "Alec Douglas-Home":
             aliases = ["Alec Douglas Home", "Douglas-Home"]
-        pm_answers.append(ans(name, name, aliases))
+        wiki = "John Russell, 1st Earl Russell" if name == "Lord John Russell" else name
+        if name == "Lord John Russell":
+            aliases = ["John Russell", "Earl Russell", "John Russell, 1st Earl Russell"]
+        pm_answers.append(ans(name, wiki, aliases))
 
     oscar_answers = []
     for film in oscars:
@@ -660,26 +684,26 @@ def main():
         category("france-borders", "Name a country that shares a land border with metropolitan France — lowest score wins!", names(FRANCE_BORDERS), ALL_COUNTRIES),
         category("us-states", "Name a US state — lowest score wins!", names(US_STATES), US_STATES + ["Washington DC", "Puerto Rico", "Guam"]),
         category("us-states-m", "Name a US state starting with M — lowest score wins!", names([s for s in US_STATES if s.startswith("M")]), US_STATES),
-        category("chemical-elements", "Name a chemical element on the periodic table — lowest score wins!", names(ELEMENTS), ELEMENTS),
+        category("chemical-elements", "Name a chemical element on the periodic table — lowest score wins!", [ans(element, "Mercury (element)" if element == "Mercury" else element, ELEMENT_ALIASES.get(element)) for element in ELEMENTS], ELEMENTS),
         category("noble-gases", "Name a noble gas — lowest score wins!", names(NOBLE), ELEMENTS),
         category("alkali-metals", "Name an alkali metal — lowest score wins!", names(ALKALI), ELEMENTS),
-        category("planets", "Name a planet in the Solar System — lowest score wins!", names(PLANETS), PLANETS + ["Pluto", "Ceres", "Eris", "Haumea", "Makemake", "Sun"]),
+        category("planets", "Name a planet in the Solar System — lowest score wins!", [ans(planet, "Mercury (planet)" if planet == "Mercury" else planet) for planet in PLANETS], PLANETS + ["Pluto", "Ceres", "Eris", "Haumea", "Makemake", "Sun"]),
         category("major-moons", "Name a major moon in the Solar System — lowest score wins!", names(MOONS), [m[0] for m in MOONS] + PLANETS + ["Pluto", "Titan"]),
         category("central-line", "Name a London Underground station on the Central line — lowest score wins!", names(CENTRAL), [s[0] for s in CENTRAL + PICCADILLY + VICTORIA] + TUBE_DECOYS),
         category("piccadilly-line", "Name a London Underground station on the Piccadilly line — lowest score wins!", names(PICCADILLY), [s[0] for s in CENTRAL + PICCADILLY + VICTORIA] + TUBE_DECOYS),
         category("victoria-line", "Name a London Underground station on the Victoria line — lowest score wins!", names(VICTORIA), [s[0] for s in CENTRAL + PICCADILLY + VICTORIA] + TUBE_DECOYS),
         category("premier-league", "Name a club in the 2026–27 Premier League — lowest score wins!", names(PREMIER), [p[0] for p in PREMIER] + PREMIER_DECOYS),
-        category("world-capitals", "Name a world capital city — lowest score wins!", [ans(c[0], CAPITAL_WIKI.get(c[0], c[0]), ["Brasilia"] if c[0] == "Brasilia" else ["Kiev"] if c[0] == "Kyiv" else ["Washington", "Washington DC"] if c[0] == "Washington, D.C." else None) for c in CAPITALS], [c[0] for c in CAPITALS] + ["New York", "Sydney", "Istanbul", "Mumbai", "Los Angeles", "Rio de Janeiro", "Cape Town", "Lagos"]),
+        category("world-capitals", "Name a world capital city — lowest score wins!", [ans(c[0], CAPITAL_WIKI.get(c[0], c[0]), ["Brasilia"] if c[0] == "Brasilia" else ["Kiev"] if c[0] == "Kyiv" else ["Washington", "Washington DC"] if c[0] == "Washington, D.C." else None) for c in CAPITALS], [c[0] for c in CAPITALS] + ["New York", "Sydney", "Istanbul", "Mumbai", "Los Angeles", "Rio de Janeiro", "Lagos"]),
         category("oscar-best-picture", "Name an Oscar Best Picture winner — lowest score wins!", oscar_answers, [f["answer"] for f in oscars] + ["La La Land", "Saving Private Ryan", "Brokeback Mountain", "Pulp Fiction", "The Shawshank Redemption", "Goodfellas", "Avatar", "Barbie", "Wicked"]),
         category("harry-potter-books", "Name a Harry Potter book — lowest score wins!", names(HP_BOOKS), [b[0] for b in HP_BOOKS] + ["Fantastic Beasts", "The Cursed Child", "Quidditch Through the Ages", "The Hobbit"]),
         category("harry-potter-characters", "Name a Harry Potter character — lowest score wins!", names(HP_CHARS), [c[0] for c in HP_CHARS] + ["Gandalf", "Katniss", "Percy Jackson", "Sherlock Holmes"]),
-        category("olympic-hosts", "Name an Olympic host city — lowest score wins!", names(OLYMPIC), [c[0] for c in OLYMPIC] + ["Manchester", "Birmingham", "Cape Town", "Istanbul", "Madrid", "Chicago", "Doha"]),
-        category("uk-prime-ministers", "Name a Prime Minister of the United Kingdom — lowest score wins!", pm_answers, pms + ["Nicola Sturgeon", "Sadiq Khan", "Joe Biden", "Emmanuel Macron"]),
+        category("olympic-hosts", "Name an Olympic host city — lowest score wins!", names(OLYMPIC), [c[0] for c in OLYMPIC] + ["Denver", "Manchester", "Birmingham", "Cape Town", "Istanbul", "Madrid", "Chicago", "Doha"]),
+        category("uk-prime-ministers", "Name a Prime Minister of the United Kingdom — lowest score wins!", pm_answers, [answer["canonical"] for answer in pm_answers] + ["John Russell", "Earl Russell", "Nicola Sturgeon", "Sadiq Khan", "Joe Biden", "Emmanuel Macron"]),
         category("shakespeare-plays", "Name a Shakespeare play — lowest score wins!", [ans(play, PLAY_WIKI.get(play, play)) for play in SHAKESPEARE], SHAKESPEARE + ["Waiting for Godot", "Death of a Salesman", "The Crucible", "Les Miserables"]),
         category("musical-instruments", "Name a musical instrument — lowest score wins!", names(INSTRUMENTS), INSTRUMENTS + ["Microphone", "Speaker", "Amp", "Laptop"]),
         category("oceans", "Name an ocean — lowest score wins!", names(OCEANS), [o[0] for o in OCEANS] + ["Mediterranean Sea", "Caribbean Sea", "Red Sea", "Black Sea", "North Sea"]),
         category("great-lakes", "Name one of the Great Lakes — lowest score wins!", names(LAKES), [l[0] for l in LAKES] + ["Lake Baikal", "Lake Victoria", "Loch Ness", "Caspian Sea"]),
-        category("human-organs", "Name a human organ — lowest score wins!", [ans("Lungs" if organ == "Lung" else organ, "Lung" if organ == "Lung" else organ, ["Lung"] if organ == "Lung" else None) for organ in ORGANS], ["Heart", "Brain", "Liver", "Lungs", "Kidney", "Stomach", "Spleen", "Pancreas", "Gallbladder", "Bladder", "Small intestine", "Large intestine", "Skin", "Thyroid", "Femur", "Skull", "Muscle", "Hair"]),
+        category("human-organs", "Name a human organ — lowest score wins!", [ans("Lungs" if organ == "Lung" else organ, "Lung" if organ == "Lung" else ("Esophagus" if organ == "Esophagus" else organ), ["Lung"] if organ == "Lung" else (["Oesophagus"] if organ == "Esophagus" else None)) for organ in ORGANS], ["Heart", "Brain", "Liver", "Lungs", "Kidney", "Stomach", "Spleen", "Pancreas", "Gallbladder", "Bladder", "Small intestine", "Large intestine", "Skin", "Thyroid", "Eye", "Tongue", "Esophagus", "Appendix", "Uterus", "Ovary", "Testicle", "Diaphragm", "Femur", "Skull", "Muscle", "Hair"]),
         category("chess-pieces", "Name a chess piece — lowest score wins!", [ans(piece, CHESS_WIKI[piece]) for piece in CHESS], CHESS + ["Joker", "Checker", "Dice"]),
         category("un-languages", "Name an official language of the United Nations — lowest score wins!", names(UN_LANGS), [l[0] for l in UN_LANGS] + ["German", "Japanese", "Hindi", "Portuguese", "Italian"]),
         category("eight-thousanders", "Name a mountain over 8,000 metres — lowest score wins!", names(EIGHT_K), [m[0] for m in EIGHT_K] + ["Mont Blanc", "Kilimanjaro", "Denali", "Fuji", "Matterhorn"]),
@@ -694,7 +718,7 @@ def main():
             ("Wales", ["Wales"], "Wales"),
             ("Northern Ireland", ["Northern Ireland", "Ulster"], "Northern Ireland"),
         ]), ["England", "Scotland", "Wales", "Northern Ireland", "Ireland", "Cornwall", "Isle of Man", "Jersey"]),
-        category("solar-system-bodies", "Name a planet or the Sun or the Moon — lowest score wins!", names(PLANETS + [("Sun", ["The Sun"], "Sun"), ("Moon", ["The Moon", "Luna"], "Moon")]), PLANETS + ["Sun", "Moon", "Pluto"]),
+        category("solar-system-bodies", "Name a planet or the Sun or the Moon — lowest score wins!", [ans(planet, "Mercury (planet)" if planet == "Mercury" else planet) for planet in PLANETS] + names([("Sun", ["The Sun"], "Sun"), ("Moon", ["The Moon", "Luna"], "Moon")]), PLANETS + ["Sun", "Moon", "Pluto"]),
     ]
     # Fix Brasilia wiki title
     for cat in cats:

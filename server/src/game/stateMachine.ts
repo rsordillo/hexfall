@@ -1870,7 +1870,8 @@ export class GameRoom {
       game.ticTacToe?.turnEndsAt ?? game.connectFour?.turnEndsAt ??
       game.splitOrSteal?.endsAt ?? game.rps?.endsAt ??
       (game.cardHigherLower?.phase === 'answer' ? game.cardHigherLower.flipEndsAt : null) ??
-      game.hotPotato?.explodeAt ?? game.speedTap?.endsAt ?? Infinity);
+      game.hotPotato?.explodeAt ?? game.speedTap?.endsAt ??
+      (game.kind === 'pointless' ? game.playStartsAt + game.durationMs : Infinity));
     if (game.kind === 'hot_potato' && game.hotPotato && now >= game.hotPotato.explodeAt) {
       this.explodeHotPotato(game, now);
       this.maybeAdvance(now);
@@ -2452,6 +2453,10 @@ export class GameRoom {
       }
       if (game.kind === 'card_higher_lower' && game.cardHigherLower && game.cardHigherLower.phase !== 'done') {
         if (this.tickCardHigherLower(game, now)) changed = true;
+      }
+      if (game.kind === 'pointless' && now >= game.playStartsAt + game.durationMs && !game.playerIds.every((id) => game.submitted[id])) {
+        this.finalizeMissingScores(game, now);
+        changed = true;
       }
       if (game.kind === 'rps' && game.rps) {
         const state = game.rps;
@@ -5761,10 +5766,10 @@ export class GameRoom {
       if (match.kind === 'exact') chosen = match.canonical;
       else if (match.kind === 'suggest') chosen = match.suggestion;
     }
-    const scored = scorePointlessAnswer(typed, category, accepted || (autoAccept ? chosen : null));
-    const record = scored.valid
-      ? scored
-      : scorePointlessAnswer(chosen, category, chosen);
+    const scored = accepted || autoAccept
+      ? scorePointlessAnswer(typed, category, accepted || chosen)
+      : scorePointlessAnswer(typed, category, null);
+    const record = scored;
     game.pointless.answers[player.id] = {
       typed: typed.trim(),
       display: record.display || typed.trim() || '—',
@@ -5788,15 +5793,21 @@ export class GameRoom {
       game.pointless.drafts[player.id] = payload.pointlessDraft.slice(0, 80);
       return;
     }
-    const typed = (payload.pointlessAnswer ?? game.pointless.drafts[player.id] ?? '').trim();
+    if (payload.pointlessAnswer != null && typeof payload.pointlessAnswer !== 'string') {
+      throw new Error('Type an answer');
+    }
+    if (payload.pointlessAccept != null && typeof payload.pointlessAccept !== 'string') {
+      throw new Error('Type an answer');
+    }
+    const typed = (payload.pointlessAnswer ?? game.pointless.drafts[player.id] ?? '').trim().slice(0, 80);
     if (!typed) throw new Error('Type an answer');
-    const accept = payload.pointlessAccept?.trim() || null;
+    const accept = payload.pointlessAccept?.trim().slice(0, 80) || null;
     this.lockPointlessAnswer(game, player, typed, accept, now, Boolean(player.isBot) && !accept);
   }
 
   private startPointlessReveal(game: MiniGameSession, now: number): void {
     if (!game.pointless || game.pointless.revealUntil) return;
-    const revealMs = this.scaledMs(pointlessRevealMs(game.playerIds.length));
+    const revealMs = pointlessRevealMs(game.playerIds.length);
     game.pointless.revealStartedAt = now;
     game.pointless.revealUntil = now + revealMs;
     if (this.phaseEndsAt !== null) this.phaseEndsAt = Math.max(this.phaseEndsAt, game.pointless.revealUntil);
@@ -5888,7 +5899,7 @@ export class GameRoom {
   }
 
   private finalizeMissingScore(game: MiniGameSession, id: string, now: number): void {
-    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id] || game.hexTap?.tapped[id]?.length || (game.quickDraw && ((game.quickDraw.taps[id] ?? 0) !== 0 || (game.quickDraw.penalties[id] ?? 0) > 0));
+    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id] || game.hexTap?.tapped[id]?.length || (game.quickDraw && ((game.quickDraw.taps[id] ?? 0) !== 0 || (game.quickDraw.penalties[id] ?? 0) > 0)) || Boolean(game.pointless?.drafts[id]?.trim());
     if (!attempted) (game.noShows ??= []).push(id);
     if (game.kind === 'trivia') {
       game.results[id] = (game.triviaCorrect[id] ?? 0) * 1_000_000 - (game.triviaElapsed[id] ?? TRIVIA_MS);
@@ -5914,6 +5925,7 @@ export class GameRoom {
       const draft = game.pointless?.drafts[id] ?? '';
       if (player && draft.trim()) {
         this.lockPointlessAnswer(game, player, draft, null, now, true);
+        game.noShows = game.noShows?.filter((entry) => entry !== id);
         return;
       }
       if (player && game.pointless) {

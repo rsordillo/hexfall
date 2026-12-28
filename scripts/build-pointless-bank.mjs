@@ -46,8 +46,9 @@ async function fetchViews(article, start, end, cache) {
       return 0;
     }
     if (response.status === 429 || response.status >= 500) {
-      const retryAfter = Number(response.headers.get('retry-after'));
-      await sleep(Number.isFinite(retryAfter) ? retryAfter * 1000 : delay);
+      const retryHeader = response.headers.get('retry-after');
+      const retryAfter = retryHeader == null || retryHeader === '' ? NaN : Number(retryHeader);
+      await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : delay);
       delay = Math.min(delay * 2, 12_000);
       continue;
     }
@@ -91,8 +92,9 @@ async function main() {
     throw new Error('Missing scripts/pointless-source.json — run python3 scripts/build-pointless-source.py first');
   }
   const source = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
-  const cache = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
   const { start, end } = pageviewWindow();
+  const cached = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
+  const cache = cached.start === start && cached.end === end && cached.views ? cached.views : {};
   const articles = [...new Set(source.categories.flatMap((category) => category.answers.map((answer) => answer.wiki)))];
   console.log(`Fetching ${articles.length} Wikipedia articles for ${start}–${end}`);
   let done = 0;
@@ -100,12 +102,12 @@ async function main() {
     await fetchViews(article, start, end, cache);
     done += 1;
     if (done % 25 === 0 || done === articles.length) {
-      fs.writeFileSync(CACHE, JSON.stringify(cache));
+      fs.writeFileSync(CACHE, JSON.stringify({ start, end, views: cache }));
       console.log(`  ${done}/${articles.length}`);
     }
     await sleep(120);
   });
-  fs.writeFileSync(CACHE, JSON.stringify(cache));
+  fs.writeFileSync(CACHE, JSON.stringify({ start, end, views: cache }));
 
   const categories = source.categories.map((category) => {
     const views = category.answers.map((answer) => cache[answer.wiki] ?? 0);
