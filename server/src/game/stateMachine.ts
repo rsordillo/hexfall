@@ -115,6 +115,7 @@ import {
   duelMiniGameKinds,
   effectiveMiniGameWeights,
   incrementMiniGamePlayCounts,
+  miniGameWeightsFor,
   pickRotatingKind,
   rememberMiniGameKind,
   soloMiniGameKinds,

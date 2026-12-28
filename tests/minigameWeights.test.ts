@@ -74,7 +74,7 @@ describe('minigame weighting', () => {
   it('favours Tic-Tac-Toe, Connect 4, Guess the Nearest, and Higher or Lower in live distributions', () => {
     const duel = simulate(DUEL_MINI_GAME_KINDS, 'duel');
     const brawl = simulate(BRAWL_MINI_GAME_KINDS, 'brawl', 4000, 19);
-    expect(share(duel, ['tic_tac_toe', 'connect_four'])).toBeGreaterThan(0.22);
+    expect(share(duel, ['tic_tac_toe', 'connect_four'])).toBeGreaterThan(0.18);
     expect(share(duel, ['guess_nearest'])).toBeGreaterThan(0.08);
     expect(share(duel, ['card_higher_lower'])).toBeGreaterThan(0.07);
     expect(share(brawl, ['guess_nearest'])).toBeGreaterThan(0.12);

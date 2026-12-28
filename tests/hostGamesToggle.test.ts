@@ -62,6 +62,23 @@ describe('host mini-game toggles', () => {
     expect(room.liveMiniGamePools().duel).toEqual(duelMiniGameKinds(false));
     expect(room.liveMiniGamePools().brawl).toEqual(brawlMiniGameKinds(false));
     expect(room.liveMiniGamePools().solo).toEqual(soloMiniGameKinds(false));
+    expect(room.liveMiniGamePools().duel).toEqual(expect.arrayContaining(['hex_snipe', 'wordle', 'pointless']));
+    expect(room.liveMiniGamePools().brawl).toEqual(expect.arrayContaining(['cut_the_wire', 'wordle', 'pointless']));
+    expect(HOST_MINI_GAME_KINDS).toEqual(expect.arrayContaining(['cut_the_wire', 'hex_snipe', 'wordle', 'pointless']));
+  });
+
+  it('lets the host turn the new mini-games off and keeps them out of rotation', () => {
+    const room = lobbyRoom();
+    room.toggleMiniGame('cut_the_wire', false);
+    room.toggleMiniGame('hex_snipe', false);
+    room.toggleMiniGame('wordle', false);
+    room.toggleMiniGame('pointless', false);
+    expect(room.liveMiniGamePools().brawl).not.toContain('cut_the_wire');
+    expect(room.liveMiniGamePools().duel).not.toContain('hex_snipe');
+    expect(room.liveMiniGamePools().duel).not.toContain('wordle');
+    expect(room.liveMiniGamePools().brawl).not.toContain('wordle');
+    expect(room.liveMiniGamePools().duel).not.toContain('pointless');
+    expect(room.liveMiniGamePools().brawl).not.toContain('pointless');
   });
 
   it('excludes a toggled-off game from Solo, Duel, and Brawl pools', () => {

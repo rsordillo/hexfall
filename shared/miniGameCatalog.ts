@@ -107,13 +107,13 @@ export const MINI_GAME_CATALOG: Record<MiniGameKind, MiniGameCatalogEntry> = {
   cut_the_wire: {
     kind: 'cut_the_wire',
     title: 'Cut the Wire',
-    description: 'Take turns cutting wires. The live wire blows the bomb.',
+    description: 'Cut wires. The live wire blows the bomb.',
     modes: ['Brawl'],
   },
   hex_snipe: {
     kind: 'hex_snipe',
     title: 'Hex Snipe',
-    description: 'Hide two tokens, then fire three shots. Most hits wins.',
+    description: 'Hide tokens, fire shots, most hits wins.',
     modes: ['Duel'],
   },
   wordle: {
