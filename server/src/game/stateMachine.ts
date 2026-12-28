@@ -5728,8 +5728,9 @@ function rewriteMassBrawlCopy(text: string | null): string | null {
   if (text.startsWith('A Round-up box appeared on hex ')) {
     return `A Mass Brawl box appeared on hex ${text.slice('A Round-up box appeared on hex '.length)}`;
   }
-  if (text.startsWith('Round-up! ')) {
-    return `Mass Brawl! ${text.slice('Round-up! '.length)}`;
+  const trigger = text.match(/^Round-up! (.+) stayed out\. Everyone else was pulled to the centre for a (Centre Brawl|centre Duel|the centre)\.$/);
+  if (trigger) {
+    return `Mass Brawl! ${trigger[1]} stayed out. Everyone else was pulled to the centre for a ${trigger[2]}.`;
   }
   if (text === 'The Round-up box vanished when its hex fell.') {
     return 'The Mass Brawl box vanished when its hex fell.';

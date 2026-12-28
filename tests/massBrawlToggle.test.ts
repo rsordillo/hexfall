@@ -75,7 +75,10 @@ describe('Mass Brawl lobby toggle', () => {
       { id: 'e2', kind: 'mystery', text: 'Round-up! Round Up stayed out. Everyone else was pulled to the centre for a centre Duel.' },
       { id: 'e3', kind: 'info', text: 'The Round-up box vanished when its hex fell.' },
     ];
-    snap.lastSummary = [{ id: 'e4', kind: 'elim', text: 'Round-up has been eliminated.' }];
+    snap.lastSummary = [
+      { id: 'e4', kind: 'elim', text: 'Round-up has been eliminated.' },
+      { id: 'e5', kind: 'elim', text: 'Round-up! has been eliminated.' },
+    ];
     const restored = GameRoom.fromSnapshot(snap, 1);
     expect(restored.roundUpBanner).toBe('Mass Brawl! Round Up stayed out. Everyone else was pulled to the centre for a Centre Brawl.');
     expect(restored.damageFeed.map((event) => event.text)).toEqual([
@@ -83,7 +86,10 @@ describe('Mass Brawl lobby toggle', () => {
       'Mass Brawl! Round Up stayed out. Everyone else was pulled to the centre for a centre Duel.',
       'The Mass Brawl box vanished when its hex fell.',
     ]);
-    expect(restored.lastSummary[0]?.text).toBe('Round-up has been eliminated.');
+    expect(restored.lastSummary.map((event) => event.text)).toEqual([
+      'Round-up has been eliminated.',
+      'Round-up! has been eliminated.',
+    ]);
   });
 
   it('skips Mass Brawl when the host turns it off and still finishes the match', () => {
