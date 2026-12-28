@@ -50,6 +50,7 @@ import AwayBadge from '../components/AwayBadge';
 import WinnerCelebration from '../components/WinnerCelebration';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
+import LifeLossOverlay, { useLifeLossOverlay } from './LifeLossOverlay';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -263,6 +264,13 @@ export default function PlayerApp() {
   const me = useMemo(() => pub?.players.find((p) => p.id === priv?.playerId), [pub, priv]);
   const connectionIssue = !connected || isJoinFirstError(error);
   const moving = Boolean(priv?.prompt.type === 'move' && me && me.q !== null && me.r !== null);
+  const { event: lifeLoss, dismiss: dismissLifeLoss } = useLifeLossOverlay({
+    lives: me?.lives,
+    phase: pub?.phase,
+    playerId: priv?.playerId,
+    roomCode: pub?.roomCode ?? code,
+    muted,
+  });
 
   useEffect(() => {
     if (!priv || !me) return;
@@ -276,7 +284,10 @@ export default function PlayerApp() {
     if (priv.resources.food > prevResources.current.food) pushFloat('+1 Food', 'food');
     if (priv.resources.iron > prevResources.current.iron) pushFloat('+1 Iron', 'iron');
     if (prevLives.current != null && me.lives > prevLives.current) pushFloat('+1 ♥', 'life-up');
-    if (prevLives.current != null && me.lives < prevLives.current) pushFloat('-1 ♥', 'life-down');
+    if (prevLives.current != null && me.lives < prevLives.current) {
+      const lost = prevLives.current - me.lives;
+      pushFloat(lost === 1 ? '-1 ♥' : `-${lost} ♥`, 'life-down');
+    }
     if (prevShields.current != null && me.shields < prevShields.current) pushFloat('Shield blocked!', 'shield');
     prevResources.current = { ...priv.resources };
     prevLives.current = me.lives;
@@ -875,6 +886,8 @@ export default function PlayerApp() {
           </div>
         </div>
       )}
+
+      {lifeLoss && <LifeLossOverlay event={lifeLoss} onDismiss={dismissLifeLoss} />}
     </main>
   );
 }
