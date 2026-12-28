@@ -205,15 +205,15 @@ class ScoreEngine {
       const t = Math.min(1, (Date.now() - started) / duration);
       const liveTarget = this.fadeTarget;
       const outScale = this.fadeStartTarget > 0 ? liveTarget / this.fadeStartTarget : liveTarget > 0 ? 1 : 0;
-      incoming.audio.volume = liveTarget * t;
+      incoming.audio.volume = clampVolume(liveTarget * t);
       outgoing.forEach((deck, index) => {
-        deck.audio.volume = (startOut[index] ?? 0) * outScale * (1 - t);
+        deck.audio.volume = clampVolume((startOut[index] ?? 0) * outScale * (1 - t));
       });
       if (t < 1) {
         this.fadeTimer = window.setTimeout(step, 40);
         return;
       }
-      incoming.audio.volume = this.fadeTarget;
+      incoming.audio.volume = clampVolume(this.fadeTarget);
       for (const deck of outgoing) this.haltDeck(deck);
       this.fadingDecks = this.fadingDecks.filter((deck) => !outgoing.includes(deck));
       this.fadeTimer = null;
