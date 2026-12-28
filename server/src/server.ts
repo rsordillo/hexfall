@@ -457,6 +457,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('host:setIncludeTrivia', (payload) => withHost(payload, (room) => room.setIncludeTrivia(payload.includeTrivia)));
     socket.on('host:setIncludeMassBrawl', (payload) => withHost(payload, (room) => room.setIncludeMassBrawl(payload.includeMassBrawl)));
     socket.on('host:setIncludeMurderer', (payload) => withHost(payload, (room) => room.setIncludeMurderer(payload.includeMurderer)));
+    socket.on('host:toggleMiniGame', (payload) => withHost(payload, (room) => room.toggleMiniGame(payload.kind, payload.enabled)));
+    socket.on('host:enableAllMiniGames', (payload) => withHost(payload, (room) => room.enableAllMiniGames()));
     socket.on('host:kick', (payload) => {
       const room = getRoom(payload.roomCode);
       const meta = socketMeta.get(socket.id);

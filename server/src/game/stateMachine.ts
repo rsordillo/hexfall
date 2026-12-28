@@ -116,7 +116,16 @@ import {
   miniGameWeightsFor,
   pickRotatingKind,
   rememberMiniGameKind,
+  soloMiniGameKinds,
+  unfilteredBrawlMiniGameKinds,
+  unfilteredDuelMiniGameKinds,
 } from './miniGameRotation.ts';
+import {
+  canDisableMiniGame,
+  isMiniGameKind,
+  LAST_POOL_GAME_HINT,
+  sanitizeDisabledMiniGames,
+} from '../../../shared/miniGameCatalog.ts';
 import {
   CARD_HL_DURATION_MS,
   CARD_HL_FLIP_MS,
@@ -508,6 +517,7 @@ export interface RoomSnapshot {
   includeTrivia?: boolean;
   includeMassBrawl?: boolean;
   includeMurderer?: boolean;
+  disabledMiniGames?: MiniGameKind[];
   roundUpClashThisRound?: boolean;
   matchId?: string | null;
 }
@@ -696,6 +706,7 @@ export class GameRoom {
   includeTrivia = false;
   includeMassBrawl = true;
   includeMurderer = true;
+  disabledMiniGames: MiniGameKind[] = [];
   roundUpClashThisRound = false;
   matchId: string | null = null;
   joinUrl = '';
@@ -770,6 +781,7 @@ export class GameRoom {
     room.includeTrivia = Boolean(snap.includeTrivia);
     room.includeMassBrawl = snap.includeMassBrawl !== false;
     room.includeMurderer = snap.includeMurderer !== false;
+    room.disabledMiniGames = sanitizeDisabledMiniGames(snap.disabledMiniGames);
     room.roundUpClashThisRound = Boolean(snap.roundUpClashThisRound);
     room.matchId = snap.matchId ?? null;
     room.murdererId = snap.murdererId;
@@ -934,6 +946,7 @@ export class GameRoom {
       includeTrivia: this.includeTrivia,
       includeMassBrawl: this.includeMassBrawl,
       includeMurderer: this.includeMurderer,
+      disabledMiniGames: [...this.disabledMiniGames],
       roundUpClashThisRound: this.roundUpClashThisRound,
       matchId: this.matchId,
     };
@@ -1083,6 +1096,44 @@ export class GameRoom {
     if (this.phase !== 'LOBBY') throw new Error('Trivia can only be changed in the lobby');
     if (typeof includeTrivia !== 'boolean') throw new Error('Trivia must be on or off');
     this.includeTrivia = includeTrivia;
+    if (includeTrivia) this.disabledMiniGames = this.disabledMiniGames.filter((kind) => kind !== 'trivia');
+  }
+
+  toggleMiniGame(kind: unknown, enabled: boolean): void {
+    if (this.phase !== 'LOBBY') throw new Error('Mini-games can only be changed in the lobby');
+    if (!isMiniGameKind(kind)) throw new Error('Unknown mini-game');
+    if (typeof enabled !== 'boolean') throw new Error('Mini-game must be on or off');
+    if (kind === 'trivia') {
+      if (!enabled && this.includeTrivia && !canDisableMiniGame(
+        'trivia',
+        this.disabledMiniGames,
+        unfilteredDuelMiniGameKinds(true),
+        unfilteredBrawlMiniGameKinds(true),
+      )) {
+        throw new Error(LAST_POOL_GAME_HINT);
+      }
+      this.setIncludeTrivia(enabled);
+      return;
+    }
+    if (!enabled && !canDisableMiniGame(
+      kind,
+      this.disabledMiniGames,
+      unfilteredDuelMiniGameKinds(this.includeTrivia),
+      unfilteredBrawlMiniGameKinds(this.includeTrivia),
+    )) {
+      throw new Error(LAST_POOL_GAME_HINT);
+    }
+    if (enabled) {
+      this.disabledMiniGames = this.disabledMiniGames.filter((item) => item !== kind);
+      return;
+    }
+    if (!this.disabledMiniGames.includes(kind)) this.disabledMiniGames = [...this.disabledMiniGames, kind];
+  }
+
+  enableAllMiniGames(): void {
+    if (this.phase !== 'LOBBY') throw new Error('Mini-games can only be changed in the lobby');
+    this.disabledMiniGames = [];
+    this.includeTrivia = true;
   }
 
   setIncludeMassBrawl(includeMassBrawl: boolean): void {
@@ -1098,11 +1149,19 @@ export class GameRoom {
   }
 
   private duelPool(): MiniGameKind[] {
-    return duelMiniGameKinds(this.includeTrivia);
+    return duelMiniGameKinds(this.includeTrivia, this.disabledMiniGames);
   }
 
   private brawlPool(): MiniGameKind[] {
-    return brawlMiniGameKinds(this.includeTrivia);
+    return brawlMiniGameKinds(this.includeTrivia, this.disabledMiniGames);
+  }
+
+  soloPool(): MiniGameKind[] {
+    return soloMiniGameKinds(this.includeTrivia, this.disabledMiniGames);
+  }
+
+  liveMiniGamePools(): { solo: MiniGameKind[]; duel: MiniGameKind[]; brawl: MiniGameKind[] } {
+    return { solo: this.soloPool(), duel: this.duelPool(), brawl: this.brawlPool() };
   }
 
   completeOnboarding(playerId: string, now = Date.now()): void {
@@ -3272,6 +3331,7 @@ export class GameRoom {
       includeTrivia: this.includeTrivia,
       includeMassBrawl: this.includeMassBrawl,
       includeMurderer: this.includeMurderer,
+      disabledMiniGames: [...this.disabledMiniGames],
       matchId: this.matchId,
     };
   }
@@ -5376,6 +5436,10 @@ export class GameRoom {
 
   private pickBrawlKind(): MiniGameKind {
     return pickRotatingKind(this.rng, this.brawlPool(), this.recentMiniGameKinds, miniGameWeightsFor('brawl'));
+  }
+
+  private pickSoloKind(): MiniGameKind {
+    return pickRotatingKind(this.rng, this.soloPool(), this.recentMiniGameKinds, miniGameWeightsFor('solo'));
   }
 
   private scoreMinigame(

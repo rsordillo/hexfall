@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { PublicPlayer, StateSyncPayload } from '@shared/types';
+import type { MiniGameKind, PublicPlayer, StateSyncPayload } from '@shared/types';
 import { PHASE_LABELS } from '@shared/types';
 import { lobbyPlayerBadge, lobbyStartBlockReason } from '@shared/lobbyStatus';
 import { tributeFits } from '@shared/presentation';
@@ -33,6 +33,7 @@ import FighterLineup from './FighterLineup';
 import HostFightStage from './HostFightStage';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 import { stopScore } from '../lib/scoreEngine';
+import HostGamesPanel from './HostGamesPanel';
 
 type CinematicState = {
   kind: CinematicKind;
@@ -64,6 +65,7 @@ export default function HostApp() {
   const [recovery, setRecovery] = useState<'retry' | 'new' | null>(null);
   const [roomAttempt, setRoomAttempt] = useState(0);
   const [cinematic, setCinematic] = useState<CinematicState | null>(null);
+  const [gamesOpen, setGamesOpen] = useState(false);
   const sawLobby = useRef(false);
   const tributeRound = useRef<number | null>(null);
   const restoreCinematicFocus = useRef(false);
@@ -243,7 +245,7 @@ export default function HostApp() {
 
   return (
     <div
-      className={`host-shell overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}
+      className={`host-shell overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup && !gamesOpen ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}
       data-score-cue={scoreCue}
       data-score-playing={scorePlaying ? 'true' : 'false'}
     >
@@ -259,6 +261,14 @@ export default function HostApp() {
             {pub.round > 0 ? ` · ${pub.round}` : ''}
             {(pub.phase === 'LOBBY' || pub.phase === 'NEXT_ROUND_READY') ? ` · ${pub.readyCount}/${pub.readyNeeded}` : ''}
           </h2>
+          <button
+            type="button"
+            className={`btn ${gamesOpen ? 'btn-primary' : 'btn-ghost'}`}
+            aria-pressed={gamesOpen}
+            onClick={() => setGamesOpen((open) => !open)}
+          >
+            Games
+          </button>
           {pub.phase !== 'LOBBY' && (
             <TimerBar
               endsAt={pub.phaseEndsAt}
@@ -323,7 +333,15 @@ export default function HostApp() {
 
       {error && <div className="mb-4 rounded-xl px-4 py-2 text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>{error}</div>}
 
-      {pub.phase === 'LOBBY' ? (
+      {gamesOpen ? (
+        <HostGamesPanel
+          disabledMiniGames={pub.disabledMiniGames ?? []}
+          includeTrivia={Boolean(pub.includeTrivia)}
+          locked={pub.phase !== 'LOBBY'}
+          onToggle={(kind: MiniGameKind, enabled: boolean) => hostAuth && socket.emit('host:toggleMiniGame', { ...hostAuth, kind, enabled })}
+          onEnableAll={() => hostAuth && socket.emit('host:enableAllMiniGames', hostAuth)}
+        />
+      ) : pub.phase === 'LOBBY' ? (
         <div className="lobby-layout grid min-h-0 flex-1 gap-3 overflow-hidden">
           <section className="lobby-join card flex min-h-0 flex-col overflow-y-auto p-3 xl:p-4">
             <div className="lobby-qr flex justify-center rounded-2xl bg-white p-2">

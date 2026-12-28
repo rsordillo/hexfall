@@ -62,6 +62,7 @@ function publicState(overrides: Partial<PublicRoomState> = {}): PublicRoomState 
     includeTrivia: false,
     includeMassBrawl: true,
     includeMurderer: true,
+    disabledMiniGames: [],
     matchId: 'm1',
     ...overrides,
   };

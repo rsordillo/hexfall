@@ -1,3 +1,10 @@
+import {
+  ALL_MINI_GAME_KINDS as CATALOG_ALL_MINI_GAME_KINDS,
+  BRAWL_MINI_GAME_KINDS as CATALOG_BRAWL_MINI_GAME_KINDS,
+  DUEL_MINI_GAME_KINDS as CATALOG_DUEL_MINI_GAME_KINDS,
+  filterDisabledMiniGames,
+  SOLO_MINI_GAME_KINDS as CATALOG_SOLO_MINI_GAME_KINDS,
+} from '../../../shared/miniGameCatalog.ts';
 import type { MiniGameKind } from '../../../shared/types.ts';
 import type { Rng } from './rng.ts';
 
@@ -11,51 +18,16 @@ export const TAP_MINI_GAME_KINDS: MiniGameKind[] = [
   'hot_potato',
 ];
 
-export const ALL_MINI_GAME_KINDS: MiniGameKind[] = [
-  'precision',
-  'blind',
-  'reaction',
-  'memory',
-  'tic_tac_toe',
-  'split_or_steal',
-  'connect_four',
-  'rps',
-  'hex_tap',
-  'quick_draw',
-  'hot_potato',
-  'speed_tap',
-  'card_higher_lower',
-  'guess_nearest',
-];
+export const ALL_MINI_GAME_KINDS: MiniGameKind[] = [...CATALOG_ALL_MINI_GAME_KINDS];
 
-export const DUEL_MINI_GAME_KINDS: MiniGameKind[] = [...ALL_MINI_GAME_KINDS];
+export const DUEL_MINI_GAME_KINDS: MiniGameKind[] = [...CATALOG_DUEL_MINI_GAME_KINDS];
 
-export const BRAWL_MINI_GAME_KINDS: MiniGameKind[] = [
-  'hot_potato',
-  'speed_tap',
-  'card_higher_lower',
-  'hex_tap',
-  'quick_draw',
-  'blind',
-  'precision',
-  'reaction',
-  'memory',
-  'guess_nearest',
-];
+export const BRAWL_MINI_GAME_KINDS: MiniGameKind[] = [...CATALOG_BRAWL_MINI_GAME_KINDS];
 
 /** @deprecated Use BRAWL_MINI_GAME_KINDS. Kept so older imports still resolve. */
 export const FFA_MINI_GAME_KINDS: MiniGameKind[] = BRAWL_MINI_GAME_KINDS;
 
-export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [
-  'tic_tac_toe',
-  'connect_four',
-  'precision',
-  'card_higher_lower',
-  'hex_tap',
-  'quick_draw',
-  'blind',
-  'guess_nearest',
-];
+export const SOLO_MINI_GAME_KINDS: MiniGameKind[] = [...CATALOG_SOLO_MINI_GAME_KINDS];
 
 export type MiniGamePoolMode = 'solo' | 'duel' | 'brawl';
 
@@ -108,15 +80,27 @@ export function withOptionalTrivia(pool: MiniGameKind[], includeTrivia: boolean)
   return [...pool, 'trivia'];
 }
 
-export function soloMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+export function soloMiniGameKinds(includeTrivia = false, disabledMiniGames: readonly MiniGameKind[] = []): MiniGameKind[] {
+  return filterDisabledMiniGames(withOptionalTrivia(SOLO_MINI_GAME_KINDS, includeTrivia), disabledMiniGames);
+}
+
+export function duelMiniGameKinds(includeTrivia = false, disabledMiniGames: readonly MiniGameKind[] = []): MiniGameKind[] {
+  return filterDisabledMiniGames(withOptionalTrivia(DUEL_MINI_GAME_KINDS, includeTrivia), disabledMiniGames);
+}
+
+export function brawlMiniGameKinds(includeTrivia = false, disabledMiniGames: readonly MiniGameKind[] = []): MiniGameKind[] {
+  return filterDisabledMiniGames(withOptionalTrivia(BRAWL_MINI_GAME_KINDS, includeTrivia), disabledMiniGames);
+}
+
+export function unfilteredSoloMiniGameKinds(includeTrivia = false): MiniGameKind[] {
   return withOptionalTrivia(SOLO_MINI_GAME_KINDS, includeTrivia);
 }
 
-export function duelMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+export function unfilteredDuelMiniGameKinds(includeTrivia = false): MiniGameKind[] {
   return withOptionalTrivia(DUEL_MINI_GAME_KINDS, includeTrivia);
 }
 
-export function brawlMiniGameKinds(includeTrivia = false): MiniGameKind[] {
+export function unfilteredBrawlMiniGameKinds(includeTrivia = false): MiniGameKind[] {
   return withOptionalTrivia(BRAWL_MINI_GAME_KINDS, includeTrivia);
 }
 

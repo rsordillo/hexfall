@@ -43,6 +43,18 @@ export interface HostSetIncludeMurdererPayload {
   includeMurderer: boolean;
 }
 
+export interface HostToggleMiniGamePayload {
+  roomCode: string;
+  hostToken: string;
+  kind: string;
+  enabled: boolean;
+}
+
+export interface HostEnableAllMiniGamesPayload {
+  roomCode: string;
+  hostToken: string;
+}
+
 export interface PlayerJoinPayload {
   roomCode: string;
   name: string;
@@ -152,6 +164,8 @@ export interface ClientToServerEvents {
   'host:setIncludeTrivia': (payload: HostSetIncludeTriviaPayload) => void;
   'host:setIncludeMassBrawl': (payload: HostSetIncludeMassBrawlPayload) => void;
   'host:setIncludeMurderer': (payload: HostSetIncludeMurdererPayload) => void;
+  'host:toggleMiniGame': (payload: HostToggleMiniGamePayload) => void;
+  'host:enableAllMiniGames': (payload: HostEnableAllMiniGamesPayload) => void;
   'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;

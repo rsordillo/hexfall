@@ -686,6 +686,8 @@ export interface PublicRoomState {
   includeTrivia: boolean;
   includeMassBrawl: boolean;
   includeMurderer: boolean;
+  /** Mini-games the host turned off. Empty means every default game is on. */
+  disabledMiniGames: MiniGameKind[];
   matchId: string | null;
 }
 
