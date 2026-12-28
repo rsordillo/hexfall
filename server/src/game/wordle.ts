@@ -38,6 +38,7 @@ export function compareWordleProgress(
   const aBest = wordleBestProgress(a.guesses);
   const bBest = wordleBestProgress(b.guesses);
   if (aBest.progress !== bBest.progress) return bBest.progress - aBest.progress;
+  if (aBest.at === bBest.at) return 0;
   return aBest.at - bBest.at;
 }
 

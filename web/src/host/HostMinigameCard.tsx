@@ -260,7 +260,7 @@ export default function HostMinigameCard({
                 const board = game.hexSnipe!.boards![id];
                 return (
                   <div key={id}>
-                    <p className="text-meta">{player?.name} · {game.hexSnipe!.hits?.[id] ?? 0} hits</p>
+                    <p className="text-meta">{player?.name} · {board?.hits ?? 0} hits taken · {game.hexSnipe!.hits?.[id] ?? 0} scored</p>
                     <HexSnipeBoard
                       label={`${player?.name ?? 'Player'} grid`}
                       tokens={board?.tokens ?? []}

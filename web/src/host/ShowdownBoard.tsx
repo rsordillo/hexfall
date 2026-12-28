@@ -163,7 +163,7 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
               const board = game.hexSnipe!.boards![id];
               return (
                 <div key={id} className="text-center">
-                  <p className="text-heading">{player?.name} · {game.hexSnipe!.hits?.[id] ?? 0} hits</p>
+                  <p className="text-heading">{player?.name} · {board?.hits ?? 0} hits taken · {game.hexSnipe!.hits?.[id] ?? 0} scored</p>
                   <HexSnipeBoard label={`${player?.name ?? 'Player'} grid`} tokens={board?.tokens ?? []} shots={board?.shots ?? []} revealed />
                 </div>
               );

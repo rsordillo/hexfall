@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BRAWL_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { evaluateWordleGuess } from '../shared/wordle.ts';
+import { compareWordleProgress } from '../server/src/game/wordle.ts';
 import { wordleBankSize } from '../server/src/game/wordleBank.ts';
 import { makeRoom, readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 
@@ -47,6 +48,10 @@ describe('wordle', () => {
     expect(evaluateWordleGuess('ALLE', 'BALL')).toEqual(['yellow', 'yellow', 'green', 'gray']);
     expect(evaluateWordleGuess('BOOK', 'COOL')).toEqual(['gray', 'green', 'green', 'gray']);
     expect(evaluateWordleGuess('XXXX', 'TREE')).toEqual(['gray', 'gray', 'gray', 'gray']);
+    expect(compareWordleProgress(
+      { solved: false, guesses: [] },
+      { solved: false, guesses: [] },
+    )).toBe(0);
     expect(wordleBankSize()).toBeGreaterThanOrEqual(150);
     expect(wordleBankSize()).toBeLessThanOrEqual(220);
     expect(BRAWL_MINI_GAME_KINDS).toContain('wordle');
@@ -95,5 +100,14 @@ describe('wordle', () => {
     room.tick((game.wordle!.endsAt ?? 0) + 1);
     expect(game.wordle!.revealed).toBe(true);
     expect(room.toPublicState().miniGames[0]?.wordle?.secret).toBe(secret);
+  });
+
+  it('draws an idle duel timeout instead of awarding a NaN winner', () => {
+    const room = startDuel(2700);
+    const game = room.miniGames[0]!;
+    room.tick((game.wordle!.endsAt ?? 0) + 1);
+    expect(game.wordle!.revealed).toBe(true);
+    expect(game.wordle!.draw).toBe(true);
+    expect(game.wordle!.winnerId).toBeNull();
   });
 });

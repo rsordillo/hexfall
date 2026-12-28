@@ -576,6 +576,7 @@ export interface RoomSnapshot {
   usedTriviaIds: string[];
   usedEstimateIds: string[];
   usedGuessNearestIds: string[];
+  usedWordleSecrets?: string[];
   usedHigherLowerIds: string[];
   recentMiniGameKinds: MiniGameKind[];
   miniGamePlayCounts?: MiniGamePlayCounts;
@@ -761,6 +762,7 @@ export class GameRoom {
   usedTriviaIds = new Set<string>();
   usedEstimateIds = new Set<string>();
   usedGuessNearestIds = new Set<string>();
+  usedWordleSecrets = new Set<string>();
   usedHigherLowerIds = new Set<string>();
   recentMiniGameKinds: MiniGameKind[] = [];
   miniGamePlayCounts: MiniGamePlayCounts = {};
@@ -835,6 +837,7 @@ export class GameRoom {
     }));
     room.usedEstimateIds = new Set(snap.usedEstimateIds ?? []);
     room.usedGuessNearestIds = new Set(snap.usedGuessNearestIds ?? []);
+    room.usedWordleSecrets = new Set(snap.usedWordleSecrets ?? []);
     room.usedHigherLowerIds = new Set(snap.usedHigherLowerIds ?? []);
     room.recentMiniGameKinds = [...(snap.recentMiniGameKinds ?? [])];
     room.miniGamePlayCounts = snap.miniGamePlayCounts ? structuredClone(snap.miniGamePlayCounts) : {};
@@ -1004,6 +1007,7 @@ export class GameRoom {
       usedTriviaIds: [...this.usedTriviaIds],
       usedEstimateIds: [...this.usedEstimateIds],
       usedGuessNearestIds: [...this.usedGuessNearestIds],
+      usedWordleSecrets: [...this.usedWordleSecrets],
       usedHigherLowerIds: [...this.usedHigherLowerIds],
       recentMiniGameKinds: [...this.recentMiniGameKinds],
       miniGamePlayCounts: structuredClone(this.miniGamePlayCounts),
@@ -1285,6 +1289,7 @@ export class GameRoom {
     this.usedTriviaIds = new Set();
     this.usedEstimateIds = new Set();
     this.usedGuessNearestIds = new Set();
+    this.usedWordleSecrets = new Set();
     this.usedHigherLowerIds = new Set();
     this.recentMiniGameKinds = [];
     this.miniGamePlayCounts = {};
@@ -1387,6 +1392,7 @@ export class GameRoom {
     this.matchId = randomUUID();
     this.miniGamePlayCounts = {};
     this.recentMiniGameKinds = [];
+    this.usedWordleSecrets = new Set();
     this.murdererId = null;
     this.roundUpClashThisRound = false;
     if (this.includeMurderer && this.players.length >= MURDERER_MIN_PLAYERS) {
@@ -1941,17 +1947,17 @@ export class GameRoom {
     if (game.kind === 'cut_the_wire' && game.cutTheWire && !game.cutTheWire.exploding && game.cutTheWire.turnEndsAt && now >= game.cutTheWire.turnEndsAt) {
       this.tickCutTheWire(game, now);
       this.maybeAdvance(now);
-      throw new Error('Time is up');
+      return;
     }
     if (game.kind === 'hex_snipe' && game.hexSnipe && game.hexSnipe.phase !== 'reveal' && game.hexSnipe.phaseEndsAt && now >= game.hexSnipe.phaseEndsAt) {
       this.tickHexSnipe(game, now);
       this.maybeAdvance(now);
-      throw new Error('Time is up');
+      return;
     }
     if (game.kind === 'wordle' && game.wordle && !game.wordle.revealed && game.wordle.endsAt && now >= game.wordle.endsAt) {
       this.tickWordle(game, now);
       this.maybeAdvance(now);
-      throw new Error('Time is up');
+      return;
     }
     if (game.kind === 'card_higher_lower' && game.cardHigherLower?.phase === 'answer' && game.cardHigherLower.flipEndsAt && now >= game.cardHigherLower.flipEndsAt) {
       this.revealCardHigherLower(game, now);
@@ -2980,6 +2986,11 @@ export class GameRoom {
     const state = game.wordle;
     if (!state || state.revealed) return;
     const solvedIds = game.playerIds.filter((id) => state.solved[id]);
+    const allDone = game.playerIds.every((id) => state.solved[id] || (state.guesses[id]?.length ?? 0) >= WORDLE_MAX_GUESSES);
+    if (allDone) {
+      this.finishWordle(game, now);
+      return;
+    }
     if (game.mode === '1v1' && solvedIds.length >= 1) {
       this.finishWordle(game, now);
       return;
@@ -3300,8 +3311,9 @@ export class GameRoom {
               this.tapToStart(bot.id, game.id, now);
               acted = true;
             } else if (now >= game.playStartsAt) {
+              const before = this.botMiniGameMarker(game, bot.id);
               this.submitBotMinigame(bot, game, now);
-              acted = true;
+              if (this.botMiniGameMarker(game, bot.id) !== before) acted = true;
             }
           } else if (game?.kind === 'blind') {
             const goAt = game.blindClock?.goAt ?? game.playStartsAt;
@@ -3326,6 +3338,19 @@ export class GameRoom {
       }
     }
     return acted;
+  }
+
+  private botMiniGameMarker(game: MiniGameSession, botId: string): string {
+    if (game.kind === 'cut_the_wire' && game.cutTheWire) {
+      return `${game.cutTheWire.turnIndex}:${game.cutTheWire.exploding}:${game.cutTheWire.wires.filter((wire) => wire.cut).length}`;
+    }
+    if (game.kind === 'hex_snipe' && game.hexSnipe) {
+      return `${game.hexSnipe.phase}:${game.hexSnipe.hideLocked[botId]}:${game.hexSnipe.fireLocked[botId]}`;
+    }
+    if (game.kind === 'wordle' && game.wordle) {
+      return `${game.wordle.revealed}:${game.wordle.guesses[botId]?.length ?? 0}:${game.wordle.solved[botId]}`;
+    }
+    return `${game.submitted[botId]}:${game.results[botId] ?? ''}:${game.ready[botId]}`;
   }
 
   private submitBotMinigame(bot: InternalPlayer, game: MiniGameSession, now: number): void {
@@ -4152,7 +4177,7 @@ export class GameRoom {
       if (finalePair) {
         this.miniGames.push(this.createMiniGame(this.pickDuelKind(group.playerIds), '1v1', group.playerIds, group.hex, now));
       } else if (kind === 'brawl' && group.playerIds.length >= 2) {
-        this.miniGames.push(this.createMiniGame(this.pickBrawlKind(group.playerIds), 'brawl', group.playerIds, group.hex, now));
+        this.miniGames.push(this.createMiniGame(this.pickBrawlKind(group.playerIds, sudden && !this.showdown), 'brawl', group.playerIds, group.hex, now));
       } else if (kind === 'pair' && group.playerIds.length === 2) {
         this.miniGames.push(this.createMiniGame(this.pickDuelKind(group.playerIds), '1v1', group.playerIds, group.hex, now));
       }
@@ -4656,6 +4681,9 @@ export class GameRoom {
         this.applyConnectFourTurn(game, player.id, randomOpenColumn(game.connectFour.board, this.rng), now);
         return true;
       }
+      return changed;
+    }
+    if (game.kind === 'cut_the_wire' || game.kind === 'hex_snipe' || game.kind === 'wordle') {
       return changed;
     }
     if (!player.miniGameSubmitted && !game.submitted[player.id]) {
@@ -5773,7 +5801,11 @@ export class GameRoom {
 
   private createWordleState(playerIds: string[], now: number): NonNullable<MiniGameSession['wordle']> {
     return {
-      secret: createWordleSecret(this.rng),
+      secret: (() => {
+        const secret = createWordleSecret(this.rng, [...this.usedWordleSecrets]);
+        this.usedWordleSecrets.add(secret);
+        return secret;
+      })(),
       endsAt: now + this.scaledMs(WORDLE_MS),
       guesses: Object.fromEntries(playerIds.map((id) => [id, []])),
       solved: Object.fromEntries(playerIds.map((id) => [id, false])),
@@ -6095,10 +6127,13 @@ export class GameRoom {
     );
   }
 
-  private pickBrawlKind(participantIds: string[]): MiniGameKind {
+  private pickBrawlKind(participantIds: string[], centreClash = false): MiniGameKind {
+    const pool = centreClash
+      ? this.brawlPool().filter((kind) => kind !== 'cut_the_wire' && kind !== 'wordle')
+      : this.brawlPool();
     return pickRotatingKind(
       this.rng,
-      this.brawlPool(),
+      pool.length > 0 ? pool : this.brawlPool(),
       this.recentMiniGameKinds,
       effectiveMiniGameWeights('brawl', participantIds, this.miniGamePlayCounts),
     );

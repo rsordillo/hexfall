@@ -264,6 +264,12 @@ export function minigameNeedsInput(
   if (game.connectFour) return game.connectFour.yourTurn && !game.connectFour.winnerId && !game.connectFour.draw;
   if (game.cardHigherLower) return game.cardHigherLower.phase === 'answer' && !game.cardHigherLower.locked;
   if (game.hotPotato) return game.hotPotato.youHold && !game.hotPotato.exploding;
+  if (game.cutTheWire) return game.cutTheWire.yourTurn && !game.cutTheWire.exploding;
+  if (game.hexSnipe) {
+    if (game.hexSnipe.revealed) return false;
+    return game.hexSnipe.phase === 'hide' ? !game.hexSnipe.hideLocked : !game.hexSnipe.fireLocked;
+  }
+  if (game.wordle) return !game.wordle.locked && !game.wordle.revealed;
   if (game.hexTap) return !game.hexTap.locked;
   if (game.speedTap) return !game.speedTap.locked;
   if (game.quickDraw) return !game.quickDraw.locked && game.quickDraw.phase !== 'done';

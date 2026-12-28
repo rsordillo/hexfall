@@ -1,11 +1,22 @@
 import type { WordleTile } from '@shared/types';
 import { WORDLE_KEYBOARD_ROWS, WORDLE_LENGTH, WORDLE_MAX_GUESSES } from '@shared/wordle';
-import { tapPressHandlers } from '../minigames/tapPress';
 
 const TILE_FILL: Record<WordleTile, string> = {
   green: '#3ddc64',
   yellow: '#ffc107',
-  gray: '#9ca3af',
+  gray: '#6b7280',
+};
+
+const TILE_MARK: Record<WordleTile, string> = {
+  green: '✓',
+  yellow: '~',
+  gray: '×',
+};
+
+const TILE_LABEL: Record<WordleTile, string> = {
+  green: 'exact',
+  yellow: 'wrong spot',
+  gray: 'miss',
 };
 
 export function WordleGrid({
@@ -38,15 +49,21 @@ export function WordleGrid({
     <div className="wordle-grid" data-wordle-grid="true">
       {normalized.map((row, rowIndex) => (
         <div key={rowIndex} className="wordle-row">
-          {row.tiles.map((tile, col) => (
-            <div
-              key={`${rowIndex}-${col}`}
-              className={`wordle-tile ${tile ? `is-${tile}` : ''}`}
-              style={{ background: tile ? TILE_FILL[tile] : '#fff', color: tile === 'gray' ? '#fff' : '#111111' }}
-            >
-              {hideLetters ? '' : (row.letters[col] ?? '').trim()}
-            </div>
-          ))}
+          {row.tiles.map((tile, col) => {
+            const letter = hideLetters ? '' : (row.letters[col] ?? '').trim();
+            const result = tile ? TILE_LABEL[tile] : 'empty';
+            return (
+              <div
+                key={`${rowIndex}-${col}`}
+                className={`wordle-tile ${tile ? `is-${tile}` : ''}`}
+                style={{ background: tile ? TILE_FILL[tile] : '#fff', color: '#111111' }}
+                aria-label={`Row ${rowIndex + 1} column ${col + 1}${letter ? ` ${letter}` : ''} ${result}`}
+              >
+                <span>{letter}</span>
+                {tile && <span className="wordle-tile-mark" aria-hidden>{TILE_MARK[tile]}</span>}
+              </div>
+            );
+          })}
         </div>
       ))}
     </div>
@@ -74,7 +91,7 @@ export function WordleKeyboard({
                 type="button"
                 className={`wordle-key tap-target ${key === 'ENTER' || key === 'BACK' ? 'is-wide' : ''} ${tone ? `is-${tone}` : ''}`}
                 disabled={disabled}
-                {...tapPressHandlers(() => onKey(key))}
+                onClick={() => onKey(key)}
               >
                 {key === 'BACK' ? '⌫' : key}
               </button>

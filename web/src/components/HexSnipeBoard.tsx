@@ -31,7 +31,7 @@ export default function HexSnipeBoard({
     <svg
       className="hex-snipe-board"
       viewBox={`${minX} ${minY} ${width} ${height}`}
-      role="img"
+      role={interactive ? 'group' : 'img'}
       aria-label={label}
     >
       {centers.map((cell) => {
@@ -42,6 +42,7 @@ export default function HexSnipeBoard({
         const miss = revealed && shot && !token;
         const fill = hit ? '#ff8a8a' : miss ? '#d5d9e4' : picked || token ? '#ffc107' : '#efe6c8';
         const ink = hit ? '#6b0f0f' : '#111111';
+        const cellLabel = hit ? `Hex ${cell.index + 1}, hit` : miss ? `Hex ${cell.index + 1}, miss` : `Hex ${cell.index + 1}${picked ? ', selected' : ''}`;
         return (
           <g key={cell.index}>
             <polygon
@@ -50,7 +51,18 @@ export default function HexSnipeBoard({
               stroke="#111111"
               strokeWidth="2.4"
               className={interactive ? 'hex-snipe-cell is-live' : 'hex-snipe-cell'}
+              role={interactive ? 'button' : undefined}
+              tabIndex={interactive ? 0 : undefined}
+              aria-pressed={interactive ? picked : undefined}
+              aria-label={interactive ? cellLabel : undefined}
               onClick={() => interactive && onToggle?.(cell.index)}
+              onKeyDown={(event) => {
+                if (!interactive) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onToggle?.(cell.index);
+                }
+              }}
             />
             <text
               x={cell.x}

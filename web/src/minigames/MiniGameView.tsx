@@ -301,10 +301,10 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
     return <CutTheWireGame gameId={game.id} state={game.cutTheWire!} serverNow={serverNow} />;
   }
   if (game.kind === 'hex_snipe') {
-    return <HexSnipeGame gameId={game.id} state={game.hexSnipe!} />;
+    return <HexSnipeGame gameId={game.id} state={game.hexSnipe!} serverNow={serverNow} />;
   }
   if (game.kind === 'wordle') {
-    return <WordleGame gameId={game.id} state={game.wordle!} />;
+    return <WordleGame gameId={game.id} state={game.wordle!} serverNow={serverNow} />;
   }
   return <ReactionDuel gameId={game.id} delayMs={game.reactionDelayMs ?? 3000} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
 }
@@ -1668,8 +1668,8 @@ function CutTheWireGame({
               key={wire.index}
               type="button"
               className="btn tap-target w-full py-4 text-heading"
-              style={{ background: wire.fill, color: wire.ink }}
-              {...tapPressHandlers(() => cut(wire.index))}
+              style={{ background: wire.fill, color: wireButtonInk(wire.colorId) }}
+              onClick={() => cut(wire.index)}
             >
               Cut {wire.name}
             </button>
@@ -1686,15 +1686,26 @@ function CutTheWireGame({
   );
 }
 
+function wireButtonInk(colorId: string): string {
+  return colorId === 'yellow' || colorId === 'cyan' || colorId === 'green' ? '#111111' : '#ffffff';
+}
+
+function useServerSeconds(endsAt: number | null | undefined, serverNow: number) {
+  const now = useBlindServerNow(serverNow);
+  return endsAt ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : 0;
+}
+
 function HexSnipeGame({
   gameId,
   state,
+  serverNow,
 }: {
   gameId: string;
   state: NonNullable<PlayerPrompt['miniGame']>['hexSnipe'];
+  serverNow: number;
 }) {
   const game = state!;
-  const seconds = useSeconds(game.endsAt);
+  const seconds = useServerSeconds(game.endsAt, serverNow);
   const [picked, setPicked] = useState<number[]>([]);
   useEffect(() => {
     setPicked([]);
@@ -1775,18 +1786,25 @@ function HexSnipeGame({
 function WordleGame({
   gameId,
   state,
+  serverNow,
 }: {
   gameId: string;
   state: NonNullable<PlayerPrompt['miniGame']>['wordle'];
+  serverNow: number;
 }) {
   const game = state!;
-  const seconds = useSeconds(game.endsAt);
+  const seconds = useServerSeconds(game.endsAt, serverNow);
   const [current, setCurrent] = useState('');
+  const [pending, setPending] = useState(false);
+  const guessCount = game.guesses.length;
   useEffect(() => {
-    setCurrent('');
-  }, [game.guesses.length, game.solved, game.revealed]);
+    setPending(false);
+  }, [guessCount, game.solved, game.revealed]);
+  useEffect(() => {
+    if (game.solved || game.revealed) setCurrent('');
+  }, [game.solved, game.revealed]);
   const onKey = (key: string) => {
-    if (game.locked || game.revealed) return;
+    if (game.locked || game.revealed || pending) return;
     if (key === 'BACK') {
       setCurrent((value) => value.slice(0, -1));
       return;
@@ -1794,6 +1812,7 @@ function WordleGame({
     if (key === 'ENTER') {
       if (current.length !== WORDLE_LENGTH) return;
       gameSounds.wordleGuess();
+      setPending(true);
       socket.emit('player:minigame', { gameId, wordleGuess: current });
       setCurrent('');
       return;
@@ -1815,7 +1834,7 @@ function WordleGame({
       <WordleGrid rows={game.guesses} current={current} />
       {game.revealed && game.secret && <p className="text-heading text-center">Word: {game.secret}</p>}
       {game.resultMessage && <p className="text-body text-center">{game.resultMessage}</p>}
-      <WordleKeyboard keys={game.keys} disabled={game.locked || game.revealed} onKey={onKey} />
+      <WordleKeyboard keys={game.keys} disabled={game.locked || game.revealed || pending} onKey={onKey} />
     </section>
   );
 }
