@@ -96,12 +96,23 @@ export function speedTapAccepts(locked: boolean, now: number, endsAt: number): b
   return !locked && now < endsAt;
 }
 
-/** Keep unacknowledged local tap deltas when a Quick Draw snapshot arrives. */
-export function reconcilePendingTapDelta(pending: number, serverDelta: number): number {
-  if (pending === 0 || serverDelta === 0) return pending;
-  if (Math.sign(pending) !== Math.sign(serverDelta)) return 0;
-  if (Math.abs(serverDelta) >= Math.abs(pending)) return 0;
-  return pending - serverDelta;
+export type PendingQuickDrawTaps = { penalties: number; scores: number };
+
+/** Keep unacknowledged WAIT penalties and scoring taps separate across snapshots. */
+export function reconcilePendingQuickDrawTaps(
+  pending: PendingQuickDrawTaps,
+  ack: { penaltyDelta: number; tapDelta: number },
+): PendingQuickDrawTaps {
+  const penaltyAcks = Math.max(0, ack.penaltyDelta);
+  const scoreAcks = Math.max(0, ack.tapDelta + penaltyAcks);
+  return {
+    penalties: Math.max(0, pending.penalties - penaltyAcks),
+    scores: Math.max(0, pending.scores - scoreAcks),
+  };
+}
+
+export function pendingQuickDrawScore(serverTaps: number, pending: PendingQuickDrawTaps): number {
+  return serverTaps - pending.penalties + pending.scores;
 }
 
 export function hexTapPlayElapsed(durationMs: number, remainingMs: number): number {
