@@ -45,7 +45,8 @@ function playFeedCue(event: DamageEvent, role: AudioRole, playerId?: string): vo
   if (event.duel) {
     const mine = playerId ? event.duel.sides.find((side) => side.playerId === playerId) : null;
     if (event.duel.draw || mine?.outcome === 'draw') gameSounds.draw();
-    else if (!mine || mine.outcome === 'win' || mine.outcome === 'shielded') gameSounds.win();
+    else if (mine?.outcome === 'shielded') gameSounds.shielded();
+    else if (!mine || mine.outcome === 'win') gameSounds.win();
     else gameSounds.loss();
     return;
   }

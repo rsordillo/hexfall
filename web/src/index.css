@@ -1391,6 +1391,29 @@ button, input {
   }
 }
 
+.audio-credits {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.audio-credits summary {
+  cursor: pointer;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.audio-credits p {
+  margin: 6px 0 0;
+}
+
+.audio-credits.is-compact {
+  margin-top: 12px;
+  text-align: center;
+}
+
 .lobby-howto-heading {
   font-size: 22px;
   font-weight: 800;

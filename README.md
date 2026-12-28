@@ -44,6 +44,8 @@ Open the printed `https://….trycloudflare.com/host` URL on the TV or laptop. T
 
 See [PLAN.md](./PLAN.md) for the locked v1 rules.
 
+Music and sound-effect credits, including the CC-BY 3.0 Matthew Pablo tracks, are listed in [AUDIO_CREDITS.md](./AUDIO_CREDITS.md).
+
 ## Development
 
 ```bash
