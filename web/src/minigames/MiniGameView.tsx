@@ -1389,6 +1389,7 @@ function QuickDrawGame({
     gameSounds.quickDrawTap();
     socket.emit('player:minigame', { gameId, quickDrawTap: true });
   };
+  const tapHandlers = tapPressHandlers(tap);
 
   const buttonLabel = over
     ? 'Time!'
@@ -1429,17 +1430,8 @@ function QuickDrawGame({
       </div>
       <button
         type="button"
-        onPointerDown={(event) => {
-          event.preventDefault();
-          tap();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            tap();
-          }
-        }}
         className="tap-target flex min-h-[50vh] w-full flex-col items-center justify-center rounded-3xl text-display"
+        {...tapHandlers}
         style={{
           background: over ? '#d5d9e4' : waiting || penalized || penaltyFlash ? '#ff8a8a' : '#3ddc64',
           color: over ? '#3f3f46' : waiting || penalized || penaltyFlash ? '#6b0f0f' : '#053d14',
@@ -1532,6 +1524,10 @@ function SpeedTapGame({
   if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
   const [now, setNow] = useState(serverNow);
   const done = useRef(false);
+  const lockedRef = useRef(game.locked);
+  const endsAtRef = useRef(game.endsAt);
+  lockedRef.current = game.locked;
+  endsAtRef.current = game.endsAt;
   useEffect(() => {
     const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
     return () => window.clearInterval(id);
@@ -1544,7 +1540,7 @@ function SpeedTapGame({
   const remain = Math.max(0, game.endsAt - now);
   const tap = () => {
     const liveNow = clock.current.serverNow + (performance.now() - clock.current.at);
-    if (!speedTapAccepts(game.locked, liveNow, game.endsAt)) return;
+    if (!speedTapAccepts(lockedRef.current, liveNow, endsAtRef.current)) return;
     setTaps((value) => value + 1);
     gameSounds.quickDrawTap();
     socket.emit('player:minigame', { gameId, speedTap: true });

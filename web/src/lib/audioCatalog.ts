@@ -244,6 +244,12 @@ export function sfxForCue(cue: GameSoundCue): readonly SfxId[] {
   return CUE_SFX[cue];
 }
 
+const BUZZ_SFX: ReadonlySet<SfxId> = new Set(['hex-collapse', 'rock-fall', 'creak-suspense']);
+
+export function sfxGainForId(id: SfxId): number {
+  return BUZZ_SFX.has(id) ? 0.5 : 1;
+}
+
 export function allAudioUrls(): string[] {
   return [...Object.values(MUSIC_TRACKS), ...Object.values(SFX_FILES)];
 }

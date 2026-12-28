@@ -6,7 +6,7 @@ import { lobbyPlayerBadge, lobbyStartBlockReason } from '@shared/lobbyStatus';
 import { tributeFits } from '@shared/presentation';
 import { socket } from '../lib/socket';
 import AvatarView from '../components/AvatarView';
-import MuteButton from '../components/MuteButton';
+import AudioControls from '../components/AudioControls';
 import TimerBar from '../components/TimerBar';
 import LobbyCountdown from '../components/LobbyCountdown';
 import { useHostGameAudio } from '../hooks/useGameAudio';
@@ -162,7 +162,7 @@ export default function HostApp() {
   }, [roomAttempt]);
 
   const pub = sync?.public;
-  const { muted, toggleMute, scoreCue, scorePlaying } = useHostGameAudio(pub, Boolean(cinematic));
+  const { muted, toggleMute, musicVolume, sfxVolume, setMusicVolume, setSfxVolume, scoreCue, scorePlaying } = useHostGameAudio(pub, Boolean(cinematic));
 
   const finishCinematic = useCallback((early = false) => {
     if (early && hostAuth) socket.emit('host:skipPresentation', hostAuth);
@@ -267,7 +267,14 @@ export default function HostApp() {
               tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
             />
           )}
-          <MuteButton muted={muted} onToggle={toggleMute} />
+          <AudioControls
+            muted={muted}
+            musicVolume={musicVolume}
+            sfxVolume={sfxVolume}
+            onToggleMute={toggleMute}
+            onMusicVolume={setMusicVolume}
+            onSfxVolume={setSfxVolume}
+          />
         </div>
       </header>
       <p role="status" className="sr-only">
@@ -553,7 +560,11 @@ export default function HostApp() {
           players={cinematic.players}
           round={cinematic.round}
           muted={muted}
+          musicVolume={musicVolume}
+          sfxVolume={sfxVolume}
           onToggleMute={toggleMute}
+          onMusicVolume={setMusicVolume}
+          onSfxVolume={setSfxVolume}
           onDone={finishCinematic}
         />
       )}

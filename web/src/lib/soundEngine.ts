@@ -5,13 +5,52 @@ const MUTE_KEYS: Record<AudioRole, string> = {
   phone: 'hexfall.phone.muted',
 };
 
+const MUSIC_KEYS: Record<AudioRole, string> = {
+  host: 'hexfall.host.music',
+  phone: 'hexfall.phone.music',
+};
+
+const SFX_KEYS: Record<AudioRole, string> = {
+  host: 'hexfall.host.sfx',
+  phone: 'hexfall.phone.sfx',
+};
+
 const HOST_LEVEL = 0.92;
 const PHONE_LEVEL = 0.78;
 const DUCK_MS = 220;
 const DUCK_FACTOR = 0.58;
+export const DEFAULT_MUSIC_VOLUME = 1;
+export const DEFAULT_SFX_VOLUME = 0.5;
+export const BUZZ_SFX_TRIM = 0.5;
 
 type MuteListener = (muted: boolean) => void;
 type DuckListener = () => void;
+type VolumeListener = () => void;
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
+function readVolume(key: string, fallback: number): number {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw == null || raw === '') return fallback;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return fallback;
+    return clampVolume(parsed > 1 ? parsed / 100 : parsed);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeVolume(key: string, volume: number): void {
+  try {
+    localStorage.setItem(key, String(Math.round(clampVolume(volume) * 100)));
+  } catch {
+    // Ignore storage failures in private or headless contexts.
+  }
+}
 
 function readMuted(role: AudioRole): boolean {
   try {
@@ -61,15 +100,21 @@ export function playMedia(audio: HTMLAudioElement | null): void {
 class SoundEngine {
   private role: AudioRole = 'host';
   private muted = false;
+  private musicVolume = DEFAULT_MUSIC_VOLUME;
+  private sfxVolume = DEFAULT_SFX_VOLUME;
   private unlocked = false;
   private duckedUntil = 0;
   private muteListeners = new Set<MuteListener>();
   private duckListeners = new Set<DuckListener>();
+  private volumeListeners = new Set<VolumeListener>();
   private duckTimer: number | null = null;
 
   configure(role: AudioRole): void {
     this.role = role;
     this.muted = readMuted(role);
+    this.musicVolume = readVolume(MUSIC_KEYS[role], DEFAULT_MUSIC_VOLUME);
+    this.sfxVolume = readVolume(SFX_KEYS[role], DEFAULT_SFX_VOLUME);
+    this.emitVolume();
   }
 
   roleName(): AudioRole {
@@ -82,6 +127,39 @@ class SoundEngine {
 
   outputLevel(): number {
     return this.role === 'host' ? HOST_LEVEL : PHONE_LEVEL;
+  }
+
+  musicLevel(): number {
+    return this.musicVolume;
+  }
+
+  sfxLevel(): number {
+    return this.sfxVolume;
+  }
+
+  musicOutputLevel(): number {
+    return this.outputLevel() * this.musicVolume;
+  }
+
+  sfxOutputLevel(): number {
+    return this.outputLevel() * this.sfxVolume;
+  }
+
+  setMusicVolume(volume: number): void {
+    this.musicVolume = clampVolume(volume);
+    writeVolume(MUSIC_KEYS[this.role], this.musicVolume);
+    this.emitVolume();
+  }
+
+  setSfxVolume(volume: number): void {
+    this.sfxVolume = clampVolume(volume);
+    writeVolume(SFX_KEYS[this.role], this.sfxVolume);
+    this.emitVolume();
+  }
+
+  onVolumeChange(listener: VolumeListener): () => void {
+    this.volumeListeners.add(listener);
+    return () => this.volumeListeners.delete(listener);
   }
 
   isMuted(): boolean {
@@ -158,7 +236,13 @@ class SoundEngine {
     this.duckedUntil = 0;
     this.unlocked = false;
     this.muted = false;
+    this.musicVolume = DEFAULT_MUSIC_VOLUME;
+    this.sfxVolume = DEFAULT_SFX_VOLUME;
     this.role = 'host';
+  }
+
+  private emitVolume(): void {
+    for (const listener of this.volumeListeners) listener();
   }
 }
 

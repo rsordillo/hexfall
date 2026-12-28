@@ -79,6 +79,11 @@ export function reactionTapResult(
   return { falseStart: false, reactionMs: Math.max(0, roundMs(now - greenAt)) };
 }
 
+function latestBeat<T extends { startMs: number; endMs: number }>(beats: T[]): T | undefined {
+  if (beats.length === 0) return undefined;
+  return beats.reduce((best, beat) => (beat.startMs >= best.startMs ? beat : best));
+}
+
 export function hexTapBeatAt<T extends { hex: number; startMs: number; endMs: number }>(
   schedule: T[],
   hex: number,
@@ -86,10 +91,34 @@ export function hexTapBeatAt<T extends { hex: number; startMs: number; endMs: nu
   graceMs = HEX_TAP_HIT_GRACE_MS,
 ): T | undefined {
   const elapsed = roundMs(elapsedMs);
-  const active = schedule.find((beat) => beat.hex === hex && elapsed >= beat.startMs && elapsed <= beat.endMs);
-  if (active) return active;
+  const active = schedule.filter((beat) => beat.hex === hex && elapsed >= beat.startMs && elapsed <= beat.endMs);
+  const live = latestBeat(active);
+  if (live) return live;
   if (graceMs <= 0) return undefined;
-  return schedule.find((beat) => beat.hex === hex && elapsed > beat.endMs && elapsed <= beat.endMs + graceMs);
+  return latestBeat(schedule.filter((beat) => beat.hex === hex && elapsed > beat.endMs && elapsed <= beat.endMs + graceMs));
+}
+
+/** Prefer a still-open beat on this hex so an already-scored overlap cannot swallow the next tap. */
+export function hexTapLiveBeat<T extends { id: number; hex: number; startMs: number; endMs: number }>(
+  schedule: T[],
+  hex: number,
+  elapsedMs: number,
+  tappedIds: Iterable<number> = [],
+  graceMs = HEX_TAP_HIT_GRACE_MS,
+): T | undefined {
+  const tapped = tappedIds instanceof Set ? tappedIds : new Set(tappedIds);
+  const elapsed = roundMs(elapsedMs);
+  const active = schedule
+    .filter((beat) => beat.hex === hex && elapsed >= beat.startMs && elapsed <= beat.endMs)
+    .sort((a, b) => b.startMs - a.startMs);
+  const openActive = active.find((beat) => !tapped.has(beat.id));
+  if (openActive) return openActive;
+  if (active.length > 0) return active[0];
+  if (graceMs <= 0) return undefined;
+  const grace = schedule
+    .filter((beat) => beat.hex === hex && elapsed > beat.endMs && elapsed <= beat.endMs + graceMs)
+    .sort((a, b) => b.endMs - a.endMs);
+  return grace.find((beat) => !tapped.has(beat.id)) ?? grace[0];
 }
 
 export function speedTapAccepts(locked: boolean, now: number, endsAt: number): boolean {

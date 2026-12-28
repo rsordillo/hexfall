@@ -1,4 +1,4 @@
-import { PRELOAD_SFX, SFX_FILES, type SfxId } from './audioCatalog.js';
+import { PRELOAD_SFX, SFX_FILES, sfxGainForId, type SfxId } from './audioCatalog.js';
 import { createMedia, playMedia, soundEngine } from './soundEngine.js';
 
 export interface PlaySfxOptions {
@@ -63,8 +63,8 @@ export function playSfx(id: SfxId, options: PlaySfxOptions = {}): void {
   } catch {
     node = createMedia(SFX_FILES[id]) ?? template;
   }
-  const gain = Math.max(0, Math.min(1, options.gain ?? 1));
-  node.volume = Math.max(0, Math.min(1, soundEngine.outputLevel() * gain));
+  const gain = Math.max(0, Math.min(1, (options.gain ?? 1) * sfxGainForId(id)));
+  node.volume = Math.max(0, Math.min(1, soundEngine.sfxOutputLevel() * gain));
   node.playbackRate = options.rate ?? 1;
   active.push(node);
   const cleanup = () => {
@@ -81,6 +81,12 @@ export function playSfx(id: SfxId, options: PlaySfxOptions = {}): void {
 
 soundEngine.onMuteChange((muted) => {
   if (muted) stopAllSfx();
+});
+
+soundEngine.onVolumeChange(() => {
+  for (const audio of active) {
+    audio.volume = Math.max(0, Math.min(1, soundEngine.sfxOutputLevel()));
+  }
 });
 
 export function resetSfxEngineForTests(): void {

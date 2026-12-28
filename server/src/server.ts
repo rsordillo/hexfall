@@ -102,7 +102,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       return true;
     }
     bucket.count += 1;
-    return bucket.count <= 80;
+    return bucket.count <= 160;
   }
 
   function clientIp(socket: Socket<ClientToServerEvents, ServerToClientEvents>): string {

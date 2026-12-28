@@ -338,7 +338,6 @@ select {
   font-weight: 400;
 }
 
-.hex-tap-cell,
 .hex-tap-mini {
   filter: drop-shadow(2px 2px 0 #111);
 }

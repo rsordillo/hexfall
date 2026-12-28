@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Avatar, PublicPlayer } from '@shared/types';
 import { CAST_SLIDE_MS, CAST_TITLE_MS, FALLEN_SLIDE_MS, FALLEN_TITLE_MS } from '@shared/presentation';
+import AudioControls from '../components/AudioControls';
 import { cinematicAudio } from './cinematicAudio';
 
 export type CinematicKind = 'cast' | 'fallen';
@@ -25,14 +26,22 @@ export default function CinematicSequence({
   players,
   round,
   muted,
+  musicVolume,
+  sfxVolume,
   onToggleMute,
+  onMusicVolume,
+  onSfxVolume,
   onDone,
 }: {
   kind: CinematicKind;
   players: PublicPlayer[];
   round: number;
   muted: boolean;
+  musicVolume: number;
+  sfxVolume: number;
   onToggleMute: () => void;
+  onMusicVolume: (volume: number) => void;
+  onSfxVolume: (volume: number) => void;
   onDone: (early: boolean) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -89,9 +98,15 @@ export default function CinematicSequence({
       <div className="cinematic-vignette" />
       <div className="cinematic-aura" />
       <div className="cinematic-controls">
-        <button type="button" className="btn cinematic-btn" onClick={onToggleMute}>
-          {muted ? 'Sound' : 'Mute'}
-        </button>
+        <AudioControls
+          tone="dark"
+          muted={muted}
+          musicVolume={musicVolume}
+          sfxVolume={sfxVolume}
+          onToggleMute={onToggleMute}
+          onMusicVolume={onMusicVolume}
+          onSfxVolume={onSfxVolume}
+        />
         <button type="button" className="btn cinematic-btn" onClick={() => (last ? onDone(true) : setStep(step + 1))}>
           Next
         </button>

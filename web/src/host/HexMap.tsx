@@ -45,7 +45,7 @@ const TILE_STYLE: Record<TileKind, { fill: string; ink: string }> = {
 function TileGlyph({ tile, x, y, ink }: { tile: TileKind; x: number; y: number; ink: string }) {
   const Icon = tile === 'wood' ? WoodIcon : tile === 'food' ? FoodIcon : IronIcon;
   return (
-    <g transform={`translate(${x - 8}, ${y - 18})`} color={ink}>
+    <g transform={`translate(${x - 8}, ${y - 18})`} color={ink} pointerEvents="none">
       <Icon size={16} />
     </g>
   );
@@ -180,7 +180,7 @@ function HexMap({
   return (
     <svg
       viewBox={viewBox}
-      className={fit && !fill ? 'h-auto w-full' : 'h-full w-full'}
+      className={`${fit && !fill ? 'h-auto w-full' : 'h-full w-full'} hex-map-svg`}
       preserveAspectRatio="xMidYMid meet"
       role={interactive ? 'group' : undefined}
       aria-label={interactive ? 'Move map' : 'Hex map'}
@@ -224,7 +224,15 @@ function HexMap({
             tabIndex={canTap ? 0 : undefined}
             aria-label={canTap ? (isHere ? 'Stay on your hex' : `Move to hex ${hex.q},${hex.r}`) : undefined}
             aria-pressed={canTap ? isSelected : undefined}
-            onClick={canTap ? () => onHexTap?.({ q: hex.q, r: hex.r }) : undefined}
+            onPointerDown={
+              canTap
+                ? (event) => {
+                    if (event.pointerType === 'mouse' && event.button !== 0) return;
+                    event.preventDefault();
+                    onHexTap?.({ q: hex.q, r: hex.r });
+                  }
+                : undefined
+            }
             onKeyDown={
               canTap
                 ? (e) => {

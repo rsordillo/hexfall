@@ -55,6 +55,7 @@ class ScoreEngine {
       else if (this.lastState) this.sync(this.lastState);
     });
     soundEngine.onDuckChange(() => this.applyLiveVolume());
+    soundEngine.onVolumeChange(() => this.applyLiveVolume());
   }
 
   snapshot(): ScoreSnapshot {
@@ -140,7 +141,7 @@ class ScoreEngine {
   }
 
   private targetVolume(): number {
-    const level = musicVolumeForCue(this.cue, this.intensity) * soundEngine.intensity() * soundEngine.duckFactor();
+    const level = musicVolumeForCue(this.cue, this.intensity) * soundEngine.intensity() * soundEngine.duckFactor() * soundEngine.musicLevel();
     return clampVolume(Math.min(SCORE_BUS_CEILING, level));
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatMs, reactionMsFromScore, roundMs } from '../shared/ms.ts';
-import { hexTapBeatAt, pendingQuickDrawScore, quickDrawEffectiveUnlockAt, reactionTapResult, reconcilePendingQuickDrawTaps, speedTapAccepts } from '../shared/tap.ts';
+import { hexTapBeatAt, hexTapLiveBeat, pendingQuickDrawScore, quickDrawEffectiveUnlockAt, reactionTapResult, reconcilePendingQuickDrawTaps, speedTapAccepts } from '../shared/tap.ts';
 import { contestScore } from '../server/src/game/roundResults.ts';
 import { DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { makeRoom, readyAll, skipSolos, stayAll } from './helpers.ts';
@@ -73,6 +73,15 @@ describe('tap handling', () => {
     expect(hexTapBeatAt(schedule, 2, 405)?.id).toBe(1);
     expect(hexTapBeatAt(schedule, 2, 420, 0)?.id).toBe(2);
     expect(hexTapBeatAt(schedule, 2, 405, 0)).toBeUndefined();
+  });
+
+  it('lets a later overlapping Hex Tap beat win so a new lit hex still scores', () => {
+    const schedule = [
+      { id: 1, hex: 2, kind: 'gold' as const, startMs: 200, endMs: 640 },
+      { id: 2, hex: 2, kind: 'bomb' as const, startMs: 500, endMs: 860 },
+    ];
+    expect(hexTapBeatAt(schedule, 2, 540)?.id).toBe(2);
+    expect(hexTapLiveBeat(schedule, 2, 540, [1])?.id).toBe(2);
   });
 
   it('accepts Speed Tap Race presses until the live end time', () => {

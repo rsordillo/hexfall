@@ -10,6 +10,7 @@ import {
   HEX_TAP_START_GOLD_HOLD_MS,
   HEX_TAP_START_SPAWN_MS,
   hexTapBeatAt,
+  hexTapLiveBeat,
   hexTapBotReactionMs,
   hexTapHoldMs,
   hexTapSpawnIntervalMs,
@@ -98,8 +99,13 @@ function ensureHexTapMix(beats: HexTapBeat[], durationMs: number): void {
   }
 }
 
-export function activeHexTapBeat(schedule: HexTapBeat[], hex: number, elapsedMs: number): HexTapBeat | undefined {
-  return hexTapBeatAt(schedule, hex, elapsedMs);
+export function activeHexTapBeat(
+  schedule: HexTapBeat[],
+  hex: number,
+  elapsedMs: number,
+  tappedIds: Iterable<number> = [],
+): HexTapBeat | undefined {
+  return hexTapLiveBeat(schedule, hex, elapsedMs, tappedIds);
 }
 
 export function applyHexTapScore(score: number, kind: HexTapKind): number {

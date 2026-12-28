@@ -51,6 +51,12 @@ class CinematicAudio {
     playSfx('rock-break', { gain: 0.78, rate });
   }
 
+  applyMusicVolume(): void {
+    if (!this.bed || !this.playing) return;
+    const base = this.playing === 'cast' ? 0.4 : 0.36;
+    this.bed.volume = Math.max(0, Math.min(1, base * soundEngine.intensity() * soundEngine.musicLevel()));
+  }
+
   stop(): void {
     this.playing = null;
     this.fadeOut(FADE_OUT_SEC);
@@ -67,7 +73,7 @@ class CinematicAudio {
     this.bed = audio;
     this.playing = kind;
     playMedia(audio);
-    this.fadeTo(audio, volume * soundEngine.intensity(), 0.7);
+    this.fadeTo(audio, volume * soundEngine.intensity() * soundEngine.musicLevel(), 0.7);
   }
 
   private fadeTo(audio: HTMLAudioElement, target: number, seconds: number): void {
@@ -141,4 +147,8 @@ export const CINEMATIC_FADE_OUT_MS = Math.round(FADE_OUT_SEC * 1000);
 
 soundEngine.onMuteChange((muted) => {
   if (muted) cinematicAudio.stop();
+});
+
+soundEngine.onVolumeChange(() => {
+  cinematicAudio.applyMusicVolume();
 });
