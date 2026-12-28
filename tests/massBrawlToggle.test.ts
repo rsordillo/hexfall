@@ -66,6 +66,26 @@ describe('Mass Brawl lobby toggle', () => {
     expect(restored.damageFeed[0]?.text).toMatch(/Mass Brawl box appeared/);
   });
 
+  it('rewrites only legacy Mass Brawl system messages and leaves player names alone', () => {
+    const room = lobbyRoom();
+    const snap = room.toSnapshot();
+    snap.roundUpBanner = 'Round-up! Round Up stayed out. Everyone else was pulled to the centre for a Centre Brawl.';
+    snap.damageFeed = [
+      { id: 'e1', kind: 'elim', text: 'Round Up has been eliminated.' },
+      { id: 'e2', kind: 'mystery', text: 'Round-up! Round Up stayed out. Everyone else was pulled to the centre for a centre Duel.' },
+      { id: 'e3', kind: 'info', text: 'The Round-up box vanished when its hex fell.' },
+    ];
+    snap.lastSummary = [{ id: 'e4', kind: 'elim', text: 'Round-up has been eliminated.' }];
+    const restored = GameRoom.fromSnapshot(snap, 1);
+    expect(restored.roundUpBanner).toBe('Mass Brawl! Round Up stayed out. Everyone else was pulled to the centre for a Centre Brawl.');
+    expect(restored.damageFeed.map((event) => event.text)).toEqual([
+      'Round Up has been eliminated.',
+      'Mass Brawl! Round Up stayed out. Everyone else was pulled to the centre for a centre Duel.',
+      'The Mass Brawl box vanished when its hex fell.',
+    ]);
+    expect(restored.lastSummary[0]?.text).toBe('Round-up has been eliminated.');
+  });
+
   it('skips Mass Brawl when the host turns it off and still finishes the match', () => {
     const room = lobbyRoom(5, 21);
     room.setIncludeMassBrawl(false);

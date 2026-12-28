@@ -5722,11 +5722,19 @@ export class GameRoom {
 
 function rewriteMassBrawlCopy(text: string | null): string | null {
   if (!text) return text;
-  return text
-    .replaceAll('Round-up', 'Mass Brawl')
-    .replaceAll('Round Up', 'Mass Brawl')
-    .replaceAll('round-up', 'Mass Brawl')
-    .replaceAll('round up', 'Mass Brawl');
+  if (text.startsWith('Round-up box on hex ')) {
+    return `Mass Brawl box on hex ${text.slice('Round-up box on hex '.length)}`;
+  }
+  if (text.startsWith('A Round-up box appeared on hex ')) {
+    return `A Mass Brawl box appeared on hex ${text.slice('A Round-up box appeared on hex '.length)}`;
+  }
+  if (text.startsWith('Round-up! ')) {
+    return `Mass Brawl! ${text.slice('Round-up! '.length)}`;
+  }
+  if (text === 'The Round-up box vanished when its hex fell.') {
+    return 'The Mass Brawl box vanished when its hex fell.';
+  }
+  return text;
 }
 
 function clamp(n: number, min: number, max: number): number {
