@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GAME_TITLES } from '@shared/gameRules';
+import { GAME_TITLES, speedTieBreakNote } from '@shared/gameRules';
 import type { PublicMiniGame, PublicPlayer } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { SplitOrStealGrid } from '../components/GameVisuals';
@@ -69,6 +69,7 @@ export default function HostMinigameCard({
   const avatarSize = size === 'stage' ? 56 : size === 'duo' ? 40 : 22;
   const title = GAME_TITLES[game.kind] ?? 'Mini-game';
   const contest = game.mode === '1v1' || game.playerIds.length === 2 ? 'Duel' : game.mode === 'solo' ? 'Solo' : 'Brawl';
+  const speedNote = game.speedNote ?? speedTieBreakNote(game.kind, game.mode);
 
   return (
     <article
@@ -79,6 +80,9 @@ export default function HostMinigameCard({
     >
       <p className="host-fight-kicker">{contest}</p>
       <h2 className="host-fight-title" data-minigame-title-text="true">{title}</h2>
+      {speedNote && (
+        <p className="text-meta mt-1" data-speed-tiebreak="true" style={{ textTransform: 'none', letterSpacing: 0 }}>{speedNote}</p>
+      )}
       <div className="host-fight-fighters">
         {game.playerIds.map((id) => {
           const player = players.find((p) => p.id === id);

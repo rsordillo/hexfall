@@ -216,6 +216,7 @@ export interface PublicMiniGame {
   readyEndsAt?: number;
   readyCount?: number;
   lineupUntil?: number;
+  speedNote?: string | null;
   ticTacToe?: {
     board: Array<'X' | 'O' | null>;
     turn: 'X' | 'O' | null;
@@ -567,6 +568,7 @@ export interface PlayerPrompt {
     playStartsAt: number;
     rules: string;
     title: string;
+    speedNote?: string | null;
   };
 }
 

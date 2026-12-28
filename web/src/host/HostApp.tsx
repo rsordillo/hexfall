@@ -421,9 +421,9 @@ export default function HostApp() {
               <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#fecaca', color: '#991b1b' }}>
                 {pub.hasMurderer ? (
                   <>
-                    <strong>One player is the Murderer.</strong> They can secretly poison someone on their hex. Nothing is announced now — the hit lands next round. They cannot poison a player with 1 life left. Survivors: watch Clues and Accuse.
+                    <strong>One player is the Murderer.</strong> Poison stays secret until next round.
                     {pub.playerCount >= 8 && (
-                      <p className="mt-1">With 8 or more players, the Murderer can Recruit once after reaching 4 lives.</p>
+                      <p className="mt-1">8+ players: Recruit once at 4 lives.</p>
                     )}
                   </>
                 ) : (

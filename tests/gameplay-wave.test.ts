@@ -305,7 +305,7 @@ describe('gameplay wave', () => {
     throw new Error('Could not roll paced rps');
   });
 
-  it('holds the cast intro one slide per player until the host skips it', () => {
+  it('starts the match as soon as every phone is ready, without waiting out the cast intro', () => {
     const room = new GameRoom({ roomCode: 'CAST', seed: 3, presentationPacing: true });
     for (const name of ['Alex', 'Blair', 'Casey', 'Drew']) {
       const player = room.addPlayer(name, { type: 'emoji', value: '🦊' }, '19-35');
@@ -315,8 +315,6 @@ describe('gameplay wave', () => {
     expect(room.phase).toBe('ROLE_REVEAL');
     expect(room.phaseEndsAt).toBeGreaterThanOrEqual(1000 + castPresentationMs(4));
     readyAll(room, 2000);
-    expect(room.phase).toBe('ROLE_REVEAL');
-    room.skipPresentation(2100);
     expect(room.phase).toBe('MOVEMENT');
   });
 

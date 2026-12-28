@@ -115,6 +115,25 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
   guess_nearest: 'Guess the Nearest',
 };
 
+const SPEED_TIEBREAK_NOTES: Partial<Record<MiniGameKind, string>> = {
+  trivia: 'If everyone is right, slowest to lock in still loses.',
+  math: 'If everyone is right, slowest to lock in still loses.',
+  higher_lower: 'If everyone is right, slowest to lock in still loses.',
+  memory: 'If everyone finishes the pattern, slowest to lock in still loses.',
+  card_higher_lower: 'If scores tie, slowest to lock in still loses.',
+  guess_nearest: 'If guesses are equally close, slowest to lock in still loses.',
+  estimate: 'If guesses are equally close, slowest to lock in still loses.',
+};
+
+export function speedTieBreakNote(kind: MiniGameKind, mode: '1v1' | 'ffa' | 'brawl' | 'solo'): string | null {
+  if (mode === 'solo') return null;
+  return SPEED_TIEBREAK_NOTES[kind] ?? null;
+}
+
+export function usesSpeedTieBreak(kind: MiniGameKind): boolean {
+  return Boolean(SPEED_TIEBREAK_NOTES[kind]);
+}
+
 export const GAME_RULES: Record<MiniGameKind, string> = {
   precision: 'Watch the marker slide. Tap Stop when it sits in the gold target zone.',
   trivia: 'Pick the correct answer before time runs out.',

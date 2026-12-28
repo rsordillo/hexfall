@@ -290,7 +290,7 @@ export function phoneNeedsAction({
   if (prompt.type === 'lobby' || prompt.type === 'ready' || prompt.type === 'role') return !ready;
   if (prompt.type === 'move') return true;
   if (prompt.type === 'poison') return !submittedPoison;
-  if (prompt.type === 'duel_request') return prompt.message !== 'Waiting for a duel answer';
+  if (prompt.type === 'duel_request') return true;
   if (prompt.type === 'duel_challenge') return true;
   if (prompt.type === 'minigame') return minigameNeedsInput(prompt, submittedMiniGame, serverNow);
   if (prompt.type === 'encounter') return false;
@@ -991,7 +991,7 @@ export function LobbyEncounterInfographic() {
           </svg>
           <p className="lobby-howto-stake-title" style={{ color: '#991b1b' }}>3+ · Brawl</p>
           <p className="lobby-howto-stake-line inline-flex items-center justify-center gap-1" style={{ color: '#991b1b' }}>
-            Sole last <TvHeart size={22} /> -1
+            Wrong / last <TvHeart size={22} /> -1
           </p>
         </div>
       </div>
