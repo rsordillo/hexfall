@@ -385,6 +385,12 @@ export default function HostApp() {
               offLabel="Mass Brawl: Off"
               onToggle={(includeMassBrawl) => hostAuth && socket.emit('host:setIncludeMassBrawl', { ...hostAuth, includeMassBrawl })}
             />
+            <LobbyToggle
+              on={pub.includeMurderer !== false}
+              onLabel="Murderer: On"
+              offLabel="Murderer: Off"
+              onToggle={(includeMurderer) => hostAuth && socket.emit('host:setIncludeMurderer', { ...hostAuth, includeMurderer })}
+            />
             <BotCountControl
               botCount={pub.botCount}
               humanCount={pub.humanCount}
@@ -398,7 +404,7 @@ export default function HostApp() {
             </p>
           </section>
           <section className="lobby-howto-card card flex min-h-0 flex-col overflow-hidden p-3 xl:p-4">
-            <LobbyHowToPlay />
+            <LobbyHowToPlay includeMurderer={pub.includeMurderer !== false} includeMassBrawl={pub.includeMassBrawl !== false} />
           </section>
           <section className="lobby-players card flex min-h-0 flex-col overflow-hidden p-3 xl:p-4">
             <h2 className="text-heading mb-3">Players</h2>

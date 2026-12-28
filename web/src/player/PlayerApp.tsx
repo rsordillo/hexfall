@@ -12,6 +12,7 @@ import { useWakeLock } from '../lib/wakeLock';
 import { useUnlockUnconfirmed } from '../lib/useUnlockOnError';
 import AvatarView from '../components/AvatarView';
 import CraftKey from '../components/CraftKey';
+import { CloakIcon } from '../components/Icons';
 import TimerBar from '../components/TimerBar';
 import LobbyCountdown from '../components/LobbyCountdown';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
@@ -520,6 +521,16 @@ export default function PlayerApp() {
       <div className={`flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`}>
         <div className="relative flex flex-wrap items-center gap-2">
           <ResourceChips resources={priv.resources} />
+          {priv.cloaked && (
+            <span
+              className="chip"
+              data-cloaked-badge="true"
+              style={{ background: '#c7d2fe', color: '#312e81' }}
+            >
+              <CloakIcon size={14} />
+              Cloaked
+            </span>
+          )}
           {canTrade && (
             <button
               type="button"
@@ -563,7 +574,7 @@ export default function PlayerApp() {
       )}
 
       {prompt.type === 'move' && me && (
-        <div className="mb-3 grid grid-cols-3 gap-1.5" aria-label="Powers">
+        <div className="mb-3 grid grid-cols-2 gap-1.5" aria-label="Powers">
           <CraftAction
             label="Shield"
             cost={CRAFT_COSTS.shield}
@@ -589,6 +600,14 @@ export default function PlayerApp() {
             primary={priv.doubleMoveArmed}
             lightCost={priv.doubleMoveArmed}
             onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
+          />
+          <CraftAction
+            label="Invisibility Cloak"
+            cost={CRAFT_COSTS.cloak}
+            disabled={!prompt.canCraftCloak}
+            reason={craftDisabledReason('cloak', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, cloaked: priv.cloaked })}
+            ariaLabel={`Invisibility Cloak, ${formatCraftCost(CRAFT_COSTS.cloak)}`}
+            onClick={() => socket.emit('player:craft', { item: 'cloak' })}
           />
         </div>
       )}
@@ -658,6 +677,7 @@ export default function PlayerApp() {
           <p className="text-body mt-3">{pub.readyCount}/{pub.readyNeeded} ready</p>
           <p className="text-meta mt-2">{pub.includeTrivia ? 'Trivia: On' : 'Trivia: Off'}</p>
           <p className="text-meta mt-1">{pub.includeMassBrawl !== false ? 'Mass Brawl: On' : 'Mass Brawl: Off'}</p>
+          <p className="text-meta mt-1">{pub.includeMurderer !== false ? 'Murderer: On' : 'Murderer: Off'}</p>
           <ul className="mt-3 grid gap-1.5" data-phone-lobby-players="true">
             {pub.players.map((player) => (
               <li key={player.id} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 px-2 py-1.5">
@@ -682,9 +702,11 @@ export default function PlayerApp() {
       {prompt.type === 'role' && (
         <Card title="Your role">
           <p className="text-display">{priv.role === 'MURDERER' ? 'Murderer' : 'Survivor'}</p>
-          <div className="mt-3">
-            <RolePoisonDiagram role={priv.role} />
-          </div>
+          {pub.hasMurderer && (
+            <div className="mt-3">
+              <RolePoisonDiagram role={priv.role} />
+            </div>
+          )}
           <p className="text-body mt-3">{prompt.message}</p>
           {priv.role === 'MURDERER' && pub.playerCount >= 8 && (
             <p className="text-body mt-2">At 4 lives you can Recruit one Survivor, once.</p>
@@ -867,6 +889,15 @@ export default function PlayerApp() {
                   reason={craftDisabledReason('doubleMove', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, doubleMoveArmed: priv.doubleMoveArmed })}
                   ariaLabel={`Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
                   onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
+                />
+                <CraftAction
+                  className="mt-2 w-full"
+                  label="Invisibility Cloak"
+                  cost={CRAFT_COSTS.cloak}
+                  disabled={!prompt.canCraftCloak}
+                  reason={craftDisabledReason('cloak', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, cloaked: priv.cloaked })}
+                  ariaLabel={`Invisibility Cloak, ${formatCraftCost(CRAFT_COSTS.cloak)}`}
+                  onClick={() => socket.emit('player:craft', { item: 'cloak' })}
                 />
               </>
             )}

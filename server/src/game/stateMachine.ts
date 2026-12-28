@@ -270,6 +270,7 @@ export interface InternalPlayer {
   inventory: Inventory;
   shieldArmed: boolean;
   doubleMoveArmed: boolean;
+  cloakedRound: number | null;
   resources: Resources;
   edge: number;
   role: Role;
@@ -504,6 +505,8 @@ export interface RoomSnapshot {
   clues: MurderClue[];
   includeTrivia?: boolean;
   includeMassBrawl?: boolean;
+  includeMurderer?: boolean;
+  roundUpClashThisRound?: boolean;
   matchId?: string | null;
 }
 
@@ -690,6 +693,8 @@ export class GameRoom {
   clues: MurderClue[] = [];
   includeTrivia = false;
   includeMassBrawl = true;
+  includeMurderer = true;
+  roundUpClashThisRound = false;
   matchId: string | null = null;
   joinUrl = '';
   lanCandidates: string[] = [];
@@ -732,6 +737,7 @@ export class GameRoom {
       inventory: p.inventory ?? { shield: p.shields ?? 0, extraLife: 0, doubleMove: 0 },
       shieldArmed: p.shieldArmed ?? (p.shields ?? 0) > 0,
       doubleMoveArmed: Boolean(p.doubleMoveArmed),
+      cloakedRound: p.cloakedRound ?? null,
       prevQ: p.prevQ ?? p.q,
       prevR: p.prevR ?? p.r,
       duelTargetId: p.duelTargetId ?? null,
@@ -761,6 +767,8 @@ export class GameRoom {
     room.clues = [...(snap.clues ?? [])];
     room.includeTrivia = Boolean(snap.includeTrivia);
     room.includeMassBrawl = snap.includeMassBrawl !== false;
+    room.includeMurderer = snap.includeMurderer !== false;
+    room.roundUpClashThisRound = Boolean(snap.roundUpClashThisRound);
     room.matchId = snap.matchId ?? null;
     room.murdererId = snap.murdererId;
     room.pendingPoisons = snap.pendingPoisons;
@@ -777,6 +785,10 @@ export class GameRoom {
       room.activeRoundUp = null;
       room.roundUpBanner = null;
       room.roundUpRetry = false;
+    }
+    if (!room.includeMurderer) {
+      room.murdererId = null;
+      for (const player of room.players) player.role = 'SURVIVOR';
     }
     room.miniGames = (snap.miniGames ?? []).map((game) => ({
       ...game,
@@ -919,6 +931,8 @@ export class GameRoom {
       clues: this.clues,
       includeTrivia: this.includeTrivia,
       includeMassBrawl: this.includeMassBrawl,
+      includeMurderer: this.includeMurderer,
+      roundUpClashThisRound: this.roundUpClashThisRound,
       matchId: this.matchId,
     };
   }
@@ -987,6 +1001,7 @@ export class GameRoom {
       inventory: { shield: 0, extraLife: 0, doubleMove: 0 },
       shieldArmed: false,
       doubleMoveArmed: false,
+      cloakedRound: null,
       resources: { wood: 1, food: 1, iron: 0 },
       edge: 0,
       role: 'SURVIVOR',
@@ -1072,6 +1087,12 @@ export class GameRoom {
     if (this.phase !== 'LOBBY') throw new Error('Mass Brawl can only be changed in the lobby');
     if (typeof includeMassBrawl !== 'boolean') throw new Error('Mass Brawl must be on or off');
     this.includeMassBrawl = includeMassBrawl;
+  }
+
+  setIncludeMurderer(includeMurderer: boolean): void {
+    if (this.phase !== 'LOBBY') throw new Error('Murderer can only be changed in the lobby');
+    if (typeof includeMurderer !== 'boolean') throw new Error('Murderer must be on or off');
+    this.includeMurderer = includeMurderer;
   }
 
   private duelPool(): MiniGameKind[] {
@@ -1193,6 +1214,7 @@ export class GameRoom {
       inventory: { shield: 0, extraLife: 0, doubleMove: 0 },
       shieldArmed: false,
       doubleMoveArmed: false,
+      cloakedRound: null,
       resources: { wood: 1, food: 1, iron: 0 },
       edge: 0,
       role: 'SURVIVOR' as const,
@@ -1259,6 +1281,7 @@ export class GameRoom {
       p.inventory = { shield: 0, extraLife: 0, doubleMove: 0 };
       p.shieldArmed = false;
       p.doubleMoveArmed = false;
+      p.cloakedRound = null;
       p.resources = { wood: 1, food: 1, iron: 0 };
       p.edge = 0;
       p.isAlive = true;
@@ -1272,7 +1295,8 @@ export class GameRoom {
     });
     this.matchId = randomUUID();
     this.murdererId = null;
-    if (this.players.length >= MURDERER_MIN_PLAYERS) {
+    this.roundUpClashThisRound = false;
+    if (this.includeMurderer && this.players.length >= MURDERER_MIN_PLAYERS) {
       const murderer = this.rng.pick(this.players);
       murderer.role = 'MURDERER';
       this.murdererId = murderer.id;
@@ -1406,6 +1430,14 @@ export class GameRoom {
       this.usePower(playerId, 'doubleMove');
       return;
     }
+    if (item === 'cloak') {
+      if (this.isCloaked(player)) throw new Error('Already cloaked');
+      if (!canAfford(player.resources, CRAFT_COSTS.cloak)) throw new Error(craftNeedMessage(CRAFT_COSTS.cloak));
+      spendResources(player.resources, CRAFT_COSTS.cloak);
+      player.cloakedRound = this.round;
+      player.matchStats.itemsCrafted += 1;
+      return;
+    }
     throw new Error('Unknown item');
   }
 
@@ -1488,6 +1520,7 @@ export class GameRoom {
     const target = targets.find((p) => p.id === targetId);
     if (!target) throw new Error('Target is not on your hex');
     if (target.role === 'MURDERER') throw new Error('Murderers cannot poison each other');
+    if (this.cloakAvoidsFights() && this.isCloaked(target)) throw new Error('That player is cloaked');
     if (target.lives <= 1) throw new Error('Cannot poison a player with 1 life left');
     murderer.poisonTargetId = targetId;
     murderer.poisonDecided = true;
@@ -1527,6 +1560,7 @@ export class GameRoom {
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Duel requests happen during Encounters');
     const player = this.requireLiving(playerId);
     if (!this.isSolo(player) || this.isSuddenDeath() || this.showdown) throw new Error('Only a lone player can request a duel');
+    if (this.cloakAvoidsFights() && this.isCloaked(player)) throw new Error('Cloaked players cannot start a duel');
     if (this.acceptedDuelFor(player.id)) throw new Error('You are already in a duel');
     if (this.incomingDuel(player.id)) throw new Error('Respond to your duel challenge first');
     if (player.duelTargetId || player.duelSkipped) throw new Error('Duel choice already locked');
@@ -2641,6 +2675,7 @@ export class GameRoom {
       if (!this.isSolo(other)) return false;
       if (this.acceptedDuelFor(other.id) || this.incomingDuel(other.id)) return false;
       if (other.duelTargetId) return false;
+      if (this.cloakAvoidsFights() && this.isCloaked(other)) return false;
       return true;
     });
   }
@@ -3048,7 +3083,7 @@ export class GameRoom {
     this.joinUrlOverride = url && url.trim() ? url.trim().replace(/\/$/, '') : null;
   }
 
-  toPublicState(now = Date.now()): PublicRoomState {
+  toPublicState(now = Date.now(), viewerId: string | null = null): PublicRoomState {
     const activeRing = this.round === 0 ? 2 : currentActiveRing(this.map);
     const crackingNow =
       this.phase !== 'LOBBY' &&
@@ -3062,24 +3097,27 @@ export class GameRoom {
       phaseEndsAt: this.phaseEndsAt,
       phaseStartedAt: this.phaseStartedAt,
       serverNow: now,
-      players: this.players.map((p) => ({
-        id: p.id,
-        name: p.name,
-        avatar: toPublicAvatar(this.roomCode, p.id, p.avatar),
-        lives: p.lives,
-        shields: p.shields,
-        isAlive: p.isAlive,
-        connected: p.connected,
-        q: p.q,
-        r: p.r,
-        prevQ: p.prevQ,
-        prevR: p.prevR,
-        isBot: p.isBot,
-        ready: p.ready,
-        ageBracket: p.ageBracket,
-        onboarded: p.onboarded,
-        moveLocked: this.phase === 'MOVEMENT' ? Boolean(p.pendingMove) : undefined,
-      })),
+      players: this.players.map((p) => {
+        const hidden = this.isCloaked(p) && p.id !== viewerId;
+        return {
+          id: p.id,
+          name: p.name,
+          avatar: toPublicAvatar(this.roomCode, p.id, p.avatar),
+          lives: p.lives,
+          shields: p.shields,
+          isAlive: p.isAlive,
+          connected: p.connected,
+          q: hidden ? null : p.q,
+          r: hidden ? null : p.r,
+          prevQ: hidden ? null : p.prevQ,
+          prevR: hidden ? null : p.prevR,
+          isBot: p.isBot,
+          ready: p.ready,
+          ageBracket: p.ageBracket,
+          onboarded: p.onboarded,
+          moveLocked: this.phase === 'MOVEMENT' ? Boolean(p.pendingMove) : undefined,
+        };
+      }),
       map: this.map.map((h) => ({
         q: h.q,
         r: h.r,
@@ -3228,6 +3266,7 @@ export class GameRoom {
       lobbyWaitingForPlayers: this.phase === 'LOBBY' && this.players.length < MIN_PLAYERS,
       includeTrivia: this.includeTrivia,
       includeMassBrawl: this.includeMassBrawl,
+      includeMurderer: this.includeMurderer,
       matchId: this.matchId,
     };
   }
@@ -3242,6 +3281,7 @@ export class GameRoom {
       inventory: { ...player.inventory },
       shieldArmed: player.shieldArmed,
       doubleMoveArmed: player.doubleMoveArmed,
+      cloaked: this.isCloaked(player),
       edge: player.edge,
       accusationUsed: player.accusationUsed,
       prompt: this.promptFor(player, now),
@@ -3395,7 +3435,7 @@ export class GameRoom {
   }
 
   syncFor(playerId: string | null, youAreHost: boolean, now = Date.now()): StateSyncPayload {
-    const state = this.toPublicState(now);
+    const state = this.toPublicState(now, playerId);
     return {
       public: youAreHost ? state : { ...state, roundWashup: null },
       private: playerId ? this.toPrivateState(playerId, now) : null,
@@ -3506,7 +3546,7 @@ export class GameRoom {
       if (this.phase !== 'MOVEMENT') p.pendingMove = null;
       p.encounterChoice = null;
       p.duelTargetId = null;
-      p.duelSkipped = false;
+      p.duelSkipped = this.phase === 'ENCOUNTER_DECISION' && this.cloakAvoidsFights() && this.isCloaked(p);
       p.duelResponded = false;
       p.poisonTargetId = null;
       p.poisonDecided = false;
@@ -3533,6 +3573,10 @@ export class GameRoom {
     this.lifeNotices = {};
     this.lastRoundResults = [];
     this.estimateReveals = {};
+    this.roundUpClashThisRound = false;
+    for (const p of this.players) {
+      if (p.cloakedRound !== null && p.cloakedRound !== this.round) p.cloakedRound = null;
+    }
     if (onlyOneHexRemains(this.map) && this.living().length === 2) {
       this.maybeStartShowdown([]);
       for (const p of this.living()) {
@@ -3643,7 +3687,7 @@ export class GameRoom {
     this.pendingDuels = [];
     for (const p of this.living()) {
       p.duelTargetId = null;
-      p.duelSkipped = false;
+      p.duelSkipped = this.cloakAvoidsFights() && this.isCloaked(p);
       p.duelResponded = false;
     }
   }
@@ -3657,7 +3701,7 @@ export class GameRoom {
       return;
     }
     const sudden = this.isSuddenDeath();
-    const groups = groupLivingByHex(living);
+    const groups = groupLivingByHex(this.encounterLiving());
     for (const group of groups) {
       const finalePair = sudden && group.playerIds.length === 2 && living.length === 2;
       const kind = classifyGroup(group.playerIds.length, sudden && group.playerIds.length >= 2 && !finalePair);
@@ -4044,6 +4088,7 @@ export class GameRoom {
         return !needed || murderer.poisonDecided;
       });
       const solosReady = living.every((p) => {
+        if (this.cloakAvoidsFights() && this.isCloaked(p)) return true;
         if (!this.isSolo(p) || this.isSuddenDeath() || this.showdown) return true;
         if (this.incomingDuel(p.id)) return p.duelResponded;
         if (this.acceptedDuelFor(p.id)) return true;
@@ -4282,14 +4327,30 @@ export class GameRoom {
     return this.rng.pick(fallback);
   }
 
+  private isCloaked(player: InternalPlayer): boolean {
+    return Boolean(player.isAlive && player.cloakedRound === this.round);
+  }
+
+  private cloakAvoidsFights(): boolean {
+    return !this.showdown && !this.isSuddenDeath() && !this.roundUpClashThisRound;
+  }
+
+  private encounterLiving(): InternalPlayer[] {
+    const living = this.living();
+    if (!this.cloakAvoidsFights()) return living;
+    return living.filter((player) => !this.isCloaked(player));
+  }
+
   private isSolo(player: InternalPlayer): boolean {
     if (!player.isAlive) return false;
-    return this.living().filter((p) => p.q === player.q && p.r === player.r).length === 1;
+    if (this.cloakAvoidsFights() && this.isCloaked(player)) return false;
+    return this.encounterLiving().filter((p) => p.q === player.q && p.r === player.r).length === 1;
   }
 
   private pairPartners(player: InternalPlayer): InternalPlayer[] | null {
     if (this.isSuddenDeath() || this.showdown) return null;
-    const group = this.living().filter((p) => p.q === player.q && p.r === player.r);
+    if (this.cloakAvoidsFights() && this.isCloaked(player)) return null;
+    const group = this.encounterLiving().filter((p) => p.q === player.q && p.r === player.r);
     return group.length === 2 ? group.filter((p) => p.id !== player.id) : null;
   }
 
@@ -4298,7 +4359,11 @@ export class GameRoom {
   }
 
   private eligiblePoisonTargets(player: InternalPlayer): InternalPlayer[] {
-    return this.coLocatedOthers(player).filter((p) => p.lives > 1 && p.role !== 'MURDERER');
+    return this.coLocatedOthers(player).filter((p) => {
+      if (p.lives <= 1 || p.role === 'MURDERER') return false;
+      if (this.cloakAvoidsFights() && this.isCloaked(p)) return false;
+      return true;
+    });
   }
 
   private livingMurderers(): InternalPlayer[] {
@@ -4398,6 +4463,7 @@ export class GameRoom {
     const triggerer = landers.length === 1 ? landers[0]! : this.rng.pick(landers);
     this.activeRoundUp = null;
     this.roundUpTriggeredCount += 1;
+    this.roundUpClashThisRound = true;
     this.roundUpRetry = false;
     for (const player of this.living()) {
       if (player.id === triggerer.id) continue;
@@ -4432,7 +4498,7 @@ export class GameRoom {
 
   private poisonTargetViews(player: InternalPlayer): { id: string; name: string; lives: number; protected: boolean }[] {
     return this.coLocatedOthers(player)
-      .filter((p) => p.role !== 'MURDERER')
+      .filter((p) => p.role !== 'MURDERER' && !(this.cloakAvoidsFights() && this.isCloaked(p)))
       .map((p) => ({
         id: p.id,
         name: p.name,
@@ -4442,7 +4508,7 @@ export class GameRoom {
   }
 
   private hasSharedHex(): boolean {
-    return groupLivingByHex(this.living()).some((group) => group.playerIds.length >= 2);
+    return groupLivingByHex(this.encounterLiving()).some((group) => group.playerIds.length >= 2);
   }
 
   private needsEncounterInput(): boolean {
@@ -4456,7 +4522,7 @@ export class GameRoom {
 
   private publicEncounters() {
     if (!['REVEAL_AND_BOX', 'ENCOUNTER_DECISION', 'MINIGAMES_AND_BOXES'].includes(this.phase)) return [];
-    return groupLivingByHex(this.living()).map((g) => ({
+    return groupLivingByHex(this.encounterLiving()).map((g) => ({
       hex: g.hex,
       playerIds: g.playerIds,
       kind: classifyGroup(g.playerIds.length, this.isSuddenDeath() && g.playerIds.length >= 2 && !(this.living().length === 2)),
@@ -4491,6 +4557,7 @@ export class GameRoom {
         canCraftShield: player.shields <= 0 && canAfford(player.resources, CRAFT_COSTS.shield),
         canCraftMedkit: player.lives < MAX_LIVES && canAfford(player.resources, CRAFT_COSTS.extraLife),
         canCraftDoubleMove: player.doubleMoveArmed || canAfford(player.resources, CRAFT_COSTS.doubleMove),
+        canCraftCloak: !this.isCloaked(player) && canAfford(player.resources, CRAFT_COSTS.cloak),
         doubleMoveArmed: player.doubleMoveArmed,
         canAccuse: player.role === 'SURVIVOR' && !player.accusationUsed && this.hasLivingMurderer(),
         accusationTargets: this.living()
@@ -4543,6 +4610,9 @@ export class GameRoom {
       }
       if (this.acceptedDuelFor(player.id)) {
         return { type: 'wait', message: 'Duel starting' };
+      }
+      if (this.cloakAvoidsFights() && this.isCloaked(player)) {
+        return { type: 'wait', message: 'Cloaked — you skip duels this round' };
       }
       if (this.isSolo(player) && !this.isSuddenDeath() && !this.showdown) {
         if (player.duelSkipped) return { type: 'wait', message: 'Waiting' };

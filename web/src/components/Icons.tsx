@@ -44,6 +44,15 @@ export function HeartIcon({ filled = true, size = 14 }: { filled?: boolean; size
   );
 }
 
+export function CloakIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M12 3.2c-2.4 2.6-6.8 4.2-6.8 9.1 0 4.3 3 7.5 6.8 8.5 3.8-1 6.8-4.2 6.8-8.5 0-4.9-4.4-6.5-6.8-9.1Z" fill="currentColor" />
+      <path d="M8.2 12.4c.8 2.4 2.2 3.8 3.8 4.4 1.6-.6 3-2 3.8-4.4" fill="none" stroke="#e0e7ff" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function ShieldIcon({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>

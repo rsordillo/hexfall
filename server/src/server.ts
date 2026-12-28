@@ -148,12 +148,13 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     }
     const now = Date.now();
     room.touch(now);
-    const publicState = room.toPublicState(now);
+    const hostPublic = room.toPublicState(now, null);
     for (const [socketId, meta] of socketMeta) {
       if (meta.roomCode !== room.roomCode) continue;
       const sock = io.sockets.sockets.get(socketId);
       if (!sock) continue;
       const youAreHost = Boolean(meta.hostToken && meta.hostToken === room.hostToken);
+      const publicState = meta.playerId ? room.toPublicState(now, meta.playerId) : hostPublic;
       sock.emit('state:sync', syncPayload(room, publicState, meta.playerId ?? null, youAreHost));
     }
     flushTradeNotices(room);
@@ -455,6 +456,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     socket.on('host:setBotCount', (payload) => withHost(payload, (room) => room.setBotCount(payload.count)));
     socket.on('host:setIncludeTrivia', (payload) => withHost(payload, (room) => room.setIncludeTrivia(payload.includeTrivia)));
     socket.on('host:setIncludeMassBrawl', (payload) => withHost(payload, (room) => room.setIncludeMassBrawl(payload.includeMassBrawl)));
+    socket.on('host:setIncludeMurderer', (payload) => withHost(payload, (room) => room.setIncludeMurderer(payload.includeMurderer)));
     socket.on('host:kick', (payload) => {
       const room = getRoom(payload.roomCode);
       const meta = socketMeta.get(socket.id);

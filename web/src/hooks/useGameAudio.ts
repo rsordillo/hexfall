@@ -302,6 +302,7 @@ export function usePhoneGameAudio(
   const lastPrompt = useRef<string | null>(null);
   const lastResources = useRef('');
   const lastInventory = useRef('');
+  const lastCloaked = useRef(false);
   const lastLives = useRef<number | null>(null);
   const lastShowdown = useRef(false);
   const lastWinner = useRef<string | null>(null);
@@ -327,6 +328,7 @@ export function usePhoneGameAudio(
       lastPrompt.current = priv.prompt.type;
       lastResources.current = resources;
       lastInventory.current = inventory;
+      lastCloaked.current = Boolean(priv.cloaked);
       lastLives.current = me?.lives ?? null;
       lastShowdown.current = pub.showdown;
       lastWinner.current = pub.winnerId;
@@ -370,6 +372,9 @@ export function usePhoneGameAudio(
       }
       lastInventory.current = inventory;
     }
+
+    if (priv.cloaked && !lastCloaked.current) gameSounds.craft('cloak');
+    lastCloaked.current = Boolean(priv.cloaked);
 
     const livesBefore = lastLives.current;
     if (me && livesBefore != null && me.lives < livesBefore) gameSounds.loss();

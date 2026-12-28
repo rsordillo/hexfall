@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CRAFT_COSTS, formatCraftCost } from '@shared/gameRules';
-import { FoodIcon, HeartIcon, IronIcon, ShieldIcon, WoodIcon } from '../components/Icons';
+import { CloakIcon, FoodIcon, HeartIcon, IronIcon, ShieldIcon, WoodIcon } from '../components/Icons';
 import { MiniHex, RolePoisonDiagram, RoundLoopDiagram } from '../components/GameVisuals';
 
 const STEPS = [
@@ -43,12 +43,13 @@ const STEPS = [
   },
   {
     title: 'Unlock Powers',
-    sentence: `Spend resources: Shield, Extra Life, or Double Move.`,
+    sentence: `Spend resources: Shield, Extra Life, Double Move, or Invisibility Cloak.`,
     art: (
       <div className="flex flex-col items-center justify-center gap-2">
         <span className="chip" style={{ background: '#8aa4c8', color: '#12203a' }}><ShieldIcon size={18} /> Shield · {formatCraftCost(CRAFT_COSTS.shield)}</span>
         <span className="chip" style={{ background: '#ff8a8a', color: '#6b0f0f' }}><HeartIcon filled /> Extra Life · {formatCraftCost(CRAFT_COSTS.extraLife)}</span>
         <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>Double Move · {formatCraftCost(CRAFT_COSTS.doubleMove)}</span>
+        <span className="chip" style={{ background: '#c7d2fe', color: '#312e81' }}><CloakIcon size={18} /> Cloak · {formatCraftCost(CRAFT_COSTS.cloak)}</span>
       </div>
     ),
   },

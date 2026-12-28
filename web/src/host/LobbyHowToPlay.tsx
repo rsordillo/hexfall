@@ -18,17 +18,32 @@ const CARDS = [
   { id: 'accuse', tab: 'Accuse', title: 'Accuse once', Panel: LobbyAccuseInfographic },
 ] as const;
 
+function cardsForSettings(includeMurderer: boolean, includeMassBrawl: boolean) {
+  return CARDS.filter((card) => {
+    if (!includeMassBrawl && card.id === 'roundup') return false;
+    if (!includeMurderer && (card.id === 'murderer' || card.id === 'accuse')) return false;
+    return true;
+  });
+}
+
 const ROTATE_MS = 8000;
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export default function LobbyHowToPlay() {
+export default function LobbyHowToPlay({
+  includeMurderer = true,
+  includeMassBrawl = true,
+}: {
+  includeMurderer?: boolean;
+  includeMassBrawl?: boolean;
+}) {
+  const cards = cardsForSettings(includeMurderer, includeMassBrawl);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion);
-  const card = CARDS[index]!;
+  const card = cards[Math.min(index, cards.length - 1)]!;
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,10 +56,10 @@ export default function LobbyHowToPlay() {
   useEffect(() => {
     if (paused || reducedMotion) return;
     const id = window.setInterval(() => {
-      setIndex((current) => (current + 1) % CARDS.length);
+      setIndex((current) => (current + 1) % cards.length);
     }, ROTATE_MS);
     return () => window.clearInterval(id);
-  }, [paused, reducedMotion]);
+  }, [paused, reducedMotion, cards.length]);
 
   const select = (next: number) => {
     setPaused(true);
@@ -60,7 +75,7 @@ export default function LobbyHowToPlay() {
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="lobby-howto-heading">How to play</h2>
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="How to play cards">
-          {CARDS.map((item, i) => (
+          {cards.map((item, i) => (
             <button
               key={item.id}
               type="button"
@@ -82,7 +97,7 @@ export default function LobbyHowToPlay() {
         <card.Panel />
       </div>
       <div className="mt-2 flex items-center justify-center gap-2" aria-hidden>
-        {CARDS.map((item, i) => (
+        {cards.map((item, i) => (
           <button
             key={item.id}
             type="button"

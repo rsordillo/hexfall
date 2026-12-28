@@ -49,6 +49,7 @@ export type GameSoundCue =
   | 'craftShield'
   | 'craftLife'
   | 'craftMove'
+  | 'craftCloak'
   | 'trade'
   | 'ready'
   | 'ui'
@@ -149,6 +150,7 @@ export const GAME_SOUND_CUES: readonly GameSoundCue[] = [
   'craftShield',
   'craftLife',
   'craftMove',
+  'craftCloak',
   'trade',
   'ready',
   'ui',
@@ -191,6 +193,7 @@ const CUE_SFX: Record<GameSoundCue, readonly SfxId[]> = {
   craftShield: ['metal-craft', 'shield-block'],
   craftLife: ['bell-life'],
   craftMove: ['draw-knife'],
+  craftCloak: ['cloth-whoosh'],
   trade: ['leather-drop', 'coins-short'],
   ready: ['ready-latch'],
   ui: ['ui-click'],
