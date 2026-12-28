@@ -226,7 +226,7 @@ export function HexStateLegend({ compact = false, showMoveStates = false }: { co
     { label: 'Iron', look: TILE_LOOK.iron! },
     { label: 'Out', look: { fill: '#F4F4F5', stroke: '#E4E4E7', ink: '#A1A1AA' } },
     { label: 'Falls this round', look: { fill: '#F4F4F5', stroke: '#DC2626', strokeWidth: 2.4, crack: true }, wrapClass: 'hex-cracking' },
-    { label: 'Round-up', look: { fill: '#EDE9FE', stroke: '#7C3AED', strokeWidth: 2.2 } },
+    { label: 'Mass Brawl', look: { fill: '#EDE9FE', stroke: '#7C3AED', strokeWidth: 2.2 } },
   ];
   if (showMoveStates) {
     items.push(
@@ -1064,13 +1064,13 @@ export function LobbyAccuseInfographic() {
 
 export function LobbyRoundUpInfographic() {
   return (
-    <div className="lobby-howto-panel" aria-label="Round-up mystery boxes">
-      <p className="lobby-howto-caption text-center">Two Round-up boxes appear once each</p>
+    <div className="lobby-howto-panel" aria-label="Mass Brawl mystery boxes">
+      <p className="lobby-howto-caption text-center">Two Mass Brawl boxes appear once each</p>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#ede9fe', color: '#5b21b6' }}>Round-up</span>
+        <span className="rounded-2xl px-4 py-2 text-xl font-extrabold" style={{ background: '#ede9fe', color: '#5b21b6' }}>Mass Brawl</span>
         <span className="rounded-2xl px-4 py-2 text-body font-extrabold" style={{ background: '#fef08a', color: '#713f12' }}>Empty hex, not centre</span>
       </div>
-      <p className="lobby-howto-caption mt-4 text-center">The player who steps on it stays out. Everyone else is pulled to the centre for a mass brawl.</p>
+      <p className="lobby-howto-caption mt-4 text-center">The player who steps on it stays out. Everyone else is pulled to the centre for a Mass Brawl.</p>
     </div>
   );
 }

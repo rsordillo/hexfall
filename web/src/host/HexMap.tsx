@@ -277,9 +277,9 @@ function HexMap({
             )}
             {hex.roundUp && !hex.collapsed && (
               <g className="hex-roundup-mark" transform={`translate(${cx}, ${cy - 2})`} pointerEvents="none" data-round-up="true">
-                <rect x="-22" y="-18" width="44" height="16" rx="8" fill="#7c3aed" />
-                <text textAnchor="middle" y="-6.5" fontSize="7.5" fontWeight="800" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
-                  Round-up
+                <rect x="-28" y="-18" width="56" height="16" rx="8" fill="#7c3aed" />
+                <text textAnchor="middle" y="-6.5" fontSize="7" fontWeight="800" fill="#FFFFFF" fontFamily="Plus Jakarta Sans">
+                  Mass Brawl
                 </text>
               </g>
             )}
