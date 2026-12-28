@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatMs, reactionMsFromScore, roundMs } from '../shared/ms.ts';
-import { hexTapBeatAt, reactionTapResult, speedTapAccepts } from '../shared/tap.ts';
+import { hexTapBeatAt, pendingQuickDrawScore, quickDrawEffectiveUnlockAt, reactionTapResult, reconcilePendingQuickDrawTaps, speedTapAccepts } from '../shared/tap.ts';
 import { contestScore } from '../server/src/game/roundResults.ts';
 import { DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { makeRoom, readyAll, skipSolos, stayAll } from './helpers.ts';
@@ -79,5 +79,21 @@ describe('tap handling', () => {
     expect(speedTapAccepts(false, 7999.2, 8000)).toBe(true);
     expect(speedTapAccepts(false, 8000, 8000)).toBe(false);
     expect(speedTapAccepts(true, 100, 8000)).toBe(false);
+  });
+
+  it('keeps unacknowledged Quick Draw tap deltas when a server snapshot arrives', () => {
+    expect(reconcilePendingQuickDrawTaps({ penalties: 2, scores: 0 }, { penaltyDelta: 1, tapDelta: -1 }))
+      .toEqual({ penalties: 1, scores: 0 });
+    expect(reconcilePendingQuickDrawTaps({ penalties: 1, scores: 2 }, { penaltyDelta: 1, tapDelta: -1 }))
+      .toEqual({ penalties: 0, scores: 2 });
+    expect(pendingQuickDrawScore(-1, { penalties: 0, scores: 2 })).toBe(1);
+    expect(reconcilePendingQuickDrawTaps({ penalties: 0, scores: 3 }, { penaltyDelta: 0, tapDelta: 1 }))
+      .toEqual({ penalties: 0, scores: 2 });
+    expect(reconcilePendingQuickDrawTaps({ penalties: 1, scores: 1 }, { penaltyDelta: 1, tapDelta: 0 }))
+      .toEqual({ penalties: 0, scores: 0 });
+    expect(quickDrawEffectiveUnlockAt(1000, 1000, false)).toBe(1000);
+    expect(quickDrawEffectiveUnlockAt(1000, 1000, true)).toBe(3000);
+    expect(quickDrawEffectiveUnlockAt(1000, 1000, true, 4000)).toBe(5000);
+    expect(quickDrawEffectiveUnlockAt(1000, 3000, true)).toBe(3000);
   });
 });

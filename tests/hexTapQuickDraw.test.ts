@@ -159,12 +159,15 @@ describe('hex tap and quick draw', () => {
   });
 
   it('explains the Wait-then-TAP sprint and solo tap target upfront', () => {
-    expect(GAME_RULES.quick_draw).toBe('Wait for TAP!, then tap as fast as you can for 12 seconds. Tapping early adds a 1s penalty!');
+    expect(GAME_RULES.quick_draw).toBe('Wait for TAP!, then tap as fast as you can for 12 seconds. Do not tap during WAIT: each early tap is -1 and adds a 2s delayed start.');
     expect(quickDrawWinner({ a: 24, b: 18 }, ['a', 'b'])).toBe('a');
     expect(quickDrawWinner({ a: 12, b: 12 }, ['a', 'b'])).toBeNull();
     expect(quickDrawSoloPassed(QUICK_DRAW_SOLO_TARGET)).toBe(true);
     expect(quickDrawSoloPassed(QUICK_DRAW_SOLO_TARGET - 1)).toBe(false);
-    expect(quickDrawUnlockAt(1000, 2)).toBe(1000 + 2 * QUICK_DRAW_PENALTY_MS);
+    expect(QUICK_DRAW_PENALTY_MS).toBe(2000);
+    expect(quickDrawUnlockAt(1000, 0)).toBe(1000);
+    expect(quickDrawUnlockAt(1000, 1)).toBe(1000 + QUICK_DRAW_PENALTY_MS);
+    expect(quickDrawUnlockAt(1000, 4)).toBe(1000 + QUICK_DRAW_PENALTY_MS);
   });
 
   it('holds a Wait phase, then counts a 12-second TAP sprint', () => {
@@ -192,7 +195,7 @@ describe('hex tap and quick draw', () => {
     expect(game.results[b!]).toBe(1);
   });
 
-  it('applies a stacking +1s false-start penalty that delays valid taps', () => {
+  it('subtracts 1 per WAIT tap and applies a +2s delayed start', () => {
     const duel = forceKind('quick_draw', '1v1');
     const game = duel.game;
     const state = game.quickDraw!;
@@ -201,19 +204,77 @@ describe('hex tap and quick draw', () => {
     duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true, falseStart: true }, state.goAt - 80);
     duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true }, state.goAt - 20);
     expect(state.penalties[early!]).toBe(2);
-    expect(state.taps[early!]).toBe(0);
+    expect(state.taps[early!]).toBe(-2);
 
     duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true }, state.goAt + 500);
-    expect(state.taps[early!]).toBe(0);
-    duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true }, state.goAt + QUICK_DRAW_PENALTY_MS * 2);
-    expect(state.taps[early!]).toBe(1);
+    expect(state.taps[early!]).toBe(-2);
+    duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true }, state.goAt + QUICK_DRAW_PENALTY_MS - 1);
+    expect(state.taps[early!]).toBe(-2);
+    duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true }, state.goAt + QUICK_DRAW_PENALTY_MS);
+    expect(state.taps[early!]).toBe(-1);
+    const earlyPhone = duel.room.syncFor(early!, false, state.goAt + 100).private?.prompt.miniGame?.quickDraw;
+    expect(earlyPhone?.unlockAt).toBe(state.goAt + QUICK_DRAW_PENALTY_MS);
+    expect(earlyPhone?.penaltyMs).toBe(QUICK_DRAW_PENALTY_MS);
+    expect(earlyPhone?.penaltyCount).toBe(2);
+    expect(earlyPhone?.taps).toBe(-1);
+    expect(earlyPhone?.resultMessage).toMatch(/-1/);
+    expect(earlyPhone?.resultMessage).toMatch(/\+2s/);
 
     duel.room.submitMinigame(clean!, { gameId: game.id, quickDrawTap: true }, state.goAt + 10);
     duel.room.submitMinigame(clean!, { gameId: game.id, quickDrawTap: true }, state.goAt + 20);
     expect(state.taps[clean!]).toBe(2);
+    expect(state.penalties[clean!]).toBe(0);
 
     duel.room.tick(state.endsAt);
     expect(state.winnerId).toBe(clean);
+  });
+
+  it('lets a clean GO tapper beat an identical tapper who jumped the gun', () => {
+    const duel = forceKind('quick_draw', '1v1');
+    const game = duel.game;
+    const state = game.quickDraw!;
+    const [early, clean] = game.playerIds;
+    const tapOffsets = [20, 80, 140, 200, 260, 320, 2500, 2560, 2620];
+
+    duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true }, state.goAt - 120);
+    duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true }, state.goAt - 40);
+    for (const offset of tapOffsets) {
+      duel.room.submitMinigame(early!, { gameId: game.id, quickDrawTap: true }, state.goAt + offset);
+      duel.room.submitMinigame(clean!, { gameId: game.id, quickDrawTap: true }, state.goAt + offset);
+    }
+
+    expect(state.taps[early!]).toBe(-2 + tapOffsets.filter((offset) => offset >= QUICK_DRAW_PENALTY_MS).length);
+    expect(state.taps[clean!]).toBe(tapOffsets.length);
+    expect(state.taps[clean!]!).toBeGreaterThan(state.taps[early!]!);
+
+    duel.room.tick(state.endsAt);
+    expect(state.winnerId).toBe(clean);
+    expect(game.results[clean!]).toBe(tapOffsets.length);
+    expect(game.results[early!]).toBe(state.taps[early!]);
+  });
+
+  it('leaves normal Quick Draw scoring unchanged when nobody taps during WAIT', () => {
+    const duel = forceKind('quick_draw', '1v1');
+    const game = duel.game;
+    const state = game.quickDraw!;
+    const [a, b] = game.playerIds;
+
+    duel.room.submitMinigame(a!, { gameId: game.id, quickDrawTap: true }, state.goAt);
+    duel.room.submitMinigame(a!, { gameId: game.id, quickDrawTap: true }, state.goAt + 40);
+    duel.room.submitMinigame(b!, { gameId: game.id, quickDrawTap: true }, state.goAt + 15);
+    expect(state.taps[a!]).toBe(2);
+    expect(state.taps[b!]).toBe(1);
+    expect(state.penalties[a!]).toBe(0);
+    expect(state.penalties[b!]).toBe(0);
+
+    const phone = duel.room.syncFor(a!, false).private?.prompt.miniGame?.quickDraw;
+    expect(phone?.unlockAt).toBe(state.goAt);
+    expect(phone?.penaltyCount).toBe(0);
+
+    duel.room.tick(state.endsAt);
+    expect(state.winnerId).toBe(a);
+    expect(game.results[a!]).toBe(2);
+    expect(game.results[b!]).toBe(1);
   });
 
   it('rejects a Quick Draw tap after the 12-second sprint even before the room tick', () => {
@@ -259,8 +320,10 @@ describe('hex tap and quick draw', () => {
     const state = duel.game.quickDraw!;
     duel.room.submitMinigame(early!, { gameId: duel.game.id, quickDrawTap: true }, state.goAt - 1);
     duel.room.tick(state.endsAt);
+    expect(state.taps[early!]).toBe(-1);
     expect(state.taps[missing!]).toBe(0);
     expect(state.penalties[early!]).toBe(1);
+    expect(state.winnerId).toBe(early);
 
     const ffa = forceKind('quick_draw', 'ffa');
     const [real, absent] = ffa.game.playerIds;

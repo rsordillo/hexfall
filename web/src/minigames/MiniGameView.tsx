@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, MiniGameKind, PlayerPrompt, PublicPlayer } from '@shared/types';
 import { GAME_RULES, GAME_TITLES, speedTieBreakNote } from '@shared/gameRules';
 import { roundMs } from '@shared/ms';
-import { HEX_TAP_SOLO_PASS, reactionTapResult, speedTapAccepts } from '@shared/tap';
+import { HEX_TAP_SOLO_PASS, pendingQuickDrawScore, quickDrawEffectiveUnlockAt, reactionTapResult, reconcilePendingQuickDrawTaps, speedTapAccepts } from '@shared/tap';
 import { socket } from '../lib/socket';
 import { formatBlindTarget } from '@shared/blindClock';
 import { gameSounds } from '../lib/gameSounds';
@@ -1279,6 +1279,11 @@ function QuickDrawGame({
   const [taps, setTaps] = useState(game.taps);
   const [penaltyFlash, setPenaltyFlash] = useState(false);
   const lastPenalty = useRef(game.penaltyCount);
+  const pendingTaps = useRef({ penalties: 0, scores: 0 });
+  const ackedTaps = useRef(game.taps);
+  const ackedPenalties = useRef(game.penaltyCount);
+  const localFalseStart = useRef(game.penaltyCount > 0);
+  const scoreGameId = useRef(gameId);
   const goCued = useRef(false);
   const done = useRef(false);
   const flashTimer = useRef<number | null>(null);
@@ -1289,8 +1294,30 @@ function QuickDrawGame({
   }, []);
 
   useEffect(() => {
-    setTaps((value) => Math.max(value, game.taps));
-  }, [game.taps]);
+    if (scoreGameId.current !== gameId) {
+      scoreGameId.current = gameId;
+      pendingTaps.current = { penalties: 0, scores: 0 };
+      ackedTaps.current = game.taps;
+      ackedPenalties.current = game.penaltyCount;
+      localFalseStart.current = game.penaltyCount > 0;
+      setTaps(game.taps);
+      return;
+    }
+    if (game.penaltyCount > 0) localFalseStart.current = true;
+    if (game.locked || game.phase === 'done') {
+      pendingTaps.current = { penalties: 0, scores: 0 };
+      ackedTaps.current = game.taps;
+      ackedPenalties.current = game.penaltyCount;
+      setTaps(game.taps);
+      return;
+    }
+    const tapDelta = game.taps - ackedTaps.current;
+    const penaltyDelta = game.penaltyCount - ackedPenalties.current;
+    ackedTaps.current = game.taps;
+    ackedPenalties.current = game.penaltyCount;
+    pendingTaps.current = reconcilePendingQuickDrawTaps(pendingTaps.current, { penaltyDelta, tapDelta });
+    setTaps(pendingQuickDrawScore(game.taps, pendingTaps.current));
+  }, [game.locked, game.penaltyCount, game.phase, game.taps, gameId]);
 
   useEffect(() => {
     if (game.penaltyCount > lastPenalty.current) {
@@ -1304,9 +1331,15 @@ function QuickDrawGame({
   const serverTime = now - clock.offset;
   const waiting = serverTime < game.goAt;
   const over = game.locked || game.phase === 'done' || serverTime >= game.endsAt;
-  const penalized = !waiting && !over && serverTime < game.unlockAt;
+  const unlockAt = quickDrawEffectiveUnlockAt(
+    game.goAt,
+    game.unlockAt,
+    localFalseStart.current || pendingTaps.current.penalties > 0 || game.penaltyCount > 0,
+    game.penaltyMs,
+  );
+  const penalized = !waiting && !over && serverTime < unlockAt;
   const remain = Math.max(0, game.endsAt - serverTime);
-  const penaltyRemain = Math.max(0, game.unlockAt - serverTime);
+  const penaltyRemain = Math.max(0, unlockAt - serverTime);
 
   useEffect(() => {
     if (goCued.current || waiting || over) return;
@@ -1332,22 +1365,36 @@ function QuickDrawGame({
     if (game.locked || at >= game.endsAt) return;
     if (at < game.goAt) {
       flashPenalty();
+      localFalseStart.current = true;
+      pendingTaps.current = { ...pendingTaps.current, penalties: pendingTaps.current.penalties + 1 };
+      setTaps((value) => value - 1);
       socket.emit('player:minigame', { gameId, quickDrawTap: true, falseStart: true });
       return;
     }
-    if (at < game.unlockAt) return;
+    const tapUnlockAt = quickDrawEffectiveUnlockAt(
+      game.goAt,
+      game.unlockAt,
+      localFalseStart.current || pendingTaps.current.penalties > 0 || game.penaltyCount > 0,
+      game.penaltyMs,
+    );
+    if (at < tapUnlockAt) {
+      flashPenalty();
+      socket.emit('player:minigame', { gameId, quickDrawTap: true });
+      return;
+    }
+    pendingTaps.current = { ...pendingTaps.current, scores: pendingTaps.current.scores + 1 };
     setTaps((value) => value + 1);
     socket.emit('player:minigame', { gameId, quickDrawTap: true });
   };
 
   const buttonLabel = over
     ? 'Time!'
-    : penaltyFlash
-      ? 'Too early! +1s penalty'
+    : waiting && penaltyFlash
+      ? 'False start! -1'
       : waiting
         ? 'WAIT...'
         : penalized
-          ? `Penalty! Wait ${(penaltyRemain / 1000).toFixed(1)}s...`
+          ? `+2s delay! Wait ${(penaltyRemain / 1000).toFixed(1)}s...`
           : 'TAP!';
 
   return (
@@ -1364,9 +1411,16 @@ function QuickDrawGame({
           <p className="text-body mt-2">Win target: {game.target} taps</p>
         )}
         <p className="text-display text-center mt-3">{taps} taps</p>
-        {penaltyFlash && waiting && <p className="text-body mt-2" style={{ color: '#991b1b' }}>Too early! +1s penalty</p>}
+        {(penaltyFlash || game.penaltyCount > 0) && waiting && (
+          <p className="text-body mt-2" style={{ color: '#991b1b' }}>False start! Each WAIT tap is -1, then +2s delay after TAP!</p>
+        )}
         {penalized && (
-          <p className="text-body mt-2">Penalty! Wait {(penaltyRemain / 1000).toFixed(1)}s...</p>
+          <p className="text-body mt-2" style={{ color: '#991b1b' }}>
+            Delayed start: taps do not count for {(penaltyRemain / 1000).toFixed(1)}s
+          </p>
+        )}
+        {penaltyFlash && penalized && (
+          <p className="text-body mt-2" style={{ color: '#991b1b' }}>Still locked. Wait for the +2s delay to finish.</p>
         )}
         {game.resultMessage && <p className="text-body mt-3">{game.resultMessage}</p>}
       </div>

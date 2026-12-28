@@ -780,7 +780,7 @@ export class GameRoom {
               ?? ((game.quickDraw.goAt ?? (game.quickDraw as { drawAt?: number }).drawAt ?? game.startedAt) + QUICK_DRAW_SPRINT_MS),
             taps: Object.fromEntries(game.playerIds.map((id) => {
               const value = game.quickDraw!.taps?.[id];
-              return [id, typeof value === 'number' && value > 0 ? value : 0];
+              return [id, typeof value === 'number' ? value : 0];
             })),
             penalties: Object.fromEntries(game.playerIds.map((id) => [
               id,
@@ -2241,6 +2241,8 @@ export class GameRoom {
     if (!payload.quickDrawTap) return;
     if (quickDrawTapIsEarly(now, state.goAt)) {
       state.penalties[player.id] = (state.penalties[player.id] ?? 0) + 1;
+      state.taps[player.id] = (state.taps[player.id] ?? 0) - 1;
+      player.miniGameScore = state.taps[player.id]!;
       return;
     }
     const unlockAt = quickDrawUnlockAt(state.goAt, state.penalties[player.id] ?? 0, this.scaledMs(QUICK_DRAW_PENALTY_MS));
@@ -2257,16 +2259,21 @@ export class GameRoom {
     const state = game.quickDraw;
     if (!state || state.finished) return;
     state.finished = true;
+    const rankedTaps = Object.fromEntries(game.playerIds.map((id) => {
+      const taps = state.taps[id] ?? 0;
+      const attempted = taps !== 0 || (state.penalties[id] ?? 0) > 0;
+      return [id, attempted ? taps : Number.NEGATIVE_INFINITY];
+    }));
     const winner = game.mode === 'solo'
       ? (quickDrawSoloPassed(state.taps[game.playerIds[0]!] ?? 0) ? game.playerIds[0]! : null)
-      : quickDrawWinner(state.taps, game.playerIds);
+      : quickDrawWinner(rankedTaps, game.playerIds);
     state.winnerId = winner;
     state.draw = game.mode !== 'solo' && winner === null;
     state.revealUntil = now + this.revealMs(game);
     for (const id of game.playerIds) {
       if (game.submitted[id]) continue;
       const taps = state.taps[id] ?? 0;
-      const attempted = taps > 0 || (state.penalties[id] ?? 0) > 0;
+      const attempted = taps !== 0 || (state.penalties[id] ?? 0) > 0;
       if (!attempted) {
         this.finalizeMissingScore(game, id, now);
         continue;
@@ -3135,6 +3142,7 @@ export class GameRoom {
               winnerId: g.quickDraw.winnerId,
               draw: g.quickDraw.draw,
               target: g.mode === 'solo' ? QUICK_DRAW_SOLO_TARGET : null,
+              penalties: { ...g.quickDraw.penalties },
             }
           : undefined,
         prompt: this.publicMiniGamePrompt(g),
@@ -4750,10 +4758,11 @@ export class GameRoom {
                   game.quickDraw.penalties[player.id] ?? 0,
                   this.scaledMs(QUICK_DRAW_PENALTY_MS),
                 ),
+                penaltyMs: this.scaledMs(QUICK_DRAW_PENALTY_MS),
                 startedAt: game.startedAt,
-                phase: game.quickDraw.finished || Date.now() >= game.quickDraw.endsAt
+                phase: game.quickDraw.finished || now >= game.quickDraw.endsAt
                   ? 'done'
-                  : Date.now() >= game.quickDraw.goAt
+                  : now >= game.quickDraw.goAt
                     ? 'tap'
                     : 'wait',
                 penaltyCount: game.quickDraw.penalties[player.id] ?? 0,
@@ -4771,8 +4780,13 @@ export class GameRoom {
                       : game.quickDraw.winnerId === player.id
                         ? 'You won the sprint!'
                         : 'Sprint over'
-                  : (game.quickDraw.penalties[player.id] ?? 0) > 0 && Date.now() < game.quickDraw.goAt
-                    ? 'Too early! +1s penalty'
+                  : (game.quickDraw.penalties[player.id] ?? 0) > 0
+                    && now < quickDrawUnlockAt(
+                      game.quickDraw.goAt,
+                      game.quickDraw.penalties[player.id] ?? 0,
+                      this.scaledMs(QUICK_DRAW_PENALTY_MS),
+                    )
+                    ? 'False start! -1 per early tap, +2s delay'
                     : undefined,
               }
             : undefined,
@@ -5537,7 +5551,7 @@ export class GameRoom {
   }
 
   private finalizeMissingScore(game: MiniGameSession, id: string, now: number): void {
-    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id] || game.hexTap?.tapped[id]?.length || (game.quickDraw && ((game.quickDraw.taps[id] ?? 0) > 0 || (game.quickDraw.penalties[id] ?? 0) > 0));
+    const attempted = game.triviaProgress[id] || game.memoryTaps[id]?.length || game.mathProgress[id] || game.higherLowerProgress[id] || game.hexTap?.tapped[id]?.length || (game.quickDraw && ((game.quickDraw.taps[id] ?? 0) !== 0 || (game.quickDraw.penalties[id] ?? 0) > 0));
     if (!attempted) (game.noShows ??= []).push(id);
     if (game.kind === 'trivia') {
       game.results[id] = (game.triviaCorrect[id] ?? 0) * 1_000_000 - (game.triviaElapsed[id] ?? TRIVIA_MS);
