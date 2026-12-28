@@ -374,6 +374,48 @@ button, input {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.host-shell {
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+.paused-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 16, 32, 0.72);
+  padding: 16px;
+}
+
+.paused-card {
+  min-width: min(92vw, 360px);
+  border: 3px solid #111;
+  border-radius: 20px;
+  background: #fff6d8;
+  color: #16120c;
+  box-shadow: 6px 6px 0 #111;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.ready-countdown {
+  color: var(--pop-yellow);
+  text-shadow: 3px 3px 0 #111;
+}
+
+.host-role-diagram svg {
+  display: block;
+  height: 72px;
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
 }
 
 .hex-tappable {

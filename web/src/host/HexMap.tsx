@@ -156,7 +156,16 @@ function HexMap({
       if (t < 1) frame.current = requestAnimationFrame(tick);
     };
     frame.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame.current);
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') cancelAnimationFrame(frame.current);
+      else if (performance.now() - start < MOVE_MS) frame.current = requestAnimationFrame(tick);
+      else setTokens(targets);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelAnimationFrame(frame.current);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [moveKey, ox, oy, size]);
 
   useEffect(() => {
@@ -180,7 +189,7 @@ function HexMap({
   return (
     <svg
       viewBox={viewBox}
-      className={`${fit && !fill ? 'h-auto w-full' : 'h-full w-full'} hex-map-svg`}
+      className={`${fit && !fill ? 'h-auto w-full' : 'h-full w-full max-h-full max-w-full'} hex-map-svg`}
       preserveAspectRatio="xMidYMid meet"
       role={interactive ? 'group' : undefined}
       aria-label={interactive ? 'Move map' : 'Hex map'}
@@ -385,7 +394,7 @@ function HexMap({
                   data-you-avatar={isYou ? 'true' : undefined}
                   data-player-token={p.id}
                   transform={`translate(${pos.x + oxOff}, ${pos.y + 10})`}
-                  style={isYou ? { filter: 'drop-shadow(2px 2px 0 #111)' } : { filter: 'drop-shadow(1.5px 1.5px 0 #111)' }}
+                  style={undefined}
                 >
                   {p.avatar.type === 'photo' ? (
                     <>

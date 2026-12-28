@@ -34,9 +34,13 @@ function startCentreContest(botOnly = false) {
 }
 
 describe('human pacing', () => {
-  it('starts movement immediately when every phone is ready', () => {
+  it('starts a 5s countdown when every phone is ready, then enters movement', () => {
     const room = makeMatch();
     for (const player of room.players) room.markReady(player.id, 1100);
+    expect(room.phase).toBe('ROLE_REVEAL');
+    expect(room.allReadyCountdown).toBe(true);
+    expect(room.phaseEndsAt).toBe(1100 + 5_000);
+    room.tick(1100 + 5_000);
     expect(room.phase).toBe('MOVEMENT');
   });
 

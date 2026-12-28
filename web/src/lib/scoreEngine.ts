@@ -1,6 +1,6 @@
 import { MUSIC_TRACKS, musicVolumeForCue, trackForCue, type MusicTrackId } from './audioCatalog.js';
 import type { ScoreCue, ScoreState } from './scoreCue.js';
-import { createMedia, playMedia, soundEngine } from './soundEngine.js';
+import { createMedia, playMedia, setMediaVolume, soundEngine } from './soundEngine.js';
 
 export const SCORE_GAIN_CEILING = 0.58;
 export const SCORE_BUS_CEILING = 0.72;
@@ -154,7 +154,7 @@ class ScoreEngine {
       this.fadeTarget = volume;
       return;
     }
-    for (const deck of this.decks) deck.audio.volume = volume;
+    for (const deck of this.decks) setMediaVolume(deck.audio, volume);
   }
 
   private resumeDecks(): void {
@@ -172,9 +172,9 @@ class ScoreEngine {
       return;
     }
     audio.loop = true;
-    audio.volume = 0;
+    setMediaVolume(audio, 0);
     musicLog.push(track);
-    playMedia(audio);
+    void playMedia(audio);
     this.pendingResume = audio.paused;
     const incoming: Deck = { audio, track };
     const outgoing = [...this.decks.splice(0, this.decks.length), ...this.fadingDecks.splice(0, this.fadingDecks.length)];
@@ -189,7 +189,7 @@ class ScoreEngine {
     this.clearFade();
     const target = this.targetVolume();
     if (seconds <= 0.02 || typeof window === 'undefined') {
-      incoming.audio.volume = target;
+      setMediaVolume(incoming.audio, target);
       for (const deck of outgoing) this.haltDeck(deck);
       this.fadingDecks = [];
       this.fading = false;
@@ -205,15 +205,15 @@ class ScoreEngine {
       const t = Math.min(1, (Date.now() - started) / duration);
       const liveTarget = this.fadeTarget;
       const outScale = this.fadeStartTarget > 0 ? liveTarget / this.fadeStartTarget : liveTarget > 0 ? 1 : 0;
-      incoming.audio.volume = clampVolume(liveTarget * t);
+      setMediaVolume(incoming.audio, clampVolume(liveTarget * t));
       outgoing.forEach((deck, index) => {
-        deck.audio.volume = clampVolume((startOut[index] ?? 0) * outScale * (1 - t));
+        setMediaVolume(deck.audio, clampVolume((startOut[index] ?? 0) * outScale * (1 - t)));
       });
       if (t < 1) {
         this.fadeTimer = window.setTimeout(step, 40);
         return;
       }
-      incoming.audio.volume = clampVolume(this.fadeTarget);
+      setMediaVolume(incoming.audio, clampVolume(this.fadeTarget));
       for (const deck of outgoing) this.haltDeck(deck);
       this.fadingDecks = this.fadingDecks.filter((deck) => !outgoing.includes(deck));
       this.fadeTimer = null;
@@ -226,6 +226,8 @@ class ScoreEngine {
     try {
       deck.audio.pause();
       deck.audio.currentTime = 0;
+      deck.audio.removeAttribute('src');
+      deck.audio.load();
     } catch {
       // Element may already be stopped.
     }

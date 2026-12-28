@@ -64,6 +64,9 @@ function publicState(overrides: Partial<PublicRoomState> = {}): PublicRoomState 
     includeMurderer: true,
     disabledMiniGames: [],
     matchId: 'm1',
+    paused: false,
+    pausedRemainingMs: null,
+    allReadyCountdown: false,
     ...overrides,
   };
 }

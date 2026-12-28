@@ -1,6 +1,6 @@
 import { VICTORY_DANCE_MS } from '../../../shared/presentation.ts';
 import { MUSIC_TRACKS } from './audioCatalog.js';
-import { createMedia, playMedia, soundEngine } from './soundEngine.js';
+import { createMedia, playMedia, setMediaVolume, soundEngine } from './soundEngine.js';
 import { stopScore } from './scoreEngine.js';
 
 export interface VictoryFanfareHandle {
@@ -52,7 +52,7 @@ export function stopVictoryFanfare(): void {
   const started = Date.now();
   const step = () => {
     const t = Math.min(1, (Date.now() - started) / 180);
-    audio.volume = start * (1 - t);
+    setMediaVolume(audio, start * (1 - t));
     if (t < 1) {
       fadeTimer = window.setTimeout(step, 30);
       return;
@@ -71,9 +71,9 @@ export function playVictoryFanfare(): VictoryFanfareHandle {
   const audio = createMedia(MUSIC_TRACKS.victory);
   if (!audio) return NOOP_HANDLE;
   audio.loop = false;
-  audio.volume = victoryVolume();
+  setMediaVolume(audio, victoryVolume());
   active = audio;
-  playMedia(audio);
+  void playMedia(audio);
   const handle: VictoryFanfareHandle = {
     stop() {
       if (active === audio) stopVictoryFanfare();
@@ -103,5 +103,5 @@ soundEngine.onMuteChange((muted) => {
 
 soundEngine.onVolumeChange(() => {
   if (!active || fadeTimer != null) return;
-  active.volume = victoryVolume();
+  setMediaVolume(active, victoryVolume());
 });

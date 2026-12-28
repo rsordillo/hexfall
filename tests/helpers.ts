@@ -21,6 +21,9 @@ export function makeRoom(playerCount = 4, seed = 42): GameRoom {
 
 export function readyAll(room: GameRoom, now = 2_000): void {
   for (const p of room.living()) room.markReady(p.id, now);
+  if (room.phase === 'ROLE_REVEAL' || room.phase === 'NEXT_ROUND_READY') {
+    room.expirePhase(now + 6_000);
+  }
 }
 
 export function stayAll(room: GameRoom, now = 3_000): void {

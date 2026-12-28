@@ -689,6 +689,9 @@ export interface PublicRoomState {
   /** Mini-games the host turned off. Empty means every default game is on. */
   disabledMiniGames: MiniGameKind[];
   matchId: string | null;
+  paused: boolean;
+  pausedRemainingMs: number | null;
+  allReadyCountdown: boolean;
 }
 
 export interface StateSyncPayload {

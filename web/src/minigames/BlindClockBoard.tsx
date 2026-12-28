@@ -9,6 +9,7 @@ import type { BlindClockPublic, PublicMiniGame, PublicPlayer } from '@shared/typ
 import AvatarView from '../components/AvatarView';
 import { gameSounds } from '../lib/gameSounds';
 import { MinigameDiagram } from '../components/GameVisuals';
+import { isClientPaused } from '../lib/pauseClock';
 
 export function useBlindServerNow(serverNow: number): number {
   const [clock, setClock] = useState(() => ({ serverNow, offset: performance.now() - serverNow }));
@@ -17,7 +18,10 @@ export function useBlindServerNow(serverNow: number): number {
     setClock({ serverNow, offset: performance.now() - serverNow });
   }
   useEffect(() => {
-    const id = window.setInterval(() => setNow(performance.now()), 40);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(performance.now());
+    }, 40);
     return () => window.clearInterval(id);
   }, []);
   return now - clock.offset;

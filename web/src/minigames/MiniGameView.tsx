@@ -11,6 +11,7 @@ import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import HexTapGame from './HexTapGame';
 import { BlindClockBoard, useBlindServerNow } from './BlindClockBoard';
 import { tapPressHandlers } from './tapPress';
+import { isClientPaused } from '../lib/pauseClock';
 import { MinigameDiagram, SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
 
@@ -83,7 +84,10 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
   const needsReadyClock = Boolean(game && (!ready || now < game.playStartsAt));
   useEffect(() => {
     if (!needsReadyClock) return;
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 200);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (performance.now() - clock.current.at));
+    }, 200);
     return () => window.clearInterval(id);
   }, [needsReadyClock]);
 
@@ -359,7 +363,10 @@ function StartGate({
 function useSeconds(endsAt: number | null | undefined) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 200);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(Date.now());
+    }, 200);
     return () => window.clearInterval(id);
   }, []);
   return endsAt ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : 0;
@@ -529,7 +536,10 @@ function TicTacToeGame({
   const ttt = board!;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 200);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(Date.now());
+    }, 200);
     return () => window.clearInterval(id);
   }, []);
   const seconds = ttt.turnEndsAt ? Math.max(0, Math.ceil((ttt.turnEndsAt - now) / 1000)) : 0;
@@ -620,6 +630,7 @@ function MemoryFlash({
 
   useEffect(() => {
     const id = window.setInterval(() => {
+      if (isClientPaused()) return;
       setElapsed(performance.now() - clock.current.origin);
     }, 40);
     return () => window.clearInterval(id);
@@ -1291,7 +1302,10 @@ function QuickDrawGame({
   const flashTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(performance.now()), 40);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(performance.now());
+    }, 40);
     return () => window.clearInterval(id);
   }, []);
 
@@ -1459,7 +1473,10 @@ function HotPotatoGame({
   if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (performance.now() - clock.current.at));
+    }, 80);
     return () => window.clearInterval(id);
   }, []);
   const canPass = game.youHold && !game.exploding && (game.canPass || now >= (game.passReadyAt ?? 0));
@@ -1529,7 +1546,10 @@ function SpeedTapGame({
   lockedRef.current = game.locked;
   endsAtRef.current = game.endsAt;
   useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (performance.now() - clock.current.at));
+    }, 80);
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {

@@ -251,7 +251,7 @@ describe('bank trade sockets', () => {
   }
 
   it('trades over Socket.IO, broadcasts the new counts, and then allows crafting', async () => {
-    const { server, roomCode, host, alex, blair } = await startMatch();
+    const { server, roomCode, host, hostToken, alex, blair } = await startMatch();
     const room = server.rooms.get(roomCode)!;
     room.playerById(alex.playerId)!.resources = bundle(5, 1, 0);
 
@@ -262,6 +262,8 @@ describe('bank trade sockets', () => {
 
     alex.socket.emit('player:ready');
     blair.socket.emit('player:ready');
+    await waitForSync(alex.socket, (payload) => payload.public.allReadyCountdown, 'ready countdown');
+    host.emit('host:skipTimer', { roomCode, hostToken });
     await waitForSync(alex.socket, (payload) => payload.public.phase === 'MOVEMENT', 'movement');
     room.playerById(alex.playerId)!.resources = bundle(5, 1, 0);
 
@@ -298,9 +300,11 @@ describe('bank trade sockets', () => {
   });
 
   it('rejects invalid bank trades over Socket.IO', async () => {
-    const { server, roomCode, alex, blair } = await startMatch();
+    const { server, roomCode, host, hostToken, alex, blair } = await startMatch();
     alex.socket.emit('player:ready');
     blair.socket.emit('player:ready');
+    await waitForSync(alex.socket, (payload) => payload.public.allReadyCountdown, 'ready countdown');
+    host.emit('host:skipTimer', { roomCode, hostToken });
     await waitForSync(alex.socket, (payload) => payload.public.phase === 'MOVEMENT', 'movement');
 
     const room = server.rooms.get(roomCode)!;

@@ -169,6 +169,8 @@ export interface ClientToServerEvents {
   'host:kick': (payload: HostStartPayload & { playerId: string }) => void;
   'host:kickAfk': (payload: HostStartPayload) => void;
   'host:skipTimer': (payload: HostStartPayload) => void;
+  'host:pause': (payload: HostStartPayload) => void;
+  'host:resumePlay': (payload: HostStartPayload) => void;
   'host:skipPresentation': (payload: HostStartPayload) => void;
   'host:continueRound': (payload: HostStartPayload & { round: number }) => void;
   'host:playAgain': (payload: HostStartPayload) => void;

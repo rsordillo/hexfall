@@ -5,7 +5,7 @@ import { lobbyPlayerBadge } from '@shared/lobbyStatus';
 import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { buildWaitContext } from '@shared/waitContext';
 import { AGE_BRACKETS, PRESET_AVATARS } from '@shared/types';
-import { socket } from '../lib/socket';
+import { bindSocketResync, resyncSocket, socket } from '../lib/socket';
 import { downscaleAvatar } from '../lib/avatar';
 import { clearPlayerSession, isJoinFirstError, loadPlayerToken, savePlayerSession } from '../lib/session';
 import { useWakeLock } from '../lib/wakeLock';
@@ -54,6 +54,8 @@ import WinnerCelebration from '../components/WinnerCelebration';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 import LifeLossOverlay, { useLifeLossOverlay } from './LifeLossOverlay';
+import PausedBanner from '../components/PausedBanner';
+import { setClientPaused } from '../lib/pauseClock';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
 
@@ -97,6 +99,11 @@ export default function PlayerApp() {
   }, [sync]);
 
   useWakeLock(joined);
+
+  useEffect(() => {
+    setClientPaused(Boolean(sync?.public.paused));
+    return () => setClientPaused(false);
+  }, [sync?.public.paused]);
 
   useEffect(() => {
     socket.auth = (cb) => {
@@ -202,8 +209,11 @@ export default function PlayerApp() {
     setConnected(socket.connected);
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      if (!socket.connected) socket.connect();
-      else if (loadPlayerToken(code)) rejoin();
+      if (!socket.connected) {
+        resyncSocket();
+        return;
+      }
+      if (loadPlayerToken(code)) rejoin();
     };
 
     socket.on('state:sync', onSync);
@@ -212,7 +222,7 @@ export default function PlayerApp() {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('toast', onToast);
-    document.addEventListener('visibilitychange', onVisible);
+    const unbindResync = bindSocketResync(onVisible);
 
     if (socket.connected && loadPlayerToken(code) && !handshakeAuth.current) rejoin();
     else if (socket.connected && loadPlayerToken(code) && handshakeAuth.current) {
@@ -228,7 +238,7 @@ export default function PlayerApp() {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('toast', onToast);
-      document.removeEventListener('visibilitychange', onVisible);
+      unbindResync();
     };
   }, [code, forceReconnect, rejoin]);
 
@@ -477,6 +487,7 @@ export default function PlayerApp() {
               endsAt={pub.phaseEndsAt}
               startedAt={pub.phaseStartedAt}
               serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
               tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
             />
           )}
@@ -669,6 +680,7 @@ export default function PlayerApp() {
           <LobbyCountdown
             endsAt={pub.phaseEndsAt}
             serverNow={pub.serverNow}
+            paused={Boolean(pub.paused)}
             waitingForPlayers={pub.lobbyWaitingForPlayers}
           />
           <div className="mt-3">
@@ -695,6 +707,11 @@ export default function PlayerApp() {
         <Card title={pub.suddenDeath ? 'Centre brawl' : 'Next round'}>
           {pub.suddenDeath && <p>The bottom half take {pub.centreDamage ?? 1} damage. A shield absorbs one point.</p>}
           <p className="text-body">{pub.readyCount}/{pub.readyNeeded} ready</p>
+          {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+            <p className="text-heading mt-2" data-ready-countdown="true" role="status">
+              Starting in {Math.max(0, Math.ceil((pub.phaseEndsAt - pub.serverNow) / 1000))}s
+            </p>
+          )}
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready for Next Round" />
         </Card>
       )}
@@ -710,6 +727,11 @@ export default function PlayerApp() {
           <p className="text-body mt-3">{prompt.message}</p>
           {priv.role === 'MURDERER' && pub.playerCount >= 8 && (
             <p className="text-body mt-2">At 4 lives you can Recruit one Survivor, once.</p>
+          )}
+          {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+            <p className="text-heading mt-2" data-ready-countdown="true" role="status">
+              Starting in {Math.max(0, Math.ceil((pub.phaseEndsAt - pub.serverNow) / 1000))}s
+            </p>
           )}
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Got it" readyLabel="Ready — watch the host screen" />
         </Card>
@@ -965,6 +987,7 @@ export default function PlayerApp() {
       )}
 
       {lifeLoss && <LifeLossOverlay key={lifeLoss.id} event={lifeLoss} onDismiss={dismissLifeLoss} />}
+      <PausedBanner paused={Boolean(pub?.paused)} />
     </main>
   );
 }

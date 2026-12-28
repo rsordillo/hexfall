@@ -4,6 +4,7 @@ import type { PublicMiniGame, PublicPlayer } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { SplitOrStealGrid } from '../components/GameVisuals';
 import HotPotatoStage from '../components/HotPotatoStage';
+import { isClientPaused } from '../lib/pauseClock';
 
 function QuickDrawHostProgress({
   game,
@@ -20,7 +21,10 @@ function QuickDrawHostProgress({
   if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: performance.now() };
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(clock.current.serverNow + (performance.now() - clock.current.at)), 80);
+    const id = window.setInterval(() => {
+      if (isClientPaused()) return;
+      setNow(clock.current.serverNow + (performance.now() - clock.current.at));
+    }, 80);
     return () => window.clearInterval(id);
   }, []);
   const state = game.quickDraw!;

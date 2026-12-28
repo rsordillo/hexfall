@@ -16,6 +16,7 @@ import { socket } from '../lib/socket';
 import { gameSounds } from '../lib/gameSounds';
 import { tapPressHandlers } from './tapPress';
 import { MinigameDiagram } from '../components/GameVisuals';
+import { isClientPaused } from '../lib/pauseClock';
 
 const HEX_TAP_PLAY_MS = HEX_TAP_MS;
 
@@ -128,7 +129,18 @@ export default function HexTapGame({
     if (!started) return;
     start.current = performance.now() - alreadyElapsed.current;
     let raf = 0;
+    let pausedAt = 0;
+    let finish = 0;
     const loop = () => {
+      if (isClientPaused()) {
+        if (!pausedAt) pausedAt = performance.now();
+        raf = window.requestAnimationFrame(loop);
+        return;
+      }
+      if (pausedAt) {
+        start.current += performance.now() - pausedAt;
+        pausedAt = 0;
+      }
       const elapsed = performance.now() - start.current;
       const remainMs = Math.max(0, totalMs - elapsed);
       if (fillRef.current) {
@@ -154,10 +166,17 @@ export default function HexTapGame({
       raf = window.requestAnimationFrame(loop);
     };
     raf = window.requestAnimationFrame(loop);
-    const finish = window.setTimeout(() => {
-      setDone(true);
-      socket.emit('player:minigame', { gameId: gameIdRef.current, hexTapDone: true });
-    }, Math.max(0, playMs.current));
+    const armFinish = (delay: number) => {
+      finish = window.setTimeout(() => {
+        if (isClientPaused()) {
+          armFinish(200);
+          return;
+        }
+        setDone(true);
+        socket.emit('player:minigame', { gameId: gameIdRef.current, hexTapDone: true });
+      }, delay);
+    };
+    armFinish(Math.max(0, playMs.current));
     return () => {
       window.cancelAnimationFrame(raf);
       window.clearTimeout(finish);

@@ -146,7 +146,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       clearTimeout(pending);
       emitTimers.delete(room.roomCode);
     }
-    const now = Date.now();
+    const now = room.liveNow();
     room.touch(now);
     const hostPublic = room.toPublicState(now, null);
     for (const [socketId, meta] of socketMeta) {
@@ -481,6 +481,8 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       for (const id of afkIds) disconnectKickedPlayer(room.roomCode, id);
     }));
     socket.on('host:skipTimer', (payload) => withHost(payload, (room) => room.skipTimer()));
+    socket.on('host:pause', (payload) => withHost(payload, (room) => room.pause()));
+    socket.on('host:resumePlay', (payload) => withHost(payload, (room) => room.resume()));
     socket.on('host:skipPresentation', (payload) => withHost(payload, (room) => room.skipPresentation()));
     socket.on('host:continueRound', (payload) => withHost(payload, (room) => room.continueRound(payload.round)));
     socket.on('host:playAgain', (payload) => withHost(payload, (room) => room.playAgain()));

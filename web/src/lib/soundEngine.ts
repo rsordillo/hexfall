@@ -83,18 +83,34 @@ export function createMedia(src: string): HTMLAudioElement | null {
   }
 }
 
-export function playMedia(audio: HTMLAudioElement | null): void {
+export function clampMediaVolume(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
+/** iOS Safari treats HTMLMediaElement.volume as read-only and may throw. */
+export function setMediaVolume(audio: HTMLAudioElement | null | undefined, value: number): void {
   if (!audio) return;
   try {
+    audio.volume = clampMediaVolume(value);
+  } catch {
+    // Ignore read-only or detached media elements.
+  }
+}
+
+export function playMedia(audio: HTMLAudioElement | null): Promise<void> {
+  if (!audio) return Promise.resolve();
+  try {
     const result = audio.play();
-    if (result && typeof result.catch === 'function') {
-      void result.catch(() => {
+    if (result && typeof result.then === 'function') {
+      return result.then(() => undefined).catch(() => {
         // Autoplay policies can block until the next gesture.
       });
     }
   } catch {
     // Some environments throw instead of rejecting.
   }
+  return Promise.resolve();
 }
 
 class SoundEngine {
@@ -215,8 +231,8 @@ class SoundEngine {
     this.unlocked = true;
     const primer = createMedia('/audio/sfx/tap-light.mp3');
     if (!primer) return;
-    primer.volume = 0;
-    playMedia(primer);
+    setMediaVolume(primer, 0);
+    void playMedia(primer);
     if (typeof window !== 'undefined') {
       window.setTimeout(() => {
         try {

@@ -10,7 +10,7 @@ import {
 import { PHASE_LABELS } from '@shared/types';
 import { lobbyPlayerBadge, lobbyStartBlockReason } from '@shared/lobbyStatus';
 import { tributeFits } from '@shared/presentation';
-import { socket } from '../lib/socket';
+import { bindSocketResync, resyncSocket, socket } from '../lib/socket';
 import AvatarView from '../components/AvatarView';
 import AudioControls from '../components/AudioControls';
 import TimerBar from '../components/TimerBar';
@@ -40,6 +40,8 @@ import HostFightStage from './HostFightStage';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 import { stopScore } from '../lib/scoreEngine';
 import HostGamesPanel from './HostGamesPanel';
+import PausedBanner from '../components/PausedBanner';
+import { setClientPaused } from '../lib/pauseClock';
 
 type CinematicState = {
   kind: CinematicKind;
@@ -155,12 +157,21 @@ export default function HostApp() {
     socket.on('session:ended', onSessionEnded);
     socket.on('connect', connectHost);
     socket.on('disconnect', onDisconnect);
+    const unbindResync = bindSocketResync(() => {
+      if (ended) return;
+      if (!socket.connected) {
+        resyncSocket();
+        return;
+      }
+      connectHost();
+    });
     // Let Strict Mode clean up its first subscription before creating a room.
     const initial = socket.connected ? window.setTimeout(connectHost, 0) : undefined;
 
     return () => {
       active = false;
       window.clearTimeout(initial);
+      unbindResync();
       socket.off('state:sync', onSync);
       socket.off('room:error', onError);
       socket.off('session:ended', onSessionEnded);
@@ -170,6 +181,10 @@ export default function HostApp() {
   }, [roomAttempt]);
 
   const pub = sync?.public;
+  useEffect(() => {
+    setClientPaused(Boolean(pub?.paused));
+    return () => setClientPaused(false);
+  }, [pub?.paused]);
   const { muted, toggleMute, musicVolume, sfxVolume, setMusicVolume, setSfxVolume, scoreCue, scorePlaying } = useHostGameAudio(pub, Boolean(cinematic));
 
   const finishCinematic = useCallback((early = false) => {
@@ -251,11 +266,11 @@ export default function HostApp() {
 
   return (
     <div
-      className={`host-shell overflow-x-hidden px-2 py-2 lg:px-3 ${showingWashup && !gamesOpen ? 'min-h-screen' : 'flex h-[100dvh] flex-col overflow-hidden'}`}
+      className="host-shell flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden px-2 py-1.5 lg:px-3"
       data-score-cue={scoreCue}
       data-score-playing={scorePlaying ? 'true' : 'false'}
     >
-      <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <header className="mb-1 flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <p className="text-meta">Hexfall</p>
           <h1 className="text-heading tracking-[0.18em]">{pub.roomCode}</h1>
@@ -280,6 +295,7 @@ export default function HostApp() {
               endsAt={pub.phaseEndsAt}
               startedAt={pub.phaseStartedAt}
               serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
               tension={pub.phase === 'MOVEMENT' || pub.phase === 'MINIGAMES_AND_BOXES'}
             />
           )}
@@ -297,7 +313,7 @@ export default function HostApp() {
         {showingWashup ? `Round ${pub.round} wash-up. Results replace the map.` : ''}
       </p>
 
-      <div className="mb-2 flex min-h-[44px] flex-wrap items-center gap-2">
+      <div className="mb-1 flex min-h-[40px] shrink-0 flex-wrap items-center gap-2">
           {(pub.phase !== 'LOBBY' || pub.playerCount >= pub.minPlayers) && (
           <button
             id={showingWashup ? 'host-continue' : undefined}
@@ -314,6 +330,19 @@ export default function HostApp() {
           <button className="btn btn-ghost" onClick={() => hostAuth && socket.emit('host:kickAfk', hostAuth)}>
             Kick AFK
           </button>
+          {pub.phase !== 'LOBBY' && pub.phase !== 'GAME_OVER' && (
+            <button
+              type="button"
+              className={`btn ${pub.paused ? 'btn-primary' : 'btn-ghost'}`}
+              data-host-pause="true"
+              onClick={() => {
+                if (!hostAuth) return;
+                socket.emit(pub.paused ? 'host:resumePlay' : 'host:pause', hostAuth);
+              }}
+            >
+              {pub.paused ? 'Resume' : 'Pause'}
+            </button>
+          )}
           {pub.phase === 'GAME_OVER' && (
             <button className="btn btn-primary" onClick={() => {
               stopVictoryFanfare();
@@ -374,6 +403,7 @@ export default function HostApp() {
               large
               endsAt={pub.phaseEndsAt}
               serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
               waitingForPlayers={pub.lobbyWaitingForPlayers}
             />
             <button
@@ -459,7 +489,14 @@ export default function HostApp() {
           </section>
         </div>
       ) : showingWashup ? (
-        <RoundWashup state={pub} />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {pub.phaseEndsAt != null && (
+            <p className="ready-countdown mb-2 text-center text-heading" data-ready-countdown="true" role="status">
+              Next in {Math.max(0, Math.ceil(((pub.phaseEndsAt ?? pub.serverNow) - pub.serverNow) / 1000))}s
+            </p>
+          )}
+          <RoundWashup state={pub} />
+        </div>
       ) : (
         <div className="grid min-h-0 min-w-0 flex-1 gap-2 lg:grid-cols-[minmax(132px,156px)_minmax(0,1fr)_minmax(168px,200px)]">
           <aside className={`grid min-h-0 min-w-0 content-start gap-1.5 overflow-y-auto ${pub.players.length > 10 ? 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : ''}`}>
@@ -468,7 +505,17 @@ export default function HostApp() {
             ))}
           </aside>
 
-          <section className="card flex min-h-0 min-w-0 flex-col overflow-y-auto p-2">
+          <section className="card flex min-h-0 min-w-0 flex-col overflow-hidden p-2">
+            {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+              <div className="ready-countdown mb-2 rounded-xl px-3 py-2 text-center text-heading" data-ready-countdown="true" role="status">
+                Everyone ready · starting in {Math.max(0, Math.ceil((pub.phaseEndsAt - pub.serverNow) / 1000))}s
+              </div>
+            )}
+            {pub.phase === 'NEXT_ROUND_READY' && !pub.allReadyCountdown && (
+              <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" role="status">
+                Waiting for ready · {pub.readyCount}/{pub.readyNeeded}
+              </div>
+            )}
             {pub.phase === 'ROLE_REVEAL' && (
               <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" style={{ background: '#ff8a8a', color: '#6b0f0f' }}>
                 {pub.hasMurderer ? (
@@ -482,7 +529,7 @@ export default function HostApp() {
                   <strong>No Murderer this match.</strong>
                 )}
                 {pub.hasMurderer && (
-                  <div className="mt-2">
+                  <div className="host-role-diagram mx-auto mt-2 max-w-xl">
                     <RolePoisonDiagram role={null} />
                   </div>
                 )}
@@ -507,7 +554,7 @@ export default function HostApp() {
             {hostCenterStage(pub) === 'winner' ? (
               <WinnerCelebration pub={pub} muted={muted} variant="host" />
             ) : hostCenterStage(pub) === 'lineup' ? (
-              <div className="flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <FighterLineup games={pub.miniGames} players={pub.players} />
               </div>
             ) : hostCenterStage(pub) === 'showdown' ? (
@@ -515,7 +562,7 @@ export default function HostApp() {
                 <ShowdownBoard pub={pub} />
               </div>
             ) : hostCenterStage(pub) === 'fights' ? (
-              <div className="flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <HostFightStage games={liveHostFights(pub)} players={pub.players} serverNow={pub.serverNow} />
               </div>
             ) : (
@@ -530,14 +577,14 @@ export default function HostApp() {
                   </div>
                 )}
                 {hostCenterStage(pub) === 'blind' ? (
-                  <div className="flex min-h-[280px] flex-1 flex-col justify-center gap-4">
+                  <div className="flex min-h-0 flex-1 flex-col justify-center gap-4">
                     {pub.miniGames.filter((game) => game.kind === 'blind' && game.blindClock).map((game) => (
                       <HostBlindClockStage key={game.id} game={game} players={pub.players} serverNow={pub.serverNow} />
                     ))}
                   </div>
                 ) : (
                   <>
-                    <div className="flex min-h-[280px] flex-1 items-stretch justify-stretch">
+                    <div className="flex min-h-0 min-w-0 flex-1 items-stretch justify-stretch">
                       <HexMap map={pub.map} players={pub.players} suddenDeath={pub.suddenDeath} fit fill />
                     </div>
                     <div className="mt-1">
@@ -548,7 +595,7 @@ export default function HostApp() {
               </>
             )}
             {hostCenterStage(pub) !== 'winner' && (
-              <div className="mt-1 grid gap-1">
+              <div className="mt-1 grid shrink-0 gap-1">
                 <FallenRow players={pub.players} />
                 {pub.hasMurderer && <CluesPanel clues={pub.clues ?? []} players={pub.players} compact />}
               </div>
@@ -591,6 +638,11 @@ export default function HostApp() {
           </aside>
         </div>
       )}
+      <PausedBanner
+        paused={Boolean(pub.paused)}
+        host
+        onResume={() => hostAuth && socket.emit('host:resumePlay', hostAuth)}
+      />
       {cinematic && (
         <CinematicSequence
           kind={cinematic.kind}

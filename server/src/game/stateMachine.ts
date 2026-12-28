@@ -145,7 +145,7 @@ import {
 } from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, hotPotatoPassReadyAt, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
 import { SPEED_TAP_MS, speedTapScore } from './speedTap.ts';
-import { DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS, speedTieBreakNote } from '../../../shared/gameRules.ts';
+import { ALL_READY_COUNTDOWN_MS, DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS, WASHUP_AUTO_CONTINUE_MS, speedTieBreakNote } from '../../../shared/gameRules.ts';
 import {
   applyTicTacToeMove,
   chooseTicTacToeMove,
@@ -477,6 +477,10 @@ export interface RoomSnapshot {
   phaseEndsAt: number | null;
   phaseStartedAt: number | null;
   lobbyCountdownExpired?: boolean;
+  paused?: boolean;
+  pausedAt?: number | null;
+  pausedRemainingMs?: number | null;
+  allReadyCountdown?: boolean;
   players: InternalPlayer[];
   map: MapHex[];
   murdererId: string | null;
@@ -662,6 +666,10 @@ export class GameRoom {
   phaseEndsAt: number | null = null;
   phaseStartedAt: number | null = null;
   lobbyCountdownExpired = false;
+  paused = false;
+  pausedAt: number | null = null;
+  pausedRemainingMs: number | null = null;
+  allReadyCountdown = false;
   players: InternalPlayer[] = [];
   map: MapHex[] = [];
   murdererId: string | null = null;
@@ -741,6 +749,10 @@ export class GameRoom {
     room.phaseEndsAt = snap.phaseEndsAt;
     room.phaseStartedAt = snap.phaseStartedAt ?? null;
     room.lobbyCountdownExpired = Boolean(snap.lobbyCountdownExpired);
+    room.paused = Boolean(snap.paused);
+    room.pausedAt = snap.pausedAt ?? null;
+    room.pausedRemainingMs = snap.pausedRemainingMs ?? null;
+    room.allReadyCountdown = Boolean(snap.allReadyCountdown);
     if (room.phase === 'LOBBY' && room.phaseEndsAt == null && !room.lobbyCountdownExpired) {
       room.startLobbyCountdown(Date.now());
     }
@@ -902,6 +914,10 @@ export class GameRoom {
       phaseEndsAt: this.phaseEndsAt,
       phaseStartedAt: this.phaseStartedAt,
       lobbyCountdownExpired: this.lobbyCountdownExpired,
+      paused: this.paused,
+      pausedAt: this.pausedAt,
+      pausedRemainingMs: this.pausedRemainingMs,
+      allReadyCountdown: this.allReadyCountdown,
       players: this.players,
       map: this.map,
       murdererId: this.murdererId,
@@ -1194,7 +1210,89 @@ export class GameRoom {
     for (const p of afk) this.kickPlayer(p.id);
   }
 
+  liveNow(now = Date.now()): number {
+    if (this.paused && this.pausedAt != null) return this.pausedAt;
+    return now;
+  }
+
+  pause(now = Date.now()): void {
+    if (this.paused) return;
+    if (this.phase === 'GAME_OVER') return;
+    this.paused = true;
+    this.pausedAt = now;
+    this.pausedRemainingMs = this.phaseEndsAt != null ? Math.max(0, this.phaseEndsAt - now) : null;
+  }
+
+  resume(now = Date.now()): void {
+    if (!this.paused || this.pausedAt == null) return;
+    const delta = Math.max(0, now - this.pausedAt);
+    this.shiftClocks(delta);
+    this.paused = false;
+    this.pausedAt = null;
+    this.pausedRemainingMs = null;
+  }
+
+  private shiftClocks(delta: number): void {
+    if (!delta) return;
+    const bump = (value: number | null | undefined): number | null => (value == null ? null : value + delta);
+    this.phaseEndsAt = bump(this.phaseEndsAt);
+    this.phaseStartedAt = bump(this.phaseStartedAt);
+    this.presentationSkippedFor = bump(this.presentationSkippedFor);
+    for (const player of this.players) {
+      if (player.disconnectedAt != null) player.disconnectedAt += delta;
+    }
+    for (const duel of this.pendingDuels) duel.expiresAt += delta;
+    for (const offer of this.tradeOffers) {
+      offer.createdAt += delta;
+      if (offer.botRespondAt != null) offer.botRespondAt += delta;
+    }
+    for (const game of this.miniGames) {
+      game.startedAt += delta;
+      game.readyEndsAt += delta;
+      game.playStartsAt += delta;
+      for (const id of Object.keys(game.submittedAt)) {
+        game.submittedAt[id] = (game.submittedAt[id] ?? 0) + delta;
+      }
+      if (game.ticTacToe?.turnEndsAt != null) game.ticTacToe.turnEndsAt += delta;
+      if (game.splitOrSteal) {
+        if (game.splitOrSteal.endsAt != null) game.splitOrSteal.endsAt += delta;
+        if (game.splitOrSteal.revealUntil != null) game.splitOrSteal.revealUntil += delta;
+      }
+      if (game.connectFour?.turnEndsAt != null) game.connectFour.turnEndsAt += delta;
+      if (game.rps) {
+        if (game.rps.endsAt != null) game.rps.endsAt += delta;
+        if (game.rps.revealUntil != null) game.rps.revealUntil += delta;
+      }
+      if (game.hexTap?.revealUntil != null) game.hexTap.revealUntil += delta;
+      if (game.quickDraw) {
+        game.quickDraw.goAt += delta;
+        game.quickDraw.endsAt += delta;
+        if (game.quickDraw.revealUntil != null) game.quickDraw.revealUntil += delta;
+      }
+      if (game.blindClock) {
+        game.blindClock.explainUntil += delta;
+        game.blindClock.goAt += delta;
+      }
+      if (game.hotPotato) {
+        game.hotPotato.explodeAt += delta;
+        game.hotPotato.lastPassAt += delta;
+      }
+      if (game.speedTap) game.speedTap.endsAt += delta;
+      if (game.cardHigherLower) {
+        if (game.cardHigherLower.flipEndsAt != null) game.cardHigherLower.flipEndsAt += delta;
+        if (game.cardHigherLower.revealUntil != null) game.cardHigherLower.revealUntil += delta;
+        for (const id of Object.keys(game.cardHigherLower.guessAt)) {
+          game.cardHigherLower.guessAt[id] = (game.cardHigherLower.guessAt[id] ?? 0) + delta;
+        }
+        for (const id of Object.keys(game.cardHigherLower.botGuessAt)) {
+          game.cardHigherLower.botGuessAt[id] = (game.cardHigherLower.botGuessAt[id] ?? 0) + delta;
+        }
+      }
+    }
+  }
+
   skipTimer(now = Date.now()): void {
+    if (this.paused) this.resume(now);
     if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE' && this.showdown && this.phaseEndsAt !== null) {
       this.expirePhase(now);
       return;
@@ -1212,6 +1310,7 @@ export class GameRoom {
   }
 
   continueRound(round: number, now = Date.now()): void {
+    if (this.paused) this.resume(now);
     if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE' && this.round === round) this.advancePhase(now);
   }
 
@@ -1230,6 +1329,10 @@ export class GameRoom {
     this.phaseEndsAt = null;
     this.phaseStartedAt = null;
     this.lobbyCountdownExpired = false;
+    this.paused = false;
+    this.pausedAt = null;
+    this.pausedRemainingMs = null;
+    this.allReadyCountdown = false;
     this.map = [];
     this.murdererId = null;
     this.pendingPoisons = [];
@@ -1383,6 +1486,7 @@ export class GameRoom {
   }
 
   markReady(playerId: string, now = Date.now()): void {
+    now = this.liveNow(now);
     const player = this.playerById(playerId);
     if (!player) return;
     if (this.phase === 'LOBBY') {
@@ -1619,6 +1723,7 @@ export class GameRoom {
   }
 
   requestDuel(playerId: string, targetId: string, now = Date.now()): void {
+    now = this.liveNow(now);
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Duel requests happen during Encounters');
     const player = this.requireLiving(playerId);
     if (!this.isSolo(player) || this.isSuddenDeath() || this.showdown) throw new Error('Only a lone player can request a duel');
@@ -1642,6 +1747,7 @@ export class GameRoom {
   }
 
   skipDuelRequest(playerId: string, now = Date.now()): void {
+    now = this.liveNow(now);
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('Duel requests happen during Encounters');
     const player = this.requireLiving(playerId);
     if (!this.isSolo(player)) throw new Error('Only a lone player can skip a duel request');
@@ -1812,6 +1918,7 @@ export class GameRoom {
   }
 
   respondDuel(playerId: string, accept: boolean, now = Date.now()): void {
+    now = this.liveNow(now);
     if (this.phase !== 'ENCOUNTER_DECISION') throw new Error('No duel challenge right now');
     const player = this.requireLiving(playerId);
     const pending = this.incomingDuel(player.id);
@@ -1831,6 +1938,7 @@ export class GameRoom {
   }
 
   tapToStart(playerId: string, gameId: string, now = Date.now()): void {
+    now = this.liveNow(now);
     if (this.phase !== 'MINIGAMES_AND_BOXES') throw new Error('No mini-game right now');
     const game = this.miniGames.find((item) => item.id === gameId);
     if (!game || !game.playerIds.includes(playerId)) throw new Error('Unknown mini-game');
@@ -1872,6 +1980,7 @@ export class GameRoom {
     },
     now = Date.now(),
   ): void {
+    now = this.liveNow(now);
     if (this.phase !== 'MINIGAMES_AND_BOXES') throw new Error('No mini-game right now');
     const player = this.requireLiving(playerId);
     const game = this.miniGames.find((g) => g.id === payload.gameId);
@@ -2852,7 +2961,10 @@ export class GameRoom {
   }
 
   tick(now = Date.now(), skipPresentation = false): boolean {
+    if (this.paused) return false;
+    now = this.liveNow(now);
     let changed = false;
+    if (this.damageFeed.length > 48) this.damageFeed = this.damageFeed.slice(-48);
     if (this.phase === 'ENCOUNTER_DECISION') {
       if (this.expireDuelChallenges(now)) changed = true;
     }
@@ -3134,6 +3246,7 @@ export class GameRoom {
   }
 
   expirePhase(now = Date.now()): void {
+    if (this.paused) this.resume(now);
     if (this.phase === 'GAME_OVER') return;
     if (this.phase === 'LOBBY') {
       this.expireLobbyCountdown(now);
@@ -3148,6 +3261,7 @@ export class GameRoom {
   }
 
   toPublicState(now = Date.now(), viewerId: string | null = null): PublicRoomState {
+    now = this.liveNow(now);
     const activeRing = this.round === 0 ? 2 : currentActiveRing(this.map);
     const crackingNow =
       this.phase !== 'LOBBY' &&
@@ -3288,9 +3402,9 @@ export class GameRoom {
               goAt: g.quickDraw.goAt,
               endsAt: g.quickDraw.endsAt,
               startedAt: g.startedAt,
-              phase: g.quickDraw.finished || Date.now() >= g.quickDraw.endsAt
+              phase: g.quickDraw.finished || now >= g.quickDraw.endsAt
                 ? 'done'
-                : Date.now() >= g.quickDraw.goAt
+                : now >= g.quickDraw.goAt
                   ? 'tap'
                   : 'wait',
               winnerId: g.quickDraw.winnerId,
@@ -3333,6 +3447,9 @@ export class GameRoom {
       includeMurderer: this.includeMurderer,
       disabledMiniGames: [...this.disabledMiniGames],
       matchId: this.matchId,
+      paused: this.paused,
+      pausedRemainingMs: this.paused ? this.pausedRemainingMs : null,
+      allReadyCountdown: this.allReadyCountdown,
     };
   }
 
@@ -3556,6 +3673,7 @@ export class GameRoom {
     if (phase === 'NEXT_ROUND_READY') {
       for (const p of this.players) p.ready = false;
     }
+    this.allReadyCountdown = false;
     this.resetPhaseInputs();
     this.phaseStartedAt = now;
     this.presentationSkippedFor = null;
@@ -3600,7 +3718,7 @@ export class GameRoom {
       if (this.showdown && !this.winnerId && this.living().length === 2) {
         this.phaseEndsAt = now + this.scaledMs(SHOWDOWN_RESULT_MS);
       } else {
-        this.phaseEndsAt = null;
+        this.phaseEndsAt = now + this.scaledMs(WASHUP_AUTO_CONTINUE_MS);
       }
     }
     if (this.phaseEndsAt !== null) this.phaseEndsAt = Math.max(this.phaseEndsAt, this.presentationEndsAt());
@@ -4091,10 +4209,19 @@ export class GameRoom {
   }
 
   private maybeAdvance(now: number): void {
+    if (this.paused) return;
     if (this.phase === 'LOBBY' || this.phase === 'GAME_OVER') return;
     if (!this.allInputsIn(now)) return;
     if (this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY') {
       this.presentationSkippedFor = this.phaseStartedAt;
+      const countdown = this.scaledMs(ALL_READY_COUNTDOWN_MS);
+      if (!this.allReadyCountdown) {
+        this.allReadyCountdown = true;
+        this.phaseStartedAt = now;
+        this.phaseEndsAt = now + countdown;
+        return;
+      }
+      if (this.phaseEndsAt != null && now < this.phaseEndsAt) return;
       this.advancePhase(now);
       return;
     }

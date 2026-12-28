@@ -63,10 +63,13 @@ describe('ready gates advance immediately', () => {
     room.markReady(room.players[1]!.id, 1_200);
     expect(room.phase).toBe('ROLE_REVEAL');
     room.markReady(room.players[2]!.id, 1_300);
+    expect(room.phase).toBe('ROLE_REVEAL');
+    expect(room.allReadyCountdown).toBe(true);
+    room.expirePhase(1_300 + 5_000);
     expect(room.phase).toBe('MOVEMENT');
   });
 
-  it('starts the next round as soon as every living player is ready', () => {
+  it('starts a 5s countdown once every living player is ready', () => {
     const room = pacedLobby();
     room.startGame(1_000);
     readyAll(room, 1_100);
@@ -83,8 +86,12 @@ describe('ready gates advance immediately', () => {
     room.markReady(room.players[0]!.id, 50_100);
     expect(room.phase).toBe('NEXT_ROUND_READY');
     for (const player of room.living()) room.markReady(player.id, 50_200);
-    expect(room.phase).toBe('MOVEMENT');
+    expect(room.phase).toBe('NEXT_ROUND_READY');
+    expect(room.allReadyCountdown).toBe(true);
+    expect(room.phaseEndsAt).toBe(50_200 + 5_000);
     expect(endsAt).toBeGreaterThan(50_200);
+    room.expirePhase(50_200 + 5_000);
+    expect(room.phase).toBe('MOVEMENT');
   });
 });
 
