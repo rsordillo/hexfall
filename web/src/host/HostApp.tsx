@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { MiniGameKind, PublicPlayer, StateSyncPayload } from '@shared/types';
+import {
+  BRAWL_MINI_GAME_KINDS,
+  canDisableMiniGame,
+  DUEL_MINI_GAME_KINDS,
+  LAST_POOL_GAME_HINT,
+} from '@shared/miniGameCatalog';
 import { PHASE_LABELS } from '@shared/types';
 import { lobbyPlayerBadge, lobbyStartBlockReason } from '@shared/lobbyStatus';
 import { tributeFits } from '@shared/presentation';
@@ -395,6 +401,13 @@ export default function HostApp() {
               on={Boolean(pub.includeTrivia)}
               onLabel="Trivia: On"
               offLabel="Trivia: Off"
+              disabled={Boolean(pub.includeTrivia) && !canDisableMiniGame(
+                'trivia',
+                pub.disabledMiniGames ?? [],
+                [...DUEL_MINI_GAME_KINDS, 'trivia'],
+                [...BRAWL_MINI_GAME_KINDS, 'trivia'],
+              )}
+              title={LAST_POOL_GAME_HINT}
               onToggle={(includeTrivia) => hostAuth && socket.emit('host:setIncludeTrivia', { ...hostAuth, includeTrivia })}
             />
             <LobbyToggle
@@ -648,11 +661,15 @@ function LobbyToggle({
   onLabel,
   offLabel,
   onToggle,
+  disabled = false,
+  title,
 }: {
   on: boolean;
   onLabel: string;
   offLabel: string;
   onToggle: (next: boolean) => void;
+  disabled?: boolean;
+  title?: string;
 }) {
   const label = on ? onLabel : offLabel;
   return (
@@ -662,8 +679,13 @@ function LobbyToggle({
         role="switch"
         aria-checked={on}
         aria-label={label}
+        title={disabled ? title : undefined}
+        disabled={disabled}
         className={`lobby-switch ${on ? 'is-on' : ''}`}
-        onClick={() => onToggle(!on)}
+        onClick={() => {
+          if (disabled) return;
+          onToggle(!on);
+        }}
       >
         <span className="lobby-switch-track" aria-hidden="true">
           <span className="lobby-switch-thumb" />

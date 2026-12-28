@@ -1095,6 +1095,14 @@ export class GameRoom {
   setIncludeTrivia(includeTrivia: boolean): void {
     if (this.phase !== 'LOBBY') throw new Error('Trivia can only be changed in the lobby');
     if (typeof includeTrivia !== 'boolean') throw new Error('Trivia must be on or off');
+    if (!includeTrivia && this.includeTrivia && !canDisableMiniGame(
+      'trivia',
+      this.disabledMiniGames,
+      unfilteredDuelMiniGameKinds(true),
+      unfilteredBrawlMiniGameKinds(true),
+    )) {
+      throw new Error(LAST_POOL_GAME_HINT);
+    }
     this.includeTrivia = includeTrivia;
     if (includeTrivia) this.disabledMiniGames = this.disabledMiniGames.filter((kind) => kind !== 'trivia');
   }
@@ -1104,14 +1112,6 @@ export class GameRoom {
     if (!isMiniGameKind(kind)) throw new Error('Unknown mini-game');
     if (typeof enabled !== 'boolean') throw new Error('Mini-game must be on or off');
     if (kind === 'trivia') {
-      if (!enabled && this.includeTrivia && !canDisableMiniGame(
-        'trivia',
-        this.disabledMiniGames,
-        unfilteredDuelMiniGameKinds(true),
-        unfilteredBrawlMiniGameKinds(true),
-      )) {
-        throw new Error(LAST_POOL_GAME_HINT);
-      }
       this.setIncludeTrivia(enabled);
       return;
     }

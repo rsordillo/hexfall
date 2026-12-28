@@ -176,6 +176,17 @@ describe('host mini-game toggles', () => {
     expect(room.disabledMiniGames).toEqual([]);
     expect(room.includeTrivia).toBe(true);
   });
+
+  it('blocks the lobby Trivia switch from turning off the last remaining Duel or Brawl game', () => {
+    const room = lobbyRoom();
+    room.setIncludeTrivia(true);
+    for (const kind of BRAWL_MINI_GAME_KINDS) room.toggleMiniGame(kind, false);
+    expect(room.liveMiniGamePools().brawl).toEqual(['trivia']);
+    expect(() => room.setIncludeTrivia(false)).toThrow(/Duel game and one Brawl game/);
+    expect(room.includeTrivia).toBe(true);
+    expect(room.liveMiniGamePools().brawl).toEqual(['trivia']);
+    expect(room.liveMiniGamePools().duel.length).toBeGreaterThanOrEqual(1);
+  });
 });
 
 describe('host mini-game sockets', () => {
