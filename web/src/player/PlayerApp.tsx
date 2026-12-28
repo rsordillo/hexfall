@@ -847,7 +847,7 @@ export default function PlayerApp() {
         </div>
       )}
 
-      {tradeOpen && canTrade && (
+      {tradeOpen && canTrade && !lifeLoss && (
         <TradeModal
           youId={priv.playerId}
           players={pub.players}
@@ -865,7 +865,7 @@ export default function PlayerApp() {
       )}
 
       <PlayerStatsModal
-        open={statsOpen}
+        open={statsOpen && !lifeLoss}
         onClose={() => setStatsOpen(false)}
         matchStats={priv.matchStats ?? null}
         allTime={allTimeStats}
@@ -873,7 +873,7 @@ export default function PlayerApp() {
         inLobby={pub.phase === 'LOBBY'}
       />
 
-      {mapOpen && (
+      {mapOpen && !lifeLoss && (
         <div className="fixed inset-0 z-30 flex flex-col bg-[#faf9f6] p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-heading">Map</h2>

@@ -49,7 +49,7 @@ export default function LifeLossOverlay({
     dialog?.focus();
     return () => {
       if (dialog?.open) dialog.close();
-      restoreFocus.current?.focus();
+      if (restoreFocus.current?.isConnected) restoreFocus.current.focus();
     };
   }, [event]);
 
