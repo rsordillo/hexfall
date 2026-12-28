@@ -233,6 +233,14 @@ function HexMap({
                   }
                 : undefined
             }
+            onClick={
+              canTap
+                ? (event) => {
+                    if (event.detail !== 0) return;
+                    onHexTap?.({ q: hex.q, r: hex.r });
+                  }
+                : undefined
+            }
             onKeyDown={
               canTap
                 ? (e) => {

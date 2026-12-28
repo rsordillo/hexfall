@@ -82,6 +82,7 @@ describe('tap handling', () => {
     ];
     expect(hexTapBeatAt(schedule, 2, 540)?.id).toBe(2);
     expect(hexTapLiveBeat(schedule, 2, 540, [1])?.id).toBe(2);
+    expect(hexTapLiveBeat(schedule, 2, 540, [1])?.kind).toBe('bomb');
   });
 
   it('accepts Speed Tap Race presses until the live end time', () => {

@@ -98,27 +98,15 @@ export function hexTapBeatAt<T extends { hex: number; startMs: number; endMs: nu
   return latestBeat(schedule.filter((beat) => beat.hex === hex && elapsed > beat.endMs && elapsed <= beat.endMs + graceMs));
 }
 
-/** Prefer a still-open beat on this hex so an already-scored overlap cannot swallow the next tap. */
+/** Match the beat the hex is showing: the newest live beat, never an older overlap. */
 export function hexTapLiveBeat<T extends { id: number; hex: number; startMs: number; endMs: number }>(
   schedule: T[],
   hex: number,
   elapsedMs: number,
-  tappedIds: Iterable<number> = [],
+  _tappedIds: Iterable<number> = [],
   graceMs = HEX_TAP_HIT_GRACE_MS,
 ): T | undefined {
-  const tapped = tappedIds instanceof Set ? tappedIds : new Set(tappedIds);
-  const elapsed = roundMs(elapsedMs);
-  const active = schedule
-    .filter((beat) => beat.hex === hex && elapsed >= beat.startMs && elapsed <= beat.endMs)
-    .sort((a, b) => b.startMs - a.startMs);
-  const openActive = active.find((beat) => !tapped.has(beat.id));
-  if (openActive) return openActive;
-  if (active.length > 0) return active[0];
-  if (graceMs <= 0) return undefined;
-  const grace = schedule
-    .filter((beat) => beat.hex === hex && elapsed > beat.endMs && elapsed <= beat.endMs + graceMs)
-    .sort((a, b) => b.endMs - a.endMs);
-  return grace.find((beat) => !tapped.has(beat.id)) ?? grace[0];
+  return hexTapBeatAt(schedule, hex, elapsedMs, graceMs);
 }
 
 export function speedTapAccepts(locked: boolean, now: number, endsAt: number): boolean {

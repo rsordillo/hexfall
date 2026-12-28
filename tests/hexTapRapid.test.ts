@@ -42,6 +42,11 @@ describe('rapid tap logging', () => {
     expect(hexTapBeatAt(schedule, 3, 560)?.id).toBe(2);
     expect(hexTapLiveBeat(schedule, 3, 560, [1])?.id).toBe(2);
     expect(hexTapLiveBeat(schedule, 3, 560, [1, 2])?.id).toBe(2);
+    const mixed = [
+      { id: 1, hex: 3, kind: 'gold' as const, startMs: 200, endMs: 640 },
+      { id: 2, hex: 3, kind: 'bomb' as const, startMs: 520, endMs: 900 },
+    ];
+    expect(hexTapLiveBeat(mixed, 3, 560, [1])?.kind).toBe('bomb');
   });
 
   it('logs every rapid Hex Tap gold even when submits arrive 1ms apart', () => {
