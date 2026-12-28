@@ -10,6 +10,7 @@ import {
 import { GameRoom } from '../server/src/game/stateMachine.ts';
 import { createHexfallServer } from '../server/src/server.ts';
 import type { Resources, StateSyncPayload } from '../shared/types.ts';
+import { hexDistance, legalMovesFor } from '../server/src/game/mapGen.ts';
 import { makeRoom, readyAll } from './helpers.ts';
 
 const bundle = (wood = 0, food = 0, iron = 0): Resources => ({ wood, food, iron });
@@ -62,6 +63,32 @@ describe('3:1 bank trade', () => {
     room.bankTrade(player.id, 'wood', 'food');
     expect(player.resources).toEqual(bundle(1, 2, 1));
     expect(player.doubleMoveArmed).toBe(true);
+  });
+
+  it('clears a locked two-hex move when a bank trade makes Double Move unaffordable', () => {
+    const room = movementRoom(35);
+    const player = room.players[0]!;
+    const other = room.players[1]!;
+    player.resources = bundle(3, 1, 1);
+    room.usePower(player.id, 'doubleMove');
+    const far = legalMovesFor({ q: player.q, r: player.r }, room.map, 2)
+      .find((hex) => hexDistance(hex, { q: player.q, r: player.r }) === 2)!;
+    room.submitMove(player.id, far, 3_000);
+    expect(player.pendingMove).toEqual(far);
+    expect(room.toPrivateState(player.id)?.submittedMove).toBe(true);
+
+    room.bankTrade(player.id, 'wood', 'food');
+    expect(player.doubleMoveArmed).toBe(false);
+    expect(player.pendingMove).toBeNull();
+    expect(room.toPrivateState(player.id)?.submittedMove).toBe(false);
+    expect(room.phase).toBe('MOVEMENT');
+
+    room.submitMove(other.id, { q: other.q, r: other.r }, 3_100);
+    expect(room.phase).toBe('MOVEMENT');
+    room.submitMove(player.id, { q: player.q, r: player.r }, 3_200);
+    expect(room.phase).not.toBe('MOVEMENT');
+    expect(player.q).toBe(player.prevQ);
+    expect(player.r).toBe(player.prevR);
   });
 
   it('lets the player craft immediately with the received resource', () => {

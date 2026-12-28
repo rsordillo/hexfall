@@ -1399,6 +1399,10 @@ export class GameRoom {
     player.resources[receiveRaw] += 1;
     if (player.doubleMoveArmed && !canAfford(player.resources, CRAFT_COSTS.doubleMove)) {
       player.doubleMoveArmed = false;
+      if (player.pendingMove) {
+        const legal = legalMovesFor({ q: player.q, r: player.r }, this.map, 1);
+        if (!legal.some((hex) => sameHex(hex, player.pendingMove!))) player.pendingMove = null;
+      }
     }
     this.tradeNotices.push({
       playerIds: [player.id],

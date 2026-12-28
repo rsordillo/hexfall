@@ -77,6 +77,7 @@ export default function PlayerApp() {
   const ageOptions = useRef<HTMLDivElement>(null);
   const handshakeAuth = useRef(false);
   const seated = useRef(false);
+  const lastPendingMove = useRef<Axial | null>(null);
   const { muted, toggleMute } = usePhoneGameAudio(sync?.public, sync?.private);
   const { items: floatItems, push: pushFloat } = useFloatQueue();
   const prevResources = useRef<{ wood: number; food: number; iron: number } | null>(null);
@@ -149,7 +150,13 @@ export default function PlayerApp() {
       setSync(payload);
       setJoined(true);
       setError(null);
-      if (payload.private?.pendingMove) setPicked(payload.private.pendingMove);
+      if (payload.private?.pendingMove) {
+        lastPendingMove.current = payload.private.pendingMove;
+        setPicked(payload.private.pendingMove);
+      } else if (lastPendingMove.current) {
+        lastPendingMove.current = null;
+        setPicked(null);
+      }
       const mine = payload.public.players.find((p) => p.id === payload.private?.playerId);
       if (mine && mine.onboarded === false && localStorage.getItem(ONBOARD_KEY) === '1') {
         socket.emit('player:onboarded');
