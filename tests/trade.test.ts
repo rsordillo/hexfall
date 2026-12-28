@@ -77,6 +77,7 @@ describe('player trading', () => {
     room.respondTrade(to.id, offers[0]!.id, 'accept', 2_200);
     expect(from.resources).toEqual(bundle(2, 3, 1));
     expect(to.resources).toEqual(bundle(2, 2, 2));
+    expect(room.damageFeed.filter((event) => event.kind === 'trade')).toHaveLength(1);
     expect(casey.resources).toEqual(bundle(0, 2, 2));
     expect(room.tradeOffers.find((offer) => offer.id === offers[0]!.id)?.status).toBe('accepted');
     expect(room.tradeOffers.find((offer) => offer.id === offers[1]!.id)?.status).toBe('cancelled');
@@ -106,6 +107,50 @@ describe('player trading', () => {
     expect(to.resources).toEqual(bundle(3, 2, 1));
     expect(room.tradeOffers.find((offer) => offer.id === trade.id)?.status).toBe('accepted');
     expect(room.pendingTradesFor(from.id)).toEqual([]);
+    expect(room.damageFeed.filter((event) => event.kind === 'trade').map((event) => event.text)).toEqual([
+      `${from.name} traded 2 Wood to ${to.name} for 1 Food and 1 Iron.`,
+    ]);
+    expect(room.toPublicState().damageFeed.some((event) => event.kind === 'trade')).toBe(true);
+  });
+
+  it('posts a completed trade to the live feed immediately and skips declined or failed trades', () => {
+    const room = makeRoom(3);
+    const { from, to } = livingPair(room);
+    const declined = offerOne(room, from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_000);
+    room.respondTrade(to.id, declined.id, 'decline', 2_100);
+    expect(room.damageFeed.filter((event) => event.kind === 'trade')).toEqual([]);
+
+    const cancelled = offerOne(room, from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_200);
+    room.cancelTrade(from.id, cancelled.id);
+    expect(room.damageFeed.filter((event) => event.kind === 'trade')).toEqual([]);
+
+    const stale = offerOne(room, from.id, to.id, bundle(2, 0, 0), bundle(0, 1, 0), 2_300);
+    from.resources.wood = 1;
+    expect(() => room.respondTrade(to.id, stale.id, 'accept', 2_400)).toThrow(/no longer available/);
+    expect(room.damageFeed.filter((event) => event.kind === 'trade')).toEqual([]);
+
+    from.resources = bundle(3, 2, 1);
+    const accepted = offerOne(room, from.id, to.id, bundle(2, 0, 0), bundle(0, 0, 1), 2_500);
+    const beforePhase = room.phase;
+    room.respondTrade(to.id, accepted.id, 'accept', 2_600);
+    expect(room.phase).toBe(beforePhase);
+    expect(room.damageFeed.at(-1)).toMatchObject({
+      kind: 'trade',
+      text: `${from.name} traded 2 Wood to ${to.name} for 1 Iron.`,
+    });
+  });
+
+  it('logs a bot-accepted trade on the feed when the bot answers', () => {
+    const room = makeRoom(3, 7);
+    const { from, to } = livingPair(room);
+    to.isBot = true;
+    to.resources = bundle(0, 2, 0);
+    offerOne(room, from.id, to.id, bundle(1, 0, 0), bundle(0, 1, 0), 2_000);
+    expect(room.damageFeed.filter((event) => event.kind === 'trade')).toEqual([]);
+    room.tick(2_000 + Math.max(400, BOT_TRADE_DELAY_MS));
+    expect(room.damageFeed.filter((event) => event.kind === 'trade').map((event) => event.text)).toEqual([
+      `${from.name} traded 1 Wood to ${to.name} for 1 Food.`,
+    ]);
   });
 
   it('cancels accept when either player no longer has the required resources', () => {
@@ -314,10 +359,69 @@ describe('trade sockets', () => {
     const offerId = offered.private!.trades[0]!.id;
 
     const swapped = waitForSync(alex.socket, (payload) => payload.private?.resources.food === 2, 'accepted swap');
+    const hostSawTrade = waitForSync(
+      host,
+      (payload) => payload.public.damageFeed.some((event) => event.kind === 'trade' && event.text === 'Alex traded 1 Wood to Blair for 1 Food.'),
+      'host trade feed',
+    );
     blair.socket.emit('player:tradeRespond', { offerId, action: 'accept' });
     const after = await swapped;
     expect(after.private?.resources).toEqual(bundle(1, 2, 0));
     expect(room.playerById(blair.playerId)!.resources).toEqual(bundle(1, 1, 1));
+
+    const hostFeed = await hostSawTrade;
+    expect(hostFeed.public.phase).toBe('ROLE_REVEAL');
+    expect(hostFeed.public.damageFeed.at(-1)?.text).toBe('Alex traded 1 Wood to Blair for 1 Food.');
+  });
+
+  it('does not put a declined trade on the host feed', async () => {
+    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    closeServer = server.close;
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const port = (server.httpServer.address() as AddressInfo).port;
+
+    const host = await connect(port);
+    sockets.push(host);
+    const created = await emitAck<{ ok: boolean; roomCode?: string; hostToken?: string }>(host, 'host:create', {});
+    const roomCode = created.roomCode!;
+
+    async function join(name: string, emoji: string) {
+      const socket = await connect(port);
+      sockets.push(socket);
+      const ack = await emitAck<{ ok: boolean; playerId?: string }>(socket, 'player:join', {
+        roomCode,
+        name,
+        avatar: { type: 'emoji', value: emoji },
+        ageBracket: '19-35',
+      });
+      socket.emit('player:onboarded');
+      return { socket, playerId: ack.playerId! };
+    }
+
+    const alex = await join('Alex', '🦊');
+    const blair = await join('Blair', '🐻');
+    host.emit('host:start', { roomCode, hostToken: created.hostToken });
+    await waitForSync(alex.socket, (payload) => payload.public.phase === 'ROLE_REVEAL', 'match start');
+
+    const room = server.rooms.get(roomCode)!;
+    room.playerById(alex.playerId)!.resources = bundle(2, 1, 0);
+    room.playerById(blair.playerId)!.resources = bundle(0, 2, 1);
+
+    const incoming = waitForSync(blair.socket, (payload) => (payload.private?.trades.length ?? 0) === 1, 'incoming offer');
+    alex.socket.emit('player:tradeOffer', { toPlayerIds: [blair.playerId], offer: bundle(1, 0, 0), request: bundle(0, 1, 0) });
+    const offered = await incoming;
+
+    const declined = waitForSync(blair.socket, (payload) => (payload.private?.trades.length ?? 0) === 0, 'declined offer');
+    const hostAfterDecline = waitForSync(
+      host,
+      (payload) => payload.public.phase === 'ROLE_REVEAL' && (room.pendingTradesFor(blair.playerId).length === 0),
+      'host decline sync',
+    );
+    blair.socket.emit('player:tradeRespond', { offerId: offered.private!.trades[0]!.id, action: 'decline' });
+    await declined;
+    const afterDecline = await hostAfterDecline;
+    expect(afterDecline.public.damageFeed.some((event) => event.kind === 'trade')).toBe(false);
+    expect(room.damageFeed.some((event) => event.kind === 'trade')).toBe(false);
   });
 
   it('broadcasts a cancelled offer when accept fails because resources are gone', async () => {
@@ -363,5 +467,6 @@ describe('trade sockets', () => {
     blair.socket.emit('player:tradeRespond', { offerId: offered.private!.trades[0]!.id, action: 'accept' });
     expect(await failed).toMatch(/no longer available/);
     await cleared;
+    expect(room.damageFeed.some((event) => event.kind === 'trade')).toBe(false);
   });
 });

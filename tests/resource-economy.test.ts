@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CRAFT_COSTS, canAfford, craftNeedMessage } from '../shared/gameRules.ts';
+import {
+  CRAFT_COSTS,
+  bankTradeFeedText,
+  canAfford,
+  craftNeedMessage,
+  formatResourceList,
+  playerTradeFeedText,
+} from '../shared/gameRules.ts';
 import {
   finishMinigamesWithScores,
   makeRoom,
@@ -26,6 +33,10 @@ describe('craft costs', () => {
     expect(canAfford({ wood: 1, food: 2, iron: 0 }, CRAFT_COSTS.extraLife)).toBe(false);
     expect(craftNeedMessage(CRAFT_COSTS.shield)).toBe('Need 2 Wood, 1 Food and 1 Iron');
     expect(craftNeedMessage(CRAFT_COSTS.extraLife)).toBe('Need 1 Wood, 2 Food and 1 Iron');
+    expect(formatResourceList({ wood: 2, food: 0, iron: 1 })).toBe('2 Wood and 1 Iron');
+    expect(playerTradeFeedText('Alice', 'Bob', { wood: 2, food: 0, iron: 0 }, { wood: 0, food: 0, iron: 1 }))
+      .toBe('Alice traded 2 Wood to Bob for 1 Iron.');
+    expect(bankTradeFeedText('Alice', 'wood', 'iron')).toBe('Alice traded 3 Wood to the Bank for 1 Iron.');
   });
 
   it('rejects Shield and Extra Life until the new costs are paid', () => {
