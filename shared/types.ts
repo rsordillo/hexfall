@@ -141,7 +141,7 @@ export interface DuelCard {
 export interface DamageEvent {
   id: string;
   text: string;
-  kind: 'duel' | 'ffa' | 'brawl' | 'mystery' | 'accusation' | 'collapse' | 'poison' | 'murder' | 'trap' | 'shield' | 'heal' | 'elim' | 'info';
+  kind: 'duel' | 'ffa' | 'brawl' | 'mystery' | 'accusation' | 'collapse' | 'poison' | 'murder' | 'trap' | 'shield' | 'heal' | 'elim' | 'info' | 'trade';
   severity?: 'danger';
   duel?: DuelCard;
 }

@@ -1,5 +1,19 @@
-import type { PublicPlayer } from '@shared/types';
+import type { PublicPlayer, ResourceKind } from '@shared/types';
+import { RESOURCE_LABELS } from '@shared/gameRules';
 import AvatarView from './AvatarView';
+import { FoodIcon, IronIcon, WoodIcon } from './Icons';
+
+const RESOURCE_LOOK: Record<ResourceKind, { fill: string; ink: string; Icon: typeof WoodIcon }> = {
+  wood: { fill: '#3ddc64', ink: '#053d14', Icon: WoodIcon },
+  food: { fill: '#ffc107', ink: '#5c2200', Icon: FoodIcon },
+  iron: { fill: '#8aa4c8', ink: '#12203a', Icon: IronIcon },
+};
+
+const RESOURCE_TOKENS: { kind: ResourceKind; label: string }[] = [
+  { kind: 'wood', label: RESOURCE_LABELS.wood },
+  { kind: 'food', label: RESOURCE_LABELS.food },
+  { kind: 'iron', label: RESOURCE_LABELS.iron },
+];
 
 function isNameBoundary(text: string, index: number, length: number): boolean {
   const before = index === 0 ? '' : text[index - 1]!;
@@ -23,6 +37,22 @@ export function NamedPlayer({
   );
 }
 
+function NamedResource({ kind, size }: { kind: ResourceKind; size: number }) {
+  const look = RESOURCE_LOOK[kind];
+  const Icon = look.Icon;
+  return (
+    <span className="feed-resource" style={{ background: look.fill, color: look.ink }}>
+      <Icon size={Math.max(12, size - 8)} />
+      <span>{RESOURCE_LABELS[kind]}</span>
+    </span>
+  );
+}
+
+type FeedPart =
+  | { type: 'text'; value: string }
+  | { type: 'player'; player: PublicPlayer }
+  | { type: 'resource'; kind: ResourceKind };
+
 export default function FeedText({
   text,
   players,
@@ -37,29 +67,39 @@ export default function FeedText({
   const named = [...players]
     .filter((player) => player.name && counts.get(player.name) === 1)
     .sort((a, b) => b.name.length - a.name.length);
-  const parts: Array<string | PublicPlayer> = [];
+  const parts: FeedPart[] = [];
   let index = 0;
   while (index < text.length) {
-    const match = named.find((player) => {
+    const playerMatch = named.find((player) => {
       if (!text.startsWith(player.name, index) || !isNameBoundary(text, index, player.name.length)) return false;
       return true;
     });
-    if (match) {
-      parts.push(match);
-      index += match.name.length;
+    if (playerMatch) {
+      parts.push({ type: 'player', player: playerMatch });
+      index += playerMatch.name.length;
       continue;
     }
-    const next = parts.length > 0 && typeof parts[parts.length - 1] === 'string' ? parts.length - 1 : -1;
-    if (next >= 0) parts[next] = `${parts[next]}${text[index]}`;
-    else parts.push(text[index]!);
+    const resourceMatch = RESOURCE_TOKENS.find((token) => (
+      text.startsWith(token.label, index) && isNameBoundary(text, index, token.label.length)
+    ));
+    if (resourceMatch) {
+      parts.push({ type: 'resource', kind: resourceMatch.kind });
+      index += resourceMatch.label.length;
+      continue;
+    }
+    const last = parts[parts.length - 1];
+    if (last?.type === 'text') last.value += text[index];
+    else parts.push({ type: 'text', value: text[index]! });
     index += 1;
   }
   return (
     <>
       {parts.map((part, i) => (
-        typeof part === 'string'
-          ? <span key={`t-${i}`}>{part}</span>
-          : <NamedPlayer key={`${part.id}-${i}`} player={part} size={size} />
+        part.type === 'text'
+          ? <span key={`t-${i}`}>{part.value}</span>
+          : part.type === 'player'
+            ? <NamedPlayer key={`${part.player.id}-${i}`} player={part.player} size={size} />
+            : <NamedResource key={`r-${part.kind}-${i}`} kind={part.kind} size={size} />
       ))}
     </>
   );

@@ -45,6 +45,19 @@ describe('3:1 bank trade', () => {
     expect(room.takeTradeNotices()).toEqual([
       { playerIds: [player.id], message: 'Traded 3 Wood for 1 Iron' },
     ]);
+    expect(room.damageFeed.filter((event) => event.kind === 'trade').map((event) => event.text)).toEqual([
+      `${player.name} traded 3 Wood to the Bank for 1 Iron.`,
+    ]);
+    expect(room.toPublicState().damageFeed.at(-1)?.text).toBe(`${player.name} traded 3 Wood to the Bank for 1 Iron.`);
+  });
+
+  it('does not post failed bank trades to the feed', () => {
+    const room = movementRoom(36);
+    const player = room.players[0]!;
+    player.resources = bundle(2, 3, 1);
+    expect(() => room.bankTrade(player.id, 'wood', 'iron')).toThrow(/Need 3 Wood/);
+    expect(() => room.bankTrade(player.id, 'food', 'food')).toThrow(/different resources/);
+    expect(room.damageFeed.filter((event) => event.kind === 'trade')).toEqual([]);
   });
 
   it('disarms Double Move when a bank trade spends the resources that paid for it', () => {
@@ -238,13 +251,14 @@ describe('bank trade sockets', () => {
   }
 
   it('trades over Socket.IO, broadcasts the new counts, and then allows crafting', async () => {
-    const { server, roomCode, alex, blair } = await startMatch();
+    const { server, roomCode, host, alex, blair } = await startMatch();
     const room = server.rooms.get(roomCode)!;
     room.playerById(alex.playerId)!.resources = bundle(5, 1, 0);
 
     const blocked = waitForError(alex.socket);
     alex.socket.emit('player:bankTrade', { giveResource: 'wood', receiveResource: 'iron' });
     expect(await blocked).toMatch(/Movement/);
+    expect(room.damageFeed.some((event) => event.kind === 'trade')).toBe(false);
 
     alex.socket.emit('player:ready');
     blair.socket.emit('player:ready');
@@ -257,11 +271,25 @@ describe('bank trade sockets', () => {
       (payload) => payload.private?.resources.wood === 2 && payload.private?.resources.iron === 1,
       'bank trade',
     );
+    const hostSawTrade = waitForSync(
+      host,
+      (payload) => payload.public.damageFeed.some((event) => (
+        event.kind === 'trade' && event.text === 'Alex traded 3 Wood to the Bank for 1 Iron.'
+      )),
+      'host bank trade feed',
+    );
     alex.socket.emit('player:bankTrade', { giveResource: 'wood', receiveResource: 'iron' });
     const afterTrade = await traded;
     expect(afterTrade.private?.resources).toEqual(bundle(2, 1, 1));
     expect(await toasted).toBe('Traded 3 Wood for 1 Iron');
     expect(afterTrade.private?.prompt.canCraftShield).toBe(true);
+    expect(afterTrade.public.phase).toBe('MOVEMENT');
+    expect(afterTrade.public.damageFeed.some((event) => (
+      event.kind === 'trade' && event.text === 'Alex traded 3 Wood to the Bank for 1 Iron.'
+    ))).toBe(true);
+    const hostFeed = await hostSawTrade;
+    expect(hostFeed.public.phase).toBe('MOVEMENT');
+    expect(hostFeed.public.damageFeed.at(-1)?.text).toBe('Alex traded 3 Wood to the Bank for 1 Iron.');
 
     const crafted = waitForSync(alex.socket, (payload) => (payload.public.players.find((p) => p.id === alex.playerId)?.shields ?? 0) === 1, 'craft after trade');
     alex.socket.emit('player:craft', { item: 'shield' });
@@ -296,5 +324,6 @@ describe('bank trade sockets', () => {
     alex.socket.emit('player:bankTrade', { giveResource: 'wood', receiveResource: 'iron' });
     expect(await dead).toMatch(/not active/);
     expect(room.playerById(alex.playerId)!.resources).toEqual(bundle(3, 1, 0));
+    expect(room.damageFeed.some((event) => event.kind === 'trade')).toBe(false);
   });
 });

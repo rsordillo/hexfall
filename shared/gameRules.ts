@@ -100,6 +100,29 @@ export function formatCraftCost(cost: Resources): string {
   ].filter(Boolean).join(' + ');
 }
 
+export function formatResourceList(resources: Resources): string {
+  const parts = RESOURCE_KINDS
+    .filter((kind) => resources[kind] > 0)
+    .map((kind) => `${resources[kind]} ${RESOURCE_LABELS[kind]}`);
+  if (parts.length === 0) return 'nothing';
+  if (parts.length === 1) return parts[0]!;
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+  return `${parts[0]}, ${parts[1]} and ${parts[2]}`;
+}
+
+export function playerTradeFeedText(
+  fromName: string,
+  toName: string,
+  offer: Resources,
+  request: Resources,
+): string {
+  return `${fromName} traded ${formatResourceList(offer)} to ${toName} for ${formatResourceList(request)}.`;
+}
+
+export function bankTradeFeedText(playerName: string, give: ResourceKind, receive: ResourceKind): string {
+  return `${playerName} traded ${BANK_TRADE_GIVE} ${RESOURCE_LABELS[give]} to the Bank for 1 ${RESOURCE_LABELS[receive]}.`;
+}
+
 export const MURDERER_MIN_PLAYERS = 4;
 export const RECRUIT_MIN_PLAYERS = 8;
 export const RECRUIT_LIVES = 4;

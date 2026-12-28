@@ -58,6 +58,10 @@ function playFeedCue(event: DamageEvent, role: AudioRole, playerId?: string): vo
     gameSounds.loss();
     return;
   }
+  if (event.kind === 'trade') {
+    gameSounds.trade();
+    return;
+  }
   if (event.text.startsWith('Showdown')) {
     gameSounds.showdown();
   }

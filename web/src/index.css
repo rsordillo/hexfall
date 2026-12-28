@@ -424,6 +424,19 @@ button, input {
   margin: 0 1px;
 }
 
+.feed-resource {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
+  margin: 0 1px;
+  padding: 0 6px 0 4px;
+  border: 1.5px solid #111;
+  border-radius: 999px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 @keyframes estimate-in {
   from { transform: scaleX(0.2); opacity: 0.4; }
   to { transform: scaleX(1); opacity: 1; }

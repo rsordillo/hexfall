@@ -47,11 +47,13 @@ import { roundMs } from '../../../shared/ms.ts';
 import {
   BANK_TRADE_GIVE,
   RESOURCE_LABELS,
+  bankTradeFeedText,
   bankTradeNeedMessage,
   canAfford,
   CRAFT_COSTS,
   craftNeedMessage,
   isResourceKind,
+  playerTradeFeedText,
   spendResources,
 } from '../../../shared/gameRules.ts';
 import {
@@ -1461,6 +1463,7 @@ export class GameRoom {
       playerIds: [player.id],
       message: `Traded ${BANK_TRADE_GIVE} ${RESOURCE_LABELS[giveRaw]} for 1 ${RESOURCE_LABELS[receiveRaw]}`,
     });
+    this.damageFeed.push(this.event('trade', bankTradeFeedText(player.name, giveRaw, receiveRaw)));
   }
 
   usePower(playerId: string, item: PowerItem): void {
@@ -1686,6 +1689,8 @@ export class GameRoom {
     addResources(player.resources, trade.offer);
     trade.status = 'accepted';
     this.closeTradeGroup(trade.groupId, 'cancelled', trade.id);
+    const feedText = playerTradeFeedText(from.name, player.name, trade.offer, trade.request);
+    this.damageFeed.push(this.event('trade', feedText));
     this.tradeNotices.push({
       playerIds: [from.id],
       message: `Trade complete with ${player.name}`,
@@ -1696,7 +1701,7 @@ export class GameRoom {
     });
     this.tradeNotices.push({
       playerIds: 'room',
-      message: `${from.name} traded with ${player.name}`,
+      message: feedText,
     });
     void now;
     this.trimTradeHistory();

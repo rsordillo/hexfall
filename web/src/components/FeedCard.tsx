@@ -34,6 +34,7 @@ export default function FeedCard({
 }) {
   const murder = event.kind === 'murder' || event.severity === 'danger';
   const roundUp = event.kind === 'mystery' || event.text.startsWith('Mass Brawl') || event.text.startsWith('Round-up');
+  const trade = event.kind === 'trade';
   if (event.duel) {
     const duel = event.duel;
     return (
@@ -80,10 +81,10 @@ export default function FeedCard({
       data-feed-kind={event.kind}
       style={{
         animationDelay: `${delayMs}ms`,
-        background: murder ? '#ff8a8a' : roundUp ? '#EDE9FE' : undefined,
-        border: murder ? '1.5px solid #DC2626' : roundUp ? '1.5px solid #7C3AED' : '1px solid #111111',
-        color: murder ? '#6b0f0f' : roundUp ? '#5B21B6' : undefined,
-        fontWeight: murder || roundUp ? 650 : undefined,
+        background: murder ? '#ff8a8a' : roundUp ? '#EDE9FE' : trade ? '#FFE08A' : undefined,
+        border: murder ? '1.5px solid #DC2626' : roundUp ? '1.5px solid #7C3AED' : trade ? '1.5px solid #111111' : '1px solid #111111',
+        color: murder ? '#6b0f0f' : roundUp ? '#5B21B6' : trade ? '#3F2A00' : undefined,
+        fontWeight: murder || roundUp || trade ? 650 : undefined,
       }}
     >
       <FeedText text={event.text} players={players} size={24} />
