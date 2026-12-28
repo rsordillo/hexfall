@@ -504,7 +504,7 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
   if (kind === 'quick_draw') {
     return (
       <DiagramFrame label="Quick Draw diagram">
-        <svg viewBox="0 0 280 78" className="mx-auto h-auto w-full max-w-[280px]" role="img" aria-label="Wait then tap. Early tap adds one second.">
+        <svg viewBox="0 0 280 78" className="mx-auto h-auto w-full max-w-[280px]" role="img" aria-label="Wait then tap. Early tap is minus one and adds a two second delay.">
           <rect x="8" y="16" width="78" height="40" rx="10" fill="#fecaca" />
           <text x="47" y="41" textAnchor="middle" fontSize="14" fontWeight="800" fill="#991b1b" fontFamily={FONT}>WAIT</text>
           <path d="M94 36h28" stroke="#18181b" strokeWidth="2.2" />
@@ -512,7 +512,7 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
           <rect x="134" y="16" width="78" height="40" rx="10" fill="#bbf7d0" />
           <text x="173" y="41" textAnchor="middle" fontSize="14" fontWeight="800" fill="#166534" fontFamily={FONT}>TAP!</text>
           <rect x="220" y="22" width="52" height="28" rx="8" fill="#fef08a" />
-          <text x="246" y="40" textAnchor="middle" fontSize="10" fontWeight="800" fill="#713f12" fontFamily={FONT}>+1s</text>
+          <text x="246" y="40" textAnchor="middle" fontSize="10" fontWeight="800" fill="#713f12" fontFamily={FONT}>-1/+2s</text>
         </svg>
       </DiagramFrame>
     );

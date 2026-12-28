@@ -1272,8 +1272,8 @@ function QuickDrawGame({
   }, []);
 
   useEffect(() => {
-    setTaps((value) => Math.max(value, game.taps));
-  }, [game.taps]);
+    setTaps((value) => (game.penaltyCount > 0 || game.taps < 0 ? game.taps : Math.max(value, game.taps)));
+  }, [game.penaltyCount, game.taps]);
 
   useEffect(() => {
     if (game.penaltyCount > lastPenalty.current) {
@@ -1315,22 +1315,27 @@ function QuickDrawGame({
     if (game.locked || at >= game.endsAt) return;
     if (at < game.goAt) {
       flashPenalty();
+      setTaps((value) => value - 1);
       socket.emit('player:minigame', { gameId, quickDrawTap: true, falseStart: true });
       return;
     }
-    if (at < game.unlockAt) return;
+    if (at < game.unlockAt) {
+      flashPenalty();
+      socket.emit('player:minigame', { gameId, quickDrawTap: true });
+      return;
+    }
     setTaps((value) => value + 1);
     socket.emit('player:minigame', { gameId, quickDrawTap: true });
   };
 
   const buttonLabel = over
     ? 'Time!'
-    : penaltyFlash
-      ? 'Too early! +1s penalty'
+    : waiting && penaltyFlash
+      ? 'False start! -1'
       : waiting
         ? 'WAIT...'
         : penalized
-          ? `Penalty! Wait ${(penaltyRemain / 1000).toFixed(1)}s...`
+          ? `+2s delay! Wait ${(penaltyRemain / 1000).toFixed(1)}s...`
           : 'TAP!';
 
   return (
@@ -1347,9 +1352,16 @@ function QuickDrawGame({
           <p className="text-body mt-2">Win target: {game.target} taps</p>
         )}
         <p className="text-display text-center mt-3">{taps} taps</p>
-        {penaltyFlash && waiting && <p className="text-body mt-2" style={{ color: '#991b1b' }}>Too early! +1s penalty</p>}
+        {(penaltyFlash || game.penaltyCount > 0) && waiting && (
+          <p className="text-body mt-2" style={{ color: '#991b1b' }}>False start! Each WAIT tap is -1, then +2s delay after TAP!</p>
+        )}
         {penalized && (
-          <p className="text-body mt-2">Penalty! Wait {(penaltyRemain / 1000).toFixed(1)}s...</p>
+          <p className="text-body mt-2" style={{ color: '#991b1b' }}>
+            Delayed start: taps do not count for {(penaltyRemain / 1000).toFixed(1)}s
+          </p>
+        )}
+        {penaltyFlash && penalized && (
+          <p className="text-body mt-2" style={{ color: '#991b1b' }}>Still locked. Wait for the +2s delay to finish.</p>
         )}
         {game.resultMessage && <p className="text-body mt-3">{game.resultMessage}</p>}
       </div>

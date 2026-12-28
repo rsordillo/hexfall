@@ -3,7 +3,7 @@ import { QUICK_DRAW_SPRINT_MS } from '../../../shared/gameRules.ts';
 export { QUICK_DRAW_SPRINT_MS };
 export const QUICK_DRAW_MIN_DELAY_MS = 2000;
 export const QUICK_DRAW_MAX_DELAY_MS = 4000;
-export const QUICK_DRAW_PENALTY_MS = 1000;
+export const QUICK_DRAW_PENALTY_MS = 2000;
 export const QUICK_DRAW_SOLO_TARGET = 35;
 export const QUICK_DRAW_DURATION_MS = QUICK_DRAW_MAX_DELAY_MS + QUICK_DRAW_SPRINT_MS + 3000;
 
@@ -11,8 +11,9 @@ export function quickDrawDelayMs(rng: { int(maxExclusive: number): number }): nu
   return QUICK_DRAW_MIN_DELAY_MS + rng.int(QUICK_DRAW_MAX_DELAY_MS - QUICK_DRAW_MIN_DELAY_MS + 1);
 }
 
+/** False start locks scoring until 2s after GO. Extra WAIT taps do not stack more delay. */
 export function quickDrawUnlockAt(goAt: number, penalties: number, penaltyMs = QUICK_DRAW_PENALTY_MS): number {
-  return goAt + Math.max(0, penalties) * penaltyMs;
+  return goAt + (penalties > 0 ? penaltyMs : 0);
 }
 
 export function quickDrawTapIsEarly(now: number, goAt: number): boolean {

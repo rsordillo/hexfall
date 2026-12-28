@@ -257,6 +257,7 @@ export interface PublicMiniGame {
     winnerId: string | null;
     draw: boolean;
     target: number | null;
+    penalties?: Record<string, number>;
   };
   hotPotato?: {
     holderId: string;
