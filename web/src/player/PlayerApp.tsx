@@ -280,6 +280,7 @@ export default function PlayerApp() {
     setTradeOpen(false);
     setStatsOpen(false);
     setMapOpen(false);
+    setShowGuide(false);
   }, [lifeLoss]);
 
   useEffect(() => {
@@ -416,7 +417,7 @@ export default function PlayerApp() {
   const incomingTrades = trades.filter((trade) => trade.toPlayerId === priv.playerId && trade.status === 'pending');
   const canTrade = Boolean(me?.isAlive) && pub.phase !== 'LOBBY' && pub.phase !== 'GAME_OVER';
 
-  if (showGuide || (pub.phase === 'LOBBY' && me && me.onboarded === false)) {
+  if (!lifeLoss && (showGuide || (pub.phase === 'LOBBY' && me && me.onboarded === false))) {
     return (
       <Onboarding
         onDone={() => {
