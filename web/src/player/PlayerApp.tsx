@@ -28,6 +28,7 @@ import FallenRow from '../components/FallenRow';
 import CluesPanel from '../components/CluesPanel';
 import MuteButton from '../components/MuteButton';
 import TradeModal from '../components/TradeModal';
+import BankTrade from '../components/BankTrade';
 import PlayerStatsModal from '../components/PlayerStatsModal';
 import {
   loadAllTimeStats,
@@ -552,6 +553,13 @@ export default function PlayerApp() {
             onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
           />
         </div>
+      )}
+
+      {prompt.type === 'move' && me?.isAlive && (
+        <BankTrade
+          resources={priv.resources}
+          onTrade={(giveResource, receiveResource) => socket.emit('player:bankTrade', { giveResource, receiveResource })}
+        />
       )}
 
       {statusBanner}

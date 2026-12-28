@@ -1837,6 +1837,16 @@ button, input {
   overflow-wrap: anywhere;
 }
 
+.bank-trade-pick {
+  min-height: 36px;
+  border: 0;
+  cursor: pointer;
+}
+
+.bank-trade-pick:disabled {
+  cursor: not-allowed;
+}
+
 .guess-nearest-play.is-nearest {
   min-height: min(70dvh, 640px);
 }
