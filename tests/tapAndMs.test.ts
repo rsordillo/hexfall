@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatMs, reactionMsFromScore, roundMs } from '../shared/ms.ts';
-import { hexTapBeatAt, reactionTapResult, speedTapAccepts } from '../shared/tap.ts';
+import { hexTapBeatAt, reactionTapResult, reconcilePendingTapDelta, speedTapAccepts } from '../shared/tap.ts';
 import { contestScore } from '../server/src/game/roundResults.ts';
 import { DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import { makeRoom, readyAll, skipSolos, stayAll } from './helpers.ts';
@@ -79,5 +79,14 @@ describe('tap handling', () => {
     expect(speedTapAccepts(false, 7999.2, 8000)).toBe(true);
     expect(speedTapAccepts(false, 8000, 8000)).toBe(false);
     expect(speedTapAccepts(true, 100, 8000)).toBe(false);
+  });
+
+  it('keeps unacknowledged Quick Draw tap deltas when a server snapshot arrives', () => {
+    expect(reconcilePendingTapDelta(-2, -1)).toBe(-1);
+    expect(reconcilePendingTapDelta(-1, -1)).toBe(0);
+    expect(reconcilePendingTapDelta(3, 1)).toBe(2);
+    expect(reconcilePendingTapDelta(2, 2)).toBe(0);
+    expect(reconcilePendingTapDelta(2, -1)).toBe(0);
+    expect(reconcilePendingTapDelta(0, -1)).toBe(0);
   });
 });

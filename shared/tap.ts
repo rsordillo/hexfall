@@ -96,6 +96,14 @@ export function speedTapAccepts(locked: boolean, now: number, endsAt: number): b
   return !locked && now < endsAt;
 }
 
+/** Keep unacknowledged local tap deltas when a Quick Draw snapshot arrives. */
+export function reconcilePendingTapDelta(pending: number, serverDelta: number): number {
+  if (pending === 0 || serverDelta === 0) return pending;
+  if (Math.sign(pending) !== Math.sign(serverDelta)) return 0;
+  if (Math.abs(serverDelta) >= Math.abs(pending)) return 0;
+  return pending - serverDelta;
+}
+
 export function hexTapPlayElapsed(durationMs: number, remainingMs: number): number {
   return Math.max(0, roundMs(durationMs - remainingMs));
 }

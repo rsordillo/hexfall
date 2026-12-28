@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, MiniGameKind, PlayerPrompt, PublicPlayer } from '@shared/types';
 import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { roundMs } from '@shared/ms';
-import { HEX_TAP_SOLO_PASS, reactionTapResult, speedTapAccepts } from '@shared/tap';
+import { HEX_TAP_SOLO_PASS, reactionTapResult, reconcilePendingTapDelta, speedTapAccepts } from '@shared/tap';
 import { socket } from '../lib/socket';
 import { formatBlindTarget } from '@shared/blindClock';
 import { gameSounds } from '../lib/gameSounds';
@@ -1262,6 +1262,9 @@ function QuickDrawGame({
   const [taps, setTaps] = useState(game.taps);
   const [penaltyFlash, setPenaltyFlash] = useState(false);
   const lastPenalty = useRef(game.penaltyCount);
+  const pendingTaps = useRef(0);
+  const ackedTaps = useRef(game.taps);
+  const scoreGameId = useRef(gameId);
   const goCued = useRef(false);
   const done = useRef(false);
   const flashTimer = useRef<number | null>(null);
@@ -1272,8 +1275,18 @@ function QuickDrawGame({
   }, []);
 
   useEffect(() => {
-    setTaps((value) => (game.penaltyCount > 0 || game.taps < 0 ? game.taps : Math.max(value, game.taps)));
-  }, [game.penaltyCount, game.taps]);
+    if (scoreGameId.current !== gameId) {
+      scoreGameId.current = gameId;
+      pendingTaps.current = 0;
+      ackedTaps.current = game.taps;
+      setTaps(game.taps);
+      return;
+    }
+    const serverDelta = game.taps - ackedTaps.current;
+    ackedTaps.current = game.taps;
+    pendingTaps.current = reconcilePendingTapDelta(pendingTaps.current, serverDelta);
+    setTaps(game.taps + pendingTaps.current);
+  }, [game.taps, gameId]);
 
   useEffect(() => {
     if (game.penaltyCount > lastPenalty.current) {
@@ -1315,6 +1328,7 @@ function QuickDrawGame({
     if (game.locked || at >= game.endsAt) return;
     if (at < game.goAt) {
       flashPenalty();
+      pendingTaps.current -= 1;
       setTaps((value) => value - 1);
       socket.emit('player:minigame', { gameId, quickDrawTap: true, falseStart: true });
       return;
@@ -1324,6 +1338,7 @@ function QuickDrawGame({
       socket.emit('player:minigame', { gameId, quickDrawTap: true });
       return;
     }
+    pendingTaps.current += 1;
     setTaps((value) => value + 1);
     socket.emit('player:minigame', { gameId, quickDrawTap: true });
   };
