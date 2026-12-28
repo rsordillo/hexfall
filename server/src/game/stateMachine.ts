@@ -1158,7 +1158,7 @@ export class GameRoom {
 
   pause(now = Date.now()): void {
     if (this.paused) return;
-    if (this.phase === 'GAME_OVER') return;
+    if (this.phase === 'LOBBY' || this.phase === 'GAME_OVER') return;
     this.paused = true;
     this.pausedAt = now;
     this.pausedRemainingMs = this.phaseEndsAt != null ? Math.max(0, this.phaseEndsAt - now) : null;
@@ -1167,6 +1167,11 @@ export class GameRoom {
   resume(now = Date.now()): void {
     if (!this.paused || this.pausedAt == null) return;
     const delta = Math.max(0, now - this.pausedAt);
+    for (const player of this.players) {
+      if (player.disconnectedAt != null && player.disconnectedAt > this.pausedAt) {
+        player.disconnectedAt = this.pausedAt;
+      }
+    }
     this.shiftClocks(delta);
     this.paused = false;
     this.pausedAt = null;
@@ -1229,6 +1234,9 @@ export class GameRoom {
           game.cardHigherLower.botGuessAt[id] = (game.cardHigherLower.botGuessAt[id] ?? 0) + delta;
         }
       }
+      for (const id of Object.keys(game.guessNearestBotAt ?? {})) {
+        game.guessNearestBotAt[id] = (game.guessNearestBotAt[id] ?? 0) + delta;
+      }
     }
   }
 
@@ -1244,7 +1252,10 @@ export class GameRoom {
   skipPresentation(now = Date.now()): void {
     if ((this.phase !== 'ROLE_REVEAL' && this.phase !== 'ROUND_SUMMARY_AND_COLLAPSE') || this.phaseStartedAt === null) return;
     this.presentationSkippedFor = this.phaseStartedAt;
-    if (this.phaseEndsAt !== null) {
+    if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
+      const washupUntil = now + this.scaledMs(WASHUP_AUTO_CONTINUE_MS);
+      this.phaseEndsAt = this.phaseEndsAt == null ? washupUntil : Math.max(this.phaseEndsAt, washupUntil);
+    } else if (this.phaseEndsAt !== null) {
       this.phaseEndsAt = Math.min(this.phaseEndsAt, Math.max(now, this.phaseStartedAt + this.timerMs(this.phase)));
     }
     this.maybeAdvance(now);
@@ -1363,10 +1374,11 @@ export class GameRoom {
     const player = this.playerById(playerId);
     if (!player) return;
     player.connected = false;
-    player.disconnectedAt = now;
+    player.disconnectedAt = this.liveNow(now);
   }
 
   startGame(now = Date.now()): void {
+    if (this.paused) this.resume(now);
     if (this.phase !== 'LOBBY') throw new Error('Already started');
     if (this.players.length < MIN_PLAYERS) throw new Error('Need at least 2 players');
     if (this.players.some((p) => !p.isBot && !p.onboarded)) throw new Error('Everyone must finish the how-to-play guide');
@@ -1879,6 +1891,7 @@ export class GameRoom {
   }
 
   tapToStart(playerId: string, gameId: string, now = Date.now()): void {
+    if (this.paused) throw new Error('Match is paused');
     now = this.liveNow(now);
     if (this.phase !== 'MINIGAMES_AND_BOXES') throw new Error('No mini-game right now');
     const game = this.miniGames.find((item) => item.id === gameId);
@@ -1921,6 +1934,7 @@ export class GameRoom {
     },
     now = Date.now(),
   ): void {
+    if (this.paused) throw new Error('Match is paused');
     now = this.liveNow(now);
     if (this.phase !== 'MINIGAMES_AND_BOXES') throw new Error('No mini-game right now');
     const player = this.requireLiving(playerId);
@@ -2940,9 +2954,11 @@ export class GameRoom {
     if (this.resolveBotTrades(now)) changed = true;
     if (this.pruneTradeOffers()) changed = true;
     const before = this.phase;
+    const countdownBefore = this.allReadyCountdown;
+    const endsBefore = this.phaseEndsAt;
     this.maybeAdvance(now);
     if (this.phase === 'GAME_OVER' && this.pruneTradeOffers()) changed = true;
-    return changed || this.phase !== before;
+    return changed || this.phase !== before || this.allReadyCountdown !== countdownBefore || this.phaseEndsAt !== endsBefore;
   }
 
   actBots(now = Date.now()): boolean {
@@ -3354,7 +3370,7 @@ export class GameRoom {
               penalties: { ...g.quickDraw.penalties },
             }
           : undefined,
-        prompt: this.publicMiniGamePrompt(g),
+        prompt: this.publicMiniGamePrompt(g, now),
         progress: this.publicMiniGameProgress(g),
       })),
       winnerId: this.winnerId,
@@ -3394,6 +3410,7 @@ export class GameRoom {
   }
 
   toPrivateState(playerId: string, now = Date.now()): PrivatePlayerState | null {
+    now = this.liveNow(now);
     const player = this.playerById(playerId);
     if (!player) return null;
     return {
@@ -4661,7 +4678,7 @@ export class GameRoom {
     }));
   }
 
-  private promptFor(player: InternalPlayer, now = Date.now()): PlayerPrompt {
+  private promptFor(player: InternalPlayer, now = this.liveNow()): PlayerPrompt {
     if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE' && (player.isAlive || this.estimateReveals[player.id])) {
       return { type: 'summary', message: 'Round over', estimateReveal: this.estimateReveals[player.id] };
     }
@@ -5058,7 +5075,7 @@ export class GameRoom {
           reactionDelayMs: game.kind === 'reaction' ? game.reactionDelayMs : undefined,
           edgeActive: player.usedEdgeThisGame,
           durationMs: game.durationMs,
-          remainingMs: Math.max(0, game.playStartsAt + game.durationMs - Date.now()),
+          remainingMs: Math.max(0, game.playStartsAt + game.durationMs - now),
           readyMs: game.readyMs,
           readyEndsAt: game.readyEndsAt,
           playStartsAt: game.playStartsAt,
@@ -5401,7 +5418,7 @@ export class GameRoom {
     };
   }
 
-  private publicMiniGamePrompt(game: MiniGameSession): string | undefined {
+  private publicMiniGamePrompt(game: MiniGameSession, now = this.liveNow()): string | undefined {
     if (game.kind === 'trivia') return game.triviaQuestions[0]?.prompt;
     if (game.kind === 'estimate' || game.kind === 'guess_nearest') return game.estimate?.prompt ?? game.guessNearest?.prompt;
     if (game.kind === 'math') return game.mathQuestions[0]?.prompt;
@@ -5411,7 +5428,7 @@ export class GameRoom {
     if (game.kind === 'connect_four') return 'Connect 4 Mini';
     if (game.kind === 'tic_tac_toe') return 'Tic-Tac-Toe';
     if (game.kind === 'hex_tap') return 'Hex Tap';
-    if (game.kind === 'quick_draw') return game.quickDraw && Date.now() >= game.quickDraw.goAt ? 'TAP!' : 'WAIT...';
+    if (game.kind === 'quick_draw') return game.quickDraw && now >= game.quickDraw.goAt ? 'TAP!' : 'WAIT...';
     if (game.kind === 'hot_potato') {
       const holder = game.hotPotato ? this.playerById(game.hotPotato.holderId)?.name : null;
       return holder ? `Hot Potato · ${holder} holds the bomb` : 'Hot Potato Bomb';
@@ -5421,7 +5438,6 @@ export class GameRoom {
     if (game.kind === 'blind') {
       const clock = this.publicBlindClock(game);
       if (!clock) return 'Blind Clock';
-      const now = Date.now();
       if (now < game.playStartsAt || now < clock.explainUntil) return 'Blind Clock';
       if (now < clock.goAt) {
         const span = Math.max(1, clock.goAt - clock.explainUntil);

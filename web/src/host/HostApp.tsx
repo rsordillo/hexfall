@@ -34,6 +34,7 @@ import HostFightStage from './HostFightStage';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 import { stopScore } from '../lib/scoreEngine';
 import PausedBanner from '../components/PausedBanner';
+import ReadyCountdown from '../components/ReadyCountdown';
 import { setClientPaused } from '../lib/pauseClock';
 
 type CinematicState = {
@@ -460,9 +461,13 @@ export default function HostApp() {
       ) : showingWashup ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           {pub.phaseEndsAt != null && (
-            <p className="ready-countdown mb-2 text-center text-heading" data-ready-countdown="true" role="status">
-              Next in {Math.max(0, Math.ceil(((pub.phaseEndsAt ?? pub.serverNow) - pub.serverNow) / 1000))}s
-            </p>
+            <ReadyCountdown
+              className="ready-countdown mb-2 rounded-xl px-3 py-2 text-center text-heading"
+              endsAt={pub.phaseEndsAt}
+              serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
+              prefix="Next in"
+            />
           )}
           <RoundWashup state={pub} />
         </div>
@@ -474,11 +479,15 @@ export default function HostApp() {
             ))}
           </aside>
 
-          <section className="card flex min-h-0 min-w-0 flex-col overflow-hidden p-2">
+          <section className="card flex min-h-0 min-w-0 flex-col overflow-y-auto p-2">
             {pub.allReadyCountdown && pub.phaseEndsAt != null && (
-              <div className="ready-countdown mb-2 rounded-xl px-3 py-2 text-center text-heading" data-ready-countdown="true" role="status">
-                Everyone ready · starting in {Math.max(0, Math.ceil((pub.phaseEndsAt - pub.serverNow) / 1000))}s
-              </div>
+              <ReadyCountdown
+                className="ready-countdown mb-2 rounded-xl px-3 py-2 text-center text-heading"
+                endsAt={pub.phaseEndsAt}
+                serverNow={pub.serverNow}
+                paused={Boolean(pub.paused)}
+                prefix="Everyone ready · starting in"
+              />
             )}
             {pub.phase === 'NEXT_ROUND_READY' && !pub.allReadyCountdown && (
               <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" role="status">

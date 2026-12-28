@@ -55,6 +55,7 @@ import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
 import LifeLossOverlay, { useLifeLossOverlay } from './LifeLossOverlay';
 import PausedBanner from '../components/PausedBanner';
+import ReadyCountdown from '../components/ReadyCountdown';
 import { setClientPaused } from '../lib/pauseClock';
 
 const ONBOARD_KEY = 'hexfall.onboarded';
@@ -83,6 +84,8 @@ export default function PlayerApp() {
   const ageOptions = useRef<HTMLDivElement>(null);
   const handshakeAuth = useRef(false);
   const seated = useRef(false);
+  const sessionEndedRef = useRef(false);
+  const unbindResyncRef = useRef<(() => void) | null>(null);
   const lastPendingMove = useRef<Axial | null>(null);
   const { muted, toggleMute, musicVolume, sfxVolume, setMusicVolume, setSfxVolume } = usePhoneGameAudio(sync?.public, sync?.private);
   const { items: floatItems, push: pushFloat } = useFloatQueue();
@@ -183,6 +186,9 @@ export default function PlayerApp() {
     };
     const onSessionEnded = (payload: { reason: string }) => {
       stopVictoryFanfare();
+      sessionEndedRef.current = true;
+      unbindResyncRef.current?.();
+      unbindResyncRef.current = null;
       if (payload.reason === 'replaced') {
         setSessionEnded('This seat opened in another tab.');
         return;
@@ -192,6 +198,7 @@ export default function PlayerApp() {
     };
     const onConnect = () => {
       setConnected(true);
+      if (sessionEndedRef.current) return;
       if (!loadPlayerToken(code)) return;
       if (!handshakeAuth.current) {
         rejoin();
@@ -208,6 +215,7 @@ export default function PlayerApp() {
     };
     setConnected(socket.connected);
     const onVisible = () => {
+      if (sessionEndedRef.current) return;
       if (document.visibilityState !== 'visible') return;
       if (!socket.connected) {
         resyncSocket();
@@ -222,7 +230,7 @@ export default function PlayerApp() {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('toast', onToast);
-    const unbindResync = bindSocketResync(onVisible);
+    unbindResyncRef.current = bindSocketResync(onVisible);
 
     if (socket.connected && loadPlayerToken(code) && !handshakeAuth.current) rejoin();
     else if (socket.connected && loadPlayerToken(code) && handshakeAuth.current) {
@@ -238,7 +246,8 @@ export default function PlayerApp() {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('toast', onToast);
-      unbindResync();
+      unbindResyncRef.current?.();
+      unbindResyncRef.current = null;
     };
   }, [code, forceReconnect, rejoin]);
 
@@ -708,9 +717,13 @@ export default function PlayerApp() {
           {pub.suddenDeath && <p>The bottom half take {pub.centreDamage ?? 1} damage. A shield absorbs one point.</p>}
           <p className="text-body">{pub.readyCount}/{pub.readyNeeded} ready</p>
           {pub.allReadyCountdown && pub.phaseEndsAt != null && (
-            <p className="text-heading mt-2" data-ready-countdown="true" role="status">
-              Starting in {Math.max(0, Math.ceil((pub.phaseEndsAt - pub.serverNow) / 1000))}s
-            </p>
+            <ReadyCountdown
+              className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
+              endsAt={pub.phaseEndsAt}
+              serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
+              prefix="Starting in"
+            />
           )}
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready for Next Round" />
         </Card>
@@ -729,9 +742,13 @@ export default function PlayerApp() {
             <p className="text-body mt-2">At 4 lives you can Recruit one Survivor, once.</p>
           )}
           {pub.allReadyCountdown && pub.phaseEndsAt != null && (
-            <p className="text-heading mt-2" data-ready-countdown="true" role="status">
-              Starting in {Math.max(0, Math.ceil((pub.phaseEndsAt - pub.serverNow) / 1000))}s
-            </p>
+            <ReadyCountdown
+              className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
+              endsAt={pub.phaseEndsAt}
+              serverNow={pub.serverNow}
+              paused={Boolean(pub.paused)}
+              prefix="Starting in"
+            />
           )}
           <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Got it" readyLabel="Ready — watch the host screen" />
         </Card>

@@ -146,8 +146,9 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
       clearTimeout(pending);
       emitTimers.delete(room.roomCode);
     }
-    const now = room.liveNow();
-    room.touch(now);
+    const wallNow = Date.now();
+    const now = room.liveNow(wallNow);
+    room.touch(wallNow);
     const hostPublic = room.toPublicState(now, null);
     for (const [socketId, meta] of socketMeta) {
       if (meta.roomCode !== room.roomCode) continue;
@@ -183,7 +184,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
   ) {
     return {
       public: youAreHost ? publicState : { ...publicState, roundWashup: null },
-      private: playerId ? room.toPrivateState(playerId) : null,
+      private: playerId ? room.toPrivateState(playerId, room.liveNow()) : null,
       youAreHost,
     };
   }

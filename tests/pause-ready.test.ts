@@ -67,6 +67,51 @@ describe('host pause and resume', () => {
     expect(room.phase).not.toBe('MOVEMENT');
   });
 
+  it('rejects lobby pauses and minigame input while paused', () => {
+    const lobby = makeRoom(2, 80);
+    lobby.phase = 'LOBBY';
+    lobby.pause(1_000);
+    expect(lobby.paused).toBe(false);
+
+    const room = makeRoom(3, 81);
+    readyAll(room, 2_000);
+    room.placePlayer(room.players[0]!.id, 0, 0);
+    room.placePlayer(room.players[1]!.id, 0, 0);
+    room.placePlayer(room.players[2]!.id, 1, 0);
+    stayAll(room, 3_000);
+    skipSolos(room, 4_000);
+    if (room.phase === 'ENCOUNTER_DECISION') room.expirePhase(20_000);
+    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+    const game = room.miniGames[0]!;
+    expect(game).toBeTruthy();
+    room.pause(game.playStartsAt + 10);
+    expect(() => room.submitMinigame(game.playerIds[0]!, { gameId: game.id, speedTap: true }, game.playStartsAt + 20)).toThrow(/paused/i);
+    room.resume(game.playStartsAt + 5_000);
+    expect(room.paused).toBe(false);
+  });
+
+  it('does not extend disconnect grace for drops that happen during a pause', () => {
+    const room = makeRoom(2, 82);
+    readyAll(room, 2_000);
+    const alex = room.players[0]!;
+    room.pause(3_000);
+    room.markDisconnected(alex.id, 8_000);
+    expect(alex.disconnectedAt).toBe(3_000);
+    room.resume(13_000);
+    expect(alex.disconnectedAt).toBe(13_000);
+  });
+
+  it('reports a state change when the resumed tick starts the ready countdown', () => {
+    const room = makeRoom(2, 83);
+    room.pause(1_500);
+    for (const player of room.living()) room.markReady(player.id, 1_600);
+    expect(room.allReadyCountdown).toBe(false);
+    room.resume(4_000);
+    expect(room.tick(4_000)).toBe(true);
+    expect(room.allReadyCountdown).toBe(true);
+    expect(room.phase).toBe('ROLE_REVEAL');
+  });
+
   it('also freezes the 5s between-round countdown', () => {
     const room = makeRoom(3, 72);
     for (const player of room.living()) room.markReady(player.id, 2_000);
