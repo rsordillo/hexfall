@@ -1,6 +1,6 @@
-# Hexfall
+# Hexpulsion
 
-Hexfall is a zero-cost, local-first couch-party elimination game. A TV or laptop runs the big-screen board, and friends join on their phones by scanning a QR code.
+Hexpulsion is a zero-cost, local-first couch-party elimination game. A TV or laptop runs the big-screen board, and friends join on their phones by scanning a QR code.
 
 It mixes Jackbox-style phone lobbies, a Catan-style 19-hex map, a shrinking Hunger Games arena, and an Among Us secret Murderer with delayed poison.
 
@@ -25,7 +25,7 @@ The server auto-detects a LAN IPv4 address for the QR code, preferring Wi-Fi and
 
 ## Free Cloudflare Quick Tunnel (5G / guest Wi-Fi)
 
-If phones cannot reach the laptop over LAN, start Hexfall and then:
+If phones cannot reach the laptop over LAN, start Hexpulsion and then:
 
 ```bash
 cloudflared tunnel --url http://localhost:3000

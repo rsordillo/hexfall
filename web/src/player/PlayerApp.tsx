@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { CRAFT_COSTS, craftDisabledReason, formatCraftCost } from '@shared/gameRules';
+import { PRODUCT_NAME } from '@shared/product';
 import { lobbyPlayerBadge } from '@shared/lobbyStatus';
 import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { buildWaitContext } from '@shared/waitContext';
@@ -348,7 +349,7 @@ export default function PlayerApp() {
   if (sessionEnded) {
     return (
       <main className="landing-shell mx-auto min-h-screen max-w-md px-5 py-10">
-        <p className="text-meta">Hexfall</p>
+        <p className="text-meta" data-product-name="true">{PRODUCT_NAME}</p>
         <h1 className="text-heading mt-2">{sessionEnded}</h1>
       </main>
     );

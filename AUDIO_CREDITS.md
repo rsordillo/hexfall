@@ -1,12 +1,12 @@
-# Hexfall audio credits
+# Hexpulsion audio credits
 
-Hexfall uses recorded orchestral music and cinematic sound effects. Two battle themes are licensed under Creative Commons Attribution 3.0 and require credit to Matthew Pablo. The remaining music and every bundled sound effect are CC0.
+Hexpulsion uses recorded orchestral music and cinematic sound effects. Two battle themes are licensed under Creative Commons Attribution 3.0 and require credit to Matthew Pablo. The remaining music and every bundled sound effect are CC0.
 
 Converted files were re-encoded to MP3, loudness-normalized, and (for looping battle/finale tracks) trimmed of leading and trailing silence for web playback.
 
 ## Music
 
-| Use in Hexfall | Title | Author | License | Source |
+| Use in Hexpulsion | Title | Author | License | Source |
 | --- | --- | --- | --- | --- |
 | Lobby and map exploration | Chest of Adventure | Eldritch Grim | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | https://opengameart.org/content/chest-of-adventure |
 | Duel, brawl, lineup, collapse | Wasteland Showdown [Battle Music] | Matthew Pablo | [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/) | https://opengameart.org/content/wasteland-showdown-battle-music |
@@ -27,7 +27,7 @@ Chest of Adventure is CC0. The OpenGameArt page states that attribution is not r
 
 ## Sound effects
 
-| Use in Hexfall | Asset | Author | License | Source |
+| Use in Hexpulsion | Asset | Author | License | Source |
 | --- | --- | --- | --- | --- |
 | War horn (round start, duel/brawl, showdown, murder sting) | Their Coming (generic horn sound) | StumpyStrust | CC0 | https://opengameart.org/content/their-coming-generic-horn-sound |
 | Hex tile collapse | Cave In | StarNinjas | CC0 | https://opengameart.org/content/cave-in |

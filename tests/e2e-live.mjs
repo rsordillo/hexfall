@@ -67,7 +67,7 @@ await host.screenshot({ path: path.join(OUT, 'host_lobby_qr.png'), fullPage: tru
 
 const landing = await hostCtx.newPage();
 await landing.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-await landing.getByText('Hexfall').waitFor();
+await landing.getByText('Hexpulsion').waitFor();
 await landing.screenshot({ path: path.join(OUT, 'landing.png'), fullPage: true });
 await landing.close();
 

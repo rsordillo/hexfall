@@ -1,4 +1,4 @@
-# Hexfall (v1) - Game & Technical Plan
+# Hexpulsion (v1) - Game & Technical Plan
 
 A zero-cost, local-first couch-party elimination game for family and friends. The TV or laptop runs the big-screen board, and players join on their phones by scanning a QR code.
 

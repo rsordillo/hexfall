@@ -305,7 +305,7 @@ export function createHexfallServer(options: HexfallServerOptions = {}) {
     }
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(WEB_DIST, 'index.html'), (err) => {
-      if (err) res.status(503).send('Hexfall frontend is not built yet. Run npm start.');
+      if (err) res.status(503).send('Hexpulsion frontend is not built yet. Run npm start.');
     });
   });
 

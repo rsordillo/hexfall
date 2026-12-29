@@ -7,6 +7,7 @@ import {
   DUEL_MINI_GAME_KINDS,
   LAST_POOL_GAME_HINT,
 } from '@shared/miniGameCatalog';
+import { PRODUCT_NAME } from '@shared/product';
 import { PHASE_LABELS } from '@shared/types';
 import { lobbyPlayerBadge, lobbyStartBlockReason } from '@shared/lobbyStatus';
 import { tributeFits } from '@shared/presentation';
@@ -274,7 +275,7 @@ export default function HostApp() {
     >
       <header className="mb-1 flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <p className="text-meta">Hexfall</p>
+          <p className="text-meta" data-product-name="true">{PRODUCT_NAME}</p>
           <h1 className="text-heading tracking-[0.18em]">{pub.roomCode}</h1>
         </div>
         <HostAttentionBadge watchHere={hostWatchPhase(pub.phase, Boolean(cinematic))} />
