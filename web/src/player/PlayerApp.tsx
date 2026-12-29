@@ -59,7 +59,7 @@ import PausedBanner from '../components/PausedBanner';
 import ReadyCountdown from '../components/ReadyCountdown';
 import { setClientPaused } from '../lib/pauseClock';
 
-const ONBOARD_KEY = 'hexfall.onboarded';
+const ONBOARD_KEY = 'hexpulsion.onboarded';
 
 export default function PlayerApp() {
   const { roomCode = '' } = useParams();
@@ -669,7 +669,7 @@ export default function PlayerApp() {
           className="trade-offer-pill mb-3"
           onClick={() => setTradeOpen(true)}
         >
-          Trade offer ({incomingTrades.length}) — Tap to view
+          Trade offer ({incomingTrades.length}) - Tap to view
         </button>
       )}
 

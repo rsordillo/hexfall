@@ -4,7 +4,7 @@ import { chromium, webkit } from 'playwright';
 import { io } from 'socket.io-client';
 import { preview } from 'vite';
 import { BRAWL_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 
 const VIEWPORTS = [
   { width: 1280, height: 720 },
@@ -147,7 +147,7 @@ async function finishRound(page, room, phones) {
 }
 
 async function runEngine(engine, browserType) {
-  const backend = createHexfallServer({ persist: false, timerScale: 0.2 });
+  const backend = createHexpulsionServer({ persist: false, timerScale: 0.2 });
   await new Promise((resolve) => backend.httpServer.listen(0, '127.0.0.1', resolve));
   const target = `http://127.0.0.1:${backend.httpServer.address().port}`;
   const web = await preview({

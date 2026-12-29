@@ -93,7 +93,7 @@ export default function HexTapGame({
   soloTarget?: number | null;
 }) {
   const game = state!;
-  const startKey = `hexfall.start.${gameId}`;
+  const startKey = `hexpulsion.start.${gameId}`;
   const totalMs = durationMs || HEX_TAP_PLAY_MS;
   const [started, setStarted] = useState(() => sessionStorage.getItem(startKey) === '1' || remainingMs < durationMs);
   const alreadyElapsed = useRef(hexTapPlayElapsed(durationMs, remainingMs));

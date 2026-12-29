@@ -37,9 +37,9 @@ describe('music and sound FX volumes', () => {
     gameSounds.setMusicVolume(0.35);
     gameSounds.setSfxVolume(0.8);
     gameSounds.setMuted(true);
-    expect(localStorage.getItem('hexfall.phone.music')).toBe('35');
-    expect(localStorage.getItem('hexfall.phone.sfx')).toBe('80');
-    expect(localStorage.getItem('hexfall.phone.muted')).toBe('1');
+    expect(localStorage.getItem('hexpulsion.phone.music')).toBe('35');
+    expect(localStorage.getItem('hexpulsion.phone.sfx')).toBe('80');
+    expect(localStorage.getItem('hexpulsion.phone.muted')).toBe('1');
 
     soundEngine.resetForTests();
     gameSounds.configure('phone');
@@ -57,8 +57,8 @@ describe('music and sound FX volumes', () => {
     gameSounds.configure('host');
     gameSounds.setMusicVolume(0.01);
     gameSounds.setSfxVolume(0.01);
-    expect(localStorage.getItem('hexfall.host.music')).toBe('1');
-    expect(localStorage.getItem('hexfall.host.sfx')).toBe('1');
+    expect(localStorage.getItem('hexpulsion.host.music')).toBe('1');
+    expect(localStorage.getItem('hexpulsion.host.sfx')).toBe('1');
     soundEngine.resetForTests();
     gameSounds.configure('host');
     expect(gameSounds.musicVolume()).toBeCloseTo(0.01);

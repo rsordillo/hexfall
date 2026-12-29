@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = path.join(ROOT, 'scripts/pointless-source.json');
 const OUT = path.join(ROOT, 'server/src/game/pointlessBank.json');
 const CACHE = path.join(ROOT, 'scripts/.pointless-pageview-cache.json');
-const UA = 'HexfallPointlessBank/1.0 (https://github.com/rsordillo/hexfall; educational party game)';
+const UA = 'HexpulsionObscureBank/1.0 (https://github.com/rsordillo/hexpulsion; educational party game)';
 
 function monthStamp(date) {
   const y = date.getUTCFullYear();
@@ -89,7 +89,7 @@ async function mapPool(items, limit, worker) {
 
 async function main() {
   if (!fs.existsSync(SOURCE)) {
-    throw new Error('Missing scripts/pointless-source.json — run python3 scripts/build-pointless-source.py first');
+    throw new Error('Missing scripts/pointless-source.json - run python3 scripts/build-pointless-source.py first');
   }
   const source = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
   const { start, end } = pageviewWindow();

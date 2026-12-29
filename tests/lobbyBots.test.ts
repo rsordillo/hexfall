@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
 import type { AddressInfo } from 'node:net';
 import { GameRoom, MAX_PLAYERS } from '../server/src/game/stateMachine.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import type { StateSyncPayload } from '../shared/types.ts';
 
 const emoji = (value: string) => ({ type: 'emoji' as const, value });
@@ -216,7 +216,7 @@ describe('lobby bot count sockets', () => {
   }
 
   it('lets the host set bot count over the socket and updates player totals', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;
@@ -251,7 +251,7 @@ describe('lobby bot count sockets', () => {
   });
 
   it('keeps the lobby open after the host adds bots, then starts when the host asks', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;

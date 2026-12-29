@@ -263,7 +263,7 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
                 >
                   <div className="text-heading">{row.rank != null ? `#${row.rank} ` : ''}{row.name}</div>
                   <div className="text-body mt-1">
-                    {row.guess ?? '—'} {game.guessNearest!.unit}
+                    {row.guess ?? '-'} {game.guessNearest!.unit}
                     {row.offBy != null ? ` · off by ${row.offBy}` : ''}
                   </div>
                 </div>

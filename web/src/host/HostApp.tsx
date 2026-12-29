@@ -52,8 +52,8 @@ type CinematicState = {
   round: number;
 };
 
-const HOST_KEY = 'hexfall.host';
-const CREATE_KEY = 'hexfall.hostCreateRequest';
+const HOST_KEY = 'hexpulsion.host';
+const CREATE_KEY = 'hexpulsion.hostCreateRequest';
 type HostAuth = { roomCode: string; hostToken: string };
 type HostReply = Partial<HostAuth> & { ok: boolean; message?: string };
 

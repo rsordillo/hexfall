@@ -3,7 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import type { AddressInfo } from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import { hexTapBrawlMessage } from '../server/src/game/hexTap.ts';
 import { FFA_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
 import type { StateSyncPayload } from '../shared/types.ts';
@@ -116,7 +116,7 @@ describe('audit bug fixes', () => {
 describe('audit server safety', () => {
   let closeServer: (() => Promise<void>) | null = null;
   const sockets: Client[] = [];
-  const snapshotPath = path.resolve(process.cwd(), 'data', 'hexfall-snapshot.json');
+  const snapshotPath = path.resolve(process.cwd(), 'data', 'hexpulsion-snapshot.json');
 
   afterEach(async () => {
     for (const socket of sockets) socket.close();
@@ -125,8 +125,8 @@ describe('audit server safety', () => {
     closeServer = null;
   });
 
-  async function start(options: Parameters<typeof createHexfallServer>[0] = { persist: false }) {
-    const server = createHexfallServer({ persist: false, timerScale: 1, ...options });
+  async function start(options: Parameters<typeof createHexpulsionServer>[0] = { persist: false }) {
+    const server = createHexpulsionServer({ persist: false, timerScale: 1, ...options });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;

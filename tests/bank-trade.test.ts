@@ -8,7 +8,7 @@ import {
   bankTradeNeedMessage,
 } from '../shared/gameRules.ts';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import type { Resources, StateSyncPayload } from '../shared/types.ts';
 import { hexDistance, legalMovesFor } from '../server/src/game/mapGen.ts';
 import { makeRoom, readyAll } from './helpers.ts';
@@ -219,7 +219,7 @@ describe('bank trade sockets', () => {
   }
 
   async function startMatch() {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;

@@ -10,7 +10,7 @@ import {
   SOLO_MINI_GAME_KINDS,
   soloMiniGameKinds,
 } from '../server/src/game/miniGameRotation.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import { GAME_TITLES } from '../shared/gameRules.ts';
 import {
   HOST_MINI_GAME_KINDS,
@@ -270,7 +270,7 @@ describe('host mini-game sockets', () => {
   }
 
   it('broadcasts host toggles and rejects players', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;

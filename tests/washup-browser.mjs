@@ -4,10 +4,10 @@ import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
 import { createServer, preview } from 'vite';
 import { BRAWL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import { FIGHTER_LINEUP_MS } from '../shared/presentation.ts';
 
-const backend = createHexfallServer({ persist: false, timerScale: 0.25 });
+const backend = createHexpulsionServer({ persist: false, timerScale: 0.25 });
 const phones = [];
 let browser;
 let web;
@@ -56,7 +56,7 @@ try {
   let acksToDrop = production ? 1 : 0;
   if (production) {
     await host.addInitScript(() => {
-      if (!sessionStorage.getItem('hexfall.host')) sessionStorage.setItem('hexfall.host', '{invalid');
+      if (!sessionStorage.getItem('hexpulsion.host')) sessionStorage.setItem('hexpulsion.host', '{invalid');
     });
     await host.routeWebSocket(/\/socket\.io\//, (route) => {
       const peer = route.connectToServer();
@@ -75,7 +75,7 @@ try {
   const nodeSocketIds = () => new Set(phones.filter((entry) => entry.socket.connected).map((entry) => entry.socket.id));
   const refreshHostSocketId = () => [...backend.io.sockets.sockets.keys()].find((id) => !nodeSocketIds().has(id));
   let hostSocketId = refreshHostSocketId();
-  assert.ok(await host.evaluate(() => JSON.parse(sessionStorage.getItem('hexfall.host')).hostToken));
+  assert.ok(await host.evaluate(() => JSON.parse(sessionStorage.getItem('hexpulsion.host')).hostToken));
   assert.equal(backend.rooms.size, 1);
   if (production) {
     acksToDrop = 1;
@@ -118,9 +118,9 @@ try {
   assert.equal(await ageChoice.getAttribute('aria-pressed'), 'true');
   await phone.getByRole('alert').waitFor({ state: 'hidden', timeout: 5000 });
   await phone.addInitScript(({ roomCode, token }) => {
-    localStorage.setItem('hexfall.roomCode', roomCode);
-    localStorage.setItem('hexfall.playerToken', token);
-    localStorage.setItem('hexfall.onboarded', '1');
+    localStorage.setItem('hexpulsion.roomCode', roomCode);
+    localStorage.setItem('hexpulsion.playerToken', token);
+    localStorage.setItem('hexpulsion.onboarded', '1');
   }, { roomCode, token });
   await phone.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
   await host.getByRole('button', { name: /^Start/ }).click();
@@ -153,7 +153,7 @@ try {
       await sending.waitFor({ timeout: 1500 });
       assert.ok(await sending.isDisabled(), 'Waiting for reconnect must not allow duplicate Ready taps');
       await phone.context().setOffline(false);
-      await phone.getByRole('button', { name: 'Ready — waiting for others' }).waitFor({ timeout: 5000 });
+      await phone.getByRole('button', { name: 'Ready - waiting for others' }).waitFor({ timeout: 5000 });
       assert.equal(await phone.getByText('Join a room first').count(), 0, 'A tap made while offline must land after reconnect');
     }
     for (const { socket } of phones.slice(1)) socket.emit('player:ready');
@@ -170,7 +170,7 @@ try {
       await intro.getByText(`Player 2 of ${castCount}`, { exact: true }).waitFor({ timeout: 1000 });
       assert.notEqual(await slideNames.textContent(), firstName);
       assert.equal(room.phase, 'ROLE_REVEAL');
-      await phone.getByRole('button', { name: 'Ready — watch the host screen' }).waitFor({ timeout: 2000 });
+      await phone.getByRole('button', { name: 'Ready - watch the host screen' }).waitFor({ timeout: 2000 });
       await delay(300);
       assert.equal(room.phase, 'ROLE_REVEAL', 'The server holds Role Reveal while the slideshow plays');
       await intro.getByRole('button', { name: 'Skip Intro', exact: true }).click();
@@ -206,9 +206,9 @@ try {
       latePhone = await browser.newPage({ viewport: { width: 375, height: 667 }, hasTouch: true });
       lateSync = await bufferStateSync(latePhone);
       await latePhone.addInitScript(({ roomCode, token }) => {
-        localStorage.setItem('hexfall.roomCode', roomCode);
-        localStorage.setItem('hexfall.playerToken', token);
-        localStorage.setItem('hexfall.onboarded', '1');
+        localStorage.setItem('hexpulsion.roomCode', roomCode);
+        localStorage.setItem('hexpulsion.playerToken', token);
+        localStorage.setItem('hexpulsion.onboarded', '1');
       }, { roomCode, token: phones[2].token });
       await latePhone.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
     }

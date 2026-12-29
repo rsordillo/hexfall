@@ -165,6 +165,8 @@ Estimate, Quick Math Sprint, and Higher or Lower Quiz are not in the live pools.
 Use Node.js 22.12 or newer.
 
 ```bash
+git clone https://github.com/rsordillo/hexpulsion.git
+cd hexpulsion
 npm install
 npm start
 ```
@@ -204,7 +206,7 @@ Environment variables:
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port. Render sets this. |
 | `PUBLIC_URL` | unset | Public origin used for the QR code and join links. |
-| `HEXFALL_TIMER_SCALE` | `1` | Speeds timers up or down for tests. Leave unset for normal play. |
+| `HEXPULSION_TIMER_SCALE` | `1` | Speeds timers up or down for tests. Leave unset for normal play. |
 
 If phones cannot reach the laptop, a Cloudflare Quick Tunnel can publish a temporary HTTPS URL:
 
@@ -237,7 +239,9 @@ To deploy from a fork:
 
 Render documents this flow in [Blueprints](https://render.com/docs/infrastructure-as-code) and the [Blueprint spec](https://render.com/docs/blueprint-spec). HTTP health checks are described in [Health Checks](https://render.com/docs/health-checks).
 
-Set `PUBLIC_URL` to the service's public `https://` origin if the QR code should use that address. Render already sets `PORT`. The server listens on `0.0.0.0`.
+The Blueprint service name is `hexpulsion`. Join links and QR codes use `PUBLIC_URL` when it is set, otherwise the address of the current request or the local network. They are not tied to one fixed public hostname.
+
+Set `PUBLIC_URL` to the service's public `https://` origin if the QR code should use that address. Render already sets `PORT`. The server listens on `0.0.0.0`. If the timer scale variable is set on the service, its name is `HEXPULSION_TIMER_SCALE`.
 
 Phones and the host talk to the server over WebSockets on the same public URL. Render supports that on web services. See [WebSockets on Render](https://render.com/docs/websocket). Clients should reconnect if a deploy or network drop closes the socket.
 

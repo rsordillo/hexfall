@@ -114,7 +114,7 @@ export function winRatePercent(won: number, played: number): number {
 }
 
 export function formatFinishPlace(place: number | null | undefined): string {
-  if (place == null || place <= 0) return '—';
+  if (place == null || place <= 0) return '-';
   const mod100 = place % 100;
   if (mod100 >= 11 && mod100 <= 13) return `${place}th`;
   switch (place % 10) {

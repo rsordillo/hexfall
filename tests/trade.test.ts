@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
 import type { AddressInfo } from 'node:net';
 import { BOT_TRADE_DELAY_MS, TRADE_HISTORY_LIMIT, TRADE_OFFER_WINDOW_LIMIT, GameRoom } from '../server/src/game/stateMachine.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import type { Resources, StateSyncPayload, TradeOffer } from '../shared/types.ts';
 import { makeRoom } from './helpers.ts';
 
@@ -316,7 +316,7 @@ describe('trade sockets', () => {
   }
 
   it('offers, accepts, and rejects invalid trades over Socket.IO', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;
@@ -375,7 +375,7 @@ describe('trade sockets', () => {
   });
 
   it('does not put a declined trade on the host feed', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;
@@ -425,7 +425,7 @@ describe('trade sockets', () => {
   });
 
   it('broadcasts a cancelled offer when accept fails because resources are gone', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;

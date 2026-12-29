@@ -1,18 +1,18 @@
 export type AudioRole = 'host' | 'phone';
 
 const MUTE_KEYS: Record<AudioRole, string> = {
-  host: 'hexfall.host.muted',
-  phone: 'hexfall.phone.muted',
+  host: 'hexpulsion.host.muted',
+  phone: 'hexpulsion.phone.muted',
 };
 
 const MUSIC_KEYS: Record<AudioRole, string> = {
-  host: 'hexfall.host.music',
-  phone: 'hexfall.phone.music',
+  host: 'hexpulsion.host.music',
+  phone: 'hexpulsion.phone.music',
 };
 
 const SFX_KEYS: Record<AudioRole, string> = {
-  host: 'hexfall.host.sfx',
-  phone: 'hexfall.phone.sfx',
+  host: 'hexpulsion.host.sfx',
+  phone: 'hexpulsion.phone.sfx',
 };
 
 const HOST_LEVEL = 0.92;

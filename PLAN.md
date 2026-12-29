@@ -36,7 +36,7 @@ It combines phone lobbies joined by QR code, a 19-hex map, a shrinking arena tha
 | **Audio (Optional)** | Web Audio API / local `.mp3` assets | Lobby join chimes, collapse sirens, duel countdowns with zero CDN dependencies. |
 
 ```text
-hexfall/
+hexpulsion/
 ├── server/
 │   ├── src/
 │   │   ├── index.ts              # HTTP + Socket.io bootstrap, LAN IP & QR URL logic

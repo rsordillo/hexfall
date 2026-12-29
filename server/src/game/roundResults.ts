@@ -132,7 +132,7 @@ export function contestRankLabel(
 ): string {
   if (outcome === 'passed') return 'Cleared';
   if (outcome === 'failed') return 'Missed target';
-  if (rank == null) return '—';
+  if (rank == null) return '-';
   if (mode === 'solo') return 'Cleared';
   if (fieldSize <= 1) return `#${rank}`;
   if (rank === 1) return fieldSize === 2 ? 'Winner' : `#1 of ${fieldSize}`;
@@ -230,16 +230,16 @@ export function contestMargin(
       const target = (game.memorySequences[id] ?? game.memorySequence).length;
       const delta = correct - target;
       return delta >= 0
-        ? `Score ${correct} / ${target} — cleared by +${delta}`
-        : `Score ${correct} / ${target} — missed by ${Math.abs(delta)}`;
+        ? `Score ${correct} / ${target} - cleared by +${delta}`
+        : `Score ${correct} / ${target} - missed by ${Math.abs(delta)}`;
     }
     const target = soloTarget(game);
     if (metric && target) {
       const delta = target.higherBetter ? metric.value - target.value : target.value - metric.value;
       const scoreText = `${metric.value} / ${target.value}`;
       return delta >= 0
-        ? `Score ${scoreText} — cleared by +${formatDelta(delta, metric.unit)}`
-        : `Score ${scoreText} — missed by ${formatDelta(Math.abs(delta), metric.unit)}`;
+        ? `Score ${scoreText} - cleared by +${formatDelta(delta, metric.unit)}`
+        : `Score ${scoreText} - missed by ${formatDelta(Math.abs(delta), metric.unit)}`;
     }
     if (game.kind === 'tic_tac_toe' || game.kind === 'connect_four') {
       return outcome === 'passed' ? 'Beat the bot' : 'Lost to the bot';

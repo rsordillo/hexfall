@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
 import type { AddressInfo } from 'node:net';
 import { GameRoom } from '../server/src/game/stateMachine.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import type { StateSyncPayload } from '../shared/types.ts';
 import { makeRoom, playPeacefulRound, readyAll } from './helpers.ts';
 
@@ -184,7 +184,7 @@ describe('Mass Brawl lobby sockets', () => {
   }
 
   it('broadcasts the host Mass Brawl toggle and rejects players and mid-game changes', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;

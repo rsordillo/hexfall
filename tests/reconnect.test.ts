@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { io, type Socket } from 'socket.io-client';
 import type { AddressInfo } from 'node:net';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import type { StateSyncPayload } from '../shared/types.ts';
 
 type Client = Socket;
@@ -72,7 +72,7 @@ describe('socket reconnect', () => {
   });
 
   it('reuses a pending host creation and keeps each room’s QR origin independent', async () => {
-    const server = createHexfallServer({ persist: false });
+    const server = createHexpulsionServer({ persist: false });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;
@@ -93,7 +93,7 @@ describe('socket reconnect', () => {
   });
 
   it('rebinds a new socket.id so Ready and Move work after reconnect', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;
@@ -212,7 +212,7 @@ describe('socket reconnect', () => {
   }, 20000);
 
   it('applies a tap queued while offline once the phone reconnects with its seat token', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;
@@ -244,7 +244,7 @@ describe('socket reconnect', () => {
   }, 10000);
 
   it('keeps a high-resolution photo avatar across join, broadcast, and reconnect', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;
@@ -302,7 +302,7 @@ describe('socket reconnect', () => {
   }, 20000);
 
   it('rejects start until onboarding finishes and invalidates seats when the host ends the room', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;

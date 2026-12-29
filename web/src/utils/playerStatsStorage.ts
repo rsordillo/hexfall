@@ -1,7 +1,7 @@
 import type { PlayerMatchStats } from '../../../shared/types.ts';
 import { winRatePercent } from '../../../shared/playerStats.ts';
 
-export const PLAYER_STATS_KEY = 'hexfall.playerStats';
+export const PLAYER_STATS_KEY = 'hexpulsion.playerStats';
 const MAX_RECORDED_MATCH_IDS = 80;
 
 export interface StorageLike {
@@ -55,7 +55,7 @@ function defaultStorage(): StorageLike | null {
   try {
     const storage = (globalThis as { localStorage?: StorageLike }).localStorage;
     if (!storage) return null;
-    const probe = '__hexfall_stats_probe__';
+    const probe = '__hexpulsion_stats_probe__';
     storage.setItem(probe, '1');
     storage.removeItem(probe);
     return storage;
