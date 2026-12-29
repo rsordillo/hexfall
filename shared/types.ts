@@ -768,6 +768,11 @@ export interface PrivatePlayerState {
   shieldArmed: boolean;
   doubleMoveArmed: boolean;
   cloaked: boolean;
+  pendingShield?: boolean;
+  pendingExtraLives?: number;
+  craftCountsFromNextGame?: boolean;
+  canCraftShield?: boolean;
+  canCraftMedkit?: boolean;
   edge: number;
   accusationUsed: boolean;
   prompt: PlayerPrompt;

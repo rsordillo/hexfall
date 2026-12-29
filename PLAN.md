@@ -98,17 +98,17 @@ Host and phone maps show cracking tiles with a pulsing solid red border and a cr
 
 At `ROUND_SUMMARY_AND_COLLAPSE`, every cracking tile collapses and becomes inactive. A living player still standing on a fallen tile takes `1` shieldable damage and is pushed to a valid adjacent active hex closest to `(0,0)`. A forced move does not reveal the destination, pay out loot, or trigger an encounter that round.
 
-**Centre Brawl (Sudden Death)** starts once only the centre hex `(0,0)` remains active. All living players share one mandatory Free-For-All contest per clash, including the final pair. The bottom half (rounded down) take 1 damage in the first clash, 2 in the second, and so on until one player is left. A held shield absorbs one point; players only die when their lives reach zero. The server breaks ties at the damage cutoff with a match-seeded order, including if everyone times out. No movement, crafting, boxes, Truce, poison, or accusations. Discard unresolved poison and accusations on entry.
+**Centre Brawl (Sudden Death)** starts once only the centre hex `(0,0)` remains active. All living players share one mandatory Free-For-All contest per clash, including the final pair. The bottom half (rounded down) take 1 damage in the first clash, 2 in the second, and so on until one player is left. A held shield absorbs one point; players only die when their lives reach zero. The server breaks ties at the damage cutoff with a match-seeded order, including if everyone times out. No movement, boxes, Truce, poison, or accusations. Shield and Extra Life can still be crafted, and a craft made during the clash counts from the next clash. Discard unresolved poison and accusations on entry.
 
 ### 3.3 Resources & Crafting (v1)
-Players can choose one craft per Movement phase using resources they already hold. At lock, apply valid crafts before moving and before awarding tile or box loot. Don't charge for crafting at the life or shield cap.
+Shield and Extra Life can be crafted at any point in a live match, including while waiting, during someone else's duel, and during a mini-game. Double Move and the Cloak stay limited to Movement. Crafting is blocked while the host has paused, and it never delays or resets the 5-second start. A Shield or Extra Life crafted during a mini-game the player is taking part in does not change that mini-game's result. It counts after that result is applied. A player on their last life cannot use a mid-game Extra Life to escape that result, and an eliminated player cannot craft back in. Don't charge for crafting at the life or shield cap.
 
-Players accumulate Wood, Food, and Iron across rounds. The phone Move screen shows a Powers bar with Shield, Extra Life, and Double Move. Each button is active only when the player can use it now. The host Craft Key sits under the tile Resource Key and lists all three recipes.
+Players accumulate Wood, Food, and Iron across rounds. The phone shows a small Craft button in every live phase, plus the Move screen Powers bar. Each button is active only when the player can use it now, and a blocked craft shows why. The host Craft Key sits under the tile Resource Key and lists the recipes.
 
 | Item | Recipe | Effect |
 | :--- | :--- | :--- |
-| **Shield** | `2 Wood + 1 Iron + 1 Food` | Spend immediately to activate Shield. Greyed out if already shielded or short on resources. Absorbs the next shieldable hit. |
-| **Extra Life** | `2 Food + 1 Wood + 1 Iron` | Spend immediately to restore `1 life`. Greyed out at 4 lives or if short on resources. |
+| **Shield** | `2 Wood + 1 Iron + 1 Food` | Spend immediately to activate Shield, except during your own mini-game, when it counts from the next game. Greyed out if already shielded or short on resources. Absorbs the next shieldable hit. |
+| **Extra Life** | `2 Food + 1 Wood + 1 Iron` | Spend immediately to restore `1 life`, except during your own mini-game, when it counts from the next game. Greyed out at 4 lives or if short on resources. |
 | **Double Move** | `1 Wood + 1 Food + 1 Iron` | During Move, tap to highlight active hexes within 2 steps. Resources are spent only when a 2-step move locks in. Tap again to cancel without spending. |
 
 ### 3.4 Encounters

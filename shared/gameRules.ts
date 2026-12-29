@@ -74,14 +74,18 @@ export function craftDisabledReason(
     maxLives: number;
     doubleMoveArmed?: boolean;
     cloaked?: boolean;
+    pendingShield?: boolean;
+    pendingExtraLives?: number;
+    paused?: boolean;
   },
 ): string | null {
+  if (state.paused) return 'Paused';
   if (item === 'shield') {
-    if (state.shields > 0) return 'Already shielded';
+    if (state.shields > 0 || state.pendingShield) return 'Already shielded';
     return craftMissingMessage(state.resources, CRAFT_COSTS.shield);
   }
   if (item === 'extraLife') {
-    if (state.lives >= state.maxLives) return 'Max lives';
+    if (state.lives + (state.pendingExtraLives ?? 0) >= state.maxLives) return 'Max lives';
     return craftMissingMessage(state.resources, CRAFT_COSTS.extraLife);
   }
   if (item === 'cloak') {

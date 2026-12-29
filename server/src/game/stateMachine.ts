@@ -333,6 +333,8 @@ export interface InternalPlayer {
   shieldArmed: boolean;
   doubleMoveArmed: boolean;
   cloakedRound: number | null;
+  pendingShield: boolean;
+  pendingExtraLives: number;
   resources: Resources;
   edge: number;
   role: Role;
@@ -880,6 +882,8 @@ export class GameRoom {
       shieldArmed: p.shieldArmed ?? (p.shields ?? 0) > 0,
       doubleMoveArmed: Boolean(p.doubleMoveArmed),
       cloakedRound: p.cloakedRound ?? null,
+      pendingShield: Boolean(p.pendingShield),
+      pendingExtraLives: p.pendingExtraLives ?? 0,
       prevQ: p.prevQ ?? p.q,
       prevR: p.prevR ?? p.r,
       duelTargetId: p.duelTargetId ?? null,
@@ -1162,6 +1166,8 @@ export class GameRoom {
       shieldArmed: false,
       doubleMoveArmed: false,
       cloakedRound: null,
+      pendingShield: false,
+      pendingExtraLives: 0,
       resources: { wood: 1, food: 1, iron: 0 },
       edge: 0,
       role: 'SURVIVOR',
@@ -1555,6 +1561,8 @@ export class GameRoom {
       shieldArmed: false,
       doubleMoveArmed: false,
       cloakedRound: null,
+      pendingShield: false,
+      pendingExtraLives: 0,
       resources: { wood: 1, food: 1, iron: 0 },
       edge: 0,
       role: 'SURVIVOR' as const,
@@ -1625,6 +1633,8 @@ export class GameRoom {
       p.shieldArmed = false;
       p.doubleMoveArmed = false;
       p.cloakedRound = null;
+      p.pendingShield = false;
+      p.pendingExtraLives = 0;
       p.resources = { wood: 1, food: 1, iron: 0 };
       p.edge = 0;
       p.isAlive = true;
@@ -1753,23 +1763,36 @@ export class GameRoom {
   }
 
   craft(playerId: string, item: CraftItem): void {
-    if (this.phase !== 'MOVEMENT') throw new Error('Crafting is only allowed during Movement');
+    if (this.paused) throw new Error('Crafting is paused');
     const player = this.requireLiving(playerId);
+    if (item === 'shield' || item === 'medkit') {
+      if (this.phase === 'LOBBY' || this.phase === 'GAME_OVER') throw new Error('Crafting is only available during a match');
+    } else if (this.phase !== 'MOVEMENT') {
+      throw new Error('Crafting is only allowed during Movement');
+    }
     if (item === 'shield') {
-      if (player.shields > 0 || player.shieldArmed) throw new Error('Already shielded');
+      if (player.shields > 0 || player.shieldArmed || player.pendingShield) throw new Error('Already shielded');
       if (!canAfford(player.resources, CRAFT_COSTS.shield)) throw new Error(craftNeedMessage(CRAFT_COSTS.shield));
       spendResources(player.resources, CRAFT_COSTS.shield);
+      player.matchStats.itemsCrafted += 1;
+      if (this.contestResultPending(player.id)) {
+        player.pendingShield = true;
+        return;
+      }
       player.shields = 1;
       player.shieldArmed = true;
       player.inventory.shield = 1;
-      player.matchStats.itemsCrafted += 1;
       return;
     }
     if (item === 'medkit') {
-      if (player.lives >= MAX_LIVES) throw new Error('Already at max lives');
+      if (player.lives + player.pendingExtraLives >= MAX_LIVES) throw new Error('Already at max lives');
       if (!canAfford(player.resources, CRAFT_COSTS.extraLife)) throw new Error(craftNeedMessage(CRAFT_COSTS.extraLife));
       spendResources(player.resources, CRAFT_COSTS.extraLife);
       player.matchStats.itemsCrafted += 1;
+      if (this.contestResultPending(player.id)) {
+        player.pendingExtraLives += 1;
+        return;
+      }
       this.restoreLife(player);
       return;
     }
@@ -1786,6 +1809,11 @@ export class GameRoom {
       return;
     }
     throw new Error('Unknown item');
+  }
+
+  contestResultPending(playerId: string): boolean {
+    if (this.phase !== 'MINIGAMES_AND_BOXES' && this.phase !== 'REVEAL_AND_BOX') return false;
+    return this.miniGames.some((game) => game.playerIds.includes(playerId));
   }
 
   bankTrade(playerId: string, giveRaw: unknown, receiveRaw: unknown): void {
@@ -4049,6 +4077,11 @@ export class GameRoom {
       shieldArmed: player.shieldArmed,
       doubleMoveArmed: player.doubleMoveArmed,
       cloaked: this.isCloaked(player),
+      pendingShield: player.pendingShield,
+      pendingExtraLives: player.pendingExtraLives,
+      craftCountsFromNextGame: this.contestResultPending(player.id),
+      canCraftShield: player.isAlive && !this.paused && this.phase !== 'LOBBY' && this.phase !== 'GAME_OVER' && player.shields <= 0 && !player.pendingShield && canAfford(player.resources, CRAFT_COSTS.shield),
+      canCraftMedkit: player.isAlive && !this.paused && this.phase !== 'LOBBY' && this.phase !== 'GAME_OVER' && player.lives + player.pendingExtraLives < MAX_LIVES && canAfford(player.resources, CRAFT_COSTS.extraLife),
       edge: player.edge,
       accusationUsed: player.accusationUsed,
       prompt: this.promptFor(player, now),
@@ -4562,6 +4595,7 @@ export class GameRoom {
     }
 
     const resourceGains = this.grantRoundEndHexResources(feed);
+    this.releaseDeferredCrafts();
     this.damageFeed.push(...feed);
     this.checkWinner(aliveBefore.filter((p) => !p.isAlive));
     this.maybeStartShowdown(feed);
@@ -5379,8 +5413,8 @@ export class GameRoom {
         type: 'move',
         legalMoves: legal,
         canStay: legal.some((h) => h.q === player.q && h.r === player.r),
-        canCraftShield: player.shields <= 0 && canAfford(player.resources, CRAFT_COSTS.shield),
-        canCraftMedkit: player.lives < MAX_LIVES && canAfford(player.resources, CRAFT_COSTS.extraLife),
+        canCraftShield: !this.paused && player.shields <= 0 && !player.pendingShield && canAfford(player.resources, CRAFT_COSTS.shield),
+        canCraftMedkit: !this.paused && player.lives + player.pendingExtraLives < MAX_LIVES && canAfford(player.resources, CRAFT_COSTS.extraLife),
         canCraftDoubleMove: player.doubleMoveArmed || canAfford(player.resources, CRAFT_COSTS.doubleMove),
         canCraftCloak: !this.isCloaked(player) && canAfford(player.resources, CRAFT_COSTS.cloak),
         doubleMoveArmed: player.doubleMoveArmed,
@@ -7232,6 +7266,28 @@ export class GameRoom {
 
   private lifeNoticesFor(playerId: string): LifeNotice[] {
     return this.lifeNotices[playerId] ?? [];
+  }
+
+  private releaseDeferredCrafts(): void {
+    for (const player of this.players) {
+      if (!player.isAlive) {
+        player.pendingShield = false;
+        player.pendingExtraLives = 0;
+        continue;
+      }
+      if (player.pendingShield) {
+        player.pendingShield = false;
+        if (player.shields <= 0) {
+          player.shields = 1;
+          player.shieldArmed = true;
+          player.inventory.shield = 1;
+        }
+      }
+      while (player.pendingExtraLives > 0) {
+        player.pendingExtraLives -= 1;
+        this.restoreLife(player);
+      }
+    }
   }
 
   private restoreLife(player: InternalPlayer): boolean {

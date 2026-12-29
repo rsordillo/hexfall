@@ -70,7 +70,7 @@ export default function PlayerApp() {
   const [avatar, setAvatar] = useState<Avatar>({ type: 'emoji', value: PRESET_AVATARS[0] });
   const [ageBracket, setAgeBracket] = useState<AgeBracket | null>(null);
   const [joined, setJoined] = useState(false);
-  const [drawer, setDrawer] = useState(false);
+  const [craftOpen, setCraftOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [allTimeStats, setAllTimeStats] = useState<AllTimePlayerStats>(() => loadAllTimeStats());
@@ -525,6 +525,17 @@ export default function PlayerApp() {
           >
             ?
           </button>
+          {me?.isAlive && pub.phase !== 'LOBBY' && pub.phase !== 'GAME_OVER' && (
+            <button
+              type="button"
+              aria-label="Craft"
+              data-craft-open="true"
+              onClick={() => setCraftOpen(true)}
+              className="phone-utility-btn phone-craft-btn text-meta"
+            >
+              Craft
+            </button>
+          )}
           {pub.phase !== 'LOBBY' && (
             <button
               aria-label="Map"
@@ -600,7 +611,7 @@ export default function PlayerApp() {
             label="Shield"
             cost={CRAFT_COSTS.shield}
             disabled={!prompt.canCraftShield}
-            reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
+            reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, pendingShield: priv.pendingShield, paused: Boolean(pub.paused) })}
             ariaLabel={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
             onClick={() => socket.emit('player:craft', { item: 'shield' })}
           />
@@ -608,7 +619,7 @@ export default function PlayerApp() {
             label="Extra Life"
             cost={CRAFT_COSTS.extraLife}
             disabled={!prompt.canCraftMedkit}
-            reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
+            reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, pendingExtraLives: priv.pendingExtraLives, paused: Boolean(pub.paused) })}
             ariaLabel={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
             onClick={() => socket.emit('player:craft', { item: 'medkit' })}
           />
@@ -894,52 +905,63 @@ export default function PlayerApp() {
       )}
       {pub.phase !== 'GAME_OVER' && prompt.type === 'spectate' && <WaitStatusCard title="Out" context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />}
 
-      {drawer && (
-        <div className="fixed inset-0 z-20 bg-black/20 p-4" onClick={() => setDrawer(false)}>
-          <div className="card mx-auto mt-24 max-w-md p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-heading">Craft</h3>
+      {craftOpen && me?.isAlive && (
+        <div className="fixed inset-0 z-30 bg-black/30 p-4" onClick={() => setCraftOpen(false)}>
+          <div className="card mx-auto mt-6 max-h-[88dvh] max-w-sm overflow-y-auto p-3" data-craft-panel="true" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-heading">Craft</h3>
+              <button type="button" className="btn btn-ghost px-3 py-1" onClick={() => setCraftOpen(false)}>Close</button>
+            </div>
             <div className="mt-3">
               <ResourceChips resources={priv.resources} />
             </div>
-            {me && (
+            {priv.craftCountsFromNextGame && (
+              <p className="text-body mt-3" data-craft-next-game="true">Shield and Extra Life count from the next game.</p>
+            )}
+            {pub.paused && (
+              <p className="text-body mt-3" data-craft-paused="true">Crafting is paused.</p>
+            )}
+            <CraftAction
+              className="mt-4 w-full"
+              label="Shield"
+              cost={CRAFT_COSTS.shield}
+              disabled={!priv.canCraftShield}
+              reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, pendingShield: priv.pendingShield, paused: Boolean(pub.paused) })}
+              ariaLabel={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
+              onClick={() => socket.emit('player:craft', { item: 'shield' })}
+            />
+            <CraftAction
+              className="mt-2 w-full"
+              label="Extra Life"
+              cost={CRAFT_COSTS.extraLife}
+              disabled={!priv.canCraftMedkit}
+              reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, pendingExtraLives: priv.pendingExtraLives, paused: Boolean(pub.paused) })}
+              ariaLabel={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
+              onClick={() => socket.emit('player:craft', { item: 'medkit' })}
+            />
+            {pub.phase === 'MOVEMENT' ? (
               <>
                 <CraftAction
-                  className="mt-4 w-full"
-                  label="Shield"
-                  cost={CRAFT_COSTS.shield}
-                  disabled={!prompt.canCraftShield}
-                  reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
-                  ariaLabel={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
-                  onClick={() => socket.emit('player:craft', { item: 'shield' })}
-                />
-                <CraftAction
                   className="mt-2 w-full"
-                  label="Extra Life"
-                  cost={CRAFT_COSTS.extraLife}
-                  disabled={!prompt.canCraftMedkit}
-                  reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
-                  ariaLabel={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
-                  onClick={() => socket.emit('player:craft', { item: 'medkit' })}
-                />
-                <CraftAction
-                  className="mt-2 w-full"
-                  label="Double Move"
+                  label={priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
                   cost={CRAFT_COSTS.doubleMove}
-                  disabled={!prompt.canCraftDoubleMove}
-                  reason={craftDisabledReason('doubleMove', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, doubleMoveArmed: priv.doubleMoveArmed })}
+                  disabled={Boolean(pub.paused) || !(prompt.canCraftDoubleMove)}
+                  reason={pub.paused ? 'Paused' : craftDisabledReason('doubleMove', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, doubleMoveArmed: priv.doubleMoveArmed })}
                   ariaLabel={`Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
-                  onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
+                  onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
                 />
                 <CraftAction
                   className="mt-2 w-full"
                   label="Invisibility Cloak"
                   cost={CRAFT_COSTS.cloak}
-                  disabled={!prompt.canCraftCloak}
-                  reason={craftDisabledReason('cloak', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, cloaked: priv.cloaked })}
+                  disabled={Boolean(pub.paused) || !prompt.canCraftCloak}
+                  reason={pub.paused ? 'Paused' : craftDisabledReason('cloak', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, cloaked: priv.cloaked })}
                   ariaLabel={`Invisibility Cloak, ${formatCraftCost(CRAFT_COSTS.cloak)}`}
                   onClick={() => socket.emit('player:craft', { item: 'cloak' })}
                 />
               </>
+            ) : (
+              <p className="text-body mt-3">Double Move and Cloak stay on the Move screen.</p>
             )}
           </div>
         </div>

@@ -1263,6 +1263,11 @@ button, input {
   background: #fff;
 }
 
+.phone-craft-btn {
+  width: auto;
+  padding: 0 10px;
+}
+
 .phone-utility-row {
   display: flex;
   flex-shrink: 1;
@@ -1428,6 +1433,10 @@ button, input {
   height: 100%;
   border-radius: 999px;
   background: #ffe14a;
+}
+
+[data-craft-panel] .craft-btn {
+  min-height: 44px;
 }
 
 .craft-btn {
