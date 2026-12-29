@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { PRODUCT_NAME } from '@shared/product';
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -13,7 +14,7 @@ export default function Landing() {
 
   return (
     <main className="landing-shell mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-16">
-      <p className="text-meta">Hexfall</p>
+      <p className="text-meta" data-product-name="true">{PRODUCT_NAME}</p>
       <h1 className="text-display mt-2">Play together</h1>
       <div className="mt-10 grid gap-4">
         <Link to="/host" className="btn btn-primary block text-center">

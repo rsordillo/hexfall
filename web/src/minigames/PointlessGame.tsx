@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlayerPrompt } from '@shared/types';
-import { GAME_RULES } from '@shared/gameRules';
+import { GAME_RULES, GAME_TITLES } from '@shared/gameRules';
 import { matchPointlessInput } from '@shared/pointless';
 import { socket } from '../lib/socket';
 import { gameSounds } from '../lib/gameSounds';
@@ -95,7 +95,7 @@ export default function PointlessGame({
   if (!pointless) {
     return (
       <section className="card space-y-3 p-5">
-        <h2 className="text-heading">Pointless</h2>
+        <h2 className="text-heading">{GAME_TITLES.pointless}</h2>
         <p className="text-body">Loading…</p>
       </section>
     );
@@ -105,15 +105,26 @@ export default function PointlessGame({
     const you = pointless.you;
     return (
       <section className="card space-y-3 p-5" data-pointless-phone="reveal">
-        <h2 className="text-heading">Pointless</h2>
+        <h2 className="text-heading">{GAME_TITLES.pointless}</h2>
         <p className="text-body">{pointless.prompt}</p>
         {you && (
           <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: you.score === 0 && you.valid ? '#ffc107' : '#efe6c8' }}>
             {you.correctedFrom ? `${you.correctedFrom} → ${you.display}` : you.display} · {you.score}
-            {you.score === 0 && you.valid ? ' · POINTLESS!' : ''}
+            {you.score === 0 && you.valid ? ' · OBSCURE!' : ''}
           </p>
         )}
-        <p className="text-meta">Watch the TV for the burndown!</p>
+        {(pointless.rows?.length ?? 0) > 0 && (
+          <ul className="grid gap-1" data-pointless-phone-rows="true">
+            {pointless.rows!.map((row) => (
+              <li key={row.id} className="rounded-lg px-2 py-1 text-body" style={{ background: row.winner ? '#ffc107' : '#efe6c8' }}>
+                {row.name}: {row.display} · {row.score}
+              </li>
+            ))}
+          </ul>
+        )}
+        {(pointless.pointlessExamples?.length ?? 0) > 0 && (
+          <p className="text-body">Obscure (0) answers: {pointless.pointlessExamples!.join(', ')}</p>
+        )}
       </section>
     );
   }
@@ -121,7 +132,7 @@ export default function PointlessGame({
   if (locked) {
     return (
       <section className="card space-y-4 p-5">
-        <h2 className="text-heading">Pointless</h2>
+        <h2 className="text-heading">{GAME_TITLES.pointless}</h2>
         <p className="text-body">{pointless.prompt}</p>
         <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#3ddc64', color: '#053d14' }} role="status">
           Locked in: {pointless.lockedDisplay ?? value}
@@ -140,7 +151,7 @@ export default function PointlessGame({
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-heading">Pointless</h2>
+        <h2 className="text-heading">{GAME_TITLES.pointless}</h2>
         <span className="chip" data-pointless-timer="true">{seconds}s</span>
       </div>
       <p className="text-body">{GAME_RULES.pointless}</p>
@@ -154,7 +165,7 @@ export default function PointlessGame({
             setSuggestion(null);
           }}
           className="mt-2 w-full rounded-2xl border border-zinc-200 bg-white px-4 py-3"
-          aria-label="Pointless answer"
+          aria-label="Obscure answer"
           autoCapitalize="words"
           autoCorrect="off"
           enterKeyHint="done"

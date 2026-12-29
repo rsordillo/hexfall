@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { CRAFT_COSTS, craftDisabledReason, formatCraftCost } from '@shared/gameRules';
+import { PRODUCT_NAME } from '@shared/product';
 import { lobbyPlayerBadge } from '@shared/lobbyStatus';
 import type { AgeBracket, Avatar, Axial, MurderClue, StateSyncPayload } from '@shared/types';
 import { buildWaitContext } from '@shared/waitContext';
@@ -17,6 +18,7 @@ import TimerBar from '../components/TimerBar';
 import LobbyCountdown from '../components/LobbyCountdown';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
 import MiniGameView, { EstimateRevealBar } from '../minigames/MiniGameView';
+import PublicAnswerReveal from '../components/PublicAnswerReveal';
 import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
@@ -68,7 +70,7 @@ export default function PlayerApp() {
   const [avatar, setAvatar] = useState<Avatar>({ type: 'emoji', value: PRESET_AVATARS[0] });
   const [ageBracket, setAgeBracket] = useState<AgeBracket | null>(null);
   const [joined, setJoined] = useState(false);
-  const [drawer, setDrawer] = useState(false);
+  const [craftOpen, setCraftOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [allTimeStats, setAllTimeStats] = useState<AllTimePlayerStats>(() => loadAllTimeStats());
@@ -347,7 +349,7 @@ export default function PlayerApp() {
   if (sessionEnded) {
     return (
       <main className="landing-shell mx-auto min-h-screen max-w-md px-5 py-10">
-        <p className="text-meta">Hexfall</p>
+        <p className="text-meta" data-product-name="true">{PRODUCT_NAME}</p>
         <h1 className="text-heading mt-2">{sessionEnded}</h1>
       </main>
     );
@@ -484,7 +486,7 @@ export default function PlayerApp() {
             <div className="text-body truncate">{me?.name}</div>
             <div className="mt-1 flex items-center gap-2">
               <LifePips lives={me?.lives ?? 0} max={pub.maxLives} />
-              <ShieldBadge count={me?.shields ?? 0} />
+              <ShieldBadge count={(me?.shields ?? 0) + (me?.pendingShield ? 1 : 0)} />
             </div>
           </div>
         </div>
@@ -523,6 +525,17 @@ export default function PlayerApp() {
           >
             ?
           </button>
+          {me?.isAlive && pub.phase !== 'LOBBY' && pub.phase !== 'GAME_OVER' && (
+            <button
+              type="button"
+              aria-label="Craft"
+              data-craft-open="true"
+              onClick={() => setCraftOpen(true)}
+              className="phone-utility-btn phone-craft-btn text-meta"
+            >
+              Craft
+            </button>
+          )}
           {pub.phase !== 'LOBBY' && (
             <button
               aria-label="Map"
@@ -537,7 +550,7 @@ export default function PlayerApp() {
         </div>
       </header>
 
-      <div className={`flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`}>
+      <div className={`phone-resource-row flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`} data-phone-resources="true">
         <div className="relative flex flex-wrap items-center gap-2">
           <ResourceChips resources={priv.resources} />
           {priv.cloaked && (
@@ -598,7 +611,7 @@ export default function PlayerApp() {
             label="Shield"
             cost={CRAFT_COSTS.shield}
             disabled={!prompt.canCraftShield}
-            reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
+            reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, pendingShield: priv.pendingShield, paused: Boolean(pub.paused) })}
             ariaLabel={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
             onClick={() => socket.emit('player:craft', { item: 'shield' })}
           />
@@ -606,7 +619,7 @@ export default function PlayerApp() {
             label="Extra Life"
             cost={CRAFT_COSTS.extraLife}
             disabled={!prompt.canCraftMedkit}
-            reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
+            reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, pendingExtraLives: priv.pendingExtraLives, paused: Boolean(pub.paused) })}
             ariaLabel={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
             onClick={() => socket.emit('player:craft', { item: 'medkit' })}
           />
@@ -707,17 +720,17 @@ export default function PlayerApp() {
       {prompt.type === 'ready' && (
         <Card title={pub.suddenDeath ? 'Centre brawl' : 'Next round'}>
           {pub.suddenDeath && <p>The bottom half take {pub.centreDamage ?? 1} damage. A shield absorbs one point.</p>}
-          <p className="text-body">{pub.readyCount}/{pub.readyNeeded} ready</p>
-          {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+          <p className="text-body" data-wait-status="true">{waitContext.status}</p>
+          {pub.phaseEndsAt != null && (
             <ReadyCountdown
               className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
               endsAt={pub.phaseEndsAt}
               serverNow={pub.serverNow}
               paused={Boolean(pub.paused)}
-              prefix="Starting in"
+              prefix="Next game in"
             />
           )}
-          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready for Next Round" />
+          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Tap Ready" readyLabel="Ready. Waiting for the others." />
         </Card>
       )}
 
@@ -733,22 +746,23 @@ export default function PlayerApp() {
           {priv.role === 'MURDERER' && pub.playerCount >= 8 && (
             <p className="text-body mt-2">At 4 lives you can Recruit one Survivor, once.</p>
           )}
-          {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+          <p className="text-body mt-3" data-wait-status="true">{waitContext.status}</p>
+          {pub.phaseEndsAt != null && (
             <ReadyCountdown
               className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
               endsAt={pub.phaseEndsAt}
               serverNow={pub.serverNow}
               paused={Boolean(pub.paused)}
-              prefix="Starting in"
+              prefix="Next game in"
             />
           )}
-          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Got it" readyLabel="Ready — watch the host screen" />
+          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Tap Ready" readyLabel="Ready. Waiting for the others." />
         </Card>
       )}
 
       {prompt.type === 'move' && priv.submittedMove && (
         <div className="mb-3">
-          <WaitStatusCard context={waitContext} />
+          <WaitStatusCard context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />
         </div>
       )}
 
@@ -855,10 +869,13 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory' || prompt.miniGame?.kind === 'guess_nearest' || prompt.miniGame?.kind === 'estimate' || prompt.miniGame?.kind === 'cut_the_wire' || prompt.miniGame?.kind === 'hex_snipe' || prompt.miniGame?.kind === 'wordle' || prompt.miniGame?.kind === 'pointless') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} players={pub.players} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && prompt.miniGame?.kind !== 'guess_nearest' && prompt.miniGame?.kind !== 'estimate' && prompt.miniGame?.kind !== 'cut_the_wire' && prompt.miniGame?.kind !== 'hex_snipe' && prompt.miniGame?.kind !== 'wordle' && prompt.miniGame?.kind !== 'pointless' && <LockedCard received={priv.miniGameAnswerReceived} />}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory' || prompt.miniGame?.kind === 'guess_nearest' || prompt.miniGame?.kind === 'estimate' || prompt.miniGame?.kind === 'cut_the_wire' || prompt.miniGame?.kind === 'hex_snipe' || prompt.miniGame?.kind === 'wordle' || prompt.miniGame?.kind === 'pointless' || prompt.miniGame?.kind === 'trivia') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} players={pub.players} />}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && prompt.miniGame?.kind !== 'guess_nearest' && prompt.miniGame?.kind !== 'estimate' && prompt.miniGame?.kind !== 'cut_the_wire' && prompt.miniGame?.kind !== 'hex_snipe' && prompt.miniGame?.kind !== 'wordle' && prompt.miniGame?.kind !== 'pointless' && prompt.miniGame?.kind !== 'trivia' && <LockedCard received={priv.miniGameAnswerReceived} />}
+      {(prompt.type === 'wait' || prompt.type === 'spectate') && pub.phase === 'MINIGAMES_AND_BOXES' && (
+        <PublicAnswerReveal games={pub.miniGames} />
+      )}
       {pub.phase !== 'GAME_OVER' && prompt.type === 'wait' && !prompt.encounterPartners?.length && pub.phase !== 'REVEAL_AND_BOX' && (
-        <WaitStatusCard context={waitContext} />
+        <WaitStatusCard context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />
       )}
       {(prompt.type === 'summary' || prompt.type === 'ready' || prompt.type === 'spectate') && (priv.roundResults?.length ?? 0) > 0 && (
         <div className="mb-3 grid gap-3" data-round-results="true">
@@ -869,6 +886,9 @@ export default function PlayerApp() {
         </div>
       )}
       {prompt.type === 'summary' && prompt.estimateReveal && <EstimateRevealBar reveal={prompt.estimateReveal} />}
+      {prompt.type === 'summary' && (
+        <WaitStatusCard context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />
+      )}
       {prompt.type === 'summary' && (
         <Card title="Summary">
           <div className="space-y-2">
@@ -883,54 +903,66 @@ export default function PlayerApp() {
           </div>
         </Card>
       )}
-      {pub.phase !== 'GAME_OVER' && prompt.type === 'spectate' && <WaitStatusCard title="Out" context={waitContext} />}
+      {pub.phase !== 'GAME_OVER' && prompt.type === 'spectate' && <WaitStatusCard title="Out" context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />}
 
-      {drawer && (
-        <div className="fixed inset-0 z-20 bg-black/20 p-4" onClick={() => setDrawer(false)}>
-          <div className="card mx-auto mt-24 max-w-md p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-heading">Craft</h3>
+      {craftOpen && me?.isAlive && (
+        <div className="fixed inset-0 z-30 bg-black/30 p-4" onClick={() => setCraftOpen(false)}>
+          <div className="card mx-auto mt-6 max-h-[88dvh] max-w-sm overflow-y-auto p-3" data-craft-panel="true" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-heading">Craft</h3>
+              <button type="button" className="btn btn-ghost px-3 py-1" onClick={() => setCraftOpen(false)}>Close</button>
+            </div>
             <div className="mt-3">
               <ResourceChips resources={priv.resources} />
             </div>
-            {me && (
+            <p className="text-body mt-3">A Shield lasts until it saves you.</p>
+            {priv.craftCountsFromNextGame && (
+              <p className="text-body mt-2" data-craft-next-game="true">Shield and Extra Life count from the next game.</p>
+            )}
+            {pub.paused && (
+              <p className="text-body mt-3" data-craft-paused="true">Crafting is paused.</p>
+            )}
+            <CraftAction
+              className="mt-4 w-full"
+              label="Shield"
+              cost={CRAFT_COSTS.shield}
+              disabled={!priv.canCraftShield}
+              reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, pendingShield: priv.pendingShield, paused: Boolean(pub.paused) })}
+              ariaLabel={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
+              onClick={() => socket.emit('player:craft', { item: 'shield' })}
+            />
+            <CraftAction
+              className="mt-2 w-full"
+              label="Extra Life"
+              cost={CRAFT_COSTS.extraLife}
+              disabled={!priv.canCraftMedkit}
+              reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, pendingExtraLives: priv.pendingExtraLives, paused: Boolean(pub.paused) })}
+              ariaLabel={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
+              onClick={() => socket.emit('player:craft', { item: 'medkit' })}
+            />
+            {pub.phase === 'MOVEMENT' ? (
               <>
                 <CraftAction
-                  className="mt-4 w-full"
-                  label="Shield"
-                  cost={CRAFT_COSTS.shield}
-                  disabled={!prompt.canCraftShield}
-                  reason={craftDisabledReason('shield', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
-                  ariaLabel={`Shield, ${formatCraftCost(CRAFT_COSTS.shield)}`}
-                  onClick={() => socket.emit('player:craft', { item: 'shield' })}
-                />
-                <CraftAction
                   className="mt-2 w-full"
-                  label="Extra Life"
-                  cost={CRAFT_COSTS.extraLife}
-                  disabled={!prompt.canCraftMedkit}
-                  reason={craftDisabledReason('extraLife', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives })}
-                  ariaLabel={`Extra Life, ${formatCraftCost(CRAFT_COSTS.extraLife)}`}
-                  onClick={() => socket.emit('player:craft', { item: 'medkit' })}
-                />
-                <CraftAction
-                  className="mt-2 w-full"
-                  label="Double Move"
+                  label={priv.doubleMoveArmed ? '2-step on' : 'Double Move'}
                   cost={CRAFT_COSTS.doubleMove}
-                  disabled={!prompt.canCraftDoubleMove}
-                  reason={craftDisabledReason('doubleMove', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, doubleMoveArmed: priv.doubleMoveArmed })}
+                  disabled={Boolean(pub.paused) || !(prompt.canCraftDoubleMove)}
+                  reason={pub.paused ? 'Paused' : craftDisabledReason('doubleMove', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, doubleMoveArmed: priv.doubleMoveArmed })}
                   ariaLabel={`Double Move, ${formatCraftCost(CRAFT_COSTS.doubleMove)}`}
-                  onClick={() => socket.emit('player:craft', { item: 'doubleMove' })}
+                  onClick={() => socket.emit('player:usePower', { item: 'doubleMove' })}
                 />
                 <CraftAction
                   className="mt-2 w-full"
                   label="Invisibility Cloak"
                   cost={CRAFT_COSTS.cloak}
-                  disabled={!prompt.canCraftCloak}
-                  reason={craftDisabledReason('cloak', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, cloaked: priv.cloaked })}
+                  disabled={Boolean(pub.paused) || !prompt.canCraftCloak}
+                  reason={pub.paused ? 'Paused' : craftDisabledReason('cloak', { resources: priv.resources, shields: me.shields, lives: me.lives, maxLives: pub.maxLives, cloaked: priv.cloaked })}
                   ariaLabel={`Invisibility Cloak, ${formatCraftCost(CRAFT_COSTS.cloak)}`}
                   onClick={() => socket.emit('player:craft', { item: 'cloak' })}
                 />
               </>
+            ) : (
+              <p className="text-body mt-3">Double Move and Cloak stay on the Move screen.</p>
             )}
           </div>
         </div>
@@ -1006,7 +1038,7 @@ export default function PlayerApp() {
   );
 }
 
-function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others' }: { ready: boolean; label: string; readyLabel?: string }) {
+function ReadyButton({ ready, label, readyLabel = 'Ready. Waiting for the others.' }: { ready: boolean; label: string; readyLabel?: string }) {
   const [pending, setPending] = useState(false);
   useUnlockUnconfirmed(ready, () => setPending(false));
   const status = ready ? readyLabel : pending ? 'Sending…' : '';
@@ -1019,7 +1051,7 @@ function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others'
           setPending(true);
           socket.emit('player:ready');
         }}
-        className={`btn btn-primary mt-4 w-full ${ready || pending ? 'is-locked' : ''}`}
+        className={`btn btn-primary mt-4 w-full py-4 text-heading ${ready || pending ? 'is-locked' : ''}`}
       >
         {ready && <span aria-hidden>✓ </span>}
         {status || label}

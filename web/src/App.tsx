@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
+import { PRODUCT_NAME } from '@shared/product';
 import Landing from './landing/Landing';
 
 const HostApp = lazy(() => import('./host/HostApp'));
@@ -15,7 +16,7 @@ function RoomRedirect() {
 function RouteFallback() {
   return (
     <main className="landing-shell mx-auto min-h-screen max-w-md px-5 py-10">
-      <p className="text-meta">Hexfall</p>
+      <p className="text-meta" data-product-name="true">{PRODUCT_NAME}</p>
       <p className="text-body mt-2">Loading…</p>
     </main>
   );

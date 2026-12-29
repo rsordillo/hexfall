@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { GAME_TITLES, trustOrTrickChoiceLabel } from '@shared/gameRules';
 import type { PublicMiniGame, PublicPlayer, PublicRoomState } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { LifePips, ShieldBadge } from '../components/StatusPips';
@@ -22,8 +23,8 @@ const GAME_LABEL: Record<string, string> = {
   math: 'Math Sprint',
   higher_lower: 'Higher or Lower',
   tic_tac_toe: 'Tic-Tac-Toe',
-  split_or_steal: 'Split or Steal',
-  connect_four: 'Connect 4 Mini',
+  split_or_steal: GAME_TITLES.split_or_steal,
+  connect_four: GAME_TITLES.connect_four,
   rps: 'Rock Paper Scissors',
   hex_tap: 'Hex Tap',
   quick_draw: 'Quick Draw',
@@ -33,8 +34,8 @@ const GAME_LABEL: Record<string, string> = {
   guess_nearest: 'Guess the Nearest',
   cut_the_wire: 'Cut the Wire',
   hex_snipe: 'Hex Snipe',
-  wordle: '4-Letter Wordle',
-  pointless: 'Pointless',
+  wordle: GAME_TITLES.wordle,
+  pointless: GAME_TITLES.pointless,
 };
 
 function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number }) {
@@ -44,7 +45,7 @@ function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number
       <div className="text-heading truncate">{player.name}</div>
       <div className="flex items-center gap-2">
         <LifePips lives={player.lives} max={maxLives} />
-        <ShieldBadge count={player.shields} />
+        <ShieldBadge count={player.shields + (player.pendingShield ? 1 : 0)} />
       </div>
     </div>
   );
@@ -170,7 +171,7 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
   if (game.wordle) {
     return (
       <div className="space-y-3">
-        {game.wordle.revealed && game.wordle.secret && <p className="text-display text-center">{game.wordle.secret}</p>}
+        {game.wordle.revealed && game.wordle.secret && <p className="text-display text-center" data-wordle-secret="true">Word: {game.wordle.secret}</p>}
         <div className="wordle-host-boards">
           {game.playerIds.map((id) => {
             const player = players.find((entry) => entry.id === id);
@@ -305,7 +306,9 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
         <div className="grid gap-4 md:grid-cols-2">
           {game.playerIds.map((id) => {
             const player = players.find((p) => p.id === id);
-            const choice = game.splitOrSteal!.revealed ? game.splitOrSteal!.choices[id] : game.splitOrSteal!.choices[id] ? 'Locked' : '…';
+            const rawChoice = game.splitOrSteal!.choices[id];
+            const choice = game.splitOrSteal!.revealed ? rawChoice : rawChoice ? 'Locked' : '…';
+            const choiceLabel = game.splitOrSteal!.revealed ? trustOrTrickChoiceLabel(rawChoice) : choice;
             return (
               <div
                 key={id}
@@ -316,7 +319,7 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
                 }}
               >
                 <div className="text-heading">{player?.name}</div>
-                <div className="text-display mt-3 capitalize">{choice ?? '…'}</div>
+                <div className="text-display mt-3">{choiceLabel ?? '…'}</div>
               </div>
             );
           })}

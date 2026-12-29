@@ -40,7 +40,7 @@ export default function PausedBanner({
     >
       <div className="paused-card">
         <p id="paused-heading" className="text-display">Paused</p>
-        <p className="text-body mt-2">The host paused the match. Timers are frozen.</p>
+        <p className="text-body mt-2">The host paused the match. Timers are frozen until the host resumes.</p>
         {host && onResume && (
           <button ref={resumeRef} type="button" className="btn btn-primary mt-4" onClick={onResume} data-host-resume="true">
             Resume

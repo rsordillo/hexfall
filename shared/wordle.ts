@@ -1,5 +1,5 @@
 export const WORDLE_MS = 60_000;
-export const WORDLE_REVEAL_MS = 3_200;
+export const WORDLE_REVEAL_MS = 6_500;
 export const WORDLE_LENGTH = 4;
 export const WORDLE_MAX_GUESSES = 6;
 
@@ -12,7 +12,7 @@ export function normalizeWordleGuess(value: unknown): string | null {
   return guess;
 }
 
-/** Standard Wordle scoring with duplicate-letter accuracy. */
+/** Score a guess with duplicate-letter accuracy. */
 export function evaluateWordleGuess(guess: string, secret: string): WordleTile[] {
   const tiles: WordleTile[] = Array.from({ length: WORDLE_LENGTH }, () => 'gray');
   const remaining: Record<string, number> = {};
@@ -71,5 +71,5 @@ export function wordleKeyboardState(guesses: { word: string; tiles: WordleTile[]
 export const WORDLE_KEYBOARD_ROWS = [
   ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
   ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
-  ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK'],
+  ['BACK', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'ENTER'],
 ] as const;

@@ -7,6 +7,7 @@ import {
   DUEL_MINI_GAME_KINDS,
   LAST_POOL_GAME_HINT,
 } from '@shared/miniGameCatalog';
+import { PRODUCT_NAME } from '@shared/product';
 import { PHASE_LABELS } from '@shared/types';
 import { lobbyPlayerBadge, lobbyStartBlockReason } from '@shared/lobbyStatus';
 import { tributeFits } from '@shared/presentation';
@@ -35,6 +36,7 @@ import ConfettiBurst from '../components/ConfettiBurst';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import WinnerCelebration from '../components/WinnerCelebration';
 import { hostCenterStage, liveHostFights } from './hostStage';
+import { buildWaitContext } from '@shared/waitContext';
 import FighterLineup from './FighterLineup';
 import HostFightStage from './HostFightStage';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
@@ -273,7 +275,7 @@ export default function HostApp() {
     >
       <header className="mb-1 flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <p className="text-meta">Hexfall</p>
+          <p className="text-meta" data-product-name="true">{PRODUCT_NAME}</p>
           <h1 className="text-heading tracking-[0.18em]">{pub.roomCode}</h1>
         </div>
         <HostAttentionBadge watchHere={hostWatchPhase(pub.phase, Boolean(cinematic))} />
@@ -497,7 +499,7 @@ export default function HostApp() {
               endsAt={pub.phaseEndsAt}
               serverNow={pub.serverNow}
               paused={Boolean(pub.paused)}
-              prefix="Next in"
+              prefix="Ready-up in"
             />
           )}
           <RoundWashup state={pub} />
@@ -511,18 +513,18 @@ export default function HostApp() {
           </aside>
 
           <section className="card flex min-h-0 min-w-0 flex-col overflow-hidden p-2">
-            {pub.allReadyCountdown && pub.phaseEndsAt != null && (
-              <ReadyCountdown
-                className="ready-countdown mb-2 rounded-xl px-3 py-2 text-center text-heading"
-                endsAt={pub.phaseEndsAt}
-                serverNow={pub.serverNow}
-                paused={Boolean(pub.paused)}
-                prefix="Everyone ready · starting in"
-              />
-            )}
-            {pub.phase === 'NEXT_ROUND_READY' && !pub.allReadyCountdown && (
-              <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" role="status">
-                Waiting for ready · {pub.readyCount}/{pub.readyNeeded}
+            {(pub.phase === 'NEXT_ROUND_READY' || pub.phase === 'ROLE_REVEAL') && (
+              <div className="mb-2 rounded-xl px-3 py-2 text-center" role="status" data-host-wait="true">
+                <p className="text-body">{buildWaitContext({ pub, youId: '', promptType: 'wait' }).status}</p>
+                {pub.phaseEndsAt != null && (
+                  <ReadyCountdown
+                    className="ready-countdown mt-1 text-heading"
+                    endsAt={pub.phaseEndsAt}
+                    serverNow={pub.serverNow}
+                    paused={Boolean(pub.paused)}
+                    prefix="Next game in"
+                  />
+                )}
               </div>
             )}
             {pub.phase === 'ROLE_REVEAL' && (
@@ -709,7 +711,7 @@ function HostPlayerCard({
           )}
           <div className="mt-1 flex items-center gap-2">
             <LifePips lives={player.lives} max={maxLives} />
-            <ShieldBadge count={player.shields} />
+            <ShieldBadge count={player.shields + (player.pendingShield ? 1 : 0)} />
           </div>
         </div>
       </div>

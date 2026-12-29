@@ -73,10 +73,12 @@ export function WordleGrid({
 export function WordleKeyboard({
   keys,
   disabled,
+  enterReady = false,
   onKey,
 }: {
   keys: Record<string, WordleTile>;
   disabled?: boolean;
+  enterReady?: boolean;
   onKey: (key: string) => void;
 }) {
   return (
@@ -85,12 +87,17 @@ export function WordleKeyboard({
         <div key={row.join('')} className="wordle-keyboard-row">
           {row.map((key) => {
             const tone = keys[key];
+            const isEnter = key === 'ENTER';
+            const keyDisabled = Boolean(disabled || (isEnter && !enterReady));
             return (
               <button
                 key={key}
                 type="button"
-                className={`wordle-key tap-target ${key === 'ENTER' || key === 'BACK' ? 'is-wide' : ''} ${tone ? `is-${tone}` : ''}`}
-                disabled={disabled}
+                className={`wordle-key tap-target ${key === 'ENTER' || key === 'BACK' ? 'is-wide' : ''} ${isEnter ? 'is-enter' : ''} ${isEnter && enterReady && !disabled ? 'is-ready' : ''} ${tone ? `is-${tone}` : ''}`}
+                disabled={keyDisabled}
+                aria-label={isEnter ? (enterReady ? 'Enter word' : 'Enter, type 4 letters first') : key === 'BACK' ? 'Backspace' : key}
+                data-wordle-enter={isEnter ? 'true' : undefined}
+                data-wordle-enter-ready={isEnter ? String(Boolean(enterReady && !disabled)) : undefined}
                 onClick={() => onKey(key)}
               >
                 {key === 'BACK' ? '⌫' : key}

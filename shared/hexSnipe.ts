@@ -11,7 +11,7 @@ export interface HexSnipeCell {
   r: number;
 }
 
-/** Center hex plus the six surrounding ring hexes, matching Hexfall axial layout. */
+/** Center hex plus the six surrounding ring hexes, matching the axial map layout. */
 export const HEX_SNIPE_CELLS: HexSnipeCell[] = [
   { index: 0, q: 0, r: 0 },
   { index: 1, q: 1, r: 0 },

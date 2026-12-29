@@ -47,8 +47,8 @@ function forceBrawlPointless(seedStart = 80) {
   throw new Error('Could not roll Pointless brawl');
 }
 
-describe('Pointless bank', () => {
-  it('keeps 35-40 closed factual categories with scores, aliases, and pointless answers', () => {
+describe('Obscure bank', () => {
+  it('keeps 35-40 closed factual categories with scores, aliases, and obscure answers', () => {
     expect(POINTLESS_BANK.length).toBeGreaterThanOrEqual(35);
     expect(POINTLESS_BANK.length).toBeLessThanOrEqual(40);
     const ids = POINTLESS_BANK.map((category) => category.id);
@@ -76,7 +76,7 @@ describe('Pointless bank', () => {
   });
 });
 
-describe('Pointless matching', () => {
+describe('Obscure matching', () => {
   it('normalizes case, accents, punctuation, and a leading the', () => {
     expect(normalizePointlessInput('  The Côte d\'Ivoire! ')).toBe('cote divoire');
     expect(normalizePointlessInput('UK')).toBe('uk');
@@ -173,7 +173,7 @@ describe('Pointless matching', () => {
   });
 });
 
-describe('Pointless resolution', () => {
+describe('Obscure resolution', () => {
   it('lets the lowest score win a duel and breaks ties by fastest lock-in', () => {
     const { room, game } = forceDuelPointless();
     const category = game.pointless!.category;
@@ -186,8 +186,16 @@ describe('Pointless resolution', () => {
     room.submitMinigame(b!.id, { gameId: game.id, pointlessAnswer: high.canonical }, playAt);
     expect(game.pointless!.answers[a!.id]!.score).toBe(low.score);
     expect(game.results[a!.id]!).toBeGreaterThan(game.results[b!.id]!);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(playAt + 4000);
+    expect(JSON.stringify(room.toPublicState(playAt - 5).miniGames[0]?.pointless ?? {})).not.toContain('"rows"');
+    if (room.phase === 'MINIGAMES_AND_BOXES') {
+      const during = room.toPublicState(playAt + 50);
+      expect(during.miniGames[0]?.pointless?.revealed).toBe(true);
+      expect(during.miniGames[0]?.pointless?.rows?.length).toBe(2);
+      expect(room.syncFor(a!.id, false, playAt + 50).private?.prompt.miniGame?.pointless?.rows?.length).toBe(2);
+      room.expirePhase(playAt + 4000);
+    }
     const contest = room.toPublicState().roundWashup?.contests.find((item) => item.kind === 'pointless');
+    expect(contest?.answers[0]?.answer).toContain(low.canonical);
     expect(contest?.players.find((row) => row.id === a!.id)?.rank).toBe(1);
     expect(contest?.players.find((row) => row.id === b!.id)?.rank).toBe(2);
   });

@@ -43,7 +43,7 @@ const STEPS = [
   },
   {
     title: 'Unlock Powers',
-    sentence: `Spend resources: Shield, Extra Life, Double Move, or Invisibility Cloak.`,
+    sentence: `Shield and Extra Life anytime. Double Move and Cloak during Movement.`,
     art: (
       <div className="flex flex-col items-center justify-center gap-2">
         <span className="chip" style={{ background: '#8aa4c8', color: '#12203a' }}><ShieldIcon size={18} /> Shield · {formatCraftCost(CRAFT_COSTS.shield)}</span>

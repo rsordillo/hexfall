@@ -132,7 +132,9 @@ describe('wait context', () => {
     expect(context.fights[0]?.versus).toBe('Alex vs Blair');
     expect(context.fights[0]?.title).toBe(GAME_TITLES.hex_tap);
     expect(context.fights[0]?.status).toBe('Playing');
-    expect(context.status).toBe('Fight underway');
+    expect(context.status).toContain('Alex');
+    expect(context.status).toContain('Blair');
+    expect(context.status.toLowerCase()).toContain('finish');
   });
 
   it('labels tap-to-start, play, and result reveal from public minigame clocks', () => {
@@ -157,8 +159,9 @@ describe('wait context', () => {
       submittedMove: true,
     });
     expect(context.waitingPlayers.map((item) => item.name).sort()).toEqual(['Blair', 'Casey']);
-    expect(context.status).toContain('2 players still choosing a move');
-    expect(context.status.toLowerCase()).not.toContain('waiting');
+    expect(context.status).toContain('Blair');
+    expect(context.status).toContain('Casey');
+    expect(context.status).toContain('lock a move');
   });
 
   it('says moves are resolving once everyone has locked in', () => {
@@ -173,7 +176,7 @@ describe('wait context', () => {
       submittedMove: true,
     });
     if (room.phase === 'MOVEMENT') {
-      expect(context.status).toBe('Moves resolving');
+      expect(context.status).toContain('Moves resolving');
     } else {
       expect(room.phase).toBe('REVEAL_AND_BOX');
     }
@@ -217,7 +220,7 @@ describe('wait context', () => {
     });
     expect(context.fights[0]?.kind).toBe('brawl');
     expect(context.fights[0]?.players).toHaveLength(3);
-    expect(context.status).toBe('Brawl starting');
+    expect(context.status).toContain('Brawl starting');
   });
 
   it('describes collapse and showdown without leaking the Murderer', () => {
@@ -231,7 +234,7 @@ describe('wait context', () => {
       promptType: 'spectate',
       alive: false,
     });
-    expect(collapse.status).toBe('Collapsing outer hexes');
+    expect(collapse.status).toContain('Collapsing outer hexes');
 
     const showdown = buildWaitContext({
       pub: publicState({

@@ -1,13 +1,18 @@
 import type { WaitContext } from '@shared/waitContext';
 import AvatarView from '../components/AvatarView';
 import EncounterBanner from '../components/EncounterBanner';
+import ReadyCountdown from '../components/ReadyCountdown';
 
 export default function WaitStatusCard({
   title = 'Wait',
   context,
+  serverNow,
+  paused = false,
 }: {
   title?: string;
   context: WaitContext;
+  serverNow?: number;
+  paused?: boolean;
 }) {
   return (
     <section className="card action-card-pop p-4" data-wait-card="true">
@@ -49,6 +54,16 @@ export default function WaitStatusCard({
         </div>
       )}
       <p className="text-body" data-wait-status="true">{context.status}</p>
+      {context.endsAt != null && serverNow != null && (
+        <ReadyCountdown
+          className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
+          endsAt={context.endsAt}
+          serverNow={serverNow}
+          paused={paused}
+          prefix="Next game in"
+        />
+      )}
+      {context.action && <p className="text-body mt-2 font-semibold" data-wait-action="true">{context.action}</p>}
     </section>
   );
 }

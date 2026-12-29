@@ -83,7 +83,7 @@ describe('map generation', () => {
   });
 });
 
-describe('Hexfall state machine', () => {
+describe('Hexpulsion state machine', () => {
   it('never leaks murdererId or pending poison targets in public host state', () => {
     const room = makeRoom(4);
     readyAll(room);

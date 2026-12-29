@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CRAFT_COSTS } from '@shared/gameRules';
+import { trustOrTrickChoiceLabel } from '@shared/gameRules';
 import type { MiniGameKind, Phase, PlayerPrompt, PublicHex, SplitOrStealChoice } from '@shared/types';
 import { CloakIcon, FoodIcon, HeartIcon, IronIcon, ShieldIcon, StarIcon, TrapIcon, WoodIcon } from './Icons';
 
@@ -436,25 +437,25 @@ export function SplitOrStealGrid({
 }) {
   const highlight = youChoice && themChoice ? `${youChoice}-${themChoice}` : null;
   const payoff = [
-    `${rowLabel} Split and ${colLabel} Split: both hearts stay.`,
-    `${rowLabel} Split and ${colLabel} Steal: ${rowLabel} loses 1 heart, ${colLabel} keeps theirs.`,
-    `${rowLabel} Steal and ${colLabel} Split: ${rowLabel} keeps their heart, ${colLabel} loses 1 heart.`,
-    `${rowLabel} Steal and ${colLabel} Steal: both lose 1 heart.`,
+    `${rowLabel} Trust and ${colLabel} Trust: both hearts stay.`,
+    `${rowLabel} Trust and ${colLabel} Trick: ${rowLabel} loses 1 heart, ${colLabel} keeps theirs.`,
+    `${rowLabel} Trick and ${colLabel} Trust: ${rowLabel} keeps their heart, ${colLabel} loses 1 heart.`,
+    `${rowLabel} Trick and ${colLabel} Trick: both lose 1 heart.`,
   ].join(' ');
   const result = highlight
-    ? ` Result: ${rowLabel} ${youChoice}, ${colLabel} ${themChoice}.`
+    ? ` Result: ${rowLabel} ${trustOrTrickChoiceLabel(youChoice)}, ${colLabel} ${trustOrTrickChoiceLabel(themChoice)}.`
     : '';
   const description = `${payoff}${result}`;
   return (
-    <div className="overflow-x-hidden" aria-label="Split or Steal payoff grid">
+    <div className="overflow-x-hidden" aria-label="Trust or Trick payoff grid">
       <p className="sr-only">{description}</p>
       <svg viewBox="0 0 280 196" className="mx-auto h-auto w-full max-w-[280px]" role="img" aria-label={description}>
         <text x="168" y="16" textAnchor="middle" fontSize="11" fontWeight="700" fill="#71717a" fontFamily={FONT}>{colLabel}</text>
-        <text x="132" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#053d14" fontFamily={FONT}>Split</text>
-        <text x="214" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#6b0f0f" fontFamily={FONT}>Steal</text>
+        <text x="132" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#053d14" fontFamily={FONT}>Trust</text>
+        <text x="214" y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill="#6b0f0f" fontFamily={FONT}>Trick</text>
         <text x="18" y="118" textAnchor="middle" fontSize="11" fontWeight="700" fill="#71717a" fontFamily={FONT} transform="rotate(-90 18 118)">{rowLabel}</text>
-        <text x="48" y="86" textAnchor="middle" fontSize="11" fontWeight="700" fill="#053d14" fontFamily={FONT}>Split</text>
-        <text x="48" y="154" textAnchor="middle" fontSize="11" fontWeight="700" fill="#6b0f0f" fontFamily={FONT}>Steal</text>
+        <text x="48" y="86" textAnchor="middle" fontSize="11" fontWeight="700" fill="#053d14" fontFamily={FONT}>Trust</text>
+        <text x="48" y="154" textAnchor="middle" fontSize="11" fontWeight="700" fill="#6b0f0f" fontFamily={FONT}>Trick</text>
         {SPLIT_CELLS.map((cell, index) => {
           const col = index % 2;
           const row = Math.floor(index / 2);
@@ -629,7 +630,7 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'pointless') {
     return (
-      <DiagramFrame label="Pointless diagram">
+      <DiagramFrame label="Obscure diagram">
         <svg viewBox="0 0 240 78" className="mx-auto h-auto w-full max-w-[240px]" role="img" aria-label="Score bar burning down from 100. Lowest score wins.">
           <rect x="98" y="8" width="44" height="52" rx="10" fill="#efe6c8" stroke="#111111" strokeWidth="2" />
           <rect x="98" y="28" width="44" height="32" rx="8" fill="#3ddc64" />
@@ -724,7 +725,7 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'wordle') {
     return (
-      <DiagramFrame label="Wordle diagram">
+      <DiagramFrame label="Four Letter Dash diagram">
         <svg viewBox="0 0 200 56" className="mx-auto h-auto w-full max-w-[200px]" role="img" aria-label="Four letter tiles">
           {['W', 'O', 'R', 'D'].map((letter, i) => (
             <g key={letter}>
@@ -738,7 +739,7 @@ export function MinigameDiagram({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'connect_four') {
     return (
-      <DiagramFrame label="Connect 4 diagram">
+      <DiagramFrame label="Four in a Row diagram">
         <svg viewBox="0 0 140 70" className="mx-auto h-auto w-full max-w-[140px]" role="img" aria-label="Four discs in a row">
           {[0, 1, 2, 3].map((i) => (
             <circle key={i} cx={22 + i * 32} cy="35" r="12" fill={i < 3 ? '#fb7185' : '#efe6c8'} />
@@ -1005,7 +1006,7 @@ export function LobbyHexCraftInfographic() {
             <ShieldIcon size={22} /> Shield
           </span>
           <TvCost {...CRAFT_COSTS.shield} />
-          <span className="lobby-howto-hex-label">Blocks 1 hit</span>
+          <span className="lobby-howto-hex-label">Lasts until it saves you</span>
         </div>
         <div className="lobby-howto-craft">
           <span className="inline-flex items-center gap-1.5 font-extrabold" style={{ color: '#053d14' }}>

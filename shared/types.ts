@@ -108,6 +108,7 @@ export interface PublicPlayer {
   avatar: Avatar;
   lives: number;
   shields: number;
+  pendingShield?: boolean;
   isAlive: boolean;
   connected: boolean;
   q: number | null;
@@ -297,6 +298,7 @@ export interface PublicMiniGame {
   hexSnipe?: HexSnipeHostPublic;
   wordle?: WordleHostPublic;
   pointless?: PointlessPublic;
+  triviaAnswers?: { prompt: string; answer: string }[];
   prompt?: string;
   progress?: string;
 }
@@ -373,6 +375,8 @@ export interface PointlessPhonePublic {
   lockedDisplay?: string;
   revealed: boolean;
   you?: PointlessRow;
+  rows?: PointlessRow[];
+  pointlessExamples?: string[];
 }
 
 export interface MemoryPublic {
@@ -703,6 +707,7 @@ export interface PlayerPrompt {
     cutTheWire?: CutTheWirePlayerPublic;
     hexSnipe?: HexSnipePlayerPublic;
     wordle?: WordlePlayerPublic;
+    triviaAnswers?: { prompt: string; answer: string }[];
     answerFeedback?: AnswerFeedback;
     locked?: boolean;
     reactionDelayMs?: number;
@@ -764,6 +769,11 @@ export interface PrivatePlayerState {
   shieldArmed: boolean;
   doubleMoveArmed: boolean;
   cloaked: boolean;
+  pendingShield?: boolean;
+  pendingExtraLives?: number;
+  craftCountsFromNextGame?: boolean;
+  canCraftShield?: boolean;
+  canCraftMedkit?: boolean;
   edge: number;
   accusationUsed: boolean;
   prompt: PlayerPrompt;

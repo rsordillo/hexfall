@@ -179,7 +179,11 @@ describe('centre brawl', () => {
     expect(room.living().every((p) => p.q === 0 && p.r === 0)).toBe(true);
     expect(room.miniGames).toHaveLength(1);
     expect(room.players.every((player) => player.edge === 1 && !player.usedEdgeThisGame)).toBe(true);
-    expect(() => room.craft(room.players[0]!.id, 'medkit')).toThrow(/movement/i);
+    room.players[0]!.lives = 3;
+    room.players[0]!.resources = { wood: 1, food: 2, iron: 1 };
+    room.craft(room.players[0]!.id, 'medkit');
+    expect(room.players[0]!.lives).toBe(3);
+    expect(room.players[0]!.pendingExtraLives).toBe(1);
     room.expirePhase(room.phaseEndsAt!);
     const first = room.toPublicState().roundWashup!;
     expect(first.clash).toBe(1);

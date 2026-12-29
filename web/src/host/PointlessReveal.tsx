@@ -87,12 +87,12 @@ export default function PointlessReveal({
           {rows.map((row) => (
             <li key={row.id} className="rounded-lg px-2 py-1" style={{ background: row.winner ? '#ffc107' : '#efe6c8' }}>
               {row.name}: {row.display} · {row.score}
-              {row.score === 0 && row.valid ? ' · POINTLESS!' : ''}
+              {row.score === 0 && row.valid ? ' · OBSCURE!' : ''}
             </li>
           ))}
         </ul>
         {(state.pointlessExamples?.length ?? 0) > 0 && (
-          <p className="text-body">Pointless (0) answers: {state.pointlessExamples!.join(', ')}</p>
+          <p className="text-body">Obscure (0) answers: {state.pointlessExamples!.join(', ')}</p>
         )}
       </div>
     );
@@ -107,15 +107,15 @@ export default function PointlessReveal({
         <p className={large ? 'text-heading' : 'text-body'}>{current?.name}</p>
       </div>
       <p className={large ? 'text-display' : 'text-heading'}>
-        {current?.correctedFrom ? `${current.correctedFrom} → ${current.display}` : current?.display || '—'}
+        {current?.correctedFrom ? `${current.correctedFrom} → ${current.display}` : current?.display || 'No answer'}
       </p>
-      <div className="pointless-scorebar" style={{ height: barHeight }} aria-label={`Pointless score ${burn}`}>
+      <div className="pointless-scorebar" style={{ height: barHeight }} aria-label={`Obscure score ${burn}`}>
         <div className="pointless-scorebar-fill" style={{ height: fill, background: scoreTone(current?.score ?? 100, Boolean(current?.valid)) }} />
         <span className="pointless-scorebar-value">{burn}</span>
       </div>
       {!current?.valid && <p className="text-display" style={{ color: '#9f1239' }}>X 100</p>}
       {current?.valid && current.score === 0 && burn <= 1 && (
-        <p className="chip" style={{ background: '#ffc107', color: '#5c2200' }}>POINTLESS! (0)</p>
+        <p className="chip" style={{ background: '#ffc107', color: '#5c2200' }}>OBSCURE! (0)</p>
       )}
     </div>
   );

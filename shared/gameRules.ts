@@ -74,14 +74,18 @@ export function craftDisabledReason(
     maxLives: number;
     doubleMoveArmed?: boolean;
     cloaked?: boolean;
+    pendingShield?: boolean;
+    pendingExtraLives?: number;
+    paused?: boolean;
   },
 ): string | null {
+  if (state.paused) return 'Paused';
   if (item === 'shield') {
-    if (state.shields > 0) return 'Already shielded';
+    if (state.shields > 0 || state.pendingShield) return 'Already shielded';
     return craftMissingMessage(state.resources, CRAFT_COSTS.shield);
   }
   if (item === 'extraLife') {
-    if (state.lives >= state.maxLives) return 'Max lives';
+    if (state.lives + (state.pendingExtraLives ?? 0) >= state.maxLives) return 'Max lives';
     return craftMissingMessage(state.resources, CRAFT_COSTS.extraLife);
   }
   if (item === 'cloak') {
@@ -138,6 +142,7 @@ export const LOBBY_COUNTDOWN_MS = 120_000;
 export const LOBBY_ADD_TIME_MS = 60_000;
 export const ALL_READY_COUNTDOWN_MS = 5_000;
 export const WASHUP_AUTO_CONTINUE_MS = 5_000;
+export const ANSWER_REVEAL_MS = 5_000;
 export const LOBBY_WAITING_FOR_PLAYERS = 'Waiting for more players to join...';
 
 function wholeSeconds(ms: number): number {
@@ -161,8 +166,8 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
   math: 'Quick Math Sprint',
   higher_lower: 'Higher or Lower',
   tic_tac_toe: 'Tic-Tac-Toe',
-  split_or_steal: 'Split or Steal',
-  connect_four: 'Connect 4 Mini',
+  split_or_steal: 'Trust or Trick',
+  connect_four: 'Four in a Row',
   rps: 'Rock Paper Scissors',
   hex_tap: 'Hex Tap',
   quick_draw: 'Quick Draw',
@@ -172,9 +177,15 @@ export const GAME_TITLES: Record<MiniGameKind, string> = {
   guess_nearest: 'Guess the Nearest',
   cut_the_wire: 'Cut the Wire',
   hex_snipe: 'Hex Snipe',
-  wordle: '4-Letter Wordle',
-  pointless: 'Pointless',
+  wordle: 'Four Letter Dash',
+  pointless: 'Obscure',
 };
+
+export function trustOrTrickChoiceLabel(choice: 'split' | 'steal' | null | undefined): string {
+  if (choice === 'steal') return 'Trick';
+  if (choice === 'split') return 'Trust';
+  return '?';
+}
 
 const SPEED_TIEBREAK_NOTES: Partial<Record<MiniGameKind, string>> = {
   trivia: 'If everyone is right, slowest to lock in still loses.',
@@ -206,7 +217,7 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   math: 'Solve each problem and tap the right answer.',
   higher_lower: 'Tap the side that is higher or lower, as the prompt asks.',
   tic_tac_toe: 'Take turns placing your mark. Get three in a row to win.',
-  split_or_steal: 'Pick Split or Steal in secret. Both Split survive. Steal beats Split.',
+  split_or_steal: 'Pick Trust or Trick in secret. Both Trust survive. Trick beats Trust.',
   connect_four: 'Take turns dropping a disc. Get four in a row to win.',
   rps: 'Throw rock, paper, or scissors. First to 2 round wins takes the duel.',
   hex_tap: 'Tap lit hexes = +1\nRed decoy hexes = -1\nStarts slow, then speeds up\nHighest score wins',
@@ -218,5 +229,5 @@ export const GAME_RULES: Record<MiniGameKind, string> = {
   cut_the_wire: 'Take turns cutting one wire. One wire is live. If you cut it, the bomb goes off and you lose a life.',
   hex_snipe: 'Hide 2 tokens on your 7-hex grid, then fire 3 shots at the other grid. Most hits wins.',
   wordle: 'Guess the 4-letter word in 6 tries. Green is exact, yellow is the right letter in the wrong spot.',
-  pointless: 'Name something in the category. Lowest score wins. A Pointless 0 is perfect.',
+  pointless: 'Name something in the category. Lowest score wins. A score of 0 is perfect.',
 };

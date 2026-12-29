@@ -1,3 +1,4 @@
+import { GAME_TITLES } from './gameRules.ts';
 import type { MiniGameKind } from './types.ts';
 
 export type MiniGameCatalogMode = 'Duel' | 'Brawl' | 'Solo';
@@ -22,7 +23,7 @@ export const MINI_GAME_CATALOG: Record<MiniGameKind, MiniGameCatalogEntry> = {
   },
   connect_four: {
     kind: 'connect_four',
-    title: 'Connect Four',
+    title: GAME_TITLES.connect_four,
     description: 'Drop discs and get four in a row.',
     modes: ['Duel', 'Solo'],
   },
@@ -40,8 +41,8 @@ export const MINI_GAME_CATALOG: Record<MiniGameKind, MiniGameCatalogEntry> = {
   },
   split_or_steal: {
     kind: 'split_or_steal',
-    title: 'Split or Steal',
-    description: 'Split shares the pot. Steal beats Split.',
+    title: GAME_TITLES.split_or_steal,
+    description: 'Trust shares the pot. Trick beats Trust.',
     modes: ['Duel'],
   },
   rps: {
@@ -118,14 +119,14 @@ export const MINI_GAME_CATALOG: Record<MiniGameKind, MiniGameCatalogEntry> = {
   },
   wordle: {
     kind: 'wordle',
-    title: '4-Letter Wordle',
+    title: GAME_TITLES.wordle,
     description: 'Guess the 4-letter word in six tries.',
     modes: ['Duel', 'Brawl'],
   },
   pointless: {
     kind: 'pointless',
-    title: 'Pointless',
-    description: 'Name a rare answer. Lowest score wins.',
+    title: GAME_TITLES.pointless,
+    description: 'Name an obscure answer. Lowest score wins.',
     modes: ['Duel', 'Brawl'],
   },
   estimate: {

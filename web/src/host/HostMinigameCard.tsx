@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GAME_TITLES, speedTieBreakNote } from '@shared/gameRules';
+import { GAME_TITLES, speedTieBreakNote, trustOrTrickChoiceLabel } from '@shared/gameRules';
 import type { PublicMiniGame, PublicPlayer } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { SplitOrStealGrid } from '../components/GameVisuals';
@@ -144,7 +144,7 @@ export default function HostMinigameCard({
                 return (
                   <span key={id} className="mr-2 inline-flex items-center gap-1.5">
                     {player && <AvatarView avatar={player.avatar} size={20} />}
-                    {player?.name}: {game.splitOrSteal!.choices[id]}
+                    {player?.name}: {trustOrTrickChoiceLabel(game.splitOrSteal!.choices[id])}
                   </span>
                 );
               })}
@@ -229,8 +229,17 @@ export default function HostMinigameCard({
           </p>
         </div>
       )}
-      {game.kind === 'trivia' && game.prompt && (
+      {game.kind === 'trivia' && game.prompt && !game.triviaAnswers?.length && (
         <p className={`mt-2 ${large ? 'text-heading' : 'text-body'}`}>{game.prompt}</p>
+      )}
+      {game.kind === 'trivia' && (game.triviaAnswers?.length ?? 0) > 0 && (
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-left" data-trivia-host-answers="true">
+          {game.triviaAnswers!.map((item, index) => (
+            <li key={`${item.prompt}-${index}`} className={large ? 'text-heading' : 'text-body'}>
+              {item.prompt} <strong>{item.answer}</strong>
+            </li>
+          ))}
+        </ol>
       )}
       {(game.kind === 'estimate' || game.kind === 'memory' || game.kind === 'math' || game.kind === 'precision' || game.kind === 'reaction' || game.kind === 'higher_lower') && game.prompt && game.prompt !== title && (
         <p className={`mt-2 ${large ? 'text-heading' : 'text-body'}`}>{game.prompt}</p>
@@ -270,7 +279,7 @@ export default function HostMinigameCard({
       {game.wordle && (
         <div className="mt-2 w-full space-y-2">
           {game.wordle.revealed && game.wordle.secret && (
-            <p className="text-heading">Word: {game.wordle.secret}</p>
+            <p className="text-display" data-wordle-secret="true">Word: {game.wordle.secret}</p>
           )}
           <div className="wordle-host-boards">
             {game.playerIds.map((id) => {

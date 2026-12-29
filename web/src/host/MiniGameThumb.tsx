@@ -39,7 +39,7 @@ export default function MiniGameThumb({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'connect_four') {
     return (
-      <Frame label="Connect Four rack">
+      <Frame label="Four in a Row rack">
         <rect x="38" y="16" width="84" height="64" rx="10" fill="#182445" stroke={CYAN} strokeWidth="2.5" />
         {[0, 1, 2, 3].map((col) =>
           [0, 1, 2].map((row) => (
@@ -79,11 +79,11 @@ export default function MiniGameThumb({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'split_or_steal') {
     return (
-      <Frame label="Split or Steal bags">
+      <Frame label="Trust or Trick bags">
         <rect x="28" y="28" width="46" height="42" rx="10" fill="#1d3b2a" stroke={CYAN} strokeWidth="2" />
         <rect x="86" y="28" width="46" height="42" rx="10" fill="#3b1d2a" stroke={PINK} strokeWidth="2" />
-        <text x="51" y="54" textAnchor="middle" fill={CREAM} fontSize="11" fontWeight="800">SPLIT</text>
-        <text x="109" y="54" textAnchor="middle" fill={GOLD} fontSize="11" fontWeight="800">STEAL</text>
+        <text x="51" y="54" textAnchor="middle" fill={CREAM} fontSize="11" fontWeight="800">TRUST</text>
+        <text x="109" y="54" textAnchor="middle" fill={GOLD} fontSize="11" fontWeight="800">TRICK</text>
       </Frame>
     );
   }
@@ -222,7 +222,7 @@ export default function MiniGameThumb({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'pointless') {
     return (
-      <Frame label="Pointless burndown bar">
+      <Frame label="Obscure burndown bar">
         <rect x="68" y="14" width="24" height="68" rx="10" fill="#1b2544" stroke={GOLD} strokeWidth="2" />
         <rect x="72" y="46" width="16" height="32" rx="6" fill={PINK} />
         <text x="104" y="28" fill={CREAM} fontSize="11" fontWeight="800">100</text>
@@ -234,7 +234,7 @@ export default function MiniGameThumb({ kind }: { kind: MiniGameKind }) {
   }
   if (kind === 'wordle') {
     return (
-      <Frame label="4-Letter Wordle tiles">
+      <Frame label="Four Letter Dash tiles">
         {[
           { x: 28, fill: '#16a34a', letter: 'W' },
           { x: 56, fill: GOLD, letter: 'O' },
