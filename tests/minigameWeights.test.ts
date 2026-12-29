@@ -52,7 +52,7 @@ describe('minigame weighting', () => {
     expect(duelMiniGameKinds(true)).toContain('trivia');
   });
 
-  it('weights Tic-Tac-Toe and Connect 4 up in two-player pools', () => {
+  it('weights Tic-Tac-Toe and Four in a Row up in two-player pools', () => {
     expect(miniGameWeightsFor('duel').tic_tac_toe).toBeGreaterThan(miniGameWeightsFor('duel').hex_tap!);
     expect(miniGameWeightsFor('duel').connect_four).toBeGreaterThan(miniGameWeightsFor('duel').speed_tap!);
   });
@@ -71,7 +71,7 @@ describe('minigame weighting', () => {
     }
   });
 
-  it('favours Tic-Tac-Toe, Connect 4, Guess the Nearest, and Higher or Lower in live distributions', () => {
+  it('favours Tic-Tac-Toe, Four in a Row, Guess the Nearest, and Higher or Lower in live distributions', () => {
     const duel = simulate(DUEL_MINI_GAME_KINDS, 'duel');
     const brawl = simulate(BRAWL_MINI_GAME_KINDS, 'brawl', 4000, 19);
     expect(share(duel, ['tic_tac_toe', 'connect_four'])).toBeGreaterThan(0.18);
@@ -85,7 +85,7 @@ describe('minigame weighting', () => {
     expect(miniGameWeightsFor('brawl').card_higher_lower).toBeGreaterThan(miniGameWeightsFor('brawl').speed_tap!);
   });
 
-  it('puts Cut the Wire, Hex Snipe, and Wordle in the right pools with solid weights', () => {
+  it('puts Cut the Wire, Hex Snipe, and Four Letter Dash in the right pools with solid weights', () => {
     expect(BRAWL_MINI_GAME_KINDS).toContain('cut_the_wire');
     expect(DUEL_MINI_GAME_KINDS).not.toContain('cut_the_wire');
     expect(DUEL_MINI_GAME_KINDS).toContain('hex_snipe');

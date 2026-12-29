@@ -187,7 +187,7 @@ describe('wordle', () => {
     expect(room.syncFor(game.playerIds[1]!, false).private?.roundResults[0]?.answers[0]?.answer).toBe(secret);
   });
 
-  it('shifts Wordle clocks across host pause and resume', () => {
+  it('shifts Four Letter Dash clocks across host pause and resume', () => {
     const room = startDuel(3400);
     const game = room.miniGames[0]!;
     const endsAt = game.wordle!.endsAt!;

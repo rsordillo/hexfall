@@ -47,8 +47,8 @@ function forceBrawlPointless(seedStart = 80) {
   throw new Error('Could not roll Pointless brawl');
 }
 
-describe('Pointless bank', () => {
-  it('keeps 35-40 closed factual categories with scores, aliases, and pointless answers', () => {
+describe('Obscure bank', () => {
+  it('keeps 35-40 closed factual categories with scores, aliases, and obscure answers', () => {
     expect(POINTLESS_BANK.length).toBeGreaterThanOrEqual(35);
     expect(POINTLESS_BANK.length).toBeLessThanOrEqual(40);
     const ids = POINTLESS_BANK.map((category) => category.id);
@@ -76,7 +76,7 @@ describe('Pointless bank', () => {
   });
 });
 
-describe('Pointless matching', () => {
+describe('Obscure matching', () => {
   it('normalizes case, accents, punctuation, and a leading the', () => {
     expect(normalizePointlessInput('  The Côte d\'Ivoire! ')).toBe('cote divoire');
     expect(normalizePointlessInput('UK')).toBe('uk');
@@ -173,7 +173,7 @@ describe('Pointless matching', () => {
   });
 });
 
-describe('Pointless resolution', () => {
+describe('Obscure resolution', () => {
   it('lets the lowest score win a duel and breaks ties by fastest lock-in', () => {
     const { room, game } = forceDuelPointless();
     const category = game.pointless!.category;

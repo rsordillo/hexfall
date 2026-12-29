@@ -2,7 +2,7 @@
 
 A zero-cost, local-first couch-party elimination game for family and friends. The TV or laptop runs the big-screen board, and players join on their phones by scanning a QR code.
 
-It combines Jackbox-style QR phone lobbies, Catan-style 19-hex exploration, a Hunger Games shrinking arena (3 lives), and an Among Us secret Murderer with delayed poison and a one-shot accusation mechanic.
+It combines phone lobbies joined by QR code, a 19-hex map, a shrinking arena that starts each player with 3 lives, and a secret Murderer with delayed poison and a one-shot accusation.
 
 ---
 

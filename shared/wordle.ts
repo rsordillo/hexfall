@@ -12,7 +12,7 @@ export function normalizeWordleGuess(value: unknown): string | null {
   return guess;
 }
 
-/** Standard Wordle scoring with duplicate-letter accuracy. */
+/** Score a guess with duplicate-letter accuracy. */
 export function evaluateWordleGuess(guess: string, secret: string): WordleTile[] {
   const tiles: WordleTile[] = Array.from({ length: WORDLE_LENGTH }, () => 'gray');
   const remaining: Record<string, number> = {};

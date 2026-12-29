@@ -9,7 +9,9 @@ const VISIBLE_FILES = [
   'web/src/host/HostApp.tsx',
   'web/src/player/PlayerApp.tsx',
   'README.md',
+  'CHANGELOG.md',
   'AUDIO_CREDITS.md',
+  'FONT_CREDITS.md',
   'PLAN.md',
 ];
 
@@ -21,7 +23,7 @@ describe('product name', () => {
   it('keeps the old product name out of visible pages and public docs', () => {
     for (const file of VISIBLE_FILES) {
       const text = readFileSync(file, 'utf8');
-      expect(text, file).not.toMatch(/Hexfall|HEXFALL/);
+      expect(text.replaceAll('HEXFALL_TIMER_SCALE', ''), file).not.toMatch(/Hexfall|HEXFALL/);
     }
     expect(readFileSync('web/index.html', 'utf8')).toContain('Hexpulsion');
     expect(readFileSync('README.md', 'utf8')).toContain('# Hexpulsion');

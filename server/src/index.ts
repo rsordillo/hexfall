@@ -13,7 +13,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 
 httpServer.listen(PORT, '0.0.0.0', () => {
   const lan = detectLanIPv4();
-  console.log(`Hexfall listening on http://localhost:${PORT}`);
+  console.log(`Hexpulsion listening on http://localhost:${PORT}`);
   if (lan) console.log(`LAN join base: http://${lan}:${PORT}`);
   if (process.env.PUBLIC_URL) console.log(`PUBLIC_URL: ${process.env.PUBLIC_URL}`);
 });
