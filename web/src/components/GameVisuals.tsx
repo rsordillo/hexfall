@@ -1006,7 +1006,7 @@ export function LobbyHexCraftInfographic() {
             <ShieldIcon size={22} /> Shield
           </span>
           <TvCost {...CRAFT_COSTS.shield} />
-          <span className="lobby-howto-hex-label">Blocks 1 hit</span>
+          <span className="lobby-howto-hex-label">Lasts until it saves you</span>
         </div>
         <div className="lobby-howto-craft">
           <span className="inline-flex items-center gap-1.5 font-extrabold" style={{ color: '#053d14' }}>

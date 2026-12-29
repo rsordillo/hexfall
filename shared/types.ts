@@ -108,6 +108,7 @@ export interface PublicPlayer {
   avatar: Avatar;
   lives: number;
   shields: number;
+  pendingShield?: boolean;
   isAlive: boolean;
   connected: boolean;
   q: number | null;

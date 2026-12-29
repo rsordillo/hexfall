@@ -44,7 +44,7 @@ export default function CraftKey() {
             Shield
           </span>
           <CostPills cost={CRAFT_COSTS.shield} />
-          <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Blocks 1 hit</span>
+          <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0 }}>Lasts until it saves you</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-meta" style={{ textTransform: 'none', letterSpacing: 0, color: '#053d14' }}>Extra Life</span>

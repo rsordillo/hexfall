@@ -188,8 +188,8 @@ try {
       await host.emulateMedia({ reducedMotion: 'reduce' });
       const help = phone.getByRole('button', { name: 'Craft key', exact: true });
       await help.tap({ timeout: 2000 });
-      const key = phone.getByLabel('Craft key', { exact: true }).filter({ hasText: 'Blocks 1 hit' });
-      for (const effect of ['Blocks 1 hit', '+1 Life (max 4)', 'Move 2 hexes']) {
+      const key = phone.getByLabel('Craft key', { exact: true }).filter({ hasText: 'Lasts until it saves you' });
+      for (const effect of ['Lasts until it saves you', '+1 Life (max 4)', 'Move 2 hexes']) {
         await key.getByText(effect, { exact: true }).waitFor();
       }
       await phone.keyboard.press('Escape');

@@ -711,7 +711,7 @@ function HostPlayerCard({
           )}
           <div className="mt-1 flex items-center gap-2">
             <LifePips lives={player.lives} max={maxLives} />
-            <ShieldBadge count={player.shields} />
+            <ShieldBadge count={player.shields + (player.pendingShield ? 1 : 0)} />
           </div>
         </div>
       </div>

@@ -45,7 +45,7 @@ function Finalist({ player, maxLives }: { player: PublicPlayer; maxLives: number
       <div className="text-heading truncate">{player.name}</div>
       <div className="flex items-center gap-2">
         <LifePips lives={player.lives} max={maxLives} />
-        <ShieldBadge count={player.shields} />
+        <ShieldBadge count={player.shields + (player.pendingShield ? 1 : 0)} />
       </div>
     </div>
   );

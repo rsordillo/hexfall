@@ -107,7 +107,7 @@ Players accumulate Wood, Food, and Iron across rounds. The phone shows a small C
 
 | Item | Recipe | Effect |
 | :--- | :--- | :--- |
-| **Shield** | `2 Wood + 1 Iron + 1 Food` | Spend immediately to activate Shield, except during your own mini-game, when it counts from the next game. Greyed out if already shielded or short on resources. Absorbs the next shieldable hit. |
+| **Shield** | `2 Wood + 1 Iron + 1 Food` | Lasts until it saves you. It stays across rounds until it blocks a life loss. A Shield crafted during your own mini-game counts from the next game. Greyed out if already shielded or short on resources. |
 | **Extra Life** | `2 Food + 1 Wood + 1 Iron` | Spend immediately to restore `1 life`, except during your own mini-game, when it counts from the next game. Greyed out at 4 lives or if short on resources. |
 | **Double Move** | `1 Wood + 1 Food + 1 Iron` | During Move, tap to highlight active hexes within 2 steps. Resources are spent only when a 2-step move locks in. Tap again to cancel without spending. |
 

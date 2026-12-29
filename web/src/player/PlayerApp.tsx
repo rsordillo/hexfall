@@ -486,7 +486,7 @@ export default function PlayerApp() {
             <div className="text-body truncate">{me?.name}</div>
             <div className="mt-1 flex items-center gap-2">
               <LifePips lives={me?.lives ?? 0} max={pub.maxLives} />
-              <ShieldBadge count={me?.shields ?? 0} />
+              <ShieldBadge count={(me?.shields ?? 0) + (me?.pendingShield ? 1 : 0)} />
             </div>
           </div>
         </div>
@@ -915,8 +915,9 @@ export default function PlayerApp() {
             <div className="mt-3">
               <ResourceChips resources={priv.resources} />
             </div>
+            <p className="text-body mt-3">A Shield lasts until it saves you.</p>
             {priv.craftCountsFromNextGame && (
-              <p className="text-body mt-3" data-craft-next-game="true">Shield and Extra Life count from the next game.</p>
+              <p className="text-body mt-2" data-craft-next-game="true">Shield and Extra Life count from the next game.</p>
             )}
             {pub.paused && (
               <p className="text-body mt-3" data-craft-paused="true">Crafting is paused.</p>

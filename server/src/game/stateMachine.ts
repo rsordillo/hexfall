@@ -3888,6 +3888,7 @@ export class GameRoom {
           avatar: toPublicAvatar(this.roomCode, p.id, p.avatar),
           lives: p.lives,
           shields: p.shields,
+          pendingShield: p.pendingShield,
           isAlive: p.isAlive,
           connected: p.connected,
           q: hidden ? null : p.q,
@@ -7100,8 +7101,8 @@ export class GameRoom {
 
   private applyMurder(player: InternalPlayer, q: number, r: number, feed: DamageEvent[]): boolean {
     if (!player.isAlive) return false;
-    if (player.lives <= 1 && player.shields <= 0) {
-      feed.push(this.event('info', `${player.name} was too weak to finish — poison left them with 1 heart.`));
+    if (player.lives <= 1) {
+      feed.push(this.event('info', `${player.name} was too weak to finish. Poison left them with 1 heart.`));
       return false;
     }
     const place = this.hexPlaceName(q, r);
@@ -7118,7 +7119,7 @@ export class GameRoom {
       this.changeFor(player.id).shieldsUsed += 1;
       player.shieldArmed = false;
       player.inventory.shield = player.shields;
-      feed.push(this.event('shield', `A shield shattered! ${player.name} was protected on ${place}.`));
+      feed.push(this.event('shield', `A shield shattered! ${player.name} was protected from Poisoned.`));
       this.recordLifeNotice(player.id, 'Shield blocked', 'Shield blocked: Poisoned', 0, true);
       return true;
     }
@@ -7153,7 +7154,7 @@ export class GameRoom {
       this.changeFor(player.id).shieldsUsed += 1;
       player.shieldArmed = false;
       player.inventory.shield = player.shields;
-      feed.push(this.event('shield', `A shield shattered! ${player.name} was protected.`));
+      feed.push(this.event('shield', `A shield shattered! ${player.name} was protected from ${cause}.`));
       this.recordLifeNotice(player.id, 'Shield blocked', `Shield blocked: ${cause}`, 0, true);
       damage -= 1;
     }
