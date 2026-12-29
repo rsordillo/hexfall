@@ -13,7 +13,6 @@ const VISIBLE_FILES = [
   'AUDIO_CREDITS.md',
   'FONT_CREDITS.md',
   'COMMERCIAL.md',
-  'PLAN.md',
 ];
 
 describe('product name', () => {

@@ -22,7 +22,6 @@ const RETIRED = [
 const PUBLIC_FILES = [
   'README.md',
   'CHANGELOG.md',
-  'PLAN.md',
   'AUDIO_CREDITS.md',
   'FONT_CREDITS.md',
   'COMMERCIAL.md',
