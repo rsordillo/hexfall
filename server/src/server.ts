@@ -21,7 +21,7 @@ const TAP_BROADCAST_MS = 120;
 const PERSIST_DEBOUNCE_MS = 3000;
 const RAPID_TAP_KINDS = new Set(['speed_tap', 'quick_draw', 'hex_tap']);
 
-export interface HexfallServerOptions {
+export interface HexpulsionServerOptions {
   timerScale?: number;
   persist?: boolean;
   maxRooms?: number;
@@ -30,8 +30,8 @@ export interface HexfallServerOptions {
   hostCreateLimit?: number;
 }
 
-export function createHexfallServer(options: HexfallServerOptions = {}) {
-  const TIMER_SCALE = options.timerScale ?? Number(process.env.HEXFALL_TIMER_SCALE ?? '1');
+export function createHexpulsionServer(options: HexpulsionServerOptions = {}) {
+  const TIMER_SCALE = options.timerScale ?? Number(process.env.HEXPULSION_TIMER_SCALE ?? '1');
   const persistEnabled = options.persist ?? true;
   const PORT = Number(process.env.PORT ?? 3000);
   const MAX_ROOMS = options.maxRooms ?? DEFAULT_MAX_ROOMS;

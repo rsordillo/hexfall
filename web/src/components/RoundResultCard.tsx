@@ -68,10 +68,10 @@ export default function RoundResultCard({
             <li key={row.id} className="rounded-xl border border-zinc-100 px-3 py-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 {player ? <NamedPlayer player={player} size={28} /> : <strong>{row.id}</strong>}
-                <span className="text-body font-bold">{row.rankLabel ?? (row.rank != null ? `#${row.rank}` : '—')}</span>
+                <span className="text-body font-bold">{row.rankLabel ?? (row.rank != null ? `#${row.rank}` : '-')}</span>
               </div>
               <p className="text-body mt-1">
-                {row.score ?? (row.noShow ? 'No-show' : '—')}
+                {row.score ?? (row.noShow ? 'No-show' : '-')}
                 {row.edge && row.score ? ' · Edge' : ''}
                 {row.margin ? ` · ${row.margin}` : ''}
               </p>

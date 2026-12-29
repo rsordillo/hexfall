@@ -1,10 +1,10 @@
 import { detectLanIPv4 } from './network.ts';
-import { createHexfallServer } from './server.ts';
+import { createHexpulsionServer } from './server.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
-const TIMER_SCALE = Number(process.env.HEXFALL_TIMER_SCALE ?? '1');
+const TIMER_SCALE = Number(process.env.HEXPULSION_TIMER_SCALE ?? '1');
 
-const { httpServer, close } = createHexfallServer({ timerScale: TIMER_SCALE, persist: true });
+const { httpServer, close } = createHexpulsionServer({ timerScale: TIMER_SCALE, persist: true });
 
 // Saves are async, so let the last one land before a deploy or Ctrl+C stops the process.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

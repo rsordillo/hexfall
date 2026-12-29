@@ -71,7 +71,7 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
   const feedback = game?.answerFeedback;
   const [holdFeedback, setHoldFeedback] = useState(Boolean(feedback));
   const seenSeq = useRef(0);
-  const startKey = game ? `hexfall.start.${game.id}` : '';
+  const startKey = game ? `hexpulsion.start.${game.id}` : '';
   const [ready, setReady] = useState(() => Boolean(game && (sessionStorage.getItem(startKey) === '1' || serverNow >= game.playStartsAt)));
   const clock = useRef({ serverNow, at: playNow() });
   if (clock.current.serverNow !== serverNow) clock.current = { serverNow, at: playNow() };
@@ -367,7 +367,7 @@ function LockedNote({ locked, pending = false }: { locked: boolean; pending?: bo
 }
 
 function useStarted(gameId: string) {
-  const key = `hexfall.start.${gameId}`;
+  const key = `hexpulsion.start.${gameId}`;
   const [started, setStarted] = useState(() => sessionStorage.getItem(key) === '1');
   const start = () => {
     sessionStorage.setItem(key, '1');
@@ -744,7 +744,7 @@ function MemoryFlash({
       : phase === 'watch'
         ? `Watch carefully... ${Math.max(1, watchIndex + 1)} / ${sequence.length}`
         : missed
-          ? `Wrong — Box ${(expectedTap ?? 0) + 1} was next`
+          ? `Wrong - Box ${(expectedTap ?? 0) + 1} was next`
           : succeeded
             ? 'Correct! You repeated the pattern'
             : `Your turn! Repeat the ${sequence.length}-box pattern`;
@@ -1160,7 +1160,7 @@ export function EstimateRevealBar({
       <h2 className="text-heading">{title}</h2>
       {reveal.prompt && <p className="text-body">{reveal.prompt}</p>}
       <span className="chip" style={toneStyle(tone)}>
-        {feedback?.message ?? `Answer: ${reveal.answer} ${reveal.unit} — You guessed ${reveal.guess} ${reveal.unit} (off by ${Number(offBy.toFixed(3))} ${reveal.unit})`}
+        {feedback?.message ?? `Answer: ${reveal.answer} ${reveal.unit} - You guessed ${reveal.guess} ${reveal.unit} (off by ${Number(offBy.toFixed(3))} ${reveal.unit})`}
       </span>
       {winners.length > 0 && (
         <p className="rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: '#ffc107', color: '#5c2200' }}>

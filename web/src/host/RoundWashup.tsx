@@ -205,15 +205,15 @@ function ContestCard({ contest, name, players }: { contest: ContestResult; name:
           <tbody>
             {contest.players.map((row) => (
               <tr key={row.id} className="washup-contest-row border-b border-zinc-100 last:border-0">
-                <td className="py-1 pr-2 align-middle">{row.rankLabel ?? row.rank ?? '—'}</td>
+                <td className="py-1 pr-2 align-middle">{row.rankLabel ?? row.rank ?? '-'}</td>
                 <th scope="row" className="min-w-0 py-1 pr-2 align-middle font-medium">
                   {(() => {
                     const player = players.find((entry) => entry.id === row.id);
                     return player ? <NamedPlayer player={player} size={32} /> : name(row.id);
                   })()}
                 </th>
-                <td className="py-1 pr-2 align-middle break-words">{row.score ?? (row.noShow ? 'No-show' : '—')}{row.edge && row.score && ' · Edge'}</td>
-                <td className="py-1 pr-2 align-middle break-words">{row.margin ?? '—'}</td>
+                <td className="py-1 pr-2 align-middle break-words">{row.score ?? (row.noShow ? 'No-show' : '-')}{row.edge && row.score && ' · Edge'}</td>
+                <td className="py-1 pr-2 align-middle break-words">{row.margin ?? '-'}</td>
                 <td className="py-1 align-middle">
                   <OutcomeBadge outcome={row.outcome} />
                 </td>

@@ -102,7 +102,7 @@ export function murdererPanelModel(input: {
       buttonLabel: 'Poison / Kill a player',
       buttonEnabled: false,
       statusBadge: 'Poisoned',
-      confirmation: `Poisoned ${lockedTargetName} — secret for now. Loses 1 heart next round.`,
+      confirmation: `Poisoned ${lockedTargetName} - secret for now. Loses 1 heart next round.`,
       hint: 'Nothing is announced this round. The hit lands and is announced next round.',
       eligibleCount,
       targets,

@@ -314,7 +314,7 @@ export default function HostMinigameCard({
                     className="rounded-lg px-2 py-1"
                     style={{ background: row.winner ? '#ffc107' : '#efe6c8' }}
                   >
-                    {row.rank != null ? `#${row.rank} ` : ''}{row.name}: {row.guess ?? '—'} {game.guessNearest!.unit}
+                    {row.rank != null ? `#${row.rank} ` : ''}{row.name}: {row.guess ?? '-'} {game.guessNearest!.unit}
                     {row.offBy != null ? ` · off by ${row.offBy}` : ' · no guess'}
                   </li>
                 ))}

@@ -4,6 +4,10 @@ Player and host changes, newest first. There are no version tags. Dates are the 
 
 ## Unreleased
 
+- Internal names, the package name, saved browser settings, and the timer environment variable now use hexpulsion. Existing saved sessions and settings are copied forward so a player stays in the room.
+
+## 29 December 2026
+
 - Hidden answers stay hidden until a mini-game ends, then every phone and the TV can read them. Four Letter Dash shows the secret word after the round, including for players who ran out of tries, timed out, finished last, were eliminated, or were watching.
 - The Four Letter Dash Enter key is larger, sits on the right, and stays off until four letters are typed. The phone says to type a 4-letter word, then tap Enter.
 - Once every required connected player is ready, the next game starts in 5 seconds. A longer wait drops to 5 seconds as soon as the last required player is ready. Eliminated and disconnected players do not hold that start.

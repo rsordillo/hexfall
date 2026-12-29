@@ -8,7 +8,7 @@
   "categories": [
     {
       "id": "europe-countries",
-      "prompt": "Name a country in Europe — lowest score wins!",
+      "prompt": "Name a country in Europe - lowest score wins!",
       "domain": [
         "Afghanistan",
         "Albania",
@@ -561,7 +561,7 @@
     },
     {
       "id": "africa-countries",
-      "prompt": "Name a country in Africa — lowest score wins!",
+      "prompt": "Name a country in Africa - lowest score wins!",
       "domain": [
         "Afghanistan",
         "Albania",
@@ -1149,7 +1149,7 @@
     },
     {
       "id": "south-america-countries",
-      "prompt": "Name a country in South America — lowest score wins!",
+      "prompt": "Name a country in South America - lowest score wins!",
       "domain": [
         "Afghanistan",
         "Albania",
@@ -1427,7 +1427,7 @@
     },
     {
       "id": "asia-countries",
-      "prompt": "Name a country in Asia — lowest score wins!",
+      "prompt": "Name a country in Asia - lowest score wins!",
       "domain": [
         "Afghanistan",
         "Albania",
@@ -1952,7 +1952,7 @@
     },
     {
       "id": "north-america-countries",
-      "prompt": "Name a country in North America — lowest score wins!",
+      "prompt": "Name a country in North America - lowest score wins!",
       "domain": [
         "Afghanistan",
         "Albania",
@@ -2314,7 +2314,7 @@
     },
     {
       "id": "france-borders",
-      "prompt": "Name a country that shares a land border with metropolitan France — lowest score wins!",
+      "prompt": "Name a country that shares a land border with metropolitan France - lowest score wins!",
       "domain": [
         "Afghanistan",
         "Albania",
@@ -2564,7 +2564,7 @@
     },
     {
       "id": "us-states",
-      "prompt": "Name a US state — lowest score wins!",
+      "prompt": "Name a US state - lowest score wins!",
       "domain": [
         "Alabama",
         "Alaska",
@@ -2975,7 +2975,7 @@
     },
     {
       "id": "us-states-m",
-      "prompt": "Name a US state starting with M — lowest score wins!",
+      "prompt": "Name a US state starting with M - lowest score wins!",
       "domain": [
         "Alabama",
         "Alaska",
@@ -3089,7 +3089,7 @@
     },
     {
       "id": "chemical-elements",
-      "prompt": "Name a chemical element on the periodic table — lowest score wins!",
+      "prompt": "Name a chemical element on the periodic table - lowest score wins!",
       "domain": [
         "Actinium",
         "Aluminium",
@@ -4047,7 +4047,7 @@
     },
     {
       "id": "noble-gases",
-      "prompt": "Name a noble gas — lowest score wins!",
+      "prompt": "Name a noble gas - lowest score wins!",
       "domain": [
         "Actinium",
         "Aluminium",
@@ -4222,7 +4222,7 @@
     },
     {
       "id": "alkali-metals",
-      "prompt": "Name an alkali metal — lowest score wins!",
+      "prompt": "Name an alkali metal - lowest score wins!",
       "domain": [
         "Actinium",
         "Aluminium",
@@ -4392,7 +4392,7 @@
     },
     {
       "id": "planets",
-      "prompt": "Name a planet in the Solar System — lowest score wins!",
+      "prompt": "Name a planet in the Solar System - lowest score wins!",
       "domain": [
         "Ceres",
         "Earth",
@@ -4470,7 +4470,7 @@
     },
     {
       "id": "major-moons",
-      "prompt": "Name a major moon in the Solar System — lowest score wins!",
+      "prompt": "Name a major moon in the Solar System - lowest score wins!",
       "domain": [
         "Ariel",
         "Callisto",
@@ -4658,7 +4658,7 @@
     },
     {
       "id": "central-line",
-      "prompt": "Name a London Underground station on the Central line — lowest score wins!",
+      "prompt": "Name a London Underground station on the Central line - lowest score wins!",
       "domain": [
         "Acton Town",
         "Alperton",
@@ -5132,7 +5132,7 @@
     },
     {
       "id": "piccadilly-line",
-      "prompt": "Name a London Underground station on the Piccadilly line — lowest score wins!",
+      "prompt": "Name a London Underground station on the Piccadilly line - lowest score wins!",
       "domain": [
         "Acton Town",
         "Alperton",
@@ -5635,7 +5635,7 @@
     },
     {
       "id": "victoria-line",
-      "prompt": "Name a London Underground station on the Victoria line — lowest score wins!",
+      "prompt": "Name a London Underground station on the Victoria line - lowest score wins!",
       "domain": [
         "Acton Town",
         "Alperton",
@@ -5878,7 +5878,7 @@
     },
     {
       "id": "premier-league",
-      "prompt": "Name a club in the 2026–27 Premier League — lowest score wins!",
+      "prompt": "Name a club in the 2026–27 Premier League - lowest score wins!",
       "domain": [
         "AFC Bournemouth",
         "Arsenal",
@@ -6093,7 +6093,7 @@
     },
     {
       "id": "world-capitals",
-      "prompt": "Name a world capital city — lowest score wins!",
+      "prompt": "Name a world capital city - lowest score wins!",
       "domain": [
         "Abidjan",
         "Abu Dhabi",
@@ -7759,7 +7759,7 @@
     },
     {
       "id": "oscar-best-picture",
-      "prompt": "Name an Oscar Best Picture winner — lowest score wins!",
+      "prompt": "Name an Oscar Best Picture winner - lowest score wins!",
       "domain": [
         "12 Years a Slave",
         "A Beautiful Mind",
@@ -8563,7 +8563,7 @@
     },
     {
       "id": "harry-potter-books",
-      "prompt": "Name a Harry Potter book — lowest score wins!",
+      "prompt": "Name a Harry Potter book - lowest score wins!",
       "domain": [
         "Chamber of Secrets",
         "Deathly Hallows",
@@ -8647,7 +8647,7 @@
     },
     {
       "id": "harry-potter-characters",
-      "prompt": "Name a Harry Potter character — lowest score wins!",
+      "prompt": "Name a Harry Potter character - lowest score wins!",
       "domain": [
         "Alastor Moody",
         "Albus Dumbledore",
@@ -9000,7 +9000,7 @@
     },
     {
       "id": "olympic-hosts",
-      "prompt": "Name an Olympic host city — lowest score wins!",
+      "prompt": "Name an Olympic host city - lowest score wins!",
       "domain": [
         "Albertville",
         "Amsterdam",
@@ -9368,7 +9368,7 @@
     },
     {
       "id": "uk-prime-ministers",
-      "prompt": "Name a Prime Minister of the United Kingdom — lowest score wins!",
+      "prompt": "Name a Prime Minister of the United Kingdom - lowest score wins!",
       "domain": [
         "Alec Douglas-Home",
         "Andy Burnham",
@@ -9883,7 +9883,7 @@
     },
     {
       "id": "shakespeare-plays",
-      "prompt": "Name a Shakespeare play — lowest score wins!",
+      "prompt": "Name a Shakespeare play - lowest score wins!",
       "domain": [
         "A Midsummer Night's Dream",
         "All's Well That Ends Well",
@@ -10199,7 +10199,7 @@
     },
     {
       "id": "musical-instruments",
-      "prompt": "Name a musical instrument — lowest score wins!",
+      "prompt": "Name a musical instrument - lowest score wins!",
       "domain": [
         "Accordion",
         "Amp",
@@ -10667,7 +10667,7 @@
     },
     {
       "id": "oceans",
-      "prompt": "Name an ocean — lowest score wins!",
+      "prompt": "Name an ocean - lowest score wins!",
       "domain": [
         "Arctic Ocean",
         "Atlantic Ocean",
@@ -10730,7 +10730,7 @@
     },
     {
       "id": "great-lakes",
-      "prompt": "Name one of the Great Lakes — lowest score wins!",
+      "prompt": "Name one of the Great Lakes - lowest score wins!",
       "domain": [
         "Caspian Sea",
         "Lake Baikal",
@@ -10792,7 +10792,7 @@
     },
     {
       "id": "human-organs",
-      "prompt": "Name a human organ — lowest score wins!",
+      "prompt": "Name a human organ - lowest score wins!",
       "domain": [
         "Appendix",
         "Bladder",
@@ -10984,7 +10984,7 @@
     },
     {
       "id": "chess-pieces",
-      "prompt": "Name a chess piece — lowest score wins!",
+      "prompt": "Name a chess piece - lowest score wins!",
       "domain": [
         "Bishop",
         "Checker",
@@ -11043,7 +11043,7 @@
     },
     {
       "id": "un-languages",
-      "prompt": "Name an official language of the United Nations — lowest score wins!",
+      "prompt": "Name an official language of the United Nations - lowest score wins!",
       "domain": [
         "Arabic",
         "Chinese",
@@ -11104,7 +11104,7 @@
     },
     {
       "id": "eight-thousanders",
-      "prompt": "Name a mountain over 8,000 metres — lowest score wins!",
+      "prompt": "Name a mountain over 8,000 metres - lowest score wins!",
       "domain": [
         "Annapurna",
         "Broad Peak",
@@ -11239,7 +11239,7 @@
     },
     {
       "id": "beatles",
-      "prompt": "Name a member of the Beatles — lowest score wins!",
+      "prompt": "Name a member of the Beatles - lowest score wins!",
       "domain": [
         "David Bowie",
         "Elvis Presley",
@@ -11295,7 +11295,7 @@
     },
     {
       "id": "zodiac",
-      "prompt": "Name a star sign of the zodiac — lowest score wins!",
+      "prompt": "Name a star sign of the zodiac - lowest score wins!",
       "domain": [
         "Aquarius",
         "Aries",
@@ -11400,7 +11400,7 @@
     },
     {
       "id": "months",
-      "prompt": "Name a month of the year — lowest score wins!",
+      "prompt": "Name a month of the year - lowest score wins!",
       "domain": [
         "April",
         "August",
@@ -11506,7 +11506,7 @@
     },
     {
       "id": "continents",
-      "prompt": "Name a continent — lowest score wins!",
+      "prompt": "Name a continent - lowest score wins!",
       "domain": [
         "Africa",
         "America",
@@ -11573,7 +11573,7 @@
     },
     {
       "id": "disney-princesses",
-      "prompt": "Name a Disney Princess — lowest score wins!",
+      "prompt": "Name a Disney Princess - lowest score wins!",
       "domain": [
         "Anna",
         "Ariel",
@@ -11691,7 +11691,7 @@
     },
     {
       "id": "uk-nations",
-      "prompt": "Name a country of the United Kingdom — lowest score wins!",
+      "prompt": "Name a country of the United Kingdom - lowest score wins!",
       "domain": [
         "Cornwall",
         "England",
@@ -11737,7 +11737,7 @@
     },
     {
       "id": "solar-system-bodies",
-      "prompt": "Name a planet or the Sun or the Moon — lowest score wins!",
+      "prompt": "Name a planet or the Sun or the Moon - lowest score wins!",
       "domain": [
         "Earth",
         "Jupiter",

@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const BASE = process.env.HEXFALL_BASE ?? 'http://127.0.0.1:3000';
+const BASE = process.env.HEXPULSION_BASE ?? 'http://127.0.0.1:3000';
 const OUT = '/opt/cursor/artifacts';
 fs.mkdirSync(OUT, { recursive: true });
 

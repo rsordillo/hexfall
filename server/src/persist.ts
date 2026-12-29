@@ -4,8 +4,10 @@ import path from 'node:path';
 import { GameRoom, type RoomSnapshot } from './game/stateMachine.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
-const SNAPSHOT_FILE = 'hexfall-snapshot.json';
-const AVATAR_REF = 'hexfall-avatar:';
+const SNAPSHOT_FILE = 'hexpulsion-snapshot.json';
+const LEGACY_SNAPSHOT_FILE = 'hexfall-snapshot.json';
+const AVATAR_REF = 'hexpulsion-avatar:';
+const LEGACY_AVATAR_REF = 'hexfall-avatar:';
 const missingPhoto = () => ({ type: 'emoji', value: '🙂' });
 
 // Photo strings are reused by reference, so this cache costs one hash per photo, not one per save.
@@ -66,7 +68,7 @@ function clearStaleTemps(dir: string): void {
         try {
           fs.rmSync(path.join(folder, file), { force: true });
         } catch (err) {
-          console.warn('Could not remove stale Hexfall temp file', file, err);
+          console.warn('Could not remove stale Hexpulsion temp file', file, err);
         }
       }
     } catch {
@@ -88,7 +90,7 @@ export function queueSnapshots(rooms: () => GameRoom[], dir = DATA_DIR): void {
       try {
         await writeSnapshot(job.rooms(), job.dir);
       } catch (err) {
-        console.warn('Failed to persist Hexfall snapshot', err);
+        console.warn('Failed to persist Hexpulsion snapshot', err);
       }
     }
     writing = null;
@@ -102,11 +104,19 @@ export async function flushSnapshots(): Promise<void> {
 export function loadSnapshots(timerScale?: number, dir = DATA_DIR): GameRoom[] {
   try {
     clearStaleTemps(dir);
-    const file = path.join(dir, SNAPSHOT_FILE);
+    const current = path.join(dir, SNAPSHOT_FILE);
+    const legacy = path.join(dir, LEGACY_SNAPSHOT_FILE);
+    const file = fs.existsSync(current) ? current : legacy;
     if (!fs.existsSync(file)) return [];
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'), (_key, value) => {
-      if (typeof value?.dataUrl !== 'string' || !value.dataUrl.startsWith(AVATAR_REF)) return value;
-      const ref = value.dataUrl.slice(AVATAR_REF.length);
+      if (typeof value?.dataUrl !== 'string') return value;
+      const prefix = value.dataUrl.startsWith(AVATAR_REF)
+        ? AVATAR_REF
+        : value.dataUrl.startsWith(LEGACY_AVATAR_REF)
+          ? LEGACY_AVATAR_REF
+          : null;
+      if (!prefix) return value;
+      const ref = value.dataUrl.slice(prefix.length);
       if (!/^[a-f0-9]{64}$/.test(ref)) return missingPhoto();
       try {
         return { ...value, dataUrl: fs.readFileSync(path.join(dir, 'avatars', ref), 'utf8') };
@@ -116,7 +126,7 @@ export function loadSnapshots(timerScale?: number, dir = DATA_DIR): GameRoom[] {
     }) as { rooms?: RoomSnapshot[] };
     return (raw.rooms ?? []).map((snap) => GameRoom.fromSnapshot(snap, timerScale));
   } catch (err) {
-    console.warn('Failed to load Hexfall snapshot', err);
+    console.warn('Failed to load Hexpulsion snapshot', err);
     return [];
   }
 }

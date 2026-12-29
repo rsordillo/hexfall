@@ -4,10 +4,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
 import { preview } from 'vite';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 
 const artifacts = process.env.MURDERER_ARTIFACTS ?? '/opt/cursor/artifacts';
-const backend = createHexfallServer({ persist: false, timerScale: 1 });
+const backend = createHexpulsionServer({ persist: false, timerScale: 1 });
 const phones = [];
 let browser;
 let web;
@@ -22,9 +22,9 @@ async function waitForPhase(room, phase) {
 
 async function joinPhone(page, roomCode, token) {
   await page.addInitScript(({ roomCode, token }) => {
-    localStorage.setItem('hexfall.roomCode', roomCode);
-    localStorage.setItem('hexfall.playerToken', token);
-    localStorage.setItem('hexfall.onboarded', '1');
+    localStorage.setItem('hexpulsion.roomCode', roomCode);
+    localStorage.setItem('hexpulsion.playerToken', token);
+    localStorage.setItem('hexpulsion.onboarded', '1');
   }, { roomCode, token });
   await page.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
 }

@@ -4,9 +4,9 @@ import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
 import { createServer } from 'vite';
 import { BRAWL_MINI_GAME_KINDS, DUEL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 
-const backend = createHexfallServer({ persist: false, timerScale: 1 });
+const backend = createHexpulsionServer({ persist: false, timerScale: 1 });
 const phones = [];
 let browser;
 let web;
@@ -37,9 +37,9 @@ async function joinPhone(target, roomCode, name) {
 async function openPlayerPage(roomCode, token) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   await page.addInitScript(({ roomCode: code, token: playerToken }) => {
-    localStorage.setItem('hexfall.roomCode', code);
-    localStorage.setItem('hexfall.playerToken', playerToken);
-    localStorage.setItem('hexfall.onboarded', '1');
+    localStorage.setItem('hexpulsion.roomCode', code);
+    localStorage.setItem('hexpulsion.playerToken', playerToken);
+    localStorage.setItem('hexpulsion.onboarded', '1');
   }, { roomCode, token });
   await page.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
   return page;
@@ -158,7 +158,7 @@ try {
   const wrong = (brawlSeq[0] + 1) % 9;
   await brawlPage.getByRole('button', { name: `Box ${wrong + 1}`, exact: true }).click();
   await assertGridVisible(brawlPage, 1);
-  await brawlPage.getByText(`Wrong — Box ${brawlSeq[0] + 1} was next`).waitFor();
+  await brawlPage.getByText(`Wrong - Box ${brawlSeq[0] + 1} was next`).waitFor();
   assert.equal(
     await brawlPage.getByRole('button', { name: `Box ${wrong + 1}`, exact: true }).evaluate((button) => button.classList.contains('is-miss')),
     true,

@@ -20,13 +20,13 @@ function photoRoom(code = 'SNAP') {
 
 describe('snapshot persistence', () => {
   let dir: string;
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hexfall-persist-')); });
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hexpulsion-persist-')); });
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   it('stores each photo once outside the snapshot and restores every copy on load', async () => {
     queueSnapshots(() => [photoRoom()], dir);
     await flushSnapshots();
-    const snapshot = fs.readFileSync(path.join(dir, 'hexfall-snapshot.json'), 'utf8');
+    const snapshot = fs.readFileSync(path.join(dir, 'hexpulsion-snapshot.json'), 'utf8');
     expect(snapshot).not.toContain(photo.slice(30, 200));
     expect(snapshot.length).toBeLessThan(20_000);
     expect(fs.readdirSync(path.join(dir, 'avatars'))).toHaveLength(1);
@@ -60,16 +60,22 @@ describe('snapshot persistence', () => {
   it('clears temp files left by a crashed save when the server starts', async () => {
     queueSnapshots(() => [photoRoom()], dir);
     await flushSnapshots();
-    fs.writeFileSync(path.join(dir, 'hexfall-snapshot.json.1.1.tmp'), 'partial');
+    fs.writeFileSync(path.join(dir, 'hexpulsion-snapshot.json.1.1.tmp'), 'partial');
     fs.writeFileSync(path.join(dir, 'avatars', 'abc.1.2.tmp'), 'partial');
     expect(loadSnapshots(undefined, dir)).toHaveLength(1);
     expect(fs.readdirSync(dir).filter((file) => file.endsWith('.tmp'))).toHaveLength(0);
     expect(fs.readdirSync(path.join(dir, 'avatars')).filter((file) => file.endsWith('.tmp'))).toHaveLength(0);
   });
 
-  it('still loads snapshots written before photos were split out', () => {
+  it('still loads a snapshot saved under the previous file name', () => {
     const legacy = { savedAt: Date.now(), rooms: [photoRoom().toSnapshot()] };
     fs.writeFileSync(path.join(dir, 'hexfall-snapshot.json'), JSON.stringify(legacy));
+    expect(loadSnapshots(undefined, dir)[0]!.players[0]!.avatar).toEqual({ type: 'photo', dataUrl: photo });
+  });
+
+  it('still loads snapshots written before photos were split out', () => {
+    const legacy = { savedAt: Date.now(), rooms: [photoRoom().toSnapshot()] };
+    fs.writeFileSync(path.join(dir, 'hexpulsion-snapshot.json'), JSON.stringify(legacy));
     expect(loadSnapshots(undefined, dir)[0]!.players[0]!.avatar).toEqual({ type: 'photo', dataUrl: photo });
   });
 

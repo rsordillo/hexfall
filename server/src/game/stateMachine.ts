@@ -845,7 +845,7 @@ export class GameRoom {
     this.hostToken = opts.hostToken ?? randomUUID();
     this.rngSeed = opts.seed ?? Math.floor(Math.random() * 1_000_000_000);
     this.rng = createRng(this.rngSeed);
-    this.timerScale = opts.timerScale ?? Number(process.env.HEXFALL_TIMER_SCALE ?? '1');
+    this.timerScale = opts.timerScale ?? Number(process.env.HEXPULSION_TIMER_SCALE ?? '1');
     this.lastActivityAt = opts.now ?? Date.now();
     this.startLobbyCountdown(opts.now ?? Date.now());
   }
@@ -2417,7 +2417,7 @@ export class GameRoom {
       seq: this.nextFeedbackSeq(game, playerId),
       correct: input.correct,
       tone: input.correct ? 'good' : 'bad',
-      message: input.correct ? 'Correct!' : `Wrong — Answer: ${answer}`,
+      message: input.correct ? 'Correct!' : `Wrong - Answer: ${answer}`,
       prompt: input.prompt,
       options: input.options,
       pickedIndex: input.pickedIndex,
@@ -2437,7 +2437,7 @@ export class GameRoom {
       seq: this.nextFeedbackSeq(game, playerId),
       correct,
       tone: correct ? 'good' : 'bad',
-      message: correct ? (finished ? 'Correct!' : 'Good') : `Wrong — Answer: tile ${expected + 1}`,
+      message: correct ? (finished ? 'Correct!' : 'Good') : `Wrong - Answer: tile ${expected + 1}`,
       memoryTap: tap,
       expectedTap: expected,
     };
@@ -5402,7 +5402,7 @@ export class GameRoom {
       return {
         type: 'role',
         message: player.role === 'MURDERER'
-          ? 'You are the Murderer. Share a hex, then poison in secret. Nothing is announced now — the hit lands next round. You cannot poison a player with 1 life left.'
+          ? 'You are the Murderer. Share a hex, then poison in secret. Nothing is announced now - the hit lands next round. You cannot poison a player with 1 life left.'
           : this.murdererId
             ? 'You are a Survivor. One player is the secret Murderer. Watch Clues and use Accuse.'
             : 'You are a Survivor. There is no Murderer this match. Last player standing wins.',
@@ -5472,7 +5472,7 @@ export class GameRoom {
         return { type: 'wait', message: 'Duel starting' };
       }
       if (this.cloakAvoidsFights() && this.isCloaked(player)) {
-        return { type: 'wait', message: 'Cloaked — you skip duels this round' };
+        return { type: 'wait', message: 'Cloaked - you skip duels this round' };
       }
       if (this.isSolo(player) && !this.isSuddenDeath() && !this.showdown) {
         if (player.duelSkipped) return { type: 'wait', message: 'Waiting' };
@@ -6012,7 +6012,7 @@ export class GameRoom {
       return state.guesses[playerId] ? 'Locked in. Waiting for the others…' : 'Will the next card be higher or lower?';
     }
     const result = state.lastResults[playerId];
-    if (result === 'push') return 'Same rank. Push — everyone who answered scores.';
+    if (result === 'push') return 'Same rank. Push - everyone who answered scores.';
     if (result === 'win') return 'Correct! +1';
     if (result === 'miss') return 'No guess. No point this flip.';
     return 'Wrong guess.';
@@ -6885,7 +6885,7 @@ export class GameRoom {
     const record = scored;
     game.pointless.answers[player.id] = {
       typed: typed.trim(),
-      display: record.display || typed.trim() || '—',
+      display: record.display || typed.trim() || '-',
       canonical: record.canonical,
       score: record.valid ? record.score : 100,
       valid: record.valid,
@@ -6985,7 +6985,7 @@ export class GameRoom {
         id,
         name: this.playerById(id)?.name ?? 'Player',
         typed: answer?.typed ?? '',
-        display: answer?.display ?? '—',
+        display: answer?.display ?? '-',
         correctedFrom: answer?.correctedFrom ?? null,
         score: answer?.score ?? 100,
         valid: Boolean(answer?.valid),
@@ -7072,7 +7072,7 @@ export class GameRoom {
       if (player && game.pointless) {
         game.pointless.answers[id] = {
           typed: '',
-          display: '—',
+          display: '-',
           canonical: null,
           score: 100,
           valid: false,

@@ -1,5 +1,5 @@
-export const TOKEN_KEY = 'hexfall.playerToken';
-export const ROOM_KEY = 'hexfall.roomCode';
+export const TOKEN_KEY = 'hexpulsion.playerToken';
+export const ROOM_KEY = 'hexpulsion.roomCode';
 
 export function loadPlayerToken(roomCode: string): string | null {
   const token = localStorage.getItem(TOKEN_KEY);

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: hexfall
+    name: hexpulsion
     runtime: node
     plan: free
     region: frankfurt

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 const RETIRED = [
   'Hexfall',
   'HEXFALL',
+  'hexfall',
   'Wordle',
   '4-Letter Wordle',
   'Pointless',
@@ -43,7 +44,8 @@ function visibleSourceFiles(): string[] {
 
 describe('public names', () => {
   it('keeps retired names out of public docs and user-visible source text', () => {
-    const files = [...PUBLIC_FILES, ...visibleSourceFiles(), 'shared/gameRules.ts', 'shared/miniGameCatalog.ts', 'shared/product.ts'];
+    const files = [...PUBLIC_FILES, ...visibleSourceFiles(), 'shared/gameRules.ts', 'shared/miniGameCatalog.ts', 'shared/product.ts']
+      .filter((file) => file !== 'web/src/lib/storageMigration.ts');
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
       for (const name of RETIRED) {

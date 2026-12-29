@@ -4,9 +4,9 @@ import { chromium } from 'playwright';
 import { io } from 'socket.io-client';
 import { createServer } from 'vite';
 import { BRAWL_MINI_GAME_KINDS } from '../server/src/game/miniGameRotation.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 
-const backend = createHexfallServer({ persist: false, timerScale: 1 });
+const backend = createHexpulsionServer({ persist: false, timerScale: 1 });
 const phones = [];
 let browser;
 let web;
@@ -42,9 +42,9 @@ async function openPlayerPage(roomCode, token) {
     if (msg.type() === 'error') errors.push(msg.text());
   });
   await page.addInitScript(({ roomCode: code, token: playerToken }) => {
-    localStorage.setItem('hexfall.roomCode', code);
-    localStorage.setItem('hexfall.playerToken', playerToken);
-    localStorage.setItem('hexfall.onboarded', '1');
+    localStorage.setItem('hexpulsion.roomCode', code);
+    localStorage.setItem('hexpulsion.playerToken', playerToken);
+    localStorage.setItem('hexpulsion.onboarded', '1');
   }, { roomCode, token });
   await page.goto(`${web.resolvedUrls.local[0]}join/${roomCode}`);
   return { page, errors };
@@ -117,8 +117,8 @@ try {
   await setRange(host, 'Sound FX volume', 25);
   assert.equal(await host.locator('[data-music-volume]').innerText(), '40%');
   assert.equal(await host.locator('[data-sfx-volume]').innerText(), '25%');
-  assert.equal(await host.evaluate(() => localStorage.getItem('hexfall.host.music')), '40');
-  assert.equal(await host.evaluate(() => localStorage.getItem('hexfall.host.sfx')), '25');
+  assert.equal(await host.evaluate(() => localStorage.getItem('hexpulsion.host.music')), '40');
+  assert.equal(await host.evaluate(() => localStorage.getItem('hexpulsion.host.sfx')), '25');
   await host.reload();
   const liveCode = await host.getByRole('heading', { name: /^[A-Z0-9]{4}$/ }).innerText({ timeout: 5000 });
   const liveRoom = backend.rooms.get(liveCode);
@@ -145,8 +145,8 @@ try {
   await page.getByRole('button', { name: 'Audio settings', exact: true }).click();
   await setRange(page, 'Music volume', 70);
   await setRange(page, 'Sound FX volume', 30);
-  assert.equal(await page.evaluate(() => localStorage.getItem('hexfall.phone.music')), '70');
-  assert.equal(await page.evaluate(() => localStorage.getItem('hexfall.phone.sfx')), '30');
+  assert.equal(await page.evaluate(() => localStorage.getItem('hexpulsion.phone.music')), '70');
+  assert.equal(await page.evaluate(() => localStorage.getItem('hexpulsion.phone.sfx')), '30');
   await page.reload();
   await page.getByRole('button', { name: 'Audio settings', exact: true }).click();
   assert.equal(await page.getByRole('slider', { name: 'Music volume', exact: true }).inputValue(), '70');

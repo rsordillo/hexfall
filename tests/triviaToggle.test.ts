@@ -8,7 +8,7 @@ import {
   DUEL_MINI_GAME_KINDS,
   duelMiniGameKinds,
 } from '../server/src/game/miniGameRotation.ts';
-import { createHexfallServer } from '../server/src/server.ts';
+import { createHexpulsionServer } from '../server/src/server.ts';
 import type { MiniGameKind, StateSyncPayload } from '../shared/types.ts';
 import { readyAll, resolveEncountersPeacefully, skipSolos, stayAll } from './helpers.ts';
 
@@ -241,7 +241,7 @@ describe('trivia lobby sockets', () => {
   }
 
   it('broadcasts the host Trivia toggle and rejects players and mid-game changes', async () => {
-    const server = createHexfallServer({ persist: false, timerScale: 1 });
+    const server = createHexpulsionServer({ persist: false, timerScale: 1 });
     closeServer = server.close;
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
     const port = (server.httpServer.address() as AddressInfo).port;

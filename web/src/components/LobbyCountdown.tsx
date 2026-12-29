@@ -22,7 +22,7 @@ export default function LobbyCountdown({
     return () => window.clearInterval(id);
   }, [paused]);
   const remain = endsAt ? Math.max(0, endsAt - (paused ? serverNow : now - skew)) : 0;
-  const label = endsAt ? formatMmSs(remain) : '—';
+  const label = endsAt ? formatMmSs(remain) : '-';
   return (
     <div className={`text-center ${large ? 'mt-4' : ''}`}>
       <p className="text-meta">Lobby countdown</p>
