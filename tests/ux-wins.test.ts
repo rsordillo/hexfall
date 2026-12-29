@@ -70,10 +70,7 @@ describe('disconnect auto-resolve', () => {
     const alex = room.players[0]!;
     room.markReady(room.players[1]!.id, 2_000);
     room.markDisconnected(alex.id, 2_100);
-    room.tick(2_100 + DISCONNECT_GRACE_MS - 1);
     expect(alex.ready).toBe(false);
-    expect(room.phase).toBe('ROLE_REVEAL');
-    room.tick(2_100 + DISCONNECT_GRACE_MS);
     expect(room.phase).toBe('ROLE_REVEAL');
     expect(room.allReadyCountdown).toBe(true);
     room.tick((room.phaseEndsAt ?? 0) + 1);

@@ -21,6 +21,7 @@ const GAME_NAMES: Record<string, string> = {
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
   pointless: 'Pointless',
+  wordle: '4-Letter Wordle',
 };
 
 export default function RoundResultCard({
@@ -40,6 +41,17 @@ export default function RoundResultCard({
       <h3 className="text-heading">{title}</h3>
       {(contest.kind === 'guess_nearest' || contest.kind === 'estimate') && contest.answers[0] && (
         <p className="mt-1 text-body">{contest.answers[0].prompt} <strong>Correct answer</strong>: {contest.answers[0].answer}</p>
+      )}
+      {contest.kind === 'wordle' && contest.answers[0] && (
+        <p className="mt-1 text-body" data-wordle-secret="true">Word: <strong>{contest.answers[0].answer}</strong></p>
+      )}
+      {contest.kind === 'pointless' && contest.answers[0] && (
+        <p className="mt-1 text-body">{contest.answers[0].prompt} <strong>{contest.answers[0].answer}</strong></p>
+      )}
+      {(contest.kind === 'trivia' || contest.kind === 'math' || contest.kind === 'higher_lower') && contest.answers.length > 0 && (
+        <ol className="mt-2 list-decimal space-y-1 pl-5" data-answer-key="true">
+          {contest.answers.map(({ prompt, answer }, index) => <li key={index}>{prompt} <strong>{answer}</strong></li>)}
+        </ol>
       )}
       {you && (
         <p className="mt-2 rounded-xl px-3 py-2 text-body" style={{ background: '#efe6c8' }} data-your-result="true">

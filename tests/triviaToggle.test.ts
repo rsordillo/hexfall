@@ -154,6 +154,25 @@ describe('trivia play when enabled', () => {
     expect(washup?.contests[0]?.players.find((row) => row.id === winner)?.score).toMatch(/2\/2 correct/);
   });
 
+  it('hides Trivia answers until the contest is over, then shows them to phones and the host', () => {
+    const { room, game } = forceTrivia('1v1');
+    const [winner, loser] = game.playerIds;
+    const secret = game.triviaQuestions[0]!.options[game.triviaQuestions[0]!.answer]!;
+    expect(room.toPublicState(game.playStartsAt + 10).miniGames[0]?.triviaAnswers).toBeUndefined();
+    expect(room.syncFor(winner!, false, game.playStartsAt + 10).private?.prompt.miniGame?.triviaAnswers).toBeUndefined();
+    answerTrivia(room, winner!, game.id, true, game.playStartsAt + 20);
+    expect(room.toPublicState(game.playStartsAt + 25).miniGames[0]?.triviaAnswers).toBeUndefined();
+    answerTrivia(room, loser!, game.id, false, game.playStartsAt + 40);
+    const host = room.toPublicState(game.playStartsAt + 50).miniGames[0];
+    expect(host?.triviaAnswers?.[0]?.answer).toBe(secret);
+    expect(room.syncFor(loser!, false, game.playStartsAt + 50).private?.prompt.miniGame?.triviaAnswers?.[0]?.answer).toBe(secret);
+    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+    room.tick((game.answerRevealUntil ?? 0) + 1);
+    const washup = room.toPublicState().roundWashup;
+    expect(washup?.contests[0]?.answers[0]?.answer).toBe(secret);
+    expect(room.syncFor(winner!, false).private?.roundResults[0]?.answers[0]?.answer).toBe(secret);
+  });
+
   it('lets bots answer Trivia in a Brawl and resolve the contest', () => {
     const { room, game } = forceTrivia('brawl');
     expect(game.mode).toBe('brawl');

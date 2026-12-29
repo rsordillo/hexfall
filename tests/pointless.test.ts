@@ -186,8 +186,16 @@ describe('Pointless resolution', () => {
     room.submitMinigame(b!.id, { gameId: game.id, pointlessAnswer: high.canonical }, playAt);
     expect(game.pointless!.answers[a!.id]!.score).toBe(low.score);
     expect(game.results[a!.id]!).toBeGreaterThan(game.results[b!.id]!);
-    if (room.phase === 'MINIGAMES_AND_BOXES') room.expirePhase(playAt + 4000);
+    expect(JSON.stringify(room.toPublicState(playAt - 5).miniGames[0]?.pointless ?? {})).not.toContain('"rows"');
+    if (room.phase === 'MINIGAMES_AND_BOXES') {
+      const during = room.toPublicState(playAt + 50);
+      expect(during.miniGames[0]?.pointless?.revealed).toBe(true);
+      expect(during.miniGames[0]?.pointless?.rows?.length).toBe(2);
+      expect(room.syncFor(a!.id, false, playAt + 50).private?.prompt.miniGame?.pointless?.rows?.length).toBe(2);
+      room.expirePhase(playAt + 4000);
+    }
     const contest = room.toPublicState().roundWashup?.contests.find((item) => item.kind === 'pointless');
+    expect(contest?.answers[0]?.answer).toContain(low.canonical);
     expect(contest?.players.find((row) => row.id === a!.id)?.rank).toBe(1);
     expect(contest?.players.find((row) => row.id === b!.id)?.rank).toBe(2);
   });

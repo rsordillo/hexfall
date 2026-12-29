@@ -110,4 +110,101 @@ describe('wordle', () => {
     expect(game.wordle!.draw).toBe(true);
     expect(game.wordle!.winnerId).toBeNull();
   });
+
+  it('reveals the word to every seat and the host after each way a round can end', () => {
+    const assertReveal = (room: ReturnType<typeof startDuel>, gameId: string, secret: string, at: number) => {
+      const host = room.toPublicState(at).miniGames.find((item) => item.id === gameId);
+      expect(host?.wordle?.revealed).toBe(true);
+      expect(host?.wordle?.secret).toBe(secret);
+      expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+      for (const player of room.players) {
+        const priv = room.syncFor(player.id, false, at).private;
+        if (priv?.prompt.type === 'minigame') {
+          expect(priv.prompt.miniGame?.wordle?.secret).toBe(secret);
+        }
+      }
+    };
+
+    const solved = startDuel(2800);
+    const solvedGame = solved.miniGames[0]!;
+    const [winner, loser] = solvedGame.playerIds;
+    solved.submitMinigame(winner!, { gameId: solvedGame.id, wordleGuess: solvedGame.wordle!.secret }, solvedGame.playStartsAt + 25);
+    assertReveal(solved, solvedGame.id, solvedGame.wordle!.secret, solvedGame.playStartsAt + 30);
+    expect(solved.syncFor(loser!, false, solvedGame.playStartsAt + 30).private?.prompt.miniGame?.wordle?.secret).toBe(solvedGame.wordle!.secret);
+
+    const failed = startDuel(2900);
+    const failedGame = failed.miniGames[0]!;
+    const miss = failedGame.wordle!.secret === 'FIRE' ? 'GOLD' : 'FIRE';
+    for (let i = 0; i < 6; i++) {
+      failed.submitMinigame(failedGame.playerIds[0]!, { gameId: failedGame.id, wordleGuess: miss }, failedGame.playStartsAt + 20 + i);
+      failed.submitMinigame(failedGame.playerIds[1]!, { gameId: failedGame.id, wordleGuess: miss }, failedGame.playStartsAt + 40 + i);
+    }
+    expect(failedGame.wordle!.revealed).toBe(true);
+    assertReveal(failed, failedGame.id, failedGame.wordle!.secret, failedGame.playStartsAt + 80);
+
+    const timed = startDuel(3000);
+    const timedGame = timed.miniGames[0]!;
+    timed.tick((timedGame.wordle!.endsAt ?? 0) + 1);
+    assertReveal(timed, timedGame.id, timedGame.wordle!.secret, (timedGame.wordle!.revealUntil ?? 0) - 10);
+
+    const brawl = forceBrawl();
+    const [a, b, c] = brawl.game.playerIds;
+    brawl.room.submitMinigame(a!, { gameId: brawl.game.id, wordleGuess: brawl.game.wordle!.secret }, brawl.game.playStartsAt + 20);
+    brawl.room.submitMinigame(b!, { gameId: brawl.game.id, wordleGuess: brawl.game.wordle!.secret }, brawl.game.playStartsAt + 40);
+    assertReveal(brawl.room, brawl.game.id, brawl.game.wordle!.secret, brawl.game.playStartsAt + 50);
+    expect(brawl.room.syncFor(c!, false, brawl.game.playStartsAt + 50).private?.prompt.miniGame?.wordle?.secret).toBe(brawl.game.wordle!.secret);
+
+    const reconnect = startDuel(3100);
+    const reconnectGame = reconnect.miniGames[0]!;
+    reconnect.submitMinigame(reconnectGame.playerIds[0]!, { gameId: reconnectGame.id, wordleGuess: reconnectGame.wordle!.secret }, reconnectGame.playStartsAt + 25);
+    reconnect.markDisconnected(reconnectGame.playerIds[1]!);
+    const back = reconnect.syncFor(reconnectGame.playerIds[1]!, false, reconnectGame.playStartsAt + 40).private;
+    expect(back?.prompt.miniGame?.wordle?.secret).toBe(reconnectGame.wordle!.secret);
+
+    const eliminated = startDuel(3200);
+    const eliminatedGame = eliminated.miniGames[0]!;
+    eliminated.submitMinigame(eliminatedGame.playerIds[0]!, { gameId: eliminatedGame.id, wordleGuess: eliminatedGame.wordle!.secret }, eliminatedGame.playStartsAt + 25);
+    const out = eliminated.playerById(eliminatedGame.playerIds[1]!)!;
+    out.isAlive = false;
+    expect(eliminated.toPublicState(eliminatedGame.playStartsAt + 40).miniGames[0]?.wordle?.secret).toBe(eliminatedGame.wordle!.secret);
+    expect(eliminated.syncFor(out.id, false, eliminatedGame.playStartsAt + 40).private?.prompt.type).toBe('spectate');
+  });
+
+  it('keeps the word hidden until reveal, then holds it long enough and on wash-up', () => {
+    const room = startDuel(3300);
+    const game = room.miniGames[0]!;
+    const secret = game.wordle!.secret;
+    expect(room.toPublicState(game.playStartsAt + 10).miniGames[0]?.wordle?.secret).toBeNull();
+    expect(JSON.stringify(room.syncFor(game.playerIds[0]!, false, game.playStartsAt + 10).private)).not.toContain(`"secret":"${secret}"`);
+    room.submitMinigame(game.playerIds[0]!, { gameId: game.id, wordleGuess: secret }, game.playStartsAt + 25);
+    const revealUntil = game.wordle!.revealUntil!;
+    room.tick(revealUntil - 1);
+    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+    expect(room.toPublicState(revealUntil - 1).miniGames[0]?.wordle?.secret).toBe(secret);
+    room.tick(revealUntil + 1);
+    expect(room.phase).toBe('ROUND_SUMMARY_AND_COLLAPSE');
+    expect(room.toPublicState().roundWashup?.contests[0]?.answers[0]?.answer).toBe(secret);
+    expect(room.syncFor(game.playerIds[1]!, false).private?.roundResults[0]?.answers[0]?.answer).toBe(secret);
+  });
+
+  it('shifts Wordle clocks across host pause and resume', () => {
+    const room = startDuel(3400);
+    const game = room.miniGames[0]!;
+    const endsAt = game.wordle!.endsAt!;
+    room.pause(game.playStartsAt + 1_000);
+    room.tick(game.playStartsAt + 21_000);
+    expect(game.wordle!.revealed).toBe(false);
+    room.resume(game.playStartsAt + 21_000);
+    expect(game.wordle!.endsAt).toBe(endsAt + 20_000);
+    room.tick(endsAt + 10);
+    expect(game.wordle!.revealed).toBe(false);
+    room.submitMinigame(game.playerIds[0]!, { gameId: game.id, wordleGuess: game.wordle!.secret }, endsAt + 20);
+    const revealUntil = game.wordle!.revealUntil!;
+    room.pause(revealUntil - 500);
+    room.resume(revealUntil + 10_000);
+    expect(game.wordle!.revealUntil).toBe(revealUntil + 10_500);
+    room.tick(revealUntil + 10_100);
+    expect(room.phase).toBe('MINIGAMES_AND_BOXES');
+    expect(room.toPublicState().miniGames[0]?.wordle?.secret).toBe(game.wordle!.secret);
+  });
 });

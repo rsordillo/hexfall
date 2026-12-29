@@ -297,6 +297,7 @@ export interface PublicMiniGame {
   hexSnipe?: HexSnipeHostPublic;
   wordle?: WordleHostPublic;
   pointless?: PointlessPublic;
+  triviaAnswers?: { prompt: string; answer: string }[];
   prompt?: string;
   progress?: string;
 }
@@ -373,6 +374,8 @@ export interface PointlessPhonePublic {
   lockedDisplay?: string;
   revealed: boolean;
   you?: PointlessRow;
+  rows?: PointlessRow[];
+  pointlessExamples?: string[];
 }
 
 export interface MemoryPublic {
@@ -703,6 +706,7 @@ export interface PlayerPrompt {
     cutTheWire?: CutTheWirePlayerPublic;
     hexSnipe?: HexSnipePlayerPublic;
     wordle?: WordlePlayerPublic;
+    triviaAnswers?: { prompt: string; answer: string }[];
     answerFeedback?: AnswerFeedback;
     locked?: boolean;
     reactionDelayMs?: number;

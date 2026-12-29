@@ -170,7 +170,7 @@ function LiveGame({ game, players, serverNow }: { game: PublicMiniGame; players:
   if (game.wordle) {
     return (
       <div className="space-y-3">
-        {game.wordle.revealed && game.wordle.secret && <p className="text-display text-center">{game.wordle.secret}</p>}
+        {game.wordle.revealed && game.wordle.secret && <p className="text-display text-center" data-wordle-secret="true">Word: {game.wordle.secret}</p>}
         <div className="wordle-host-boards">
           {game.playerIds.map((id) => {
             const player = players.find((entry) => entry.id === id);

@@ -113,7 +113,18 @@ export default function PointlessGame({
             {you.score === 0 && you.valid ? ' · POINTLESS!' : ''}
           </p>
         )}
-        <p className="text-meta">Watch the TV for the burndown!</p>
+        {(pointless.rows?.length ?? 0) > 0 && (
+          <ul className="grid gap-1" data-pointless-phone-rows="true">
+            {pointless.rows!.map((row) => (
+              <li key={row.id} className="rounded-lg px-2 py-1 text-body" style={{ background: row.winner ? '#ffc107' : '#efe6c8' }}>
+                {row.name}: {row.display} · {row.score}
+              </li>
+            ))}
+          </ul>
+        )}
+        {(pointless.pointlessExamples?.length ?? 0) > 0 && (
+          <p className="text-body">Pointless (0) answers: {pointless.pointlessExamples!.join(', ')}</p>
+        )}
       </section>
     );
   }

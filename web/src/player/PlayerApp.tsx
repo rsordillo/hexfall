@@ -17,6 +17,7 @@ import TimerBar from '../components/TimerBar';
 import LobbyCountdown from '../components/LobbyCountdown';
 import { LifePips, ResourceChips, ShieldBadge } from '../components/StatusPips';
 import MiniGameView, { EstimateRevealBar } from '../minigames/MiniGameView';
+import PublicAnswerReveal from '../components/PublicAnswerReveal';
 import HexMap from '../host/HexMap';
 import TileLegend from '../components/TileLegend';
 import Onboarding from './Onboarding';
@@ -537,7 +538,7 @@ export default function PlayerApp() {
         </div>
       </header>
 
-      <div className={`flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`}>
+      <div className={`phone-resource-row flex flex-wrap items-center justify-between gap-1 ${moving ? 'mb-2' : 'mb-4'}`} data-phone-resources="true">
         <div className="relative flex flex-wrap items-center gap-2">
           <ResourceChips resources={priv.resources} />
           {priv.cloaked && (
@@ -707,17 +708,17 @@ export default function PlayerApp() {
       {prompt.type === 'ready' && (
         <Card title={pub.suddenDeath ? 'Centre brawl' : 'Next round'}>
           {pub.suddenDeath && <p>The bottom half take {pub.centreDamage ?? 1} damage. A shield absorbs one point.</p>}
-          <p className="text-body">{pub.readyCount}/{pub.readyNeeded} ready</p>
-          {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+          <p className="text-body" data-wait-status="true">{waitContext.status}</p>
+          {pub.phaseEndsAt != null && (
             <ReadyCountdown
               className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
               endsAt={pub.phaseEndsAt}
               serverNow={pub.serverNow}
               paused={Boolean(pub.paused)}
-              prefix="Starting in"
+              prefix="Next game in"
             />
           )}
-          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Ready for Next Round" />
+          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Tap Ready" readyLabel="Ready. Waiting for the others." />
         </Card>
       )}
 
@@ -733,22 +734,23 @@ export default function PlayerApp() {
           {priv.role === 'MURDERER' && pub.playerCount >= 8 && (
             <p className="text-body mt-2">At 4 lives you can Recruit one Survivor, once.</p>
           )}
-          {pub.allReadyCountdown && pub.phaseEndsAt != null && (
+          <p className="text-body mt-3" data-wait-status="true">{waitContext.status}</p>
+          {pub.phaseEndsAt != null && (
             <ReadyCountdown
               className="ready-countdown mt-2 rounded-xl px-3 py-2 text-center text-heading"
               endsAt={pub.phaseEndsAt}
               serverNow={pub.serverNow}
               paused={Boolean(pub.paused)}
-              prefix="Starting in"
+              prefix="Next game in"
             />
           )}
-          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Got it" readyLabel="Ready — watch the host screen" />
+          <ReadyButton key={`${pub.phase}:${pub.round}`} ready={Boolean(me?.ready)} label="Tap Ready" readyLabel="Ready. Waiting for the others." />
         </Card>
       )}
 
       {prompt.type === 'move' && priv.submittedMove && (
         <div className="mb-3">
-          <WaitStatusCard context={waitContext} />
+          <WaitStatusCard context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />
         </div>
       )}
 
@@ -855,10 +857,13 @@ export default function PlayerApp() {
         </Card>
       )}
 
-      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory' || prompt.miniGame?.kind === 'guess_nearest' || prompt.miniGame?.kind === 'estimate' || prompt.miniGame?.kind === 'cut_the_wire' || prompt.miniGame?.kind === 'hex_snipe' || prompt.miniGame?.kind === 'wordle' || prompt.miniGame?.kind === 'pointless') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} players={pub.players} />}
-      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && prompt.miniGame?.kind !== 'guess_nearest' && prompt.miniGame?.kind !== 'estimate' && prompt.miniGame?.kind !== 'cut_the_wire' && prompt.miniGame?.kind !== 'hex_snipe' && prompt.miniGame?.kind !== 'wordle' && prompt.miniGame?.kind !== 'pointless' && <LockedCard received={priv.miniGameAnswerReceived} />}
+      {prompt.type === 'minigame' && (!priv.submittedMiniGame || prompt.miniGame?.estimateReveal || prompt.miniGame?.answerFeedback || prompt.miniGame?.ticTacToe || prompt.miniGame?.splitOrSteal || prompt.miniGame?.connectFour || prompt.miniGame?.rps || prompt.miniGame?.kind === 'blind' || prompt.miniGame?.kind === 'hex_tap' || prompt.miniGame?.kind === 'quick_draw' || prompt.miniGame?.kind === 'hot_potato' || prompt.miniGame?.kind === 'speed_tap' || prompt.miniGame?.kind === 'card_higher_lower' || prompt.miniGame?.kind === 'memory' || prompt.miniGame?.kind === 'guess_nearest' || prompt.miniGame?.kind === 'estimate' || prompt.miniGame?.kind === 'cut_the_wire' || prompt.miniGame?.kind === 'hex_snipe' || prompt.miniGame?.kind === 'wordle' || prompt.miniGame?.kind === 'pointless' || prompt.miniGame?.kind === 'trivia') && <MiniGameView prompt={prompt} serverNow={pub.serverNow} players={pub.players} />}
+      {prompt.type === 'minigame' && priv.submittedMiniGame && !prompt.miniGame?.estimateReveal && !prompt.miniGame?.answerFeedback && !prompt.miniGame?.ticTacToe && !prompt.miniGame?.splitOrSteal && !prompt.miniGame?.connectFour && !prompt.miniGame?.rps && prompt.miniGame?.kind !== 'blind' && prompt.miniGame?.kind !== 'hex_tap' && prompt.miniGame?.kind !== 'quick_draw' && prompt.miniGame?.kind !== 'hot_potato' && prompt.miniGame?.kind !== 'speed_tap' && prompt.miniGame?.kind !== 'card_higher_lower' && prompt.miniGame?.kind !== 'memory' && prompt.miniGame?.kind !== 'guess_nearest' && prompt.miniGame?.kind !== 'estimate' && prompt.miniGame?.kind !== 'cut_the_wire' && prompt.miniGame?.kind !== 'hex_snipe' && prompt.miniGame?.kind !== 'wordle' && prompt.miniGame?.kind !== 'pointless' && prompt.miniGame?.kind !== 'trivia' && <LockedCard received={priv.miniGameAnswerReceived} />}
+      {(prompt.type === 'wait' || prompt.type === 'spectate') && pub.phase === 'MINIGAMES_AND_BOXES' && (
+        <PublicAnswerReveal games={pub.miniGames} />
+      )}
       {pub.phase !== 'GAME_OVER' && prompt.type === 'wait' && !prompt.encounterPartners?.length && pub.phase !== 'REVEAL_AND_BOX' && (
-        <WaitStatusCard context={waitContext} />
+        <WaitStatusCard context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />
       )}
       {(prompt.type === 'summary' || prompt.type === 'ready' || prompt.type === 'spectate') && (priv.roundResults?.length ?? 0) > 0 && (
         <div className="mb-3 grid gap-3" data-round-results="true">
@@ -869,6 +874,9 @@ export default function PlayerApp() {
         </div>
       )}
       {prompt.type === 'summary' && prompt.estimateReveal && <EstimateRevealBar reveal={prompt.estimateReveal} />}
+      {prompt.type === 'summary' && (
+        <WaitStatusCard context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />
+      )}
       {prompt.type === 'summary' && (
         <Card title="Summary">
           <div className="space-y-2">
@@ -883,7 +891,7 @@ export default function PlayerApp() {
           </div>
         </Card>
       )}
-      {pub.phase !== 'GAME_OVER' && prompt.type === 'spectate' && <WaitStatusCard title="Out" context={waitContext} />}
+      {pub.phase !== 'GAME_OVER' && prompt.type === 'spectate' && <WaitStatusCard title="Out" context={waitContext} serverNow={pub.serverNow} paused={Boolean(pub.paused)} />}
 
       {drawer && (
         <div className="fixed inset-0 z-20 bg-black/20 p-4" onClick={() => setDrawer(false)}>
@@ -1006,7 +1014,7 @@ export default function PlayerApp() {
   );
 }
 
-function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others' }: { ready: boolean; label: string; readyLabel?: string }) {
+function ReadyButton({ ready, label, readyLabel = 'Ready. Waiting for the others.' }: { ready: boolean; label: string; readyLabel?: string }) {
   const [pending, setPending] = useState(false);
   useUnlockUnconfirmed(ready, () => setPending(false));
   const status = ready ? readyLabel : pending ? 'Sending…' : '';
@@ -1019,7 +1027,7 @@ function ReadyButton({ ready, label, readyLabel = 'Ready — waiting for others'
           setPending(true);
           socket.emit('player:ready');
         }}
-        className={`btn btn-primary mt-4 w-full ${ready || pending ? 'is-locked' : ''}`}
+        className={`btn btn-primary mt-4 w-full py-4 text-heading ${ready || pending ? 'is-locked' : ''}`}
       >
         {ready && <span aria-hidden>✓ </span>}
         {status || label}

@@ -157,7 +157,7 @@ import {
 } from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, hotPotatoPassReadyAt, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
 import { SPEED_TAP_MS, speedTapScore } from './speedTap.ts';
-import { ALL_READY_COUNTDOWN_MS, DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS, WASHUP_AUTO_CONTINUE_MS, speedTieBreakNote } from '../../../shared/gameRules.ts';
+import { ALL_READY_COUNTDOWN_MS, ANSWER_REVEAL_MS, DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS, WASHUP_AUTO_CONTINUE_MS, speedTieBreakNote } from '../../../shared/gameRules.ts';
 import {
   applyTicTacToeMove,
   chooseTicTacToeMove,
@@ -573,6 +573,7 @@ export interface MiniGameSession {
   submittedAt: Record<string, number>;
   noShows?: string[];
   answerFeedback: Record<string, AnswerFeedback>;
+  answerRevealUntil?: number | null;
 }
 
 export interface RoomSnapshot {
@@ -588,6 +589,7 @@ export interface RoomSnapshot {
   pausedAt?: number | null;
   pausedRemainingMs?: number | null;
   allReadyCountdown?: boolean;
+  readyFallbackEndsAt?: number | null;
   players: InternalPlayer[];
   map: MapHex[];
   murdererId: string | null;
@@ -780,6 +782,7 @@ export class GameRoom {
   pausedAt: number | null = null;
   pausedRemainingMs: number | null = null;
   allReadyCountdown = false;
+  readyFallbackEndsAt: number | null = null;
   players: InternalPlayer[] = [];
   map: MapHex[] = [];
   murdererId: string | null = null;
@@ -866,6 +869,7 @@ export class GameRoom {
     room.pausedAt = snap.pausedAt ?? null;
     room.pausedRemainingMs = snap.pausedRemainingMs ?? null;
     room.allReadyCountdown = Boolean(snap.allReadyCountdown);
+    room.readyFallbackEndsAt = snap.readyFallbackEndsAt ?? null;
     if (room.phase === 'LOBBY' && room.phaseEndsAt == null && !room.lobbyCountdownExpired) {
       room.startLobbyCountdown(Date.now());
     }
@@ -992,6 +996,7 @@ export class GameRoom {
       playStarted: game.playStarted ?? ((game.readyMs ?? 0) === 0 || (game.playStartsAt ?? 0) < (game.readyEndsAt ?? 0)),
       ready: game.ready ?? {},
       answerFeedback: game.answerFeedback ?? {},
+      answerRevealUntil: game.answerRevealUntil ?? null,
     }));
     room.pendingDuels = [...(snap.pendingDuels ?? [])];
     room.tradeOffers = (snap.tradeOffers ?? []).map((offer) => ({
@@ -1038,6 +1043,7 @@ export class GameRoom {
       pausedAt: this.pausedAt,
       pausedRemainingMs: this.pausedRemainingMs,
       allReadyCountdown: this.allReadyCountdown,
+      readyFallbackEndsAt: this.readyFallbackEndsAt,
       players: this.players,
       map: this.map,
       murdererId: this.murdererId,
@@ -1326,6 +1332,7 @@ export class GameRoom {
     player.connected = false;
     player.matchStats.eliminatedRound = this.round;
     this.pruneTradeOffers();
+    this.syncReadyGate(this.liveNow());
   }
 
   kickAfk(): void {
@@ -1365,6 +1372,7 @@ export class GameRoom {
     const bump = (value: number | null | undefined): number | null => (value == null ? null : value + delta);
     this.phaseEndsAt = bump(this.phaseEndsAt);
     this.phaseStartedAt = bump(this.phaseStartedAt);
+    this.readyFallbackEndsAt = bump(this.readyFallbackEndsAt);
     this.presentationSkippedFor = bump(this.presentationSkippedFor);
     for (const player of this.players) {
       if (player.disconnectedAt != null) player.disconnectedAt += delta;
@@ -1416,6 +1424,37 @@ export class GameRoom {
           game.cardHigherLower.botGuessAt[id] = (game.cardHigherLower.botGuessAt[id] ?? 0) + delta;
         }
       }
+      if (game.cutTheWire) {
+        if (game.cutTheWire.turnEndsAt != null) game.cutTheWire.turnEndsAt += delta;
+        if (game.cutTheWire.revealUntil != null) game.cutTheWire.revealUntil += delta;
+      }
+      if (game.hexSnipe) {
+        if (game.hexSnipe.phaseEndsAt != null) game.hexSnipe.phaseEndsAt += delta;
+        if (game.hexSnipe.revealUntil != null) game.hexSnipe.revealUntil += delta;
+        game.hexSnipe.hideStartedAt += delta;
+        if (game.hexSnipe.fireStartedAt != null) game.hexSnipe.fireStartedAt += delta;
+      }
+      if (game.wordle) {
+        if (game.wordle.endsAt != null) game.wordle.endsAt += delta;
+        if (game.wordle.revealUntil != null) game.wordle.revealUntil += delta;
+        for (const id of Object.keys(game.wordle.solvedAt)) {
+          game.wordle.solvedAt[id] = (game.wordle.solvedAt[id] ?? 0) + delta;
+        }
+        for (const id of Object.keys(game.wordle.botGuessAt)) {
+          game.wordle.botGuessAt[id] = (game.wordle.botGuessAt[id] ?? 0) + delta;
+        }
+        for (const guesses of Object.values(game.wordle.guesses)) {
+          for (const guess of guesses) guess.at += delta;
+        }
+      }
+      if (game.pointless) {
+        if (game.pointless.revealStartedAt != null) game.pointless.revealStartedAt += delta;
+        if (game.pointless.revealUntil != null) game.pointless.revealUntil += delta;
+        for (const id of Object.keys(game.pointless.botAt)) {
+          game.pointless.botAt[id] = (game.pointless.botAt[id] ?? 0) + delta;
+        }
+      }
+      if (game.answerRevealUntil != null) game.answerRevealUntil += delta;
       for (const id of Object.keys(game.guessNearestBotAt ?? {})) {
         game.guessNearestBotAt[id] = (game.guessNearestBotAt[id] ?? 0) + delta;
       }
@@ -1552,6 +1591,7 @@ export class GameRoom {
     if (!player) throw new Error('Unknown player token');
     player.connected = true;
     player.disconnectedAt = null;
+    this.syncReadyGate(this.liveNow());
     return player;
   }
 
@@ -1560,6 +1600,7 @@ export class GameRoom {
     if (!player) return;
     player.connected = false;
     player.disconnectedAt = this.liveNow(now);
+    this.syncReadyGate(this.liveNow(now));
   }
 
   startGame(now = Date.now()): void {
@@ -2331,6 +2372,7 @@ export class GameRoom {
     game.submittedAt[player.id] = now;
     player.miniGameSubmitted = true;
     player.miniGameScore = score;
+    this.maybeStartTriviaReveal(game, now);
   }
 
   private nextFeedbackSeq(game: MiniGameSession, playerId: string): number {
@@ -2777,6 +2819,11 @@ export class GameRoom {
       }
       if (game.kind === 'wordle' && game.wordle && !game.wordle.revealed) {
         if (this.tickWordle(game, now)) changed = true;
+      }
+      if (game.kind === 'trivia' && now >= game.playStartsAt + game.durationMs && !game.playerIds.every((id) => game.submitted[id])) {
+        this.finalizeMissingScores(game, now);
+        this.maybeStartTriviaReveal(game, now);
+        changed = true;
       }
       if (game.kind === 'pointless' && now >= game.playStartsAt + game.durationMs && !game.playerIds.every((id) => game.submitted[id])) {
         this.finalizeMissingScores(game, now);
@@ -3233,6 +3280,7 @@ export class GameRoom {
     state.revealed = true;
     state.endsAt = null;
     state.revealUntil = now + this.scaledMs(WORDLE_REVEAL_MS);
+    if (this.phaseEndsAt !== null) this.phaseEndsAt = Math.max(this.phaseEndsAt, state.revealUntil);
     const ranked = [...game.playerIds].sort((a, b) => compareWordleProgress(
       { solved: Boolean(state.solved[a]), guesses: state.guesses[a] ?? [] },
       { solved: Boolean(state.solved[b]), guesses: state.guesses[b] ?? [] },
@@ -3931,6 +3979,7 @@ export class GameRoom {
         hexSnipe: this.publicHexSnipe(g),
         wordle: this.publicWordle(g),
         pointless: this.publicPointless(g),
+        triviaAnswers: this.publicTriviaAnswers(g),
         quickDraw: g.quickDraw
           ? {
               scores: { ...g.quickDraw.taps },
@@ -3969,8 +4018,8 @@ export class GameRoom {
       centreDamage: this.isSuddenDeath() && !this.showdown && this.phase !== 'GAME_OVER'
         ? this.centreClash + (this.phase === 'NEXT_ROUND_READY' ? 1 : 0)
         : undefined,
-      readyCount: (this.phase === 'LOBBY' ? this.players : this.living()).filter((p) => p.ready).length,
-      readyNeeded: this.phase === 'LOBBY' ? this.players.length : this.living().length,
+      readyCount: this.readyRequired().filter((p) => p.ready).length,
+      readyNeeded: this.readyRequired().length,
       playerCount: this.players.length,
       humanCount: this.humanCount(),
       botCount: this.botCount(),
@@ -4262,6 +4311,7 @@ export class GameRoom {
       }
     }
     if (this.phaseEndsAt !== null) this.phaseEndsAt = Math.max(this.phaseEndsAt, this.presentationEndsAt());
+    this.readyFallbackEndsAt = (phase === 'ROLE_REVEAL' || phase === 'NEXT_ROUND_READY') ? this.phaseEndsAt : null;
   }
 
   private resetPhaseInputs(): void {
@@ -4780,6 +4830,26 @@ export class GameRoom {
     }
   }
 
+  private readyRequired(): InternalPlayer[] {
+    if (this.phase === 'LOBBY') return this.players.filter((p) => p.isBot || p.connected);
+    if (this.phase === 'ROLE_REVEAL') return this.players.filter((p) => p.isBot || p.connected);
+    if (this.phase === 'NEXT_ROUND_READY') return this.living().filter((p) => p.isBot || p.connected);
+    return this.living();
+  }
+
+  private syncReadyGate(now: number): void {
+    if (this.paused) return;
+    if (this.phase !== 'ROLE_REVEAL' && this.phase !== 'NEXT_ROUND_READY') return;
+    if (this.allInputsIn(now)) {
+      this.maybeAdvance(now);
+      return;
+    }
+    if (this.allReadyCountdown) {
+      this.allReadyCountdown = false;
+      this.phaseEndsAt = this.readyFallbackEndsAt ?? now + this.timerMs(this.phase);
+    }
+  }
+
   private hasHumanContestant(game: MiniGameSession): boolean {
     return game.playerIds.some((id) => this.playerById(id)?.isBot === false);
   }
@@ -4793,7 +4863,8 @@ export class GameRoom {
         const lockedAt = Math.max(game.startedAt, ...Object.values(game.submittedAt));
         return Math.max(end, game.playStartsAt + 2500, lockedAt + 1200,
           game.rps?.revealUntil ?? 0, game.splitOrSteal?.revealUntil ?? 0, game.quickDraw?.revealUntil ?? 0,
-          game.pointless?.revealUntil ?? 0);
+          game.hexTap?.revealUntil ?? 0, game.cutTheWire?.revealUntil ?? 0, game.hexSnipe?.revealUntil ?? 0,
+          game.wordle?.revealUntil ?? 0, game.pointless?.revealUntil ?? 0, game.answerRevealUntil ?? 0);
       }, 0);
     }
     if (this.phase === 'ROUND_SUMMARY_AND_COLLAPSE') {
@@ -4810,7 +4881,10 @@ export class GameRoom {
 
   private allInputsIn(now: number): boolean {
     const living = this.living();
-    if (this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY') return living.every((p) => p.ready);
+    if (this.phase === 'ROLE_REVEAL' || this.phase === 'NEXT_ROUND_READY') {
+      const required = this.readyRequired();
+      return required.length > 0 && required.every((p) => p.ready);
+    }
     if (this.phase === 'MOVEMENT') {
       if (this.isSuddenDeath() || this.showdown) return true;
       return living.every((p) => p.pendingMove);
@@ -4854,6 +4928,7 @@ export class GameRoom {
         if (g.kind === 'wordle' && g.wordle && !g.wordle.revealed) return false;
         if (g.kind === 'wordle' && g.wordle?.revealUntil && now < g.wordle.revealUntil) return false;
         if (g.kind === 'pointless' && g.pointless?.revealUntil && now < g.pointless.revealUntil && this.presentationPacing) return false;
+        if (g.kind === 'trivia' && g.answerRevealUntil && now < g.answerRevealUntil) return false;
         return g.playerIds.every((id) => g.submitted[id]);
       });
     }
@@ -5433,6 +5508,7 @@ export class GameRoom {
           guessNearestLocked: game.kind === 'guess_nearest' ? submitted : undefined,
           guessNearestGuess: game.kind === 'guess_nearest' ? game.estimateGuesses[player.id] : undefined,
           pointless: game.kind === 'pointless' ? this.privatePointless(game, player.id) : undefined,
+          triviaAnswers: this.publicTriviaAnswers(game),
           memory: game.kind === 'memory'
             ? {
                 sequence: game.memorySequences[player.id] ?? game.memorySequence,
@@ -5867,6 +5943,7 @@ export class GameRoom {
       submitted: {},
       submittedAt: {},
       answerFeedback: {},
+      answerRevealUntil: null,
     };
   }
 
@@ -6636,6 +6713,9 @@ export class GameRoom {
     if (game.kind === 'wordle' && game.wordle && !game.wordle.revealed && !game.playerIds.every((id) => game.submitted[id])) {
       this.finishWordle(game, now);
     }
+    if (game.kind === 'trivia') {
+      this.maybeStartTriviaReveal(game, now);
+    }
     if (game.kind === 'rps' && game.rps && !game.rps.winnerId && !game.rps.draw) {
       let guard = 0;
       while (!game.rps.winnerId && !game.rps.draw && guard < RPS_MAX_ROUNDS + 1) {
@@ -6664,6 +6744,7 @@ export class GameRoom {
     for (const id of game.playerIds) {
       if (!game.submitted[id]) this.finalizeMissingScore(game, id, now);
     }
+    if (game.kind === 'trivia') this.maybeStartTriviaReveal(game, now);
     if (game.kind === 'pointless') this.startPointlessReveal(game, now);
   }
 
@@ -6838,7 +6919,27 @@ export class GameRoom {
       lockedDisplay: game.pointless.answers[playerId]?.display,
       revealed,
       you,
+      rows: revealed ? this.pointlessRows(game) : undefined,
+      pointlessExamples: revealed ? pointlessExamples(game.pointless.category, 3) : undefined,
     };
+  }
+
+  private triviaContestOver(game: MiniGameSession): boolean {
+    return game.kind === 'trivia' && game.playerIds.length > 0 && game.playerIds.every((id) => game.submitted[id]);
+  }
+
+  private maybeStartTriviaReveal(game: MiniGameSession, now: number): void {
+    if (!this.triviaContestOver(game) || game.answerRevealUntil) return;
+    game.answerRevealUntil = now + this.scaledMs(ANSWER_REVEAL_MS);
+    if (this.phaseEndsAt !== null) this.phaseEndsAt = Math.max(this.phaseEndsAt, game.answerRevealUntil);
+  }
+
+  private publicTriviaAnswers(game: MiniGameSession): { prompt: string; answer: string }[] | undefined {
+    if (!this.triviaContestOver(game)) return undefined;
+    return game.triviaQuestions.map((question) => ({
+      prompt: question.prompt,
+      answer: question.options[question.answer] ?? '',
+    }));
   }
 
   private pointlessRows(game: MiniGameSession): NonNullable<PublicRoomState['miniGames'][number]['pointless']>['rows'] {

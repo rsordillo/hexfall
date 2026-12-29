@@ -149,12 +149,36 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
       </section>
     );
   }
+  if (game.kind === 'trivia' && (game.triviaAnswers?.length ?? 0) > 0 && game.trivia) {
+    return (
+      <TriviaGame
+        gameId={game.id}
+        trivia={game.trivia}
+        answers={game.triviaAnswers}
+        locked={Boolean(game.locked)}
+      />
+    );
+  }
   if (feedback && game.kind !== 'estimate' && game.kind !== 'guess_nearest' && game.kind !== 'blind' && game.kind !== 'memory' && (holdFeedback || game.locked)) {
     return <AnswerFeedbackCard feedback={feedback} />;
   }
   if (game.kind === 'precision') return <PrecisionStop key={game.id} gameId={game.id} edge={game.edgeActive} remainingMs={game.remainingMs} durationMs={game.durationMs} />;
   if (game.kind === 'trivia') {
     if (!game.trivia?.options?.length) {
+      if (game.triviaAnswers?.length) {
+        return (
+          <section className="card space-y-3 p-5" data-trivia-reveal="true">
+            <h2 className="text-heading">Trivia answers</h2>
+            <ol className="list-decimal space-y-2 pl-5">
+              {game.triviaAnswers.map((item, index) => (
+                <li key={`${item.prompt}-${index}`} className="text-body">
+                  {item.prompt} <strong>{item.answer}</strong>
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      }
       return (
         <section className="card space-y-3 p-5">
           <h2 className="text-heading">Trivia</h2>
@@ -166,6 +190,8 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
       <TriviaGame
         gameId={game.id}
         trivia={game.trivia}
+        answers={game.triviaAnswers}
+        locked={Boolean(game.locked)}
       />
     );
   }
@@ -956,9 +982,13 @@ function PrecisionStop({ gameId, edge }: { gameId: string; edge: boolean; remain
 function TriviaGame({
   gameId,
   trivia,
+  answers,
+  locked,
 }: {
   gameId: string;
   trivia: { id: string; prompt: string; options: string[]; questionNumber: number; questionCount: number };
+  answers?: { prompt: string; answer: string }[];
+  locked?: boolean;
 }) {
   const started = useRef(playNow());
   const [picked, setPicked] = useState<number | null>(null);
@@ -967,10 +997,32 @@ function TriviaGame({
     started.current = playNow();
   }, [trivia.id, trivia.questionNumber]);
   const choose = (index: number) => {
-    if (picked !== null) return;
+    if (picked !== null || locked) return;
     setPicked(index);
     socket.emit('player:minigame', { gameId, triviaIndex: index, elapsedMs: roundMs(playNow() - started.current) });
   };
+  if (answers?.length) {
+    return (
+      <section className="card space-y-3 p-5" data-trivia-reveal="true">
+        <h2 className="text-heading">Trivia answers</h2>
+        <ol className="list-decimal space-y-2 pl-5">
+          {answers.map((item, index) => (
+            <li key={`${item.prompt}-${index}`} className="text-body">
+              {item.prompt} <strong>{item.answer}</strong>
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+  }
+  if (locked) {
+    return (
+      <section className="card space-y-3 p-5">
+        <h2 className="text-heading">Trivia</h2>
+        <p className="text-body">Locked in. Waiting for the others…</p>
+      </section>
+    );
+  }
   return (
     <section className="card space-y-4 p-5">
       <div className="flex items-center justify-between gap-2">
@@ -1869,17 +1921,32 @@ function WordleGame({
   useEffect(() => {
     if (game.solved) gameSounds.wordleSolved();
   }, [game.solved]);
+  const enterReady = current.length === WORDLE_LENGTH && !game.locked && !game.revealed && !pending;
   return (
-    <section className="card space-y-3 p-4">
+    <section className="card wordle-play space-y-2 p-3" data-wordle-phone="true">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-heading">4-Letter Wordle</h2>
         {!game.revealed && <span className="chip">{seconds}s</span>}
       </div>
+      {game.revealed && game.secret && (
+        <p className="wordle-secret text-heading text-center" data-wordle-secret="true">Word: {game.secret}</p>
+      )}
       <p className="text-meta text-center">{game.solvedCount}/{game.playerCount} solved</p>
       <WordleGrid rows={game.guesses} current={current} />
-      {game.revealed && game.secret && <p className="text-heading text-center">Word: {game.secret}</p>}
       {game.resultMessage && <p className="text-body text-center">{game.resultMessage}</p>}
-      <WordleKeyboard keys={game.keys} disabled={game.locked || game.revealed || pending} onKey={onKey} />
+      {!game.revealed && (
+        <>
+          <p className="wordle-enter-cue text-body text-center" data-wordle-enter-cue="true">
+            Type a 4-letter word, then tap Enter.
+          </p>
+          <WordleKeyboard
+            keys={game.keys}
+            disabled={game.locked || game.revealed || pending}
+            enterReady={enterReady}
+            onKey={onKey}
+          />
+        </>
+      )}
     </section>
   );
 }

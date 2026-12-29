@@ -21,7 +21,33 @@ export function contestAnswers(game: MiniGameSession): ContestResult['answers'] 
     return [{ prompt, answer: `${answer} ${unit}` }];
   }
   if (game.kind === 'pointless' && game.pointless) {
-    return [{ prompt: game.pointless.category.prompt, answer: 'Lowest score wins' }];
+    const examples = game.pointless.category.answers
+      .filter((answer) => answer.score === 0)
+      .slice(0, 3)
+      .map((answer) => answer.canonical);
+    const played = game.playerIds
+      .map((id) => game.pointless!.answers[id]?.display)
+      .filter((value): value is string => Boolean(value));
+    const answer = [
+      played.length ? `Answers: ${played.join(', ')}` : null,
+      examples.length ? `Pointless (0): ${examples.join(', ')}` : 'Lowest score wins',
+    ].filter(Boolean).join(' · ');
+    return [{ prompt: game.pointless.category.prompt, answer }];
+  }
+  if (game.kind === 'wordle' && game.wordle?.secret) {
+    return [{ prompt: '4-Letter Wordle', answer: game.wordle.secret }];
+  }
+  if (game.kind === 'math') {
+    return game.mathQuestions.map((question) => ({
+      prompt: question.prompt,
+      answer: question.options[question.answer] ?? '',
+    }));
+  }
+  if (game.kind === 'higher_lower') {
+    return game.higherLowerQuestions.map((question) => ({
+      prompt: question.prompt,
+      answer: question.answer === 'left' ? question.left : question.right,
+    }));
   }
   return [];
 }

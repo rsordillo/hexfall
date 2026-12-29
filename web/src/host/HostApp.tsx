@@ -35,6 +35,7 @@ import ConfettiBurst from '../components/ConfettiBurst';
 import { FloatBadges, useFloatQueue } from '../components/FloatBadge';
 import WinnerCelebration from '../components/WinnerCelebration';
 import { hostCenterStage, liveHostFights } from './hostStage';
+import { buildWaitContext } from '@shared/waitContext';
 import FighterLineup from './FighterLineup';
 import HostFightStage from './HostFightStage';
 import { stopVictoryFanfare } from '../lib/victoryFanfare';
@@ -497,7 +498,7 @@ export default function HostApp() {
               endsAt={pub.phaseEndsAt}
               serverNow={pub.serverNow}
               paused={Boolean(pub.paused)}
-              prefix="Next in"
+              prefix="Ready-up in"
             />
           )}
           <RoundWashup state={pub} />
@@ -511,18 +512,18 @@ export default function HostApp() {
           </aside>
 
           <section className="card flex min-h-0 min-w-0 flex-col overflow-hidden p-2">
-            {pub.allReadyCountdown && pub.phaseEndsAt != null && (
-              <ReadyCountdown
-                className="ready-countdown mb-2 rounded-xl px-3 py-2 text-center text-heading"
-                endsAt={pub.phaseEndsAt}
-                serverNow={pub.serverNow}
-                paused={Boolean(pub.paused)}
-                prefix="Everyone ready · starting in"
-              />
-            )}
-            {pub.phase === 'NEXT_ROUND_READY' && !pub.allReadyCountdown && (
-              <div className="mb-2 rounded-xl px-3 py-2 text-center text-body" role="status">
-                Waiting for ready · {pub.readyCount}/{pub.readyNeeded}
+            {(pub.phase === 'NEXT_ROUND_READY' || pub.phase === 'ROLE_REVEAL') && (
+              <div className="mb-2 rounded-xl px-3 py-2 text-center" role="status" data-host-wait="true">
+                <p className="text-body">{buildWaitContext({ pub, youId: '', promptType: 'wait' }).status}</p>
+                {pub.phaseEndsAt != null && (
+                  <ReadyCountdown
+                    className="ready-countdown mt-1 text-heading"
+                    endsAt={pub.phaseEndsAt}
+                    serverNow={pub.serverNow}
+                    paused={Boolean(pub.paused)}
+                    prefix="Next game in"
+                  />
+                )}
               </div>
             )}
             {pub.phase === 'ROLE_REVEAL' && (

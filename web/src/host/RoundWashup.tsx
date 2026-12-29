@@ -177,6 +177,12 @@ function ContestCard({ contest, name, players }: { contest: ContestResult; name:
       {(contest.kind === 'estimate' || contest.kind === 'guess_nearest') && contest.answers[0] && (
         <p className="mt-1">{contest.answers[0].prompt} <strong>Correct answer</strong>: {contest.answers[0].answer}</p>
       )}
+      {contest.kind === 'wordle' && contest.answers[0] && (
+        <p className="mt-1" data-wordle-secret="true">Word: <strong>{contest.answers[0].answer}</strong></p>
+      )}
+      {contest.kind === 'pointless' && contest.answers[0] && (
+        <p className="mt-1">{contest.answers[0].prompt} <strong>{contest.answers[0].answer}</strong></p>
+      )}
       <div className="mt-2 w-full min-w-0">
         <table aria-label={`${title} results`} className="w-full table-fixed text-left text-body">
           <colgroup>
@@ -215,7 +221,7 @@ function ContestCard({ contest, name, players }: { contest: ContestResult; name:
           </tbody>
         </table>
       </div>
-      {contest.kind === 'trivia' && contest.answers.length > 0 && (
+      {(contest.kind === 'trivia' || contest.kind === 'math' || contest.kind === 'higher_lower') && contest.answers.length > 0 && (
         <div className="mt-3">
           <h4 className="font-semibold">Answer key</h4>
           <ol className="list-decimal space-y-1 pl-5">
