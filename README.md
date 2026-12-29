@@ -255,4 +255,14 @@ Another host needs Node.js 22, a public HTTP port, WebSocket support on that sam
 
 Music and sound credits, including the CC-BY 3.0 Matthew Pablo tracks, are in [AUDIO_CREDITS.md](./AUDIO_CREDITS.md). Font credits are in [FONT_CREDITS.md](./FONT_CREDITS.md). The in-game Audio credits panel links the same sources and licences.
 
-This repository does not include a project licence.
+## Licence
+
+Hexpulsion is source available. The game code is under the [PolyForm Noncommercial License 1.0.0](./LICENSE). The required notice is in [NOTICE](./NOTICE).
+
+People may use, host, and modify the game free of charge for noncommercial purposes. Commercial use needs the copyright holder's prior written permission. See [COMMERCIAL.md](./COMMERCIAL.md).
+
+The project licence does not cover the music, sound effects, fonts, or software dependencies. Those keep their own licences:
+
+- Music and sound effects: [AUDIO_CREDITS.md](./AUDIO_CREDITS.md)
+- Fonts: [FONT_CREDITS.md](./FONT_CREDITS.md)
+- Dependencies: the licence named in each package, as recorded in `package-lock.json`

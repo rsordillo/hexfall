@@ -12,6 +12,7 @@ const VISIBLE_FILES = [
   'CHANGELOG.md',
   'AUDIO_CREDITS.md',
   'FONT_CREDITS.md',
+  'COMMERCIAL.md',
   'PLAN.md',
 ];
 

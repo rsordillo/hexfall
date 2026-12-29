@@ -24,6 +24,8 @@ const PUBLIC_FILES = [
   'PLAN.md',
   'AUDIO_CREDITS.md',
   'FONT_CREDITS.md',
+  'COMMERCIAL.md',
+  'NOTICE',
   'web/index.html',
   'package.json',
 ];

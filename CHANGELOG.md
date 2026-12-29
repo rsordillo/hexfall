@@ -12,6 +12,7 @@ Player and host changes, newest first. There are no version tags. Dates are the 
 - The public name of the game is Hexpulsion.
 - A living player can craft a Shield or an Extra Life at any point in a live match. Double Move and the Invisibility Cloak stay on the Move screen. A Shield or Extra Life crafted during your own mini-game counts from the next game. Crafting is blocked while the host has paused, and it does not reset the 5-second start.
 - A Shield lasts until it saves you. It stays with the player across rounds, reconnects, and pauses, and it is used only when it blocks the loss of a life.
+- The repository now includes a public changelog, a rules guide, and a source-available noncommercial licence. Commercial use needs a separate written agreement.
 
 ## 2026-12-28
 
