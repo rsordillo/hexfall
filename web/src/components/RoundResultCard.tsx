@@ -1,3 +1,4 @@
+import { GAME_TITLES } from '@shared/gameRules';
 import type { ContestResult, PublicPlayer } from '@shared/types';
 import { NamedPlayer } from './FeedText';
 
@@ -11,8 +12,8 @@ const GAME_NAMES: Record<string, string> = {
   math: 'Math Sprint',
   higher_lower: 'Higher or Lower',
   tic_tac_toe: 'Tic-Tac-Toe',
-  split_or_steal: 'Split or Steal',
-  connect_four: 'Connect 4 Mini',
+  split_or_steal: GAME_TITLES.split_or_steal,
+  connect_four: GAME_TITLES.connect_four,
   rps: 'Rock Paper Scissors',
   hex_tap: 'Hex Tap',
   quick_draw: 'Quick Draw',
@@ -20,8 +21,8 @@ const GAME_NAMES: Record<string, string> = {
   speed_tap: 'Speed Tap Race',
   card_higher_lower: 'Higher or Lower',
   guess_nearest: 'Guess the Nearest',
-  pointless: 'Pointless',
-  wordle: '4-Letter Wordle',
+  pointless: GAME_TITLES.pointless,
+  wordle: GAME_TITLES.wordle,
 };
 
 export default function RoundResultCard({

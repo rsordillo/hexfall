@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GAME_TITLES, speedTieBreakNote } from '@shared/gameRules';
+import { GAME_TITLES, speedTieBreakNote, trustOrTrickChoiceLabel } from '@shared/gameRules';
 import type { PublicMiniGame, PublicPlayer } from '@shared/types';
 import AvatarView from '../components/AvatarView';
 import { SplitOrStealGrid } from '../components/GameVisuals';
@@ -144,7 +144,7 @@ export default function HostMinigameCard({
                 return (
                   <span key={id} className="mr-2 inline-flex items-center gap-1.5">
                     {player && <AvatarView avatar={player.avatar} size={20} />}
-                    {player?.name}: {game.splitOrSteal!.choices[id]}
+                    {player?.name}: {trustOrTrickChoiceLabel(game.splitOrSteal!.choices[id])}
                   </span>
                 );
               })}

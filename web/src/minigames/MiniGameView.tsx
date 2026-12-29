@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnswerFeedback, MiniGameKind, PlayerPrompt, PublicPlayer } from '@shared/types';
-import { GAME_RULES, GAME_TITLES, speedTieBreakNote } from '@shared/gameRules';
+import { GAME_RULES, GAME_TITLES, speedTieBreakNote, trustOrTrickChoiceLabel } from '@shared/gameRules';
 import { roundMs } from '@shared/ms';
 import { HEX_TAP_SOLO_PASS, pendingQuickDrawScore, quickDrawEffectiveUnlockAt, reactionTapResult, reconcilePendingQuickDrawTaps, speedTapAccepts } from '@shared/tap';
 import { socket } from '../lib/socket';
@@ -266,7 +266,7 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
     if (!game.splitOrSteal) {
       return (
         <section className="card space-y-3 p-5">
-          <h2 className="text-heading">Split or Steal</h2>
+          <h2 className="text-heading">{GAME_TITLES.split_or_steal}</h2>
           <p className="text-body">Loading…</p>
         </section>
       );
@@ -277,7 +277,7 @@ function MiniGamePlay({ prompt, serverNow, players = [] }: { prompt: PlayerPromp
     if (!game.connectFour) {
       return (
         <section className="card space-y-3 p-5">
-          <h2 className="text-heading">Connect 4</h2>
+          <h2 className="text-heading">{GAME_TITLES.connect_four}</h2>
           <p className="text-body">Loading board…</p>
         </section>
       );
@@ -439,7 +439,7 @@ function SplitOrStealGame({
   return (
     <section className="card space-y-4 p-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-heading">Split or Steal</h2>
+        <h2 className="text-heading">{GAME_TITLES.split_or_steal}</h2>
         {!game.revealed && <span className="chip">{seconds}s</span>}
       </div>
       <GameRule text={GAME_RULES.split_or_steal} />
@@ -448,21 +448,21 @@ function SplitOrStealGame({
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.youChose === 'steal' ? '#ff8a8a' : '#3ddc64' }}>
             <p className="text-meta">You</p>
-            <p className="text-heading capitalize">{game.youChose}</p>
+            <p className="text-heading">{trustOrTrickChoiceLabel(game.youChose)}</p>
           </div>
           <div className="rounded-2xl px-3 py-5 text-center" style={{ background: game.opponentChose === 'steal' ? '#ff8a8a' : '#3ddc64' }}>
             <p className="text-meta">Them</p>
-            <p className="text-heading capitalize">{game.opponentChose}</p>
+            <p className="text-heading">{trustOrTrickChoiceLabel(game.opponentChose)}</p>
           </div>
           <p className="col-span-2 text-body">{game.resultMessage}</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <button disabled={Boolean(picked)} aria-pressed={picked === 'split'} onClick={() => pick('split')} className={`btn py-6 ${picked === 'split' ? 'is-locked' : ''}`} style={{ background: '#3ddc64', color: '#053d14' }}>
-            Split
+            Trust
           </button>
           <button disabled={Boolean(picked)} aria-pressed={picked === 'steal'} onClick={() => pick('steal')} className={`btn btn-danger py-6 ${picked === 'steal' ? 'is-locked' : ''}`}>
-            Steal
+            Trick
           </button>
         </div>
       )}
@@ -488,7 +488,7 @@ function ConnectFourGame({
   return (
     <section className="card space-y-4 p-5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-heading">Connect 4</h2>
+        <h2 className="text-heading">{GAME_TITLES.connect_four}</h2>
         <span className="chip" style={{ background: '#e9d5ff', color: '#5b21b6' }}>You are {game.you}</span>
       </div>
       <GameRule text={GAME_RULES.connect_four} />
@@ -1925,7 +1925,7 @@ function WordleGame({
   return (
     <section className="card wordle-play space-y-2 p-3" data-wordle-phone="true">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-heading">4-Letter Wordle</h2>
+        <h2 className="text-heading">{GAME_TITLES.wordle}</h2>
         {!game.revealed && <span className="chip">{seconds}s</span>}
       </div>
       {game.revealed && game.secret && (

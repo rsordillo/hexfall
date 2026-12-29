@@ -11,6 +11,7 @@ import {
   soloMiniGameKinds,
 } from '../server/src/game/miniGameRotation.ts';
 import { createHexfallServer } from '../server/src/server.ts';
+import { GAME_TITLES } from '../shared/gameRules.ts';
 import {
   HOST_MINI_GAME_KINDS,
   MINI_GAME_CATALOG,
@@ -51,6 +52,14 @@ describe('mini-game catalog', () => {
     for (const kind of HOST_MINI_GAME_KINDS) {
       expect(MINI_GAME_CATALOG[kind]?.title).toBeTruthy();
     }
+    expect(GAME_TITLES.wordle).toBe('Four Letter Dash');
+    expect(GAME_TITLES.pointless).toBe('Obscure');
+    expect(GAME_TITLES.connect_four).toBe('Four in a Row');
+    expect(GAME_TITLES.split_or_steal).toBe('Trust or Trick');
+    expect(MINI_GAME_CATALOG.wordle.title).toBe(GAME_TITLES.wordle);
+    expect(MINI_GAME_CATALOG.pointless.title).toBe(GAME_TITLES.pointless);
+    expect(MINI_GAME_CATALOG.connect_four.title).toBe(GAME_TITLES.connect_four);
+    expect(MINI_GAME_CATALOG.split_or_steal.title).toBe(GAME_TITLES.split_or_steal);
   });
 });
 

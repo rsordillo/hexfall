@@ -17,7 +17,7 @@ export default function PublicAnswerReveal({ games }: { games: PublicMiniGame[] 
     if (game.pointless?.revealed) {
       const rows = (game.pointless.rows ?? []).map((row) => `${row.name}: ${row.display} (${row.score})`);
       const examples = game.pointless.pointlessExamples?.length
-        ? `Pointless (0) answers: ${game.pointless.pointlessExamples.join(', ')}`
+        ? `Obscure (0) answers: ${game.pointless.pointlessExamples.join(', ')}`
         : null;
       return [{
         key: `${game.id}-pointless`,

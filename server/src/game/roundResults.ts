@@ -1,3 +1,4 @@
+import { GAME_TITLES, trustOrTrickChoiceLabel } from '../../../shared/gameRules.ts';
 import { formatMs, reactionMsFromScore, roundMs } from '../../../shared/ms.ts';
 import type { ContestResult, MiniGameMode } from '../../../shared/types.ts';
 import { HEX_TAP_SOLO_PASS } from './hexTap.ts';
@@ -30,12 +31,12 @@ export function contestAnswers(game: MiniGameSession): ContestResult['answers'] 
       .filter((value): value is string => Boolean(value));
     const answer = [
       played.length ? `Answers: ${played.join(', ')}` : null,
-      examples.length ? `Pointless (0): ${examples.join(', ')}` : 'Lowest score wins',
+      examples.length ? `Obscure (0): ${examples.join(', ')}` : 'Lowest score wins',
     ].filter(Boolean).join(' · ');
     return [{ prompt: game.pointless.category.prompt, answer }];
   }
   if (game.kind === 'wordle' && game.wordle?.secret) {
-    return [{ prompt: '4-Letter Wordle', answer: game.wordle.secret }];
+    return [{ prompt: GAME_TITLES.wordle, answer: game.wordle.secret }];
   }
   if (game.kind === 'math') {
     return game.mathQuestions.map((question) => ({
@@ -108,7 +109,7 @@ export function contestScore(game: MiniGameSession, id: string, edge: boolean): 
       return game.connectFour?.draw ? 'Draw' : game.connectFour?.winnerId === id ? 'Four in a row' : null;
     case 'split_or_steal': {
       const choice = game.splitOrSteal?.choices[id];
-      return choice ? (choice === 'split' ? 'Split' : 'Steal') : null;
+      return choice ? trustOrTrickChoiceLabel(choice) : null;
     }
     case 'rps':
       return `${game.rps?.scores[id] ?? 0} round wins`;

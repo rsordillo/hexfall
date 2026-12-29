@@ -1,3 +1,4 @@
+import { GAME_TITLES } from '@shared/gameRules';
 import type { DamageEvent, MiniGameKind, PublicPlayer } from '@shared/types';
 import AvatarView from './AvatarView';
 import FeedText from './FeedText';
@@ -12,8 +13,8 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   math: 'Math',
   higher_lower: 'Higher/Lower',
   tic_tac_toe: 'Tic-Tac-Toe',
-  split_or_steal: 'Split or Steal',
-  connect_four: 'Connect 4',
+  split_or_steal: GAME_TITLES.split_or_steal,
+  connect_four: GAME_TITLES.connect_four,
   rps: 'RPS',
   hex_tap: 'Hex Tap',
   quick_draw: 'Quick Draw',
@@ -23,8 +24,8 @@ const GAME_LABEL: Partial<Record<MiniGameKind, string>> = {
   guess_nearest: 'Nearest',
   cut_the_wire: 'Cut the Wire',
   hex_snipe: 'Hex Snipe',
-  wordle: 'Wordle',
-  pointless: 'Pointless',
+  wordle: GAME_TITLES.wordle,
+  pointless: GAME_TITLES.pointless,
 };
 
 export default function FeedCard({

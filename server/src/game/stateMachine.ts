@@ -157,7 +157,7 @@ import {
 } from './cardHigherLower.ts';
 import { canPassHotPotato, hotPotatoFuseMs, hotPotatoPassReadyAt, HOT_POTATO_PASS_COOLDOWN_MS } from './hotPotato.ts';
 import { SPEED_TAP_MS, speedTapScore } from './speedTap.ts';
-import { ALL_READY_COUNTDOWN_MS, ANSWER_REVEAL_MS, DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS, WASHUP_AUTO_CONTINUE_MS, speedTieBreakNote } from '../../../shared/gameRules.ts';
+import { ALL_READY_COUNTDOWN_MS, ANSWER_REVEAL_MS, DUEL_ACCEPT_MS, GAME_RULES, GAME_TITLES, LOBBY_ADD_TIME_MS, LOBBY_COUNTDOWN_MS, TAP_TO_START_MS, WASHUP_AUTO_CONTINUE_MS, speedTieBreakNote, trustOrTrickChoiceLabel } from '../../../shared/gameRules.ts';
 import {
   applyTicTacToeMove,
   chooseTicTacToeMove,
@@ -2526,8 +2526,8 @@ export class GameRoom {
     now: number,
   ): void {
     const state = game.splitOrSteal;
-    if (!state || state.revealed) throw new Error('Split or Steal is over');
-    if (!isSplitOrStealChoice(payload.splitChoice)) throw new Error('Pick Split or Steal');
+    if (!state || state.revealed) throw new Error(`${GAME_TITLES.split_or_steal} is over`);
+    if (!isSplitOrStealChoice(payload.splitChoice)) throw new Error(`Pick ${GAME_TITLES.split_or_steal}`);
     if (state.choices[player.id]) return;
     state.choices[player.id] = payload.splitChoice;
     this.maybeRevealSplitOrSteal(game, now);
@@ -2565,7 +2565,7 @@ export class GameRoom {
     now: number,
   ): void {
     const state = game.connectFour;
-    if (!state || state.winnerId || state.draw) throw new Error('Connect 4 is over');
+    if (!state || state.winnerId || state.draw) throw new Error(`${GAME_TITLES.connect_four} is over`);
     if (state.turnPlayerId !== player.id) throw new Error('Not your turn');
     if (typeof payload.connectFourCol !== 'number') throw new Error('Invalid column');
     this.applyConnectFourTurn(game, player.id, payload.connectFourCol, now);
@@ -2575,7 +2575,7 @@ export class GameRoom {
     const state = game.connectFour;
     if (!state || state.winnerId || state.draw) return;
     const disc = state.discs[playerId];
-    if (!disc) throw new Error('Unknown Connect 4 player');
+    if (!disc) throw new Error(`Unknown ${GAME_TITLES.connect_four} player`);
     state.board = applyConnectFourDrop(state.board, col, disc);
     const winnerDisc = connectFourWinner(state.board);
     if (winnerDisc) {
@@ -3231,7 +3231,7 @@ export class GameRoom {
     now: number,
   ): void {
     const state = game.wordle;
-    if (!state || state.revealed) throw new Error('Wordle is over');
+    if (!state || state.revealed) throw new Error(`${GAME_TITLES.wordle} is over`);
     if (state.solved[player.id]) return;
     const guesses = state.guesses[player.id] ?? [];
     if (guesses.length >= WORDLE_MAX_GUESSES) throw new Error('No guesses left');
@@ -5567,12 +5567,12 @@ export class GameRoom {
                 resultMessage: !game.splitOrSteal.revealed
                   ? undefined
                   : game.splitOrSteal.draw
-                    ? 'Both Split! You both survive.'
+                    ? 'Both Trust! You both survive.'
                     : game.splitOrSteal.bothLose
-                      ? 'Both Steal! You both lose a life.'
+                      ? 'Both Trick! You both lose a life.'
                       : game.splitOrSteal.winnerId === player.id
-                        ? 'You Steal! Opponent loses a life.'
-                        : 'They Stole! You lose a life.',
+                        ? 'You Trick! Opponent loses a life.'
+                        : 'They Tricked! You lose a life.',
               }
             : undefined,
           connectFour: game.connectFour
@@ -6358,9 +6358,9 @@ export class GameRoom {
     if (game.kind === 'pointless') return game.pointless?.category.prompt;
     if (game.kind === 'math') return game.mathQuestions[0]?.prompt;
     if (game.kind === 'higher_lower') return game.higherLowerQuestions[0]?.prompt;
-    if (game.kind === 'split_or_steal') return game.splitOrSteal?.revealed ? 'Split or Steal reveal' : 'Split or Steal';
+    if (game.kind === 'split_or_steal') return game.splitOrSteal?.revealed ? `${GAME_TITLES.split_or_steal} reveal` : GAME_TITLES.split_or_steal;
     if (game.kind === 'rps') return `Rock Paper Scissors · Round ${game.rps?.round ?? 1}`;
-    if (game.kind === 'connect_four') return 'Connect 4 Mini';
+    if (game.kind === 'connect_four') return GAME_TITLES.connect_four;
     if (game.kind === 'tic_tac_toe') return 'Tic-Tac-Toe';
     if (game.kind === 'hex_tap') return 'Hex Tap';
     if (game.kind === 'quick_draw') return game.quickDraw && now >= game.quickDraw.goAt ? 'TAP!' : 'WAIT...';
@@ -6381,7 +6381,7 @@ export class GameRoom {
       if (game.hexSnipe?.phase === 'fire') return 'Hex Snipe · Fire';
       return 'Hex Snipe · Hide';
     }
-    if (game.kind === 'wordle') return game.wordle?.revealed ? `Wordle · ${game.wordle.secret}` : '4-Letter Wordle';
+    if (game.kind === 'wordle') return game.wordle?.revealed ? `${GAME_TITLES.wordle} · ${game.wordle.secret}` : GAME_TITLES.wordle;
     if (game.kind === 'blind') {
       const clock = this.publicBlindClock(game);
       if (!clock) return 'Blind Clock';
@@ -6427,7 +6427,7 @@ export class GameRoom {
     }
     if (game.kind === 'split_or_steal' && game.splitOrSteal?.revealed) {
       return game.playerIds
-        .map((id) => `${this.playerById(id)?.name ?? 'Player'}: ${game.splitOrSteal!.choices[id] ?? '?'}`)
+        .map((id) => `${this.playerById(id)?.name ?? 'Player'}: ${trustOrTrickChoiceLabel(game.splitOrSteal!.choices[id])}`)
         .join(' · ');
     }
     if (game.kind === 'cut_the_wire' && game.cutTheWire) {
@@ -6836,7 +6836,7 @@ export class GameRoom {
     now: number,
     autoAccept: boolean,
   ): void {
-    if (!game.pointless) throw new Error('No Pointless round');
+    if (!game.pointless) throw new Error(`No ${GAME_TITLES.pointless} round`);
     const category = game.pointless.category;
     let chosen = (accepted ?? typed).trim();
     if (autoAccept && typed.trim()) {
@@ -6866,7 +6866,7 @@ export class GameRoom {
     payload: { pointlessAnswer?: string; pointlessAccept?: string; pointlessDraft?: string },
     now: number,
   ): void {
-    if (!game.pointless) throw new Error('No Pointless round');
+    if (!game.pointless) throw new Error(`No ${GAME_TITLES.pointless} round`);
     if (typeof payload.pointlessDraft === 'string' && payload.pointlessAnswer == null) {
       game.pointless.drafts[player.id] = payload.pointlessDraft.slice(0, 80);
       return;

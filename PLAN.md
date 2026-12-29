@@ -170,7 +170,7 @@ Skip waits with no applicable actions, but still apply tile and summary effects.
 - **Higher or Lower (1v1, FFA, Solo):** Four two-button comparison questions from a 40+ pair bank. Rank by correct count, then local time. Edge shows a hint.
 - **Tic-Tac-Toe (1v1 only):** Live 3×3 board. `X` goes first; Edge takes `X`. Each turn lasts 7s, then a random open square is auto-placed. Three in a row wins and the opponent loses 1 life. A full board with no winner is a draw and nobody loses a life.
 
-Rooms remember recent mini-game kinds so the same game does not repeat back-to-back. Tap and mashing games are weighted down and cannot run back-to-back when another game is available. Duels and Showdowns favour Tic-Tac-Toe and Connect 4. Guess the Nearest has a strong weight in Duel, Brawl, and Showdown.
+Rooms remember recent mini-game kinds so the same game does not repeat back-to-back. Tap and mashing games are weighted down and cannot run back-to-back when another game is available. Duels and Showdowns favour Tic-Tac-Toe and Four in a Row. Guess the Nearest has a strong weight in Duel, Brawl, and Showdown.
 
 Solo Quiz retains instant Correct/Wrong feedback. Competitive Quiz holds answers until the round wash-up; Estimate reveals the answer, guess, and error on phones only after the contest locks.
 
