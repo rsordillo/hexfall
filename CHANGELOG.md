@@ -4,6 +4,7 @@ Player and host changes, newest first. There are no version tags. Dates are the 
 
 ## Unreleased
 
+- The README now has a Deploy to Render button that creates a free web service from `render.yaml`.
 - Internal names, the package name, saved browser settings, and the timer environment variable now use hexpulsion. Existing saved sessions and settings are copied forward so a player stays in the room.
 
 ## 29 December 2026
