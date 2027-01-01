@@ -4,6 +4,10 @@ Hexpulsion is a couch-party elimination game. One TV or laptop shows the board. 
 
 See [CHANGELOG.md](./CHANGELOG.md) for what changed for players and hosts.
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/rsordillo/hexpulsion)
+
+This creates a free web service from `render.yaml`.
+
 ![Landing page on a phone](./docs/screenshots/hexpulsion-landing-320x568.png)
 
 ![Host board on a TV-sized screen](./docs/screenshots/hexpulsion-host-1280x720.png)
@@ -217,6 +221,10 @@ cloudflared tunnel --url http://localhost:3000
 Set `PUBLIC_URL` to that HTTPS origin before creating the room.
 
 ## Host on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/rsordillo/hexpulsion)
+
+This creates a free web service from `render.yaml`.
 
 The repo includes `render.yaml`. It defines one Node web service:
 
